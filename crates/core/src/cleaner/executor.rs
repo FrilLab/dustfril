@@ -143,11 +143,7 @@ fn is_safe_cleanup_candidate(candidate: &CleanupCandidate) -> bool {
     // working directory, or the user's home directory. The plan does not carry
     // a project root, so these checks provide a conservative final boundary at
     // execution time.
-    if is_protected_path(&canonical_path) {
-        return false;
-    }
-
-    true
+    !is_protected_path(&canonical_path)
 }
 
 pub(crate) fn is_protected_path(path: &Path) -> bool {
