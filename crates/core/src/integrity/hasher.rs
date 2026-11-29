@@ -56,7 +56,18 @@ fn hash_reader(reader: &mut impl Read, path: &std::path::Path) -> Result<String,
         hasher.update(&buffer[..bytes_read]);
     }
 
-    Ok(format!("{:x}", hasher.finalize()))
+    Ok(to_lower_hex(&hasher.finalize()))
+}
+
+/// Encodes digest bytes as a lowercase hexadecimal string.
+pub(crate) fn to_lower_hex(bytes: &[u8]) -> String {
+    use std::fmt::Write;
+    bytes
+        .iter()
+        .fold(String::with_capacity(bytes.len() * 2), |mut out, byte| {
+            let _ = write!(out, "{byte:02x}");
+            out
+        })
 }
 
 #[cfg(test)]
