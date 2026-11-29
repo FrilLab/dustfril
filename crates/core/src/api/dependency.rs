@@ -36,7 +36,7 @@ pub fn dependency_inventory_fingerprint(reports: &[DependencyReport]) -> DustRes
             "failed to fingerprint dependency inventory: {error}"
         ))
     })?;
-    Ok(format!("{:x}", Sha256::digest(serialized)))
+    Ok(crate::integrity::to_lower_hex(&Sha256::digest(serialized)))
 }
 
 /// Returns the OS-specific local path used for dependency baselines.

@@ -7,6 +7,7 @@
 mod baseline;
 mod comparator;
 mod hasher;
+pub(crate) use hasher::to_lower_hex;
 mod resolver;
 mod signature;
 
@@ -217,7 +218,7 @@ mod tests {
     }
 
     fn sha256(bytes: &[u8]) -> String {
-        format!("{:x}", Sha256::digest(bytes))
+        crate::integrity::to_lower_hex(&Sha256::digest(bytes))
     }
 
     #[test]
