@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { ThemeProvider } from '../../theme/ThemeProvider';
 import { Sidebar, type SidebarEntry } from './Sidebar';
 
 const entries: SidebarEntry[] = [
@@ -7,60 +8,78 @@ const entries: SidebarEntry[] = [
     key: 'overview',
     title: 'Overview',
     description: 'Summary',
-    section: 'favorites',
     count: null,
   },
   {
     key: 'workspace',
     title: 'Workspace',
     description: 'Artifacts',
-    section: 'favorites',
     count: 2,
+  },
+  {
+    key: 'caches',
+    title: 'Caches',
+    description: 'Developer caches',
+    count: null,
   },
   {
     key: 'history',
     title: 'History',
     description: 'Activity',
-    section: 'favorites',
     count: 3,
   },
 ];
 
 describe('Sidebar information hierarchy', () => {
-  it('does not render a permanent Trash guidance note', () => {
+  it('renders primary navigation without a permanent Trash guidance note', () => {
     render(
-      <Sidebar
-        entries={entries}
-        activeCategory="workspace"
-        onCategoryChange={vi.fn()}
-      />,
+      <ThemeProvider>
+        <Sidebar
+          entries={entries}
+          activeCategory="workspace"
+          onCategoryChange={vi.fn()}
+        />
+      </ThemeProvider>,
     );
 
     expect(screen.getByRole('navigation', { name: 'Primary navigation' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Workspace/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     expect(screen.queryByText('Trash is the default cleanup mode.')).not.toBeInTheDocument();
   });
 
-  it('keeps the Workspace destination inactive while its separate Cache surface is open', () => {
-    const cleanupEntries: SidebarEntry[] = [
-      ...entries,
-      {
-        key: 'cleanup-cache',
-        title: 'Cache',
-        description: 'Developer caches',
-        section: 'cleanup',
-        count: null,
-      },
-    ];
-
+  it('keeps the Workspace destination inactive while Caches is open', () => {
     render(
-      <Sidebar
-        entries={cleanupEntries}
-        activeCategory="cleanup-cache"
-        onCategoryChange={vi.fn()}
-      />,
+      <ThemeProvider>
+        <Sidebar
+          entries={entries}
+          activeCategory="caches"
+          onCategoryChange={vi.fn()}
+        />
+      </ThemeProvider>,
     );
 
-    expect(screen.getByRole('button', { name: 'Cache' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('button', { name: 'Workspace' })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('button', { name: 'Caches' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button', { name: /^Workspace/ })).not.toHaveAttribute('aria-current');
+  });
+
+  it('switches between light and dark themes via the theme controls', () => {
+    render(
+      <ThemeProvider>
+        <Sidebar
+          entries={entries}
+          activeCategory="overview"
+          onCategoryChange={vi.fn()}
+        />
+      </ThemeProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dark theme' }));
+    expect(document.documentElement.dataset.theme).toBe('dark');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Light theme' }));
+    expect(document.documentElement.dataset.theme).toBe('light');
   });
 });

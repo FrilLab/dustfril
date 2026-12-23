@@ -15,7 +15,12 @@ import {
   securityScan,
   workflowSecurityScan,
 } from '../../../lib/tauri';
-import { categoryConfigs, type SidebarCategory } from '../../../model/categories';
+import {
+  categoryConfigs,
+  type HistorySubView,
+  type SecuritySubView,
+  type SidebarCategory,
+} from '../../../model/categories';
 import { latestScanForWorkspace } from '../../../model/artifactHistory';
 import {
   idleAsyncOperation,
@@ -31,12 +36,18 @@ import type {
   CleanupResultResponse,
   DeleteMode,
   DependencyInventoryResponse,
+  Ecosystem,
   StorageSummary,
   SecurityScanResponse,
   VolumeStorage,
   WorkflowScanResponse,
 } from '../../../types/workflow';
-import { cleanupAgeOptions, defaultCleanupAgeDays, deleteModes, ecosystems } from '../../../types/workflow';
+import {
+  cleanupAgeOptions,
+  defaultCleanupAgeDays,
+  deleteModes,
+  ecosystems,
+} from '../../../types/workflow';
 import {
   createWorkspaceSummary,
   filterArtifacts,
@@ -45,10 +56,15 @@ import {
 
 type WorkspaceAnalysisResponse = Awaited<ReturnType<typeof analyzeWorkspace>>;
 
+export type EcosystemFilter = Ecosystem | 'All';
+
 export function useAppState() {
   const [root, setRoot] = useState('');
   const [search, setSearch] = useState('');
-  const [activeCategory, setActiveCategory] = useState<SidebarCategory>('cleanup-rust');
+  const [activeCategory, setActiveCategory] = useState<SidebarCategory>('overview');
+  const [ecosystemFilter, setEcosystemFilter] = useState<EcosystemFilter>('All');
+  const [securitySubView, setSecuritySubView] = useState<SecuritySubView>('supply-chain');
+  const [historySubView, setHistorySubView] = useState<HistorySubView>('activity');
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [deleteMode, setDeleteMode] = useState<DeleteMode>('Trash');
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -102,10 +118,13 @@ export function useAppState() {
       .catch((invokeError) => setError(String(invokeError)));
   }, []);
 
+  const showingArtifactHistory =
+    activeCategory === 'history' && historySubView === 'artifact-history';
+
   useEffect(() => {
     const requestId = ++artifactHistoryRequestRef.current;
 
-    if (activeCategory !== 'workspace-artifact-history' || !root) {
+    if (!showingArtifactHistory || !root) {
       setArtifactHistory(null);
       setArtifactHistoryStatus('idle');
       setArtifactHistoryError(null);
@@ -133,7 +152,7 @@ export function useAppState() {
         setArtifactHistoryError(String(invokeError));
         setArtifactHistoryStatus('error');
       });
-  }, [activeCategory, artifactHistoryRefreshToken, root]);
+  }, [showingArtifactHistory, artifactHistoryRefreshToken, root]);
 
   const workspaceArtifacts = analysisResult?.artifacts ?? [];
   const cleanupCandidates = cleanupPlan?.candidates ?? [];
@@ -147,10 +166,15 @@ export function useAppState() {
       return;
     }
 
-    if (!filteredArtifacts.some((artifact) => artifact.path === selectedItemId)) {
+    const visibleInFilter = filteredArtifacts.some(
+      (artifact) =>
+        artifact.path === selectedItemId &&
+        (ecosystemFilter === 'All' || artifact.ecosystem === ecosystemFilter),
+    );
+    if (!visibleInFilter) {
       setSelectedItemId(null);
     }
-  }, [filteredArtifacts, selectedItemId]);
+  }, [ecosystemFilter, filteredArtifacts, selectedItemId]);
 
   const cleanupReviewItems = useMemo(
     () => cleanupCandidates.filter((candidate) => cleanupReviewPaths.includes(candidate.path)),
@@ -171,13 +195,13 @@ export function useAppState() {
       categoryConfigs.map((config) => ({
         ...config,
         count:
-          config.ecosystem
-            ? workspaceArtifacts.filter((artifact) => artifact.ecosystem === config.ecosystem).length
-            : config.key === 'workspace-activity' || config.key === 'history'
+          config.key === 'workspace' && analysisResult !== null
+            ? workspaceArtifacts.length
+            : config.key === 'history'
               ? historyEntries.length
               : null,
       })),
-    [historyEntries.length, workspaceArtifacts],
+    [analysisResult, historyEntries.length, workspaceArtifacts.length],
   );
 
   const canAnalyze = busyAction === null && root.length > 0;
@@ -251,6 +275,7 @@ export function useAppState() {
     setSelectedItemId(null);
     setConfirmDialogOpen(false);
     setSearch('');
+    setEcosystemFilter('All');
     setBusyAction(null);
   }
 
@@ -392,9 +417,6 @@ export function useAppState() {
           );
           setArtifactHistoryRefreshToken((current) => current + 1);
         }
-        // Rebuild the default cleanup selection from the new policy. This
-        // conservatively drops items that are no longer recommended and never
-        // broadens the selection without a new recommendation.
         setSelectedCleanupPaths(
           response.cleanupPlan.candidates
             .filter((candidate) => candidate.selectedByDefault)
@@ -417,7 +439,6 @@ export function useAppState() {
           return;
         }
         setHistoryEntries(refreshedHistory);
-        setActiveCategory((current) => (current === 'overview' ? 'cleanup-rust' : current));
       } catch (invokeError) {
         dispatchWorkspaceOperation({
           type: 'error',
@@ -551,9 +572,14 @@ export function useAppState() {
 
   function openWorkspaceArtifact(path: string) {
     setSearch('');
+    setEcosystemFilter('All');
     setSelectedItemId(path);
-    const artifact = analysisResult?.artifacts.find((candidate) => candidate.path === path);
-    setActiveCategory(categoryForEcosystem(artifact?.ecosystem));
+    setActiveCategory('workspace');
+  }
+
+  function openActivityHistory() {
+    setHistorySubView('activity');
+    setActiveCategory('history');
   }
 
   function handleRequestCleanup(paths: string[]) {
@@ -688,6 +714,9 @@ export function useAppState() {
     root,
     search,
     activeCategory,
+    ecosystemFilter,
+    securitySubView,
+    historySubView,
     selectedItemId,
     deleteMode,
     busyAction,
@@ -701,6 +730,7 @@ export function useAppState() {
     selectedCandidateBytes: cleanupReviewTotalBytes,
     cleanupAgeDays,
     sidebarEntries,
+    workspaceArtifacts,
     filteredArtifacts,
     historyEntries,
     artifactHistory,
@@ -722,11 +752,15 @@ export function useAppState() {
     deleteModes,
     setSearch,
     setActiveCategory,
+    setEcosystemFilter,
+    setSecuritySubView,
+    setHistorySubView,
     setSelectedItemId,
     setDeleteMode,
     setConfirmDialogOpen,
     toggleCleanupPath,
     openWorkspaceArtifact,
+    openActivityHistory,
     handleRootChange,
     handleChooseWorkspace,
     handleAnalyzeWorkspace,
@@ -741,21 +775,6 @@ export function useAppState() {
     handleRequestCleanup,
     handleConfirmCleanup,
   };
-}
-
-function categoryForEcosystem(
-  ecosystem: WorkspaceAnalysisResponse['analysis']['artifacts'][number]['ecosystem'] | undefined,
-): SidebarCategory {
-  switch (ecosystem) {
-    case 'Node':
-      return 'cleanup-node';
-    case 'Java':
-      return 'cleanup-java';
-    case 'Rust':
-      return 'cleanup-rust';
-    default:
-      return 'workspace';
-  }
 }
 
 function formatCleanupFailure(result: CleanupResultResponse, historyWarning?: string): string {

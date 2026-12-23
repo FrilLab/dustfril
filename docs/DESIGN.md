@@ -1,0 +1,152 @@
+# DustFril Design System
+
+DustFril applies [FrilLab functional minimalism](https://github.com/FrilLab/frillab/blob/main/DESIGN.md)
+and shares the visual language and semantic design tokens of
+[FrilDay](https://github.com/FrilLab/frilday/blob/main/docs/DESIGN.md),
+adapted to an artifact-centric desktop developer utility.
+
+Every element exists to support inspection, verification, or safe cleanup.
+Simplicity comes from removing visual clutter and redundant chrome, never from
+removing capability, evidence, or safety checks.
+
+## Visual system
+
+### Semantic surfaces and tokens
+
+DustFril uses identical light and dark hierarchy defined in
+`apps/tauri/src/styles/style.css` (`:root` for light mode and
+`:root[data-theme='dark']` for dark mode), managed by `ThemeProvider`
+(`system` / `light` / `dark`).
+
+| Role | Light | Dark | Usage |
+| --- | --- | --- | --- |
+| `--surface-shell` | `#f4f4f5` | `#0c0c0e` | Sidebar and bottom status bar |
+| `--surface-base` | `#ffffff` | `#111113` | Primary content pane, tables, inputs |
+| `--surface-subtle` | `#fafafa` | `#161619` | Toolbars, summary strips, inspector, headers |
+| `--surface-hover` | `#ededf0` | `#222228` | Row and control hover |
+| `--surface-active` | `#e4e4e7` | `#2a2a32` | Selected rows and active navigation items |
+| `--border-subtle` | `#ececef` | `#1f1f25` | Hairline dividers and table rows |
+| `--border-default` | `#dedee3` | `#2b2b33` | Inputs, secondary buttons, modals |
+| `--text-primary` | `#111114` | `#f4f4f6` | Primary labels, values, headings |
+| `--text-secondary` | `#52525b` | `#a4a4b0` | Secondary metadata and descriptions |
+| `--text-muted` | `#6c6c75` | `#7c7c88` | Column headers, counts, paths |
+| `--action-primary-bg` | `#18181b` | `#f4f4f6` | Neutral primary buttons |
+| `--brand-fril` | `#1677b8` | `#1186ce` | Brand wordmark (`Fril`), storage bar accent |
+| `--brand-dust` | `#a16207` | `#ffcd49` | Brand wordmark (`Dust`) |
+| `--focus-ring` | `#1677b8` | `#38bdf8` | `:focus-visible` keyboard focus outline |
+
+### Brand restraint
+
+- Fril blue (`#1186CE`, light `#1677B8`) and Fril yellow (`#FFCD49`, light `#A16207`)
+  are identity colors for the `DustFril` wordmark and restrained functional accents
+  such as the workspace storage indicator.
+- Primary buttons, selected rows, and active sidebar items remain neutral.
+- Avoid gradients, ornamental shadows, nested decorative cards, large dashboard
+  banners, redundant uppercase eyebrows, and unnecessary animations.
+
+### Typography and layout
+
+- System sans-serif stack (`-apple-system`, `BlinkMacSystemFont`, `Segoe UI`,
+  Korean/CJK fallbacks) with zero third-party font fetches.
+- Monospace (`ui-monospace`, `SFMono-Regular`, `Menlo`, `Consolas`) for artifact
+  names, file paths, commands, hashes, and tool identifiers.
+- `font-variant-numeric: tabular-nums` on all byte sizes, counts, percentages,
+  timestamps, and byte deltas.
+- Restrained border radii (`4px`–`6px`, `8px` for confirmation dialogs).
+- Full keyboard focus visibility (`:focus-visible`) and `prefers-reduced-motion: reduce`.
+
+## Application shell and navigation
+
+DustFril uses a compact two-column desktop shell:
+
+- **Sidebar** (`200px` desktop, `54px` icon rail below `880px`):
+  - `DustFril` text wordmark (`DF` when collapsed).
+  - Six non-duplicated primary destinations:
+    1. **Overview** — Storage summary, top artifacts, and recent cleanup.
+    2. **Workspace** — Primary artifact table, ecosystem filters, search, age policy, cleanup bar, and on-demand inspector.
+    3. **Dependencies** — Read-only manifest/lockfile inventory and baseline comparison.
+    4. **Caches** — Supported global developer caches.
+    5. **Security** — Tabbed sub-navigation for **Supply Chain**, **GitHub Actions**, and **Executable Integrity**.
+    6. **History** — Tabbed sub-navigation for **Activity** and **Artifact History**.
+  - Footer theme switcher (`Light` / `Dark` / `Auto`).
+- **Top bar** (`44px`):
+  - Workspace folder selector and live busy indicator.
+  - Contextual primary action (`Analyze Workspace`) shown only on `Overview` and `Workspace`.
+- **Status bar** (`28px`):
+  - Active workspace path breadcrumb (displayed once rather than repeated in every view header) and analyzed artifact summary.
+
+## View guidelines
+
+### Overview
+
+- Present a single flat summary strip for **Detected storage**, **Recommended cleanup**,
+  **Needs review**, and **Available storage**. Never duplicate the same metric across
+  multiple sections.
+- Never present unanalyzed or unavailable filesystem metrics as zero; show explicit
+  `Not analyzed` or `Unavailable` states.
+- Use a single compact horizontal storage bar distinguishing workspace artifacts,
+  other used space, and available volume capacity.
+- List up to five largest artifacts with direct navigation into Workspace inspection,
+  followed by a concise recent cleanup row.
+
+### Workspace
+
+- Keep the artifact table as the primary working surface with consistent row heights,
+  sortable headers, and right-aligned tabular sizes.
+- Ecosystem filtering (`All`, plus discovered ecosystems with counts), artifact search,
+  and inactivity age policy live contextually in the Workspace toolbar.
+- Keep cleanup mode selection (`Move to Trash` vs. `Delete permanently`), selection
+  totals, and the `Cleanup` trigger anchored directly beneath the artifact table.
+- Show full paths, technology evidence, and metadata in the contextual right-hand
+  inspector only when a row is selected; dismiss via close button or `Escape`.
+
+### Dependencies and Caches
+
+- Use flat bordered sections and disclosure rows instead of nested decorative cards.
+- Preserve Core distinctions between `Complete`, `Missing lockfile`, `Unsupported`,
+  `Unknown`, and parse errors; never coerce unknown counts to zero.
+- Display global cache paths, resolution evidence, and cleanup impact before
+  explicit individual selection and confirmation.
+
+### Security and Integrity
+
+- Require explicit user triggers for every security scan; navigating between views
+  never starts a scan.
+- Use structured summary strips and expandable `<details>` evidence rows rather than
+  stacked decorative cards.
+- Communicate every risk, lockfile, workflow, integrity, and signature state with
+  explicit text labels (`Badge`), never color alone.
+- Keep partial analysis, unsupported scope, empty input, and errors visually and
+  textually distinct from clean zero-finding results.
+- Preserve the distinction between executable integrity evidence (path/hash changes
+  or signature state) and proven malicious behavior.
+
+### Destructive actions
+
+- Cleanup always requires explicit review and confirmation in a modal dialog.
+- Visually and textually distinguish **Move to Trash** (`Recoverable`) from
+  **Delete Permanently** (`Irreversible`, danger border and danger confirm button).
+- Separate recommended items from manually selected `Needs Review` / `Keep` items
+  during review, and retain all Core safety checks and per-path failure reporting.
+
+## Frontend architecture
+
+Reusable presentation primitives live in `apps/tauri/src/components/ui/`:
+
+- `Button` (`primary` | `secondary` | `ghost` | `danger`, sizes `xs` | `sm` | `md` | `icon`)
+- `Badge` (`neutral` | `info` | `success` | `warning` | `danger`)
+- `StatusBanner` (`neutral` | `info` | `warning` | `danger`)
+- `SubNavTabs` (accessible `tablist` for Security and History sub-views)
+
+All business rules, scanners, analyzers, cleanup validation, and Tauri contracts remain
+unchanged in `crates/core` and `apps/tauri/src-tauri`.
+
+## Review checklist
+
+- [ ] Every visible control applies to the active view; no duplicate destinations or repeated paths.
+- [ ] Neutral surfaces, borders, and primary buttons; Fril blue and yellow remain restrained.
+- [ ] All storage sizes, counts, and deltas use `tabular-nums` and align consistently.
+- [ ] Unknown, unavailable, partial, unsupported, and error states are never shown as zero or clean.
+- [ ] Security and cleanup states never rely on color alone.
+- [ ] Light mode, dark mode, narrow/wide windows, keyboard focus, and reduced motion are verified.
+- [ ] Cleanup confirmations explicitly distinguish Move to Trash from Delete Permanently.

@@ -1,6 +1,8 @@
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
 import { EmptyState } from '../../../components/EmptyState/EmptyState';
 import { FolderIcon } from '../../../components/icons';
+import { Badge, type BadgeTone } from '../../../components/ui/Badge';
+import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { formatBytes, formatCount, formatDate, formatSignedBytes } from '../../../lib/format';
 import {
   changeKindLabel,
@@ -9,6 +11,7 @@ import {
 } from '../../../model/artifactHistory';
 import type {
   ActivityRecord,
+  ArtifactChangeKind,
   ArtifactSnapshotHistory,
   ArtifactSnapshotResult,
   ScanAccessSummary,
@@ -26,21 +29,20 @@ type ArtifactHistoryViewProps = {
 
 export function ArtifactHistoryView(props: ArtifactHistoryViewProps) {
   return (
-    <div className="artifact-history-view">
-      <header className="artifact-history-heading">
-        <div>
-          <p className="eyebrow">Workspace</p>
+    <div className="view-scroll artifact-history-view">
+      <header className="view-header">
+        <div className="view-header-copy">
           <h1>Artifact History</h1>
-          <p className="heading-path" title={props.root}>
-            {props.root || 'No workspace selected'}
+          <p className="view-subtitle">
+            Bounded scan access summaries and generated-artifact snapshot comparisons.
           </p>
         </div>
       </header>
 
       {props.persistenceWarning ? (
-        <div className="artifact-history-notice" role="status">
+        <StatusBanner tone="warning" role="status">
           {props.persistenceWarning}
-        </div>
+        </StatusBanner>
       ) : null}
 
       {props.status === 'loading' ? (
@@ -69,10 +71,13 @@ export function ArtifactHistoryView(props: ArtifactHistoryViewProps) {
       ) : null}
 
       {props.status === 'success' && props.history ? (
-        <div className="artifact-history-content">
-          <ScanSummary entry={props.scanEntry} hasSnapshotHistory={props.history.entries.length > 0} />
+        <>
+          <ScanSummary
+            entry={props.scanEntry}
+            hasSnapshotHistory={props.history.entries.length > 0}
+          />
           <SnapshotHistory history={props.history} scanEntry={props.scanEntry} />
-        </div>
+        </>
       ) : null}
     </div>
   );
@@ -86,16 +91,13 @@ function ScanSummary({
   hasSnapshotHistory: boolean;
 }) {
   return (
-    <section className="artifact-history-card" aria-labelledby="scan-summary-heading">
-      <div className="artifact-history-card-heading">
-        <div>
-          <p className="eyebrow">Bounded scan data</p>
-          <h2 id="scan-summary-heading">Scan access summary</h2>
-        </div>
+    <section className="view-section view-section-first" aria-labelledby="scan-summary-heading">
+      <div className="view-section-header">
+        <h2 id="scan-summary-heading">Scan access summary</h2>
         {entry ? (
-          <span className={`history-status history-status-${entry.result.success ? 'success' : 'failed'}`}>
+          <Badge tone={entry.result.success ? 'success' : 'danger'}>
             {scanExecutionLabel(entry)}
-          </span>
+          </Badge>
         ) : null}
       </div>
 
@@ -112,13 +114,10 @@ function ScanSummary({
       ) : entry.result.details.accessSummary ? (
         <AccessSummaryDetails entry={entry} summary={entry.result.details.accessSummary} />
       ) : (
-        <div className="artifact-history-inline-state" role="status">
-          <strong>Scan summary unavailable</strong>
-          <span>
-            This scan record does not contain bounded access metrics. Its operation reference is{' '}
-            <code>{entry.id}</code>.
-          </span>
-        </div>
+        <StatusBanner tone="neutral" role="status">
+          <strong>Scan summary unavailable.</strong> This scan record does not contain bounded
+          access metrics. Operation reference: <code>{entry.id}</code>.
+        </StatusBanner>
       )}
     </section>
   );
@@ -133,9 +132,9 @@ function AccessSummaryDetails({
 }) {
   return (
     <>
-      <dl className="artifact-history-metrics">
+      <dl className="kv-grid">
         <Metric label="Scan time" value={formatDate(entry.timestampMs)} />
-        <Metric label="Operation" value={entry.id} />
+        <Metric label="Operation" value={entry.id} mono />
         <Metric label="Directories visited" value={formatCount(summary.directoriesVisited)} />
         <Metric label="Files inspected" value={formatCount(summary.filesInspected)} />
         <Metric label="Metadata files" value={formatCount(summary.metadataFilesInspected)} />
@@ -144,17 +143,18 @@ function AccessSummaryDetails({
         <Metric label="Failures" value={formatCount(summary.failures)} />
       </dl>
       {summary.failureSamples.length ? (
-        <div className="artifact-history-samples">
-          <p className="eyebrow">Representative failure samples</p>
-          <ul>
+        <div>
+          <span className="control-label">Representative failure samples</span>
+          <ul className="warning-list" style={{ marginTop: '6px' }}>
             {summary.failureSamples.map((failure, index) => (
               <li key={`${failure.path}-${index}`}>
-                <code>{failure.path}</code>
-                <span>{failure.reason}</span>
+                <code>{failure.path}</code>: {failure.reason}
               </li>
             ))}
           </ul>
-          <small>Total failures remain authoritative; displayed paths are bounded representative samples.</small>
+          <p className="muted-copy" style={{ marginTop: '4px' }}>
+            Total failures remain authoritative; displayed paths are bounded representative samples.
+          </p>
         </div>
       ) : null}
     </>
@@ -171,20 +171,18 @@ function SnapshotHistory({
   const entries = [...history.entries].reverse();
 
   return (
-    <section className="artifact-history-card" aria-labelledby="snapshot-history-heading">
-      <div className="artifact-history-card-heading">
-        <div>
-          <p className="eyebrow">Core-provided comparisons</p>
-          <h2 id="snapshot-history-heading">Generated artifact snapshots</h2>
-        </div>
-        <span className="artifact-history-retention">
-          {formatCount(history.retainedSnapshotCount)} of {formatCount(history.retentionLimit)} retained
+    <section className="view-section" aria-labelledby="snapshot-history-heading">
+      <div className="view-section-header">
+        <h2 id="snapshot-history-heading">Generated artifact snapshots</h2>
+        <span className="view-section-meta">
+          {formatCount(history.retainedSnapshotCount)} of {formatCount(history.retentionLimit)}{' '}
+          retained
         </span>
       </div>
 
-      <p className="artifact-history-retention-note">
-        DustFril retains at most {formatCount(history.retentionLimit)} snapshots per workspace. This view
-        shows the bounded history available from Core; opening it does not create a snapshot.
+      <p className="section-caption">
+        DustFril retains at most {formatCount(history.retentionLimit)} snapshots per workspace.
+        Opening this view is read-only and does not create a snapshot.
       </p>
 
       {!history.entries.length ? (
@@ -198,9 +196,13 @@ function SnapshotHistory({
           }
         />
       ) : (
-        <div className="artifact-snapshot-list">
-          {entries.map((entry) => (
-            <SnapshotCard key={entry.snapshot.timestamp} entry={entry} />
+        <div className="disclosure-list">
+          {entries.map((entry, index) => (
+            <SnapshotRow
+              key={entry.snapshot.timestamp}
+              entry={entry}
+              defaultOpen={index === 0 || entry.changes.length > 0}
+            />
           ))}
         </div>
       )}
@@ -208,41 +210,54 @@ function SnapshotHistory({
   );
 }
 
-function SnapshotCard({ entry }: { entry: ArtifactSnapshotResult }) {
+function SnapshotRow({
+  entry,
+  defaultOpen,
+}: {
+  entry: ArtifactSnapshotResult;
+  defaultOpen: boolean;
+}) {
   const isBaseline = entry.status === 'baselineCreated';
   const isComparisonUnavailable = entry.status === 'comparisonUnavailable';
 
   return (
-    <article className="artifact-snapshot-card">
-      <header className="artifact-snapshot-header">
-        <div>
-          <h3>{snapshotStatusLabel(entry.status)}</h3>
-          <p>{formatDate(new Date(entry.snapshot.timestamp).getTime())}</p>
-        </div>
-        <span className="artifact-snapshot-count">
-          {formatCount(entry.snapshot.artifacts.length)} artifact{entry.snapshot.artifacts.length === 1 ? '' : 's'}
+    <details className="disclosure-item" open={defaultOpen}>
+      <summary className="disclosure-summary">
+        <span className="disclosure-summary-main">
+          <strong>{snapshotStatusLabel(entry.status)}</strong>
+          <span className="disclosure-summary-sub">
+            {formatDate(new Date(entry.snapshot.timestamp).getTime())}
+          </span>
         </span>
-      </header>
-
-      {isBaseline ? (
-        <p className="artifact-history-card-description">
-          First retained baseline for this workspace identity. There is no earlier snapshot for a
-          size comparison. If this directory was moved, Core treats it as a new identity and does
-          not match the previous location.
-        </p>
-      ) : isComparisonUnavailable ? (
-        <p className="artifact-history-card-description">
-          The earlier snapshot for this retained entry is no longer available because the history
-          retention limit was reached. No comparison is inferred.
-        </p>
-      ) : entry.changes.length ? (
-        <ChangeTable entry={entry} />
-      ) : (
-        <p className="artifact-history-card-description">
-          No generated-artifact changes were reported for this snapshot.
-        </p>
-      )}
-    </article>
+        <span className="disclosure-summary-meta">
+          <span className="view-section-meta">
+            {formatCount(entry.snapshot.artifacts.length)} artifact
+            {entry.snapshot.artifacts.length === 1 ? '' : 's'}
+          </span>
+          <span className="disclosure-chevron" aria-hidden="true">
+            ›
+          </span>
+        </span>
+      </summary>
+      <div className="disclosure-body">
+        {isBaseline ? (
+          <p className="muted-copy">
+            First retained baseline for this workspace identity. There is no earlier snapshot for a
+            size comparison. If this directory was moved, Core treats it as a new identity and does
+            not match the previous location.
+          </p>
+        ) : isComparisonUnavailable ? (
+          <p className="muted-copy">
+            The earlier snapshot for this retained entry is no longer available because the history
+            retention limit was reached. No comparison is inferred.
+          </p>
+        ) : entry.changes.length ? (
+          <ChangeTable entry={entry} />
+        ) : (
+          <p className="muted-copy">No generated-artifact changes were reported for this snapshot.</p>
+        )}
+      </div>
+    </details>
   );
 }
 
@@ -252,22 +267,32 @@ function ChangeTable({ entry }: { entry: ArtifactSnapshotResult }) {
       <div className="artifact-change-row artifact-change-row-header" role="row">
         <span role="columnheader">Artifact</span>
         <span role="columnheader">State</span>
-        <span role="columnheader">Previous</span>
-        <span role="columnheader">Current</span>
-        <span role="columnheader">Delta</span>
+        <span role="columnheader" className="artifact-change-num">
+          Previous
+        </span>
+        <span role="columnheader" className="artifact-change-num">
+          Current
+        </span>
+        <span role="columnheader" className="artifact-change-num">
+          Delta
+        </span>
       </div>
       {entry.changes.map((change) => (
         <div className="artifact-change-row" role="row" key={`${change.ecosystem}:${change.path}`}>
+          <span role="cell" title={change.path}>
+            <strong className="mono">{change.path}</strong>{' '}
+            <span className="muted-copy">{change.ecosystem}</span>
+          </span>
           <span role="cell">
-            <strong>{change.path}</strong>
-            <small>{change.ecosystem}</small>
+            <Badge tone={changeKindTone(change.kind)}>{changeKindLabel(change.kind)}</Badge>
           </span>
-          <span role="cell" className={`artifact-change-kind artifact-change-kind-${change.kind}`}>
-            {changeKindLabel(change.kind)}
+          <span role="cell" className="artifact-change-num">
+            {formatOptionalBytes(change.previousSizeBytes)}
           </span>
-          <span role="cell">{formatOptionalBytes(change.previousSizeBytes)}</span>
-          <span role="cell">{formatOptionalBytes(change.currentSizeBytes)}</span>
-          <span role="cell" className="artifact-change-delta">
+          <span role="cell" className="artifact-change-num">
+            {formatOptionalBytes(change.currentSizeBytes)}
+          </span>
+          <span role="cell" className="artifact-change-num">
             {formatSignedBytes(change.deltaBytes)}
           </span>
         </div>
@@ -276,11 +301,28 @@ function ChangeTable({ entry }: { entry: ArtifactSnapshotResult }) {
   );
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
+function changeKindTone(kind: ArtifactChangeKind): BadgeTone {
+  switch (kind) {
+    case 'new':
+      return 'info';
+    case 'removed':
+      return 'neutral';
+    case 'sizeIncreased':
+      return 'warning';
+    case 'sizeDecreased':
+      return 'success';
+    case 'unchanged':
+      return 'neutral';
+  }
+}
+
+function Metric({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
-    <div>
+    <div className="kv-item">
       <dt>{label}</dt>
-      <dd title={value}>{value}</dd>
+      <dd className={mono ? 'mono' : undefined} title={value}>
+        {value}
+      </dd>
     </div>
   );
 }

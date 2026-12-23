@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
 import { EmptyState } from '../../../components/EmptyState/EmptyState';
-import { FolderIcon, ItemIcon } from '../../../components/icons';
+import { FolderIcon, SearchIcon } from '../../../components/icons';
 import { SortableHeader } from '../../../components/SortableHeader/SortableHeader';
+import { Badge, type BadgeTone } from '../../../components/ui/Badge';
+import { Button } from '../../../components/ui/Button';
+import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { formatAge, formatBytes, formatCount, formatDate } from '../../../lib/format';
 import {
   artifactDetailLines,
   artifactLabel,
+  canonicalEcosystemLabel,
   leafName,
-  recommendationClass,
   recommendationLabel,
   selectedCandidateBytes,
   technologyLabel,
@@ -18,6 +21,7 @@ import type {
   CleanupCandidate,
   DeleteMode,
   Ecosystem,
+  Recommendation,
 } from '../../../types/workflow';
 import type { AsyncOperationStatus } from '../../../model/async';
 import { cleanupAgeOptions } from '../../../types/workflow';
@@ -26,11 +30,16 @@ import {
   type WorkspaceSortColumn,
   type WorkspaceSortState,
 } from '../../../model/sorting';
+import type { EcosystemFilter } from '../hooks/useAppState';
 
 type WorkspaceViewProps = {
-  ecosystem?: Ecosystem;
+  allArtifacts?: ArtifactAnalysis[];
   artifacts: ArtifactAnalysis[];
   candidates: CleanupCandidate[];
+  ecosystemFilter?: EcosystemFilter;
+  onEcosystemFilterChange?: (filter: EcosystemFilter) => void;
+  search?: string;
+  onSearchChange?: (value: string) => void;
   operationStatus?: AsyncOperationStatus;
   selectedItemId: string | null;
   selectedPaths: string[];
@@ -51,23 +60,47 @@ type WorkspaceViewProps = {
 
 export function WorkspaceView(props: WorkspaceViewProps) {
   const [sort, setSort] = useState<WorkspaceSortState>({ column: 'size', direction: 'desc' });
+  const activeFilter: EcosystemFilter = props.ecosystemFilter ?? 'All';
+  const sourceForEcosystemCounts = props.allArtifacts ?? props.artifacts;
+
+  const ecosystemCounts = useMemo(() => {
+    const counts = new Map<Ecosystem, number>();
+    for (const artifact of sourceForEcosystemCounts) {
+      counts.set(artifact.ecosystem, (counts.get(artifact.ecosystem) ?? 0) + 1);
+    }
+    return [...counts.entries()].sort((left, right) =>
+      canonicalEcosystemLabel(left[0]).localeCompare(canonicalEcosystemLabel(right[0])),
+    );
+  }, [sourceForEcosystemCounts]);
+
   const visibleArtifacts = useMemo(
-    () => props.ecosystem ? props.artifacts.filter((artifact) => artifact.ecosystem === props.ecosystem) : props.artifacts,
-    [props.artifacts, props.ecosystem],
+    () =>
+      activeFilter === 'All'
+        ? props.artifacts
+        : props.artifacts.filter((artifact) => artifact.ecosystem === activeFilter),
+    [props.artifacts, activeFilter],
   );
   const visibleCandidates = useMemo(
-    () => props.ecosystem ? props.candidates.filter((candidate) => candidate.ecosystem === props.ecosystem) : props.candidates,
-    [props.candidates, props.ecosystem],
+    () =>
+      activeFilter === 'All'
+        ? props.candidates
+        : props.candidates.filter((candidate) => candidate.ecosystem === activeFilter),
+    [props.candidates, activeFilter],
   );
   const visibleSelectedPaths = useMemo(
-    () => props.selectedPaths.filter((path) => visibleCandidates.some((candidate) => candidate.path === path)),
+    () =>
+      props.selectedPaths.filter((path) =>
+        visibleCandidates.some((candidate) => candidate.path === path),
+      ),
     [props.selectedPaths, visibleCandidates],
   );
   const visibleSelectedBytes = useMemo(
     () => selectedCandidateBytes(visibleCandidates, visibleSelectedPaths),
     [visibleCandidates, visibleSelectedPaths],
   );
-  const candidatesByPath = new Map(visibleCandidates.map((candidate) => [candidate.path, candidate]));
+  const candidatesByPath = new Map(
+    visibleCandidates.map((candidate) => [candidate.path, candidate]),
+  );
   const selectedArtifact =
     visibleArtifacts.find((artifact) => artifact.path === props.selectedItemId) ?? null;
   const sortedArtifacts = useMemo(
@@ -99,42 +132,102 @@ export function WorkspaceView(props: WorkspaceViewProps) {
 
     window.addEventListener('keydown', closeOnEscape);
     return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [props.onCloseInspector, props.selectedItemId]);
+  }, [props.onCloseInspector, selectedArtifact]);
 
   return (
     <div className="workspace-view">
+      <div className="workspace-toolbar">
+        <div className="workspace-filters" role="group" aria-label="Ecosystem filters">
+          <button
+            type="button"
+            className={`filter-pill${activeFilter === 'All' ? ' filter-pill-active' : ''}`}
+            aria-pressed={activeFilter === 'All'}
+            onClick={() => props.onEcosystemFilterChange?.('All')}
+          >
+            <span>All</span>
+            {props.analysisReady ? (
+              <span className="filter-pill-count">{formatCount(sourceForEcosystemCounts.length)}</span>
+            ) : null}
+          </button>
+          {ecosystemCounts.map(([ecosystem, count]) => {
+            const active = activeFilter === ecosystem;
+            return (
+              <button
+                key={ecosystem}
+                type="button"
+                className={`filter-pill${active ? ' filter-pill-active' : ''}`}
+                aria-pressed={active}
+                onClick={() => props.onEcosystemFilterChange?.(ecosystem)}
+              >
+                <span>{canonicalEcosystemLabel(ecosystem)}</span>
+                <span className="filter-pill-count">{formatCount(count)}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="workspace-toolbar-right">
+          {props.onSearchChange ? (
+            <label className="workspace-search">
+              <SearchIcon />
+              <input
+                value={props.search ?? ''}
+                onChange={(event) => props.onSearchChange?.(event.currentTarget.value)}
+                placeholder="Filter artifacts"
+                aria-label="Filter workspace artifacts"
+                spellCheck={false}
+              />
+              {props.search ? (
+                <button
+                  type="button"
+                  className="search-clear"
+                  onClick={() => props.onSearchChange?.('')}
+                  aria-label="Clear filter"
+                >
+                  ×
+                </button>
+              ) : null}
+            </label>
+          ) : null}
+
+          <label className="cleanup-age-control">
+            <span>Age</span>
+            <select
+              value={props.cleanupAgeDays}
+              onChange={(event) => void props.onCleanupAgeChange(Number(event.currentTarget.value))}
+              disabled={props.busy}
+              aria-label="AGE"
+            >
+              {cleanupAgeOptions.map((days) => (
+                <option key={days} value={days}>
+                  {days} days
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </div>
+
       <div className="workspace-summary-strip" aria-live="polite">
         <span>
           <strong>
             {formatCount(visibleArtifacts.length)} artifact{visibleArtifacts.length === 1 ? '' : 's'}
           </strong>{' '}
-          ·{' '}
-          <strong>{formatBytes(visibleTotalSizeBytes)}</strong> total
+          · <strong>{formatBytes(visibleTotalSizeBytes)}</strong> total
         </span>
-        <label className="cleanup-age-control">
-          <span>AGE</span>
-          <select
-            value={props.cleanupAgeDays}
-            onChange={(event) => void props.onCleanupAgeChange(Number(event.currentTarget.value))}
-            disabled={props.busy}
-            aria-label="AGE"
-          >
-            {cleanupAgeOptions.map((days) => (
-              <option key={days} value={days}>
-                {days} days
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
 
       {props.error ? (
-        <div className="workspace-notice workspace-notice-warning" role="status">
-          {props.error}
+        <div className="workspace-banner-wrap">
+          <StatusBanner tone="warning" role="status">
+            {props.error}
+          </StatusBanner>
         </div>
       ) : null}
 
-      <div className="workspace-layout">
+      <div
+        className={`workspace-layout${selectedArtifact ? ' workspace-layout-with-inspector' : ''}`}
+      >
         <section className="results-pane" aria-label="Workspace artifacts">
           <WorkspaceResults
             artifacts={sortedArtifacts}
@@ -151,33 +244,42 @@ export function WorkspaceView(props: WorkspaceViewProps) {
 
           <div className="workspace-controls">
             <div className="cleanup-mode-control">
-              <span className="control-label">MODE</span>
+              <span className="control-label">Mode</span>
               <div className="mode-toggle" role="group" aria-label="MODE">
-                {props.deleteModes.map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    className={props.deleteMode === mode ? 'mode-active' : ''}
-                    aria-pressed={props.deleteMode === mode}
-                    onClick={() => props.onDeleteModeChange(mode)}
-                  >
-                    {mode === 'Trash' ? 'Move to Trash' : 'Delete permanently'}
-                  </button>
-                ))}
+                {props.deleteModes.map((mode) => {
+                  const active = props.deleteMode === mode;
+                  const activeClass = active
+                    ? mode === 'Permanent'
+                      ? 'mode-active mode-active-danger'
+                      : 'mode-active'
+                    : '';
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      className={activeClass}
+                      aria-pressed={active}
+                      onClick={() => props.onDeleteModeChange(mode)}
+                    >
+                      {mode === 'Trash' ? 'Move to Trash' : 'Delete permanently'}
+                    </button>
+                  );
+                })}
               </div>
             </div>
             <div className="cleanup-selection-summary">
               <span>
-                {formatCount(visibleSelectedPaths.length)} selected · {formatBytes(visibleSelectedBytes)}
+                {formatCount(visibleSelectedPaths.length)} selected ·{' '}
+                {formatBytes(visibleSelectedBytes)}
               </span>
-              <button
-                type="button"
-                className="review-button"
+              <Button
+                variant={props.deleteMode === 'Permanent' ? 'danger' : 'primary'}
+                size="sm"
                 onClick={() => props.onRequestCleanup(visibleSelectedPaths)}
                 disabled={!props.canReviewCleanup || visibleSelectedPaths.length === 0}
               >
                 Cleanup
-              </button>
+              </Button>
             </div>
           </div>
         </section>
@@ -191,7 +293,6 @@ export function WorkspaceView(props: WorkspaceViewProps) {
           />
         ) : null}
       </div>
-
     </div>
   );
 }
@@ -212,21 +313,25 @@ type WorkspaceResultsProps = {
 function WorkspaceResults(props: WorkspaceResultsProps) {
   if (props.operationStatus === 'loading' && !props.analysisReady) {
     return (
-      <AsyncStatePanel
-        status="loading"
-        title="Analyzing workspace"
-        description="DustFril is scanning the selected workspace for supported development artifacts."
-      />
+      <div className="view-scroll">
+        <AsyncStatePanel
+          status="loading"
+          title="Analyzing workspace"
+          description="DustFril is scanning the selected workspace for supported development artifacts."
+        />
+      </div>
     );
   }
 
   if (props.operationStatus === 'error' && !props.analysisReady) {
     return (
-      <AsyncStatePanel
-        status="error"
-        title="Workspace analysis failed"
-        description="The workspace could not be analyzed. Choose another workspace or try again."
-      />
+      <div className="view-scroll">
+        <AsyncStatePanel
+          status="error"
+          title="Workspace analysis failed"
+          description="The workspace could not be analyzed. Choose another workspace or try again."
+        />
+      </div>
     );
   }
 
@@ -243,7 +348,7 @@ function WorkspaceResults(props: WorkspaceResultsProps) {
     return (
       <EmptyState
         icon={<FolderIcon />}
-        message="No supported development artifacts were found in this workspace."
+        message="No supported development artifacts match the current filter."
       />
     );
   }
@@ -272,6 +377,7 @@ function WorkspaceResults(props: WorkspaceResultsProps) {
         />
         <SortableHeader
           label="Size"
+          align="right"
           active={props.sort.column === 'size'}
           direction={props.sort.direction}
           onSort={() => props.onSort('size')}
@@ -322,35 +428,38 @@ function WorkspaceResults(props: WorkspaceResultsProps) {
                     aria-label={`Select ${artifactLabel(artifact)} in ${artifact.project.displayName} for cleanup`}
                   />
                 ) : (
-                  <span className="result-selection-empty" aria-hidden="true" />
+                  <span aria-hidden="true" />
                 )}
               </span>
-              <span className="result-project" role="cell">
+              <span className="result-project" role="cell" title={artifact.project.root}>
                 <strong>{artifact.project.displayName}</strong>
-                <small title={artifact.project.root}>{artifact.project.root}</small>
               </span>
-              <span className="result-type" role="cell">
+              <span className="result-type" role="cell" title={technologyLabel(artifact)}>
                 {technologyLabel(artifact)}
               </span>
-              <span className="result-name result-artifact" role="cell">
-                <ItemIcon kind="folder" />
-                <span className="result-name-copy">
-                  <strong>{leafName(artifact.path)}</strong>
-                  <small title={artifact.path}>
-                    {artifactLabel(artifact)} · {artifact.path}
-                  </small>
-                </span>
+              <span className="result-artifact" role="cell" title={artifact.path}>
+                <strong className="mono">{leafName(artifact.path)}</strong>
               </span>
               <span role="cell" className="result-size">
                 {formatBytes(artifact.sizeBytes)}
               </span>
-              <span role="cell" className="result-modified modified-column">
-                {artifact.lastModifiedMs === null ? formatAge(artifact.ageDays) : formatDate(artifact.lastModifiedMs)}
+              <span
+                role="cell"
+                className="result-modified modified-column"
+                title={
+                  artifact.lastModifiedMs === null
+                    ? formatAge(artifact.ageDays)
+                    : formatDate(artifact.lastModifiedMs)
+                }
+              >
+                {artifact.lastModifiedMs === null
+                  ? formatAge(artifact.ageDays)
+                  : formatShortDate(artifact.lastModifiedMs)}
               </span>
-              <span role="cell">
-                <span className={recommendationClass(artifact.recommendation)}>
+              <span role="cell" className="result-status-cell">
+                <Badge tone={recommendationTone(artifact.recommendation)}>
                   {recommendationLabel(artifact.recommendation)}
-                </span>
+                </Badge>
                 {selected && artifact.recommendation !== 'SafeToClean' ? (
                   <small className="recommendation-guidance">
                     {recommendationGuidance(artifact.recommendation)}
@@ -381,29 +490,32 @@ function Inspector({
   }
 
   return (
-    <aside className="inspector-pane workspace-drawer" aria-label="Artifact inspector">
+    <aside className="inspector-pane" aria-label="Artifact inspector">
       <div className="inspector-header">
-        <span className="eyebrow">Inspector</span>
-        <button type="button" className="inspector-close" onClick={onClose} aria-label="Close inspector">
+        <span className="inspector-header-title">Inspector</span>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={onClose}
+          aria-label="Close inspector"
+        >
           ×
-        </button>
+        </Button>
       </div>
       <div className="inspector-content">
-        {candidate && selectedPaths.includes(candidate.path) &&
+        {candidate &&
+        selectedPaths.includes(candidate.path) &&
         artifact.recommendation !== 'SafeToClean' ? (
-          <p className="recommendation-guidance" role="status">
+          <StatusBanner tone="warning" role="status">
             {recommendationGuidance(artifact.recommendation)}
-          </p>
+          </StatusBanner>
         ) : null}
-        <div className="inspector-title-row">
-          <ItemIcon kind="folder" large />
-          <div className="min-width-zero">
-            <strong className="inspector-title">{artifact.project.displayName}</strong>
-            <span className="inspector-artifact">{artifactLabel(artifact)}</span>
-            <span className={recommendationClass(artifact.recommendation)}>
-              {recommendationLabel(artifact.recommendation)}
-            </span>
-          </div>
+        <div className="inspector-title-block">
+          <strong className="inspector-title">{artifact.project.displayName}</strong>
+          <span className="inspector-subtitle">{artifactLabel(artifact)}</span>
+          <Badge tone={recommendationTone(artifact.recommendation)}>
+            {recommendationLabel(artifact.recommendation)}
+          </Badge>
         </div>
         <dl className="inspector-details">
           {artifactDetailLines(
@@ -422,8 +534,27 @@ function Inspector({
   );
 }
 
+function recommendationTone(recommendation: Recommendation): BadgeTone {
+  switch (recommendation) {
+    case 'SafeToClean':
+      return 'info';
+    case 'NeedsReview':
+      return 'warning';
+    case 'Keep':
+      return 'neutral';
+  }
+}
+
 function recommendationGuidance(recommendation: ArtifactAnalysis['recommendation']) {
   return recommendation === 'NeedsReview'
     ? 'This artifact is relatively recent. DustFril did not recommend cleaning it automatically.'
     : 'This artifact was recently modified. DustFril recommends keeping it.';
+}
+
+function formatShortDate(timestampMs: number) {
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(new Date(timestampMs));
 }

@@ -1,13 +1,17 @@
 import { useMemo } from 'react';
 import { EmptyState } from '../../../components/EmptyState/EmptyState';
+import { Badge, type BadgeTone } from '../../../components/ui/Badge';
+import { Button } from '../../../components/ui/Button';
+import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { formatBytes, formatCount, formatDate } from '../../../lib/format';
 import { cleanupItemCount, cleanupModeLabel, historyStatusLabel } from '../../../model/activity';
-import { leafName, recommendationClass, recommendationLabel } from '../../../model/presentation';
+import { leafName, recommendationLabel } from '../../../model/presentation';
 import { sortArtifacts } from '../../../model/sorting';
 import type {
   ActivityRecord,
   ArtifactAnalysis,
   CleanupCandidate,
+  Recommendation,
   StorageSummary,
 } from '../../../types/workflow';
 
@@ -54,56 +58,82 @@ export function OverviewView(props: OverviewViewProps) {
     (total, artifact) => total + artifact.sizeBytes,
     0,
   );
+  const totalDetectedBytes =
+    props.storageSummary?.status === 'available'
+      ? props.storageSummary.detectedDevelopmentBytes
+      : props.artifacts.reduce((total, artifact) => total + artifact.sizeBytes, 0);
 
   return (
-    <div className="overview-view">
-      <div className="overview-intro">
-        <p className="eyebrow">Overview</p>
-        <h1>{props.root ? leafName(props.root) : 'Overview'}</h1>
-        <p className="overview-heading-path" title={props.root}>
-          {props.root || 'No workspace selected'}
-        </p>
-      </div>
-
-      <div className="overview-summary-grid">
-        <OverviewSummaryCard
-          label="Reclaimable now"
-          bytes={props.reclaimableBytes}
-          count={reclaimableCandidates.length}
-          analysisReady={props.analysisReady}
+    <div className="view-scroll overview-view">
+      <section className="summary-strip" aria-label="Workspace summary">
+        <SummaryCell
+          label="Detected storage"
+          value={props.analysisReady ? formatBytes(totalDetectedBytes) : null}
+          detail={
+            props.analysisReady
+              ? `${formatCount(props.artifacts.length)} artifact${props.artifacts.length === 1 ? '' : 's'}`
+              : undefined
+          }
+          placeholder="Not analyzed"
         />
-        <OverviewSummaryCard
-          label="Needs Review"
-          bytes={needsReviewBytes}
-          count={needsReviewArtifacts.length}
-          analysisReady={props.analysisReady}
+        <SummaryCell
+          label="Recommended cleanup"
+          value={props.analysisReady ? formatBytes(props.reclaimableBytes) : null}
+          detail={
+            props.analysisReady
+              ? `${formatCount(reclaimableCandidates.length)} artifact${reclaimableCandidates.length === 1 ? '' : 's'}`
+              : undefined
+          }
+          placeholder="Not analyzed"
         />
-      </div>
-
-      <StoragePanel analysisReady={props.analysisReady} summary={props.storageSummary} />
+        <SummaryCell
+          label="Needs review"
+          value={props.analysisReady ? formatBytes(needsReviewBytes) : null}
+          detail={
+            props.analysisReady
+              ? `${formatCount(needsReviewArtifacts.length)} artifact${needsReviewArtifacts.length === 1 ? '' : 's'}`
+              : undefined
+          }
+          placeholder="Not analyzed"
+        />
+        <SummaryCell
+          label="Available storage"
+          value={
+            !props.analysisReady
+              ? null
+              : props.storageSummary?.status === 'available'
+                ? formatBytes(props.storageSummary.availableBytes)
+                : null
+          }
+          detail={
+            props.analysisReady && props.storageSummary?.status === 'available'
+              ? `${formatBytes(props.storageSummary.totalBytes)} volume`
+              : undefined
+          }
+          placeholder={props.analysisReady ? 'Unavailable' : 'Not analyzed'}
+        />
+      </section>
 
       {!props.analysisReady ? (
-        <p className="overview-analysis-hint" role="status">
-          Analyze this workspace to see cleanup insights.
-        </p>
+        <StatusBanner tone="neutral" role="status">
+          Analyze this workspace to see storage and cleanup insights.
+        </StatusBanner>
       ) : null}
 
       {props.error ? (
-        <div className="overview-notice overview-notice-warning" role="status">
+        <StatusBanner tone="warning" role="status">
           {props.error}
-        </div>
+        </StatusBanner>
       ) : null}
 
-      <section className="overview-panel" aria-labelledby="largest-artifacts-heading">
-        <div className="overview-section-heading">
-          <div>
-            <p className="eyebrow" id="largest-artifacts-heading">
-              Largest artifacts
-            </p>
-            <p className="overview-caption">
-              The biggest normalized artifacts found in this workspace.
-            </p>
-          </div>
+      <StorageSection analysisReady={props.analysisReady} summary={props.storageSummary} />
+
+      <section className="view-section" aria-labelledby="largest-artifacts-heading">
+        <div className="view-section-header">
+          <h2 id="largest-artifacts-heading">Largest artifacts</h2>
+          {props.analysisReady && largestArtifacts.length ? (
+            <span className="view-section-meta">Top {largestArtifacts.length}</span>
+          ) : null}
         </div>
         {!props.analysisReady ? (
           <EmptyState compact message="Analyze this workspace to load artifacts." />
@@ -112,7 +142,9 @@ export function OverviewView(props: OverviewViewProps) {
             <div className="overview-artifact-row overview-artifact-row-header" role="row">
               <span role="columnheader">Project</span>
               <span role="columnheader">Artifact</span>
-              <span role="columnheader">Size</span>
+              <span role="columnheader" className="overview-artifact-size">
+                Size
+              </span>
               <span role="columnheader">Status</span>
             </div>
             {largestArtifacts.map((artifact) => (
@@ -124,10 +156,12 @@ export function OverviewView(props: OverviewViewProps) {
                 aria-label={`Inspect ${artifact.project.displayName} ${leafName(artifact.path)}`}
               >
                 <span>{artifact.project.displayName}</span>
-                <span>{leafName(artifact.path)}</span>
-                <span>{formatBytes(artifact.sizeBytes)}</span>
-                <span className={recommendationClass(artifact.recommendation)}>
-                  {recommendationLabel(artifact.recommendation)}
+                <span className="mono">{leafName(artifact.path)}</span>
+                <span className="overview-artifact-size">{formatBytes(artifact.sizeBytes)}</span>
+                <span>
+                  <Badge tone={recommendationBadgeTone(artifact.recommendation)}>
+                    {recommendationLabel(artifact.recommendation)}
+                  </Badge>
                 </span>
               </button>
             ))}
@@ -137,65 +171,76 @@ export function OverviewView(props: OverviewViewProps) {
         )}
       </section>
 
-      <section
-        className="overview-panel overview-last-cleanup"
-        aria-labelledby="last-cleanup-heading"
-      >
-        <div className="overview-section-heading">
-          <p className="eyebrow" id="last-cleanup-heading">
-            Last cleanup
-          </p>
-          <button type="button" className="overview-link" onClick={props.onOpenHistory}>
+      <section className="view-section" aria-labelledby="last-cleanup-heading">
+        <div className="view-section-header">
+          <h2 id="last-cleanup-heading">Recent cleanup</h2>
+          <Button variant="ghost" size="xs" onClick={props.onOpenHistory}>
             View history
-          </button>
+          </Button>
         </div>
         {lastCleanup ? (
           <LastCleanupSummary entry={lastCleanup} />
         ) : (
-          <p className="overview-muted">No cleanup operations yet.</p>
+          <p className="muted-copy">No cleanup operations yet.</p>
         )}
       </section>
     </div>
   );
 }
 
-function StoragePanel({
+function SummaryCell({
+  label,
+  value,
+  detail,
+  placeholder,
+}: {
+  label: string;
+  value: string | null;
+  detail?: string;
+  placeholder: string;
+}) {
+  return (
+    <div className="summary-cell">
+      <span className="summary-cell-label">{label}</span>
+      {value !== null ? (
+        <>
+          <strong className="summary-cell-value">{value}</strong>
+          {detail ? <span className="summary-cell-detail">{detail}</span> : null}
+        </>
+      ) : (
+        <span className="summary-cell-value summary-cell-value-muted">{placeholder}</span>
+      )}
+    </div>
+  );
+}
+
+function StorageSection({
   analysisReady,
   summary,
 }: {
   analysisReady: boolean;
   summary: StorageSummary | null;
 }) {
+  if (!analysisReady) {
+    return null;
+  }
+
   return (
-    <section className="overview-panel overview-storage-panel" aria-labelledby="storage-heading">
-      <div className="overview-section-heading">
-        <div>
-          <p className="eyebrow" id="storage-heading">
-            Storage
-          </p>
-          <p className="overview-caption">
-            The filesystem volume containing this workspace.
-          </p>
-        </div>
+    <section className="view-section" aria-labelledby="storage-heading">
+      <div className="view-section-header">
+        <h2 id="storage-heading">Volume storage</h2>
       </div>
 
-      {!analysisReady ? (
-        <div className="overview-storage-unavailable">
-          <strong>Not analyzed</strong>
-          <span>Analyze this workspace to measure detected development storage.</span>
-        </div>
-      ) : summary?.status === 'unavailable' ? (
-        <div className="overview-storage-unavailable">
-          <strong>Storage unavailable</strong>
-          <span>{summary.reason}</span>
-        </div>
+      {summary?.status === 'unavailable' ? (
+        <StatusBanner tone="neutral" role="status">
+          <strong>Storage unavailable:</strong> {summary.reason}
+        </StatusBanner>
       ) : summary?.status === 'available' ? (
         <AvailableStorage summary={summary} />
       ) : (
-        <div className="overview-storage-unavailable">
-          <strong>Storage unavailable</strong>
-          <span>No storage summary was returned for this analysis.</span>
-        </div>
+        <StatusBanner tone="neutral" role="status">
+          <strong>Storage unavailable:</strong> No storage summary was returned for this analysis.
+        </StatusBanner>
       )}
     </section>
   );
@@ -209,90 +254,82 @@ function AvailableStorage({
   const usedPercent = summary.totalBytes
     ? Math.min((summary.usedBytes / summary.totalBytes) * 100, 100)
     : 0;
+  const detectedPercent = summary.totalBytes
+    ? Math.min((summary.detectedDevelopmentBytes / summary.totalBytes) * 100, usedPercent)
+    : 0;
 
   return (
-    <div className="overview-storage-content">
-      <div className="overview-storage-capacity">
+    <div className="storage-block">
+      <div className="storage-bar-header">
         <strong>
           {formatBytes(summary.usedBytes)} used of {formatBytes(summary.totalBytes)}
         </strong>
-        <span>{formatBytes(summary.availableBytes)} available</span>
+        <span>
+          {summary.detectedSharePercent === null
+            ? 'Detected share unavailable'
+            : `${summary.detectedSharePercent.toFixed(1)}% of used storage`}
+        </span>
       </div>
       <div
-        className="overview-storage-meter"
+        className="storage-bar-track"
         role="progressbar"
         aria-label="Used storage"
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={usedPercent}
+        aria-valuenow={Math.round(usedPercent)}
       >
-        <span style={{ width: `${usedPercent}%` }} />
+        <span className="storage-bar-used" style={{ width: `${usedPercent}%` }} />
+        <span className="storage-bar-dev" style={{ width: `${detectedPercent}%` }} />
       </div>
-      <div className="overview-storage-detected">
-        <div>
-          <strong>Detected development storage</strong>
-          <span title={summary.scopePath}>Measured in current workspace</span>
-        </div>
-        <strong>
-          {formatBytes(summary.detectedDevelopmentBytes)} ·{' '}
-          {summary.detectedSharePercent === null
-            ? 'Share unavailable'
-            : `${summary.detectedSharePercent.toFixed(1)}% of used storage`}
-        </strong>
+      <div className="storage-legend">
+        <span className="storage-legend-item">
+          <span className="legend-swatch legend-swatch-dev" aria-hidden="true" />
+          Workspace artifacts ({formatBytes(summary.detectedDevelopmentBytes)})
+        </span>
+        <span className="storage-legend-item">
+          <span className="legend-swatch legend-swatch-used" aria-hidden="true" />
+          Other used ({formatBytes(Math.max(0, summary.usedBytes - summary.detectedDevelopmentBytes))})
+        </span>
+        <span className="storage-legend-item">
+          <span className="legend-swatch legend-swatch-free" aria-hidden="true" />
+          Available ({formatBytes(summary.availableBytes)})
+        </span>
       </div>
-      <p className="overview-storage-recommended">
-        Recommended cleanup: {formatBytes(summary.recommendedBytes)}
-      </p>
       {summary.partial ? (
-        <p className="overview-storage-warning" role="status">
-          {summary.warnings.join(' ') || 'Partial analysis: some filesystem entries could not be measured.'}
-        </p>
+        <StatusBanner tone="warning" role="status">
+          {summary.warnings.join(' ') ||
+            'Partial analysis: some filesystem entries could not be measured.'}
+        </StatusBanner>
       ) : null}
     </div>
-  );
-}
-
-function OverviewSummaryCard({
-  label,
-  bytes,
-  count,
-  analysisReady,
-}: {
-  label: string;
-  bytes: number;
-  count: number;
-  analysisReady: boolean;
-}) {
-  return (
-    <article className="overview-summary-card">
-      <p className="eyebrow">{label}</p>
-      {analysisReady ? (
-        <>
-          <strong>{formatBytes(bytes)}</strong>
-          <span>
-            {formatCount(count)} artifact{count === 1 ? '' : 's'}
-          </span>
-        </>
-      ) : (
-        <strong className="overview-summary-unavailable">Not analyzed</strong>
-      )}
-    </article>
   );
 }
 
 function LastCleanupSummary({ entry }: { entry: ActivityRecord }) {
   const details = entry.result.details;
   const itemCount = cleanupItemCount(details);
+  const status = historyStatusLabel(entry);
 
   return (
-    <div className="last-cleanup-summary">
+    <div className="last-cleanup-row">
       <strong>{formatDate(entry.timestampMs)}</strong>
       <span>
         {formatCount(itemCount)} artifact{itemCount === 1 ? '' : 's'} · {formatBytes(details.freed ?? 0)}
       </span>
       <span>
-        {cleanupModeLabel(details.mode)} · {historyStatusLabel(entry)}
+        {cleanupModeLabel(details.mode)} · {status}
       </span>
     </div>
   );
+}
+
+function recommendationBadgeTone(recommendation: Recommendation): BadgeTone {
+  switch (recommendation) {
+    case 'SafeToClean':
+      return 'info';
+    case 'NeedsReview':
+      return 'warning';
+    case 'Keep':
+      return 'neutral';
+  }
 }

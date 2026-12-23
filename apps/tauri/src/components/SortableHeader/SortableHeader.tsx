@@ -4,6 +4,7 @@ type SortableHeaderProps = {
   label: string;
   active: boolean;
   direction: SortDirection;
+  align?: 'left' | 'right';
   onSort: () => void;
 };
 
@@ -15,7 +16,7 @@ export function SortableHeader(props: SortableHeaderProps) {
     >
       <button
         type="button"
-        className="sortable-header"
+        className={`sortable-header${props.align === 'right' ? ' sortable-header-right' : ''}`}
         aria-label={props.label}
         title={`Sort by ${props.label}`}
         onClick={props.onSort}

@@ -1,4 +1,6 @@
 import type { AsyncOperationStatus } from '../../model/async';
+import { Badge, type BadgeTone } from '../ui/Badge';
+import { Button } from '../ui/Button';
 
 type AsyncStatePanelProps = {
   status: AsyncOperationStatus;
@@ -20,13 +22,23 @@ const statusLabels: Record<AsyncOperationStatus, string> = {
   error: 'Error',
 };
 
+const statusTones: Record<AsyncOperationStatus, BadgeTone> = {
+  idle: 'neutral',
+  loading: 'info',
+  success: 'success',
+  partial: 'warning',
+  unsupported: 'neutral',
+  empty: 'neutral',
+  error: 'danger',
+};
+
 export function AsyncStatePanel(props: AsyncStatePanelProps) {
   const message = props.error ?? props.description;
 
   return (
     <section className={`async-state-panel async-state-${props.status}`} role="status">
       <div className="async-state-header">
-        <span className="status-badge">{statusLabels[props.status]}</span>
+        <Badge tone={statusTones[props.status]}>{statusLabels[props.status]}</Badge>
         <h2>{props.title}</h2>
       </div>
       <p>{message}</p>
@@ -38,9 +50,9 @@ export function AsyncStatePanel(props: AsyncStatePanelProps) {
         </ul>
       ) : null}
       {props.actionLabel && props.onAction ? (
-        <button type="button" className="button-secondary" onClick={props.onAction}>
+        <Button variant="secondary" size="sm" onClick={props.onAction}>
           {props.actionLabel}
-        </button>
+        </Button>
       ) : null}
     </section>
   );

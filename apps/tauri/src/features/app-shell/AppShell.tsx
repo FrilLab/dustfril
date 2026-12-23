@@ -1,51 +1,50 @@
 import { CleanupDialog } from '../../components/CleanupDialog/CleanupDialog';
 import { Sidebar } from '../../components/Sidebar/Sidebar';
-import { categoryConfig } from '../../model/categories';
+import { SubNavTabs } from '../../components/ui/SubNavTabs';
+import { formatBytes, formatCount } from '../../lib/format';
+import { historySubViews, securitySubViews } from '../../model/categories';
 import { pathBreadcrumb } from '../../model/presentation';
 import { AppHeader } from './components/AppHeader';
 import { useExecutableIntegrity } from './hooks/useExecutableIntegrity';
 import { useAppState } from './hooks/useAppState';
-import { HistoryView } from './views/HistoryView';
+import { ArtifactHistoryView } from './views/ArtifactHistoryView';
 import { DependenciesView } from './views/DependenciesView';
+import { DeveloperCacheView } from './views/DeveloperCacheView';
+import { ExecutableIntegrityView } from './views/ExecutableIntegrityView';
 import { GithubActionsView } from './views/GithubActionsView';
-import { ModulePlaceholderView } from './views/ModulePlaceholderView';
+import { HistoryView } from './views/HistoryView';
 import { OverviewView } from './views/OverviewView';
 import { SupplyChainView } from './views/SupplyChainView';
-import { ExecutableIntegrityView } from './views/ExecutableIntegrityView';
 import { WorkspaceView } from './views/WorkspaceView';
-import { ArtifactHistoryView } from './views/ArtifactHistoryView';
-import { DeveloperCacheView } from './views/DeveloperCacheView';
 
 export function AppShell() {
   const app = useAppState();
   const executableIntegrity = useExecutableIntegrity();
-  const activeConfig = categoryConfig(app.activeCategory);
-  const showingCleanup = activeConfig?.ecosystem !== undefined;
-  const showingWorkspace = app.activeCategory === 'workspace' || showingCleanup;
-  const showingDeveloperCaches = app.activeCategory === 'cleanup-cache';
-  const showingDependencies = app.activeCategory === 'workspace-dependencies';
-  const showingActivity =
-    app.activeCategory === 'history' || app.activeCategory === 'workspace-activity';
-  const showingArtifactHistory = app.activeCategory === 'workspace-artifact-history';
-  const showingExecutableIntegrity = app.activeCategory === 'security-executable-integrity';
+
+  const showAnalyzeAction =
+    app.activeCategory === 'overview' || app.activeCategory === 'workspace';
+  const busyLabel = busyActionLabel(app.busyAction, executableIntegrity.busy);
+  const statusSummary = app.analysisResult
+    ? `${formatCount(app.workspaceArtifacts.length)} artifact${app.workspaceArtifacts.length === 1 ? '' : 's'} · ${formatBytes(app.analysisResult.totalSizeBytes)}`
+    : null;
 
   return (
     <main className="app-shell">
-      <AppHeader
-        root={app.root}
-        search={app.search}
-        busy={app.busyAction !== null}
-        canAnalyze={app.canAnalyze}
-        onChooseWorkspace={app.handleChooseWorkspace}
-        onSearchChange={app.setSearch}
-        onAnalyzeWorkspace={app.handleAnalyzeWorkspace}
+      <Sidebar
+        entries={app.sidebarEntries}
+        activeCategory={app.activeCategory}
+        onCategoryChange={app.setActiveCategory}
       />
 
-      <div className="app-content">
-        <Sidebar
-          entries={app.sidebarEntries}
-          activeCategory={app.activeCategory}
-          onCategoryChange={app.setActiveCategory}
+      <div className="app-main-column">
+        <AppHeader
+          root={app.root}
+          busy={app.busyAction !== null}
+          busyLabel={busyLabel}
+          showAnalyzeAction={showAnalyzeAction}
+          canAnalyze={app.canAnalyze}
+          onChooseWorkspace={app.handleChooseWorkspace}
+          onAnalyzeWorkspace={app.handleAnalyzeWorkspace}
         />
 
         <section className="main-pane">
@@ -54,21 +53,25 @@ export function AppShell() {
               root={app.root}
               analysisReady={app.analysisResult !== null}
               storageSummary={app.storageSummary}
-              artifacts={app.analysisResult?.artifacts ?? []}
+              artifacts={app.workspaceArtifacts}
               candidates={app.cleanupPlan?.candidates ?? []}
               reclaimableBytes={app.cleanupPlan?.reclaimableSizeBytes ?? 0}
               historyEntries={app.historyEntries}
               error={app.error}
               onInspectArtifact={app.openWorkspaceArtifact}
-              onOpenHistory={() => app.setActiveCategory('history')}
+              onOpenHistory={app.openActivityHistory}
             />
           ) : null}
 
-          {showingWorkspace ? (
+          {app.activeCategory === 'workspace' ? (
             <WorkspaceView
-              ecosystem={activeConfig?.ecosystem}
+              allArtifacts={app.workspaceArtifacts}
               artifacts={app.filteredArtifacts}
               candidates={app.cleanupPlan?.candidates ?? []}
+              ecosystemFilter={app.ecosystemFilter}
+              onEcosystemFilterChange={app.setEcosystemFilter}
+              search={app.search}
+              onSearchChange={app.setSearch}
               operationStatus={app.workspaceOperation.status}
               selectedItemId={app.selectedItemId}
               selectedPaths={app.selectedCleanupPaths}
@@ -88,47 +91,7 @@ export function AppShell() {
             />
           ) : null}
 
-          {showingDeveloperCaches ? (
-            <DeveloperCacheView
-              busy={app.busyAction !== null}
-              onHistoryRefresh={app.handleRefreshHistory}
-            />
-          ) : null}
-
-          {showingActivity ? (
-            <HistoryView
-              entries={app.historyEntries}
-              busy={app.busyAction !== null}
-              error={app.error}
-              onClearHistory={app.handleClearHistory}
-            />
-          ) : null}
-
-          {app.activeCategory === 'security-supply-chain' ? (
-            <SupplyChainView
-              root={app.root}
-              operation={app.securityOperation}
-              canScan={app.canScanSecurity}
-              onScan={app.handleSecurityScan}
-            />
-          ) : null}
-
-          {showingArtifactHistory ? (
-            <ArtifactHistoryView
-              root={app.root}
-              history={app.artifactHistory}
-              status={app.artifactHistoryStatus}
-              error={app.artifactHistoryError}
-              scanEntry={app.latestScanEntry}
-              persistenceWarning={app.artifactHistoryPersistenceWarning}
-            />
-          ) : null}
-
-          {showingExecutableIntegrity ? (
-            <ExecutableIntegrityView integrity={executableIntegrity} />
-          ) : null}
-
-          {showingDependencies ? (
+          {app.activeCategory === 'dependencies' ? (
             <DependenciesView
               root={app.root}
               result={app.dependencyResult}
@@ -141,47 +104,92 @@ export function AppShell() {
             />
           ) : null}
 
-          {app.activeCategory === 'security-github-actions' ? (
-            <GithubActionsView
-              root={app.root}
-              operation={app.workflowOperation}
-              canScan={app.canScanWorkflows}
-              onScan={app.handleWorkflowSecurityScan}
+          {app.activeCategory === 'caches' ? (
+            <DeveloperCacheView
+              busy={app.busyAction !== null}
+              onHistoryRefresh={app.handleRefreshHistory}
             />
           ) : null}
 
-          {app.activeCategory !== 'overview' &&
-          !showingWorkspace &&
-          !showingDeveloperCaches &&
-          !showingActivity &&
-          app.activeCategory !== 'security-supply-chain' &&
-          !showingArtifactHistory &&
-          !showingExecutableIntegrity &&
-          !showingDependencies &&
-          app.activeCategory !== 'security-github-actions' &&
-          activeConfig ? (
-            <ModulePlaceholderView
-              config={activeConfig}
-              onReturnToOverview={() => app.setActiveCategory('overview')}
-            />
+          {app.activeCategory === 'security' ? (
+            <div className="security-shell">
+              <SubNavTabs
+                label="Security tools"
+                options={securitySubViews}
+                value={app.securitySubView}
+                onChange={app.setSecuritySubView}
+              />
+              {app.securitySubView === 'supply-chain' ? (
+                <SupplyChainView
+                  root={app.root}
+                  operation={app.securityOperation}
+                  canScan={app.canScanSecurity}
+                  onScan={app.handleSecurityScan}
+                />
+              ) : null}
+              {app.securitySubView === 'github-actions' ? (
+                <GithubActionsView
+                  root={app.root}
+                  operation={app.workflowOperation}
+                  canScan={app.canScanWorkflows}
+                  onScan={app.handleWorkflowSecurityScan}
+                />
+              ) : null}
+              {app.securitySubView === 'executable-integrity' ? (
+                <ExecutableIntegrityView integrity={executableIntegrity} />
+              ) : null}
+            </div>
+          ) : null}
+
+          {app.activeCategory === 'history' ? (
+            <div className="history-shell">
+              <SubNavTabs
+                label="History views"
+                options={historySubViews.map((tab) => ({
+                  ...tab,
+                  count: tab.id === 'activity' ? app.historyEntries.length : null,
+                }))}
+                value={app.historySubView}
+                onChange={app.setHistorySubView}
+              />
+              {app.historySubView === 'activity' ? (
+                <HistoryView
+                  entries={app.historyEntries}
+                  busy={app.busyAction !== null}
+                  error={app.error}
+                  onClearHistory={app.handleClearHistory}
+                />
+              ) : null}
+              {app.historySubView === 'artifact-history' ? (
+                <ArtifactHistoryView
+                  root={app.root}
+                  history={app.artifactHistory}
+                  status={app.artifactHistoryStatus}
+                  error={app.artifactHistoryError}
+                  scanEntry={app.latestScanEntry}
+                  persistenceWarning={app.artifactHistoryPersistenceWarning}
+                />
+              ) : null}
+            </div>
           ) : null}
         </section>
-      </div>
 
-      <footer className="app-statusbar">
-        <div className="breadcrumb" title={app.root}>
-          {app.root ? (
-            pathBreadcrumb(app.root).map((segment, index) => (
-              <span key={`${segment}-${index}`}>
-                {index ? <span className="breadcrumb-separator">›</span> : null}
-                {segment}
-              </span>
-            ))
-          ) : (
-            <span>No workspace selected</span>
-          )}
-        </div>
-      </footer>
+        <footer className="app-statusbar">
+          <div className="breadcrumb" title={app.root}>
+            {app.root ? (
+              pathBreadcrumb(app.root).map((segment, index) => (
+                <span key={`${segment}-${index}`}>
+                  {index ? <span className="breadcrumb-separator">/</span> : null}
+                  {segment}
+                </span>
+              ))
+            ) : (
+              <span>No workspace selected</span>
+            )}
+          </div>
+          {statusSummary ? <span className="statusbar-meta">{statusSummary}</span> : null}
+        </footer>
+      </div>
 
       <CleanupDialog
         open={app.confirmDialogOpen}
@@ -195,4 +203,30 @@ export function AppShell() {
       />
     </main>
   );
+}
+
+function busyActionLabel(action: string | null, integrityBusy: boolean): string | null {
+  if (integrityBusy) {
+    return 'Inspecting executable integrity…';
+  }
+  switch (action) {
+    case 'analyze-workspace':
+      return 'Analyzing workspace…';
+    case 'cleanup-execute':
+      return 'Cleaning selected items…';
+    case 'security-scan':
+      return 'Running supply-chain scan…';
+    case 'workflow-security-scan':
+      return 'Scanning GitHub Actions workflows…';
+    case 'dependency-load':
+      return 'Loading dependency inventory…';
+    case 'dependency-compare':
+      return 'Comparing dependency baseline…';
+    case 'dependency-accept':
+      return 'Accepting dependency baseline…';
+    case 'history-clear':
+      return 'Clearing history…';
+    default:
+      return null;
+  }
 }

@@ -247,7 +247,8 @@ describe('DependenciesView', () => {
   it('renders unsupported reports separately from missing lockfiles', () => {
     renderView({ result: { ...result, reports: [unsupportedReport] } });
 
-    expect(screen.getByRole('heading', { name: 'Unsupported' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Rust' })).toBeInTheDocument();
+    expect(screen.getAllByText('Unsupported').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Cargo workspaces are not supported').length).toBeGreaterThan(0);
     expect(screen.queryByText('Missing lockfile')).not.toBeInTheDocument();
   });

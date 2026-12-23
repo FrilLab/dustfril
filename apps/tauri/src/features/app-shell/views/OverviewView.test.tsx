@@ -106,20 +106,20 @@ function renderOverview(overrides: Partial<ComponentProps<typeof OverviewView>> 
 }
 
 describe('OverviewView', () => {
-  it('projects recommendation state into compact actionable summaries', () => {
+  it('projects storage and cleanup state into a non-duplicated summary strip', () => {
     renderOverview();
 
-    expect(screen.getByText('Reclaimable now')).toBeInTheDocument();
+    expect(screen.getByText('Detected storage')).toBeInTheDocument();
+    expect(screen.getByText('34 GB')).toBeInTheDocument();
+    expect(screen.getByText('Recommended cleanup')).toBeInTheDocument();
     expect(screen.getByText('210 MB')).toBeInTheDocument();
-    expect(screen.getAllByText('2 artifacts')).toHaveLength(2);
+    expect(screen.getByText('Needs review')).toBeInTheDocument();
     expect(screen.getByText('4.3 GB')).toBeInTheDocument();
-    expect(screen.getAllByText('2 artifacts', { selector: '.overview-summary-card > span' })).toHaveLength(2);
-    expect(screen.queryByText('Discovered ecosystems')).not.toBeInTheDocument();
-    expect(screen.queryByText('Review recommendations based on inactivity age')).not.toBeInTheDocument();
+    expect(screen.getByText('Available storage')).toBeInTheDocument();
+    expect(screen.getByText('194 GB')).toBeInTheDocument();
     expect(screen.getByText('318 GB used of 512 GB')).toBeInTheDocument();
-    expect(screen.getByText('194 GB available')).toBeInTheDocument();
-    expect(screen.getByText('34 GB · 10.7% of used storage')).toBeInTheDocument();
-    expect(screen.getByText('Recommended cleanup: 8.0 GB')).toBeInTheDocument();
+    expect(screen.getByText('10.7% of used storage')).toBeInTheDocument();
+    expect(screen.queryByText('Recommended cleanup: 8.0 GB')).not.toBeInTheDocument();
   });
 
   it('shows the five largest artifacts and navigates with the stable path identity', () => {
@@ -155,8 +155,10 @@ describe('OverviewView', () => {
       historyEntries: [],
     });
 
-    expect(screen.getAllByText('Not analyzed')).toHaveLength(3);
-    expect(screen.getByText('Analyze this workspace to see cleanup insights.')).toBeInTheDocument();
+    expect(screen.getAllByText('Not analyzed')).toHaveLength(4);
+    expect(
+      screen.getByText('Analyze this workspace to see storage and cleanup insights.'),
+    ).toBeInTheDocument();
     expect(screen.queryByText('0 B')).not.toBeInTheDocument();
     expect(screen.getByText('No cleanup operations yet.')).toBeInTheDocument();
   });
@@ -169,9 +171,9 @@ describe('OverviewView', () => {
       },
     });
 
-    expect(screen.getByText('Storage unavailable')).toBeInTheDocument();
+    expect(screen.getByText('Unavailable')).toBeInTheDocument();
     expect(
-      screen.getByText('Failed to read filesystem statistics for /workspace/dustfril'),
+      screen.getByText(/Failed to read filesystem statistics for \/workspace\/dustfril/),
     ).toBeInTheDocument();
     expect(screen.queryByText('0 B used of 0 B')).not.toBeInTheDocument();
   });

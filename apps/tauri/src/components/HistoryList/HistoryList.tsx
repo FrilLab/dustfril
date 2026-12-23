@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { SortableHeader } from '../SortableHeader/SortableHeader';
+import { Badge, type BadgeTone } from '../ui/Badge';
+import { Button } from '../ui/Button';
+import { StatusBanner } from '../ui/StatusBanner';
 import type {
   ActivityDetails,
   ActivityRecord,
@@ -16,7 +19,11 @@ import {
   historyTargetLabel,
 } from '../../model/activity';
 import { leafName } from '../../model/presentation';
-import { sortActivityRecords, type HistorySortColumn, type HistorySortState } from '../../model/sorting';
+import {
+  sortActivityRecords,
+  type HistorySortColumn,
+  type HistorySortState,
+} from '../../model/sorting';
 
 export { historyStatusLabel } from '../../model/activity';
 
@@ -27,8 +34,7 @@ type HistoryListProps = {
 export function HistoryList(props: HistoryListProps) {
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
   const [sort, setSort] = useState<HistorySortState>({ column: 'time', direction: 'desc' });
-  const selectedEntry =
-    props.entries.find((entry) => entry.id === selectedEntryId) ?? null;
+  const selectedEntry = props.entries.find((entry) => entry.id === selectedEntryId) ?? null;
   const sortedEntries = useMemo(
     () => sortActivityRecords(props.entries, sort),
     [props.entries, sort],
@@ -64,17 +70,17 @@ export function HistoryList(props: HistoryListProps) {
 
   if (!props.entries.length) {
     return (
-      <div className="history-list-layout history-list-empty">
-        <div className="empty-state history-empty-copy" aria-live="polite">
-          <p>No activity yet</p>
-          <p>Scans and cleanup operations will appear here.</p>
-        </div>
+      <div className="empty-state" aria-live="polite">
+        <p>No activity yet</p>
+        <p>Scans and cleanup operations will appear here.</p>
       </div>
     );
   }
 
   return (
-    <div className="history-list-layout">
+    <div
+      className={`history-list-layout${selectedEntry ? ' history-list-layout-with-drawer' : ''}`}
+    >
       <div className="history-list-scroll">
         <div className="history-table" role="table" aria-label="Activity history">
           <div className="history-row history-row-header" role="row">
@@ -124,10 +130,7 @@ export function HistoryList(props: HistoryListProps) {
       </div>
 
       {selectedEntry ? (
-        <HistoryDetailsDrawer
-          entry={selectedEntry}
-          onClose={() => setSelectedEntryId(null)}
-        />
+        <HistoryDetailsDrawer entry={selectedEntry} onClose={() => setSelectedEntryId(null)} />
       ) : null}
     </div>
   );
@@ -161,18 +164,15 @@ function HistoryRow({
       <span className="history-time" role="cell">
         {formatHistoryDate(entry.timestampMs)}
       </span>
-      <span className={`history-kind history-kind-${entry.kind.toLowerCase()}`} role="cell">
-        <span className="history-kind-mark" aria-hidden="true" />
-        {entry.kind}
-      </span>
-      <span className="history-target" role="cell" title={historyTargetLabel(entry)}>
+      <span role="cell">{entry.kind}</span>
+      <span role="cell" title={historyTargetLabel(entry)}>
         {historyTargetLabel(entry)}
       </span>
       <span className="history-result" role="cell" title={historyResultLabel(entry)}>
         {historyResultLabel(entry)}
       </span>
-      <span className={`history-status ${historyStatusClass(status)}`} role="cell">
-        {status}
+      <span role="cell">
+        <Badge tone={historyStatusTone(status)}>{status}</Badge>
       </span>
       <span className="history-chevron" role="cell" aria-hidden="true">
         ›
@@ -192,27 +192,20 @@ function HistoryDetailsDrawer({
   const status = historyStatusLabel(entry);
 
   return (
-    <aside className="inspector-pane workspace-drawer history-drawer" aria-label="History details">
+    <aside className="inspector-pane" aria-label="History details">
       <div className="inspector-header">
-        <span className="eyebrow">History details</span>
-        <button
-          type="button"
-          className="inspector-close"
-          onClick={onClose}
-          aria-label="Close history details"
-        >
+        <span className="inspector-header-title">History details</span>
+        <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close history details">
           ×
-        </button>
+        </Button>
       </div>
       <div className="inspector-content">
-        <div className="history-drawer-title">
-          <span className={`history-kind history-kind-${entry.kind.toLowerCase()}`}>
-            <span className="history-kind-mark" aria-hidden="true" />
-            {entry.kind}
-          </span>
-          <h2>{title}</h2>
-          <p>{formatDate(entry.timestampMs)}</p>
-          <span className={`history-status ${historyStatusClass(status)}`}>{status}</span>
+        <div className="inspector-title-block">
+          <h2 className="inspector-title" style={{ margin: 0 }}>
+            {title}
+          </h2>
+          <span className="inspector-subtitle">{formatDate(entry.timestampMs)}</span>
+          <Badge tone={historyStatusTone(status)}>{status}</Badge>
         </div>
 
         {entry.kind === 'Scan' ? <ScanDetails details={entry.result.details} /> : null}
@@ -228,7 +221,7 @@ function ScanDetails({ details }: { details: ActivityDetails }) {
 
   return (
     <>
-      <dl className="inspector-details history-drawer-details">
+      <dl className="inspector-details">
         <Detail label="Target" value={details.path ?? 'Unknown'} />
         <Detail label="Artifacts" value={String(details.artifacts ?? 0)} />
         <Detail label="Total size" value={formatBytes(details.size ?? 0)} />
@@ -242,10 +235,8 @@ function ScanDetails({ details }: { details: ActivityDetails }) {
 function ScanAccessDetails({ summary }: { summary: ScanAccessSummary }) {
   return (
     <section className="history-drawer-section" aria-labelledby="scan-access-heading">
-      <p className="eyebrow" id="scan-access-heading">
-        Scan access
-      </p>
-      <dl className="inspector-details history-drawer-details history-access-details">
+      <h3 id="scan-access-heading">Scan access</h3>
+      <dl className="inspector-details">
         <Detail label="Directories" value={String(summary.directoriesVisited)} />
         <Detail label="Files inspected" value={String(summary.filesInspected)} />
         <Detail label="Metadata files" value={String(summary.metadataFilesInspected)} />
@@ -271,27 +262,20 @@ function CleanupDetails({ details }: { details: ActivityDetails }) {
 
   return (
     <>
-      <dl className="inspector-details history-drawer-details">
+      <dl className="inspector-details">
         {details.target ? <Detail label="Target / workspace" value={details.target} /> : null}
         <Detail label="Mode" value={cleanupModeLabel(details.mode)} />
         <Detail label="Items" value={String(affectedCount)} />
         <Detail label="Size" value={formatBytes(details.freed ?? 0)} />
-        <Detail
-          label="Result"
-          value={`${succeededCount} succeeded · ${failedCount} failed`}
-        />
+        <Detail label="Result" value={`${succeededCount} succeeded · ${failedCount} failed`} />
       </dl>
 
       {items.length ? (
         <section className="history-drawer-section" aria-labelledby="cleanup-items-heading">
-          <p className="eyebrow" id="cleanup-items-heading">
-            Affected targets
-          </p>
-          <div className="history-cleanup-items">
-            {items.map((item, index) => (
-              <CleanupItem item={item} mode={details.mode} key={`${item.path}-${index}`} />
-            ))}
-          </div>
+          <h3 id="cleanup-items-heading">Affected targets</h3>
+          {items.map((item, index) => (
+            <CleanupItem item={item} mode={details.mode} key={`${item.path}-${index}`} />
+          ))}
         </section>
       ) : null}
 
@@ -307,23 +291,22 @@ function CleanupItem({
   item: CleanupActivityItem;
   mode: ActivityDetails['mode'];
 }) {
-  const outcome = item.status === 'succeeded'
-    ? mode === 'trash'
-      ? 'Moved to Trash'
-      : 'Deleted permanently'
-    : `Failed${item.reason ? `: ${item.reason}` : ''}`;
+  const outcome =
+    item.status === 'succeeded'
+      ? mode === 'trash'
+        ? 'Moved to Trash'
+        : 'Deleted permanently'
+      : `Failed${item.reason ? `: ${item.reason}` : ''}`;
 
   return (
     <div className="history-cleanup-item">
-      <div className="min-width-zero">
-        <strong>{item.project || leafName(item.path)}</strong>
-        <span title={item.path}>{item.path}</span>
-      </div>
+      <strong>{item.project || leafName(item.path)}</strong>
+      <span className="history-cleanup-item-path" title={item.path}>
+        {item.path}
+      </span>
       <div className="history-cleanup-item-meta">
-        {item.size !== undefined ? <span>{formatBytes(item.size)}</span> : null}
-        <span className={item.status === 'failed' ? 'history-item-failed' : 'history-item-success'}>
-          {outcome}
-        </span>
+        {item.size !== undefined ? <span>{formatBytes(item.size)}</span> : <span />}
+        <Badge tone={item.status === 'failed' ? 'danger' : 'success'}>{outcome}</Badge>
       </div>
     </div>
   );
@@ -334,7 +317,7 @@ function SecurityDetails({ details }: { details: ActivityDetails }) {
 
   return (
     <>
-      <dl className="inspector-details history-drawer-details">
+      <dl className="inspector-details">
         <Detail label="Target" value={details.path ?? 'Unknown'} />
         <Detail label="Ecosystems" value={securityEcosystemLabel(details.ecosystems)} />
         <Detail label="Findings" value={String(details.findingCount ?? findings.length)} />
@@ -350,29 +333,25 @@ function SecurityDetails({ details }: { details: ActivityDetails }) {
 function SecurityFindingList({ findings }: { findings: SecurityActivityFinding[] }) {
   return (
     <section className="history-drawer-section" aria-labelledby="history-findings-heading">
-      <p className="eyebrow" id="history-findings-heading">
-        Findings
-      </p>
-      <ul className="history-finding-list">
-        {findings.map((finding, index) => (
-          <li key={`${finding.rule}-${finding.source}-${index}`} className="history-finding">
-            <p className="history-finding-title">
-              {finding.rule} · {finding.risk}
-            </p>
-            <p className="history-finding-source">{finding.source}</p>
-            <p className="history-finding-reason">{finding.reason}</p>
-          </li>
-        ))}
-      </ul>
+      <h3 id="history-findings-heading">Findings</h3>
+      {findings.map((finding, index) => (
+        <div key={`${finding.rule}-${finding.source}-${index}`} className="history-cleanup-item">
+          <strong>
+            {finding.rule} · {finding.risk}
+          </strong>
+          <span className="history-cleanup-item-path">{finding.source}</span>
+          <span className="muted-copy">{finding.reason}</span>
+        </div>
+      ))}
     </section>
   );
 }
 
 function FailureList({ label, items }: { label: string; items: string[] }) {
   return (
-    <div className="history-failure-list">
-      <p className="eyebrow">{label}</p>
-      <ul>
+    <div className="history-drawer-section">
+      <h3>{label}</h3>
+      <ul className="warning-list">
         {items.map((item, index) => (
           <li key={`${item}-${index}`}>{item}</li>
         ))}
@@ -382,7 +361,7 @@ function FailureList({ label, items }: { label: string; items: string[] }) {
 }
 
 function FailureReason({ value }: { value: string }) {
-  return <p className="history-detail-reason">{value}</p>;
+  return <StatusBanner tone="danger">{value}</StatusBanner>;
 }
 
 function Detail({ label, value }: { label: string; value: string }) {
@@ -394,8 +373,14 @@ function Detail({ label, value }: { label: string; value: string }) {
   );
 }
 
-function historyStatusClass(status: string) {
-  return status === 'Success' ? 'history-status-success' : 'history-status-failure';
+function historyStatusTone(status: string): BadgeTone {
+  if (status === 'Success') {
+    return 'success';
+  }
+  if (status === 'Partial failure') {
+    return 'warning';
+  }
+  return 'danger';
 }
 
 function securityEcosystemLabel(ecosystems: string[] | undefined) {
@@ -405,7 +390,6 @@ function securityEcosystemLabel(ecosystems: string[] | undefined) {
 
   return ecosystems.length ? ecosystems.join(', ') : 'None';
 }
-
 
 function formatHistoryDate(timestampMs: number) {
   return new Intl.DateTimeFormat(undefined, {

@@ -1,3 +1,6 @@
+import { useEffect } from 'react';
+import { Button } from '../ui/Button';
+
 type ClearHistoryDialogProps = {
   open: boolean;
   busy: boolean;
@@ -7,6 +10,19 @@ type ClearHistoryDialogProps = {
 };
 
 export function ClearHistoryDialog(props: ClearHistoryDialogProps) {
+  useEffect(() => {
+    if (!props.open) {
+      return;
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !props.busy) {
+        props.onCancel();
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [props.busy, props.onCancel, props.open]);
+
   if (!props.open) {
     return null;
   }
@@ -17,9 +33,8 @@ export function ClearHistoryDialog(props: ClearHistoryDialogProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="clear-history-dialog-title"
-        className="cleanup-dialog clear-history-dialog"
+        className="cleanup-dialog cleanup-dialog-danger clear-history-dialog"
       >
-        <p className="eyebrow">Activity History</p>
         <h2 id="clear-history-dialog-title">Clear Activity History?</h2>
         <p className="dialog-copy">
           This removes DustFril&apos;s local scan, cleanup, and activity history. It does not delete
@@ -32,22 +47,18 @@ export function ClearHistoryDialog(props: ClearHistoryDialogProps) {
         ) : null}
 
         <div className="dialog-actions">
-          <button
-            type="button"
-            onClick={props.onCancel}
-            disabled={props.busy}
-            className="button-secondary"
-          >
+          <Button variant="secondary" size="sm" onClick={props.onCancel} disabled={props.busy}>
             Cancel
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="danger"
+            size="sm"
             onClick={() => void props.onConfirm()}
             disabled={props.busy}
             className="button-confirm button-confirm-danger"
           >
             {props.busy ? 'Clearing…' : 'Clear History'}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

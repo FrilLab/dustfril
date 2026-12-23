@@ -84,39 +84,32 @@ additive `historyWarning` for the desktop status surface.
 - `Sidebar`
 - `OverviewView`
 - `WorkspaceView`
+- `DependenciesView`
+- `DeveloperCacheView`
 - `CleanupDialog`
 - `HistoryList`
 - `ArtifactHistoryView`
 - `AsyncStatePanel`
-- `ModulePlaceholderView`
+- `SupplyChainView`
 - `ExecutableIntegrityView`
 - `GithubActionsView`
+- Shared primitives in `src/components/ui/` (`Button`, `Badge`, `StatusBanner`, `SubNavTabs`)
 
 ## Desktop module navigation
 
-The sidebar keeps the Desktop information architecture in `src/model/categories.ts`:
+The sidebar keeps the Desktop information architecture in `src/model/categories.ts`
+(see `docs/DESIGN.md` for design guidance):
 
 ```text
 Overview
-
-Cleanup
-  Rust
-  Node.js
-  Java
-  Cache
-
-Workspace
-  Dependencies
-  Artifact History
-  Activity
-
-Security
-  Supply Chain
-  GitHub Actions
-  Executable Integrity
+Workspace       (contextual ecosystem filters, search, age policy, inspector)
+Dependencies
+Caches
+Security        (Supply Chain · GitHub Actions · Executable Integrity)
+History         (Activity · Artifact History)
 ```
 
-Rust, Node.js, and Java destinations filter the existing unified analysis
+Ecosystem filters in Workspace filter the existing unified analysis
 result; they do not start a new scan when selected. GitHub Actions is an
 explicit local workflow scan: selecting the destination does not run it, and
 the `workflow_scan` command runs only after the user chooses Scan Workflows.
