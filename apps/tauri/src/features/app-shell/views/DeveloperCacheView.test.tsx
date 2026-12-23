@@ -1,42 +1,79 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
-import { executeCleanup, prepareCleanup, reviewDeveloperCaches } from '../../../lib/tauri';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  cancelOperation,
+  executeCleanup,
+  prepareCleanup,
+  reviewDeveloperCaches,
+} from '../../../lib/tauri';
 import { reviewCandidate, reviewPlan } from '../../../test/review';
+import type { Review } from '../../../types/review';
+import { useReviewScan } from '../hooks/useReviewScan';
 import { DeveloperCacheView } from './DeveloperCacheView';
 
 vi.mock('../../../lib/tauri', () => ({
   reviewDeveloperCaches: vi.fn(),
   prepareCleanup: vi.fn(),
   executeCleanup: vi.fn(),
-  cancelOperation: vi.fn(),
+  cancelOperation: vi.fn().mockResolvedValue(true),
 }));
 
 const registry = reviewCandidate({
-  provider: 'cargo',
-  name: 'Registry cache',
+  provider: 'developerCaches',
+  name: 'Downloaded crates',
   owner: 'Cargo',
-  path: '/fake/cargo-home/registry',
+  path: '/fake/cargo-home/registry/cache',
   category: 'cache',
   shared: true,
   selectedByDefault: false,
-  evidence: [{ kind: 'defaultLocation', detail: 'Resolved from CARGO_HOME.' }],
+  evidence: [{ kind: 'configuredLocation', detail: 'Set by CARGO_HOME' }],
 });
 const git = reviewCandidate({
   ...registry,
   id: 'item-1',
-  name: 'Git cache',
-  path: '/fake/cargo-home/git',
+  name: 'Git dependency checkouts',
+  path: '/fake/cargo-home/git/checkouts',
   blocked: 'you marked it as Keep',
 });
+const store = reviewCandidate({
+  ...registry,
+  id: 'item-2',
+  owner: 'pnpm',
+  name: 'Package store',
+  path: '/fake/pnpm/store',
+  action: 'reviewOnly',
+  manualAction: 'pnpm store prune',
+});
+const review: Review = {
+  id: 'review-1',
+  scope: '/fake',
+  candidates: [registry, git, store],
+  warnings: [],
+  providers: [
+    { tool: 'Cargo', state: 'found', detail: '2 locations' },
+    { tool: 'Gradle', state: 'notFound', detail: 'Nothing at /fake/.gradle/caches' },
+    { tool: 'npm', state: 'unsupported', detail: '.npmrc sets a location' },
+  ],
+};
+
+function View({ onCleanupFinished = vi.fn() }: { onCleanupFinished?: () => void }) {
+  const scan = useReviewScan(reviewDeveloperCaches);
+  return (
+    <DeveloperCacheView
+      scan={scan}
+      workspaces={['/work']}
+      busy={false}
+      onRunningChange={vi.fn()}
+      onCleanupFinished={onCleanupFinished}
+    />
+  );
+}
 
 describe('DeveloperCacheView', () => {
-  it('shows provider evidence and requires individual selection and confirmation', async () => {
-    vi.mocked(reviewDeveloperCaches).mockResolvedValue({
-      id: 'review-1',
-      scope: '/fake/cargo-home',
-      candidates: [registry, git],
-      warnings: [],
-    });
+  beforeEach(() => vi.clearAllMocks());
+
+  it('scans on request and requires individual selection and confirmation', async () => {
+    vi.mocked(reviewDeveloperCaches).mockResolvedValue(review);
     vi.mocked(prepareCleanup).mockResolvedValue(
       reviewPlan({ items: [{ candidate: registry, useState: { state: 'notObserved' } }] }),
     );
@@ -48,19 +85,19 @@ describe('DeveloperCacheView', () => {
     });
     const onCleanupFinished = vi.fn();
 
-    render(
-      <DeveloperCacheView
-        busy={false}
-        onRunningChange={vi.fn()}
-        onCleanupFinished={onCleanupFinished}
-      />,
-    );
+    render(<View onCleanupFinished={onCleanupFinished} />);
+    expect(reviewDeveloperCaches).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Scan Caches' }));
 
-    const checkbox = await screen.findByRole('checkbox', { name: 'Select Cargo Registry cache' });
+    const checkbox = await screen.findByRole('checkbox', {
+      name: 'Select Cargo Downloaded crates',
+    });
+    expect(vi.mocked(reviewDeveloperCaches).mock.calls[0][0]).toEqual({ workspaces: ['/work'] });
     expect(checkbox).not.toBeChecked();
-    expect(screen.getByRole('checkbox', { name: 'Select Cargo Git cache' })).toBeDisabled();
+    expect(
+      screen.getByRole('checkbox', { name: 'Select Cargo Git dependency checkouts' }),
+    ).toBeDisabled();
     expect(screen.getByText(/you marked it as Keep/)).toBeInTheDocument();
-    expect(screen.getAllByText('Resolved from CARGO_HOME.').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Review cleanup' })).toBeDisabled();
 
     fireEvent.click(checkbox);
@@ -77,5 +114,57 @@ describe('DeveloperCacheView', () => {
 
     await waitFor(() => expect(onCleanupFinished).toHaveBeenCalledOnce());
     expect(dialog).toHaveTextContent('Moved 4.0 KB to the Trash');
+  });
+
+  it('keeps the result readable after the last cache was removed', async () => {
+    vi.mocked(reviewDeveloperCaches)
+      .mockResolvedValueOnce({ ...review, candidates: [registry] })
+      .mockResolvedValue({ ...review, id: 'review-2', candidates: [] });
+    vi.mocked(prepareCleanup).mockResolvedValue(
+      reviewPlan({ items: [{ candidate: registry, useState: { state: 'notObserved' } }] }),
+    );
+    vi.mocked(executeCleanup).mockResolvedValue({
+      deletedPaths: [registry.path],
+      failedPaths: [],
+      freedSizeBytes: 0,
+      trashedSizeBytes: 4096,
+    });
+
+    render(<View />);
+    fireEvent.click(screen.getByRole('button', { name: 'Scan Caches' }));
+    fireEvent.click(await screen.findByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Review cleanup' }));
+    const dialog = screen.getByRole('dialog');
+    await waitFor(() => expect(dialog).toHaveTextContent(registry.path));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Move to Trash' }));
+
+    expect(await screen.findByText('No caches were found')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toHaveTextContent('Moved 4.0 KB to the Trash');
+  });
+
+  it('separates missing and unsupported tools and shows native commands', async () => {
+    vi.mocked(reviewDeveloperCaches).mockResolvedValue(review);
+
+    render(<View />);
+    fireEvent.click(screen.getByRole('button', { name: 'Scan Caches' }));
+
+    const list = await screen.findByRole('list', { name: 'Tools without a measured cache' });
+    const [gradle, npm] = within(list).getAllByRole('listitem');
+    expect(gradle).toHaveTextContent('Not found');
+    expect(npm).toHaveTextContent('Not supported');
+    expect(screen.getByText('pnpm store prune')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Select pnpm Package store' })).toBeDisabled();
+  });
+
+  it('can be stopped', async () => {
+    vi.mocked(reviewDeveloperCaches).mockReturnValue(new Promise(() => undefined));
+
+    render(<View />);
+    fireEvent.click(screen.getByRole('button', { name: 'Scan Caches' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop' }));
+
+    expect(cancelOperation).toHaveBeenCalledWith(
+      vi.mocked(reviewDeveloperCaches).mock.calls[0][1],
+    );
   });
 });

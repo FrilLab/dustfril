@@ -31,10 +31,14 @@ export type ReviewCandidate = {
   impact: string;
   shared: boolean;
   action: 'trashOrPermanent' | 'reviewOnly';
+  /** The tool's own command or screen for managing the item. */
+  manualAction?: string;
   selectedByDefault: boolean;
   footprint: StorageFootprint;
   reclaimableBytes: number | null;
   lastModifiedMs: number | null;
+  /** Candidates whose folder includes this one. */
+  containedIn?: string[];
   blocked?: string;
 };
 
@@ -43,6 +47,35 @@ export type Review = {
   scope: string;
   candidates: ReviewCandidate[];
   warnings: string[];
+  /** State of each cache provider, for a review of developer caches. */
+  providers?: CacheProvider[];
+  /** The inspected item, for a review of related files. */
+  target?: RelatedTarget;
+};
+
+export type RelatedTarget = {
+  kind: 'projectDirectory' | 'ordinaryFile' | 'developerCache' | 'application' | 'unsupported';
+  name: string;
+  path: string;
+  detail: string;
+  candidateId?: string;
+  bundleIdentifier?: string;
+  version?: string;
+};
+
+export type CacheProvider = {
+  tool: string;
+  state: 'found' | 'notFound' | 'unsupported';
+  detail: string;
+};
+
+export type CacheScanRequest = {
+  workspaces: string[];
+};
+
+export type ReviewScanProgress = {
+  measured: number;
+  total: number;
 };
 
 export type UseState =

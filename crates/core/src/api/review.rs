@@ -1,16 +1,17 @@
 //! Reviewed cleanup: review, prepare an exact plan, then execute it once.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub use crate::review::CleanupProgress;
 use crate::{
-    developer_cache,
+    caches,
     error::DustResult,
     models::{
-        AnalysisResult, DeleteMode, DeveloperCacheDiscovery, Review, ReviewExecution, ReviewPlan,
+        AnalysisResult, CacheScanProgress, CacheScanRequest, DeleteMode, GoalSelection, Review,
+        ReviewExecution, ReviewPlan,
     },
     operation::CancellationToken,
-    review,
+    related, review,
 };
 
 /// Offers every artifact of an analysis for review.
@@ -18,9 +19,30 @@ pub fn review_artifacts(root: &Path, analysis: &AnalysisResult) -> DustResult<Re
     review::engine().register(root, review::providers::artifacts(analysis), Vec::new())
 }
 
-/// Offers discovered developer caches for review.
-pub fn review_developer_caches(discovery: &DeveloperCacheDiscovery) -> DustResult<Review> {
-    developer_cache::review(discovery)
+/// Locates and measures developer caches and offers them for review. Nothing
+/// is started, changed, or sent anywhere.
+pub fn review_developer_caches(
+    request: &CacheScanRequest,
+    cancellation: &CancellationToken,
+    on_progress: &(dyn Fn(CacheScanProgress) + Sync),
+) -> DustResult<Review> {
+    caches::review(review::engine(), request, cancellation, on_progress)
+}
+
+/// Resolves what belongs to a file, project, tool cache, or application the
+/// user picked. Only locations with a documented relationship are looked at.
+pub fn review_related(
+    target: &Path,
+    exclusions: &[PathBuf],
+    cancellation: &CancellationToken,
+) -> DustResult<Review> {
+    related::review(review::engine(), target, exclusions, cancellation)
+}
+
+/// Suggests recommended, unshared items that together free `goal_bytes`, and
+/// reports what is missing when they cannot. Nothing is changed.
+pub fn suggest_for_goal(review_id: &str, goal_bytes: u64) -> DustResult<GoalSelection> {
+    review::engine().suggest(review_id, goal_bytes)
 }
 
 /// Builds an exact plan from reviewed identities. Nothing is changed.

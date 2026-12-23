@@ -16,7 +16,7 @@ struct Fixture {
     engine: Engine,
 }
 
-fn fake_trash(identity: &PathIdentity) -> Result<Option<PathBuf>, RemovalError> {
+pub(super) fn fake_trash(identity: &PathIdentity) -> Result<Option<PathBuf>, RemovalError> {
     identity.verify().map_err(RemovalError::Refused)?;
     let bin = identity
         .path
@@ -72,12 +72,15 @@ impl Fixture {
             impact: String::new(),
             shared: false,
             action: ActionPolicy::TrashOrPermanent,
+            manual_action: None,
             recommended: true,
             footprint: measurement.footprint(),
             last_modified: measurement.latest_modified,
             ownership: Arc::new(|_| Ok(())),
             project: None,
             tools: &[],
+            used_by: None,
+            record: None,
         }
     }
 
@@ -499,6 +502,35 @@ fn an_overwritten_older_file_of_the_same_length_is_a_change() {
 }
 
 #[test]
+fn output_added_to_git_after_the_review_is_kept() {
+    let fixture = Fixture::new();
+    let repository = git2::Repository::init(fixture.home.join("project")).unwrap();
+    let target = fixture.directory("project/target");
+    let generated = || CandidateDraft {
+        category: CandidateCategory::GeneratedArtifact,
+        ..fixture.draft(&target)
+    };
+    for mode in BOTH_MODES {
+        let review = fixture.review(vec![generated()]);
+        assert_eq!(review.candidates[0].blocked, None);
+        let plan = fixture.plan(&review, mode);
+        assert_eq!(plan.items[0].refused, None);
+
+        let mut index = repository.index().unwrap();
+        index.add_path(Path::new("target/content.bin")).unwrap();
+        index.write().unwrap();
+
+        // The confirmed plan and a plan made from the old review both stop.
+        assert_eq!(statuses(&fixture.run(&plan)), [CleanupItemStatus::Blocked]);
+        let refused = fixture.plan(&review, mode).items[0].refused.clone();
+        assert!(refused.unwrap().contains("Git"));
+        assert!(target.join("content.bin").exists());
+        index.clear().unwrap();
+        index.write().unwrap();
+    }
+}
+
+#[test]
 fn removing_one_hard_link_does_not_change_the_other_item() {
     let fixture = Fixture::new();
     let (left, right) = (fixture.directory("left"), fixture.directory("right"));
@@ -596,6 +628,32 @@ fn defaults_exclude_shared_uncertain_and_partial_items() {
         .map(|candidate| candidate.selected_by_default)
         .collect();
     assert_eq!(defaults, [true, false, false, false, false]);
+}
+
+#[test]
+fn cloud_content_and_mounted_volumes_are_blocked() {
+    let fixture = Fixture::new();
+    let target = fixture.directory("target");
+    let mut in_cloud = fixture.draft(&target);
+    in_cloud.footprint.cloud_placeholders = 1;
+    let mut mounted = fixture.draft(&target);
+    mounted.footprint.mounts_skipped = 1;
+    let review = fixture.review(vec![in_cloud, mounted]);
+
+    for candidate in &review.candidates {
+        assert!(candidate.blocked.is_some());
+        assert!(!candidate.selected_by_default);
+    }
+    let plan = fixture.plan(&review, DeleteMode::Permanent);
+    assert!(
+        fixture
+            .run(&plan)
+            .result
+            .items
+            .iter()
+            .all(|item| item.status == CleanupItemStatus::Blocked)
+    );
+    assert!(target.exists());
 }
 
 #[test]
@@ -792,4 +850,58 @@ mod unix {
 
         assert_eq!(fs::read(outside).unwrap(), [7; 4096]);
     }
+}
+
+#[test]
+fn a_goal_never_selects_ambiguous_items() {
+    let fixture = Fixture::new();
+    let sized = |name: &str, bytes: u64| {
+        let path = fixture.directory(name);
+        let mut draft = fixture.draft(&path);
+        draft.footprint.exclusive_bytes = Some(bytes);
+        draft.footprint.logical_bytes = bytes;
+        draft.footprint.allocated_bytes = Some(bytes);
+        draft
+    };
+    let mut shared = sized("shared", 1000);
+    shared.shared = true;
+    let mut unsure = sized("unsure", 1000);
+    unsure.confidence = Confidence::Medium;
+    let mut recent = sized("recent", 1000);
+    recent.recommended = false;
+    let mut partial = sized("partial", 1000);
+    partial.footprint.partial = true;
+    let mut settings = sized("settings", 1000);
+    settings.category = CandidateCategory::Configuration;
+    let mut manual = sized("manual", 1000);
+    manual.action = ActionPolicy::ReviewOnly;
+    let review = fixture.review(vec![
+        shared,
+        unsure,
+        recent,
+        partial,
+        settings,
+        manual,
+        sized("small", 100),
+        sized("large", 300),
+        sized("middle", 200),
+    ]);
+    let names = |goal: u64| {
+        let selection = fixture.engine.suggest(&review.id, goal).unwrap();
+        let names: Vec<_> = selection
+            .candidate_ids
+            .iter()
+            .map(|id| {
+                let candidate = review.candidates.iter().find(|item| item.id == *id);
+                candidate.unwrap().path.file_name().unwrap().to_owned()
+            })
+            .collect();
+        (names, selection.expected_bytes, selection.missing_bytes)
+    };
+
+    assert_eq!(names(250), (vec!["large".into()], 300, 0));
+    assert_eq!(names(301), (vec!["large".into(), "middle".into()], 500, 0));
+    let (all, expected, missing) = names(5000);
+    assert_eq!((all.len(), expected, missing), (3, 600, 4400));
+    assert!(fixture.engine.suggest("unknown", 1).is_err());
 }

@@ -6,17 +6,12 @@
 use std::{
     fs::File,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
-    sync::mpsc,
-    time::Duration,
 };
 
 use fs2::FileExt;
 use walkdir::WalkDir;
 
 use crate::models::UseState;
-
-const INSPECTION_TIMEOUT: Duration = Duration::from_secs(8);
 
 /// Tools whose presence in a project directory means its generated output is
 /// in use. Shells and editors are deliberately absent.
@@ -76,6 +71,17 @@ impl ProcessSnapshot {
     #[cfg(test)]
     pub(crate) fn empty() -> Self {
         Self(Ok(Vec::new()))
+    }
+
+    /// One program running from `executable`.
+    #[cfg(test)]
+    pub(crate) fn running(executable: &Path) -> Self {
+        Self(Ok(vec![ObservedProcess {
+            pid: 1,
+            command: "fixture".to_owned(),
+            directory: None,
+            executables: vec![executable.to_path_buf()],
+        }]))
     }
 
     #[cfg(test)]
@@ -165,10 +171,24 @@ fn held_build_lock(path: &Path) -> Option<PathBuf> {
 
 #[cfg(target_os = "macos")]
 fn capture_processes() -> Result<Vec<ObservedProcess>, String> {
+    use std::{process::Command, time::Duration};
+
+    use crate::{
+        operation::CancellationToken,
+        process::{self, Limits},
+    };
+
+    const LIMITS: Limits = Limits {
+        timeout: Duration::from_secs(8),
+        output_bytes: 64 * 1024 * 1024,
+    };
     let user = rustix_user_id();
-    let output = run_bounded(
+    let output = process::run(
         Command::new("/usr/sbin/lsof").args(["-nP", "-w", "-u", &user, "-d", "cwd,txt", "-Fpcfn"]),
-    )?;
+        &LIMITS,
+        &CancellationToken::default(),
+    )?
+    .stdout;
     // `lsof` exits with 1 when any process vanished, even with useful output.
     let processes = parse_lsof(&output);
     if processes.is_empty() {
@@ -238,35 +258,6 @@ fn parse_lsof(output: &str) -> Vec<ObservedProcess> {
         }
     }
     processes
-}
-
-/// Runs a fixed system tool without a shell and gives up after a deadline.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-fn run_bounded(command: &mut Command) -> Result<String, String> {
-    let program = command.get_program().to_string_lossy().into_owned();
-    let mut child = command
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|error| format!("{program} could not start: {error}"))?;
-    let mut stdout = child.stdout.take().expect("stdout is piped");
-    let (sender, receiver) = mpsc::channel();
-    std::thread::spawn(move || {
-        let mut bytes = Vec::new();
-        let read = std::io::Read::read_to_end(&mut stdout, &mut bytes).map(|_| bytes);
-        let _ = sender.send(read);
-    });
-    let outcome = receiver.recv_timeout(INSPECTION_TIMEOUT);
-    if outcome.is_err() {
-        let _ = child.kill();
-    }
-    let _ = child.wait();
-    match outcome {
-        Ok(Ok(bytes)) => Ok(String::from_utf8_lossy(&bytes).into_owned()),
-        Ok(Err(error)) => Err(format!("{program} output could not be read: {error}")),
-        Err(_) => Err(format!("{program} did not finish in time")),
-    }
 }
 
 #[cfg(test)]
@@ -363,7 +354,7 @@ mod tests {
     fn the_platform_snapshot_sees_a_real_child_process() {
         let root = tempfile::tempdir().unwrap();
         let directory = std::fs::canonicalize(root.path()).unwrap();
-        let mut child = Command::new("/bin/sleep")
+        let mut child = std::process::Command::new("/bin/sleep")
             .arg("30")
             .current_dir(&directory)
             .spawn()

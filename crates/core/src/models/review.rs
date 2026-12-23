@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use super::{CleanupResult, DeleteMode, StorageFootprint};
+use super::{CacheProvider, CleanupResult, DeleteMode, RelatedTarget, StorageFootprint};
 
 /// What a candidate is, independently of whether removing it is wise.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
@@ -122,11 +122,18 @@ pub struct ReviewCandidate {
     /// Whether other projects or tools may rely on the item.
     pub shared: bool,
     pub action: ActionPolicy,
+    /// The tool's own command or screen for managing the item.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub manual_action: Option<String>,
     pub selected_by_default: bool,
     pub footprint: StorageFootprint,
     /// Defensible reclaim estimate, or `None` when unknown.
     pub reclaimable_bytes: Option<u64>,
     pub last_modified_ms: Option<u64>,
+    /// Identities of candidates whose folder includes this one, so that totals
+    /// count nested items once.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub contained_in: Vec<String>,
     /// Why the item cannot be selected, when it cannot.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blocked: Option<String>,
@@ -141,6 +148,12 @@ pub struct Review {
     pub scope: PathBuf,
     pub candidates: Vec<ReviewCandidate>,
     pub warnings: Vec<String>,
+    /// State of each cache provider, for a review of developer caches.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub providers: Vec<CacheProvider>,
+    /// The inspected item, for a review of related files.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<RelatedTarget>,
 }
 
 /// One selected item of a plan.
@@ -188,4 +201,16 @@ pub struct ReviewExecution {
     /// Set when the files were processed but the activity was not recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub history_warning: Option<String>,
+}
+
+/// A suggestion for reaching a number of bytes. Nothing is selected or changed
+/// by it.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct GoalSelection {
+    pub candidate_ids: Vec<String>,
+    /// Sum of the reclaim estimates of the suggested items.
+    pub expected_bytes: u64,
+    /// What the suggested items cannot reach, or zero.
+    pub missing_bytes: u64,
 }

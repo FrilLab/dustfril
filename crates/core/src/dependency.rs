@@ -586,6 +586,28 @@ fn cargo_dependency_name(
     }
 }
 
+/// Every package a `Cargo.lock` records, including workspace members.
+pub(crate) fn cargo_lock_packages(path: &Path) -> DustResult<Vec<(String, String)>> {
+    let anonymous = ParsedManifest {
+        path: path.to_path_buf(),
+        format: String::new(),
+        project_names: BTreeSet::new(),
+        direct_counts: BTreeMap::new(),
+        direct_names: BTreeSet::new(),
+        node_manager: None,
+        is_cargo_workspace: true,
+    };
+    Ok(parse_cargo_lock(path, &anonymous)?
+        .into_iter()
+        .map(|entry| (entry.name, entry.version))
+        .collect())
+}
+
+/// Names a `package.json` declares in any dependency category.
+pub(crate) fn declared_node_packages(path: &Path) -> DustResult<BTreeSet<String>> {
+    parse_node_manifest(path).map(|manifest| manifest.direct_names)
+}
+
 fn parse_lockfile(
     path: &Path,
     kind: LockfileKind,

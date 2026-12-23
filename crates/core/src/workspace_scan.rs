@@ -161,6 +161,32 @@ fn measure(
     (!outcome.1.cancelled).then_some(outcome)
 }
 
+/// Canonical roots to walk for a request, with a warning for each one that is
+/// left out although it is not part of another root.
+pub(crate) fn scannable_roots(
+    requested: &[PathBuf],
+    exclusions: &[PathBuf],
+    warnings: &mut Vec<String>,
+) -> Vec<PathBuf> {
+    let (roots, skipped) = distinct_roots(requested, exclusions);
+    warnings.extend(
+        skipped
+            .into_iter()
+            .filter(|skipped| !skipped.covered)
+            .map(|skipped| {
+                format!(
+                    "{} was not scanned: {}",
+                    skipped.path.display(),
+                    skipped.reason
+                )
+            }),
+    );
+    roots
+        .into_iter()
+        .map(|root| fs::canonicalize(&root).unwrap_or(root))
+        .collect()
+}
+
 /// Drops excluded, repeated, and nested roots, however they are spelled.
 fn distinct_roots(
     requested: &[PathBuf],

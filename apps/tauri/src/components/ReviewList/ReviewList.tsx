@@ -1,0 +1,308 @@
+import { useState } from 'react';
+import { useTranslate } from '../../i18n/language';
+import { diskBytes, formatBytes, formatDate } from '../../lib/format';
+import { openWebPage } from '../../lib/tauri';
+import { documentationFor, searchUrl } from '../../model/documentation';
+import {
+  categoryLabel,
+  confidenceLabels,
+  isSelectable,
+  reclaimLabel,
+  selectedTotal,
+  sizeLabel,
+} from '../../model/review';
+import type { CleanupRequest, Review, ReviewCandidate } from '../../types/review';
+import type { CleanupResultResponse, DeleteMode } from '../../types/workflow';
+import { ReviewCleanupDialog } from '../ReviewCleanupDialog/ReviewCleanupDialog';
+import { DiskSize } from '../DiskSize';
+import { PathActions } from '../PathActions';
+import { Button } from '../ui/Button';
+import { StatusBanner } from '../ui/StatusBanner';
+
+type ReviewListProps = {
+  label: string;
+  review: Review;
+  busy: boolean;
+  onRunningChange: (running: boolean) => void;
+  onFinished: (result: CleanupResultResponse) => void | Promise<void>;
+  /** Called when the cleanup review closes, finished or not. */
+  onClosed?: () => void;
+};
+
+/**
+ * Selectable review candidates with the shared cleanup review. A review of
+ * related files shows the inspected item first and groups the others.
+ */
+export function ReviewList({
+  label,
+  review,
+  busy,
+  onRunningChange,
+  onFinished,
+  onClosed,
+}: ReviewListProps) {
+  const t = useTranslate();
+  const [mode, setMode] = useState<DeleteMode>('Trash');
+  const [selectedIds, setSelectedIds] = useState(() => recommendedIds(review));
+  const [selectionReview, setSelectionReview] = useState(review);
+  const [request, setRequest] = useState<CleanupRequest | null>(null);
+
+  // Identities are meaningless outside their review. An effect would run after
+  // the new review is on screen, with the old identities still selected.
+  if (selectionReview !== review) {
+    setSelectionReview(review);
+    setSelectedIds(recommendedIds(review));
+  }
+
+  const candidates = [...review.candidates].sort(
+    (left, right) =>
+      diskBytes(right.footprint.logicalBytes, right.footprint) -
+      diskBytes(left.footprint.logicalBytes, left.footprint),
+  );
+  const selected = candidates.filter((candidate) => selectedIds.includes(candidate.id));
+  const total = selectedTotal(selected);
+  const targetId = review.target?.candidateId;
+  const groups = targetId
+    ? groupByCategory(candidates, targetId)
+    : [{ title: null, candidates }];
+
+  return (
+    <>
+      {candidates.length ? (
+        <>
+          {groups.map((group) => (
+            <div key={group.title ?? label}>
+              {group.title ? <h2 className="review-group-title">{t(group.title)}</h2> : null}
+              <div className="cache-list" aria-label={group.title ?? label} role="group">
+                {group.candidates.map((candidate) => (
+                  <CandidateRow
+                    key={candidate.id}
+                    candidate={candidate}
+                    selected={selectedIds.includes(candidate.id)}
+                    disabled={busy}
+                    onToggle={() =>
+                      setSelectedIds((current) =>
+                        current.includes(candidate.id)
+                          ? current.filter((id) => id !== candidate.id)
+                          : [...current, candidate.id],
+                      )
+                    }
+                  />
+                ))}
+              </div>
+            </div>
+          ))}
+
+          <div className="workspace-controls review-list-controls">
+            <div className="cleanup-mode-control">
+              <span className="control-label">{t('Mode')}</span>
+              <div className="mode-toggle" role="group" aria-label="Cleanup mode">
+                {(['Trash', 'Permanent'] as const).map((deleteMode) => {
+                  const active = mode === deleteMode;
+                  const activeClass = active
+                    ? deleteMode === 'Permanent'
+                      ? 'mode-active mode-active-danger'
+                      : 'mode-active'
+                    : '';
+                  return (
+                    <button
+                      key={deleteMode}
+                      type="button"
+                      className={activeClass}
+                      aria-pressed={active}
+                      disabled={busy}
+                      onClick={() => setMode(deleteMode)}
+                    >
+                      {t(deleteMode === 'Trash' ? 'Move to Trash' : 'Delete permanently')}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="cleanup-selection-summary">
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={busy || !recommendedIds(review).length}
+                onClick={() => setSelectedIds(recommendedIds(review))}
+              >
+                {t('Select recommended')}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={busy || !selected.length}
+                onClick={() => setSelectedIds([])}
+              >
+                {t('Clear selection')}
+              </Button>
+              <span>
+                {t('{count} selected', { count: selected.length })} · {formatBytes(total.bytes)}
+                {total.incomplete ? ` · ${total.incomplete} not fully measured` : ''}
+              </span>
+              <Button
+                variant={mode === 'Permanent' ? 'danger' : 'primary'}
+                size="sm"
+                disabled={selected.length === 0 || busy}
+                onClick={() =>
+                  setRequest({
+                    reviewId: review.id,
+                    candidateIds: selected.map((candidate) => candidate.id),
+                    mode,
+                  })
+                }
+              >
+                {t('Review cleanup')}
+              </Button>
+            </div>
+          </div>
+        </>
+      ) : null}
+
+      {request ? (
+        <ReviewCleanupDialog
+          request={request}
+          onClose={() => {
+            setRequest(null);
+            onClosed?.();
+          }}
+          onRunningChange={onRunningChange}
+          onFinished={onFinished}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function recommendedIds(review: Review) {
+  return review.candidates
+    .filter((candidate) => candidate.selectedByDefault && isSelectable(candidate))
+    .map((candidate) => candidate.id);
+}
+
+function groupByCategory(candidates: ReviewCandidate[], targetId: string) {
+  const groups = new Map<string, ReviewCandidate[]>();
+  for (const candidate of candidates) {
+    const title =
+      candidate.id === targetId ? 'Selected item' : categoryLabel(candidate.category);
+    groups.set(title, [...(groups.get(title) ?? []), candidate]);
+  }
+  return [...groups]
+    .map(([title, members]) => ({ title, candidates: members }))
+    .sort(
+      (left, right) =>
+        Number(right.title === 'Selected item') - Number(left.title === 'Selected item'),
+    );
+}
+
+function CandidateRow({
+  candidate,
+  selected,
+  disabled,
+  onToggle,
+}: {
+  candidate: ReviewCandidate;
+  selected: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+}) {
+  const t = useTranslate();
+  const reviewOnly = candidate.action === 'reviewOnly';
+  const title =
+    candidate.owner === candidate.name
+      ? candidate.name
+      : `${candidate.owner} · ${candidate.name}`;
+
+  return (
+    <article className="cache-row">
+      <label className="cache-row-head">
+        <input
+          type="checkbox"
+          checked={selected}
+          disabled={disabled || !isSelectable(candidate)}
+          onChange={onToggle}
+          aria-label={`Select ${candidate.owner} ${candidate.name}`}
+        />
+        <span className="cache-row-title">
+          <strong>{title}</strong>
+          <small>
+            {t(categoryLabel(candidate.category))} ·{' '}
+            {t(
+              candidate.shared ? 'Shared by every project' : confidenceLabels[candidate.confidence],
+            )}
+            {reviewOnly ? ` · ${t('Review only')}` : ''}
+          </small>
+        </span>
+        <strong className="cache-row-size">
+          {sizeLabel(candidate)}
+          <DiskSize bytes={candidate.footprint.logicalBytes} footprint={candidate.footprint} />
+        </strong>
+      </label>
+
+      <details className="cache-row-details">
+        <summary>{t('Details')}</summary>
+        <dl className="kv-grid">
+          <Detail label="Path" value={candidate.path} mono />
+          <div className="kv-item">
+            <dt>Evidence ({confidenceLabels[candidate.confidence].toLowerCase()})</dt>
+            {candidate.evidence.map((item) => (
+              <dd key={item.detail}>{item.detail}</dd>
+            ))}
+          </div>
+          <Detail label={t('Expected to free')} value={reclaimLabel(candidate.reclaimableBytes, t)} />
+          <Detail label="Last changed" value={formatDate(candidate.lastModifiedMs)} />
+        </dl>
+        {candidate.category === 'dustFrilState' ? null : <PathActions path={candidate.path} />}
+        <DocumentationLinks candidate={candidate} />
+      </details>
+      <p className="muted-copy">{candidate.impact}</p>
+      {candidate.manualAction ? (
+        <p className="muted-copy">
+          DustFril does not remove this. Use: <code>{candidate.manualAction}</code>
+        </p>
+      ) : null}
+      {candidate.blocked && !reviewOnly ? (
+        <StatusBanner>{t('Protected: {reason}', { reason: candidate.blocked })}</StatusBanner>
+      ) : null}
+    </article>
+  );
+}
+
+/** Links from a fixed list. Neither one contains anything about this item. */
+function DocumentationLinks({ candidate }: { candidate: ReviewCandidate }) {
+  const documentation = documentationFor(candidate);
+  if (!documentation) {
+    return null;
+  }
+  return (
+    <span className="path-actions">
+      <Button
+        variant="ghost"
+        size="xs"
+        title={documentation.url}
+        onClick={() => void openWebPage(documentation.url)}
+      >
+        Official documentation
+      </Button>
+      <Button
+        variant="ghost"
+        size="xs"
+        title={`Opens your browser and searches only for “${documentation.query}”`}
+        onClick={() => void openWebPage(searchUrl(documentation))}
+      >
+        Search online for “{documentation.query}”
+      </Button>
+    </span>
+  );
+}
+
+function Detail({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+  return (
+    <div className="kv-item">
+      <dt>{label}</dt>
+      <dd className={mono ? 'mono' : undefined} title={value}>
+        {value}
+      </dd>
+    </div>
+  );
+}

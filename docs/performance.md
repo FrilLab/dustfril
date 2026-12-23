@@ -18,7 +18,8 @@ source trees, dependencies, build output, a symbolic link loop, hard links, and 
 | First progress update | under 1 ms |
 | First measured artifact | 3 to 4 ms |
 | Stopping after cancellation | under 2 ms (3 runs) |
-| Peak memory of the process | 34 MiB |
+| Storage explorer on the same folder | 0.3 s for 102,302 files (1 run) |
+| Peak memory of the process | 34 MiB for scans, 52 MiB with the explorer |
 
 A cold run has not been measured. It needs a restart: run the example with
 `--keep`, restart the computer, and run the same command again.

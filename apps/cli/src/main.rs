@@ -27,13 +27,27 @@ fn main() -> ExitCode {
             }
         }
 
+        Commands::Related(args) => commands::related::execute(&args),
+
+        Commands::Explore(args) => commands::explore::execute(&args),
+
+        Commands::Caches(args) => commands::caches::execute(args.command),
+
         Commands::Workspaces(args) => commands::workspaces::execute(args.command),
 
         Commands::History => commands::history::execute(),
 
         Commands::Audit(args) => commands::audit::execute(&args),
 
+        Commands::Dependencies(args) if args.storage => {
+            commands::dependency_storage::storage(&args)
+        }
+
         Commands::Dependencies(args) => commands::dependency::execute(&args),
+
+        Commands::Inventory(command) => commands::inventory::execute(&command),
+
+        Commands::Unused(args) => commands::dependency_storage::unused(&args),
 
         Commands::Security(args) => match args.command {
             cli::SecurityCommands::Scan(args) => commands::security::scan(&args),
