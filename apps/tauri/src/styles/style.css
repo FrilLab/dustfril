@@ -469,12 +469,9 @@
 }
 
 .brand-wordmark {
-  display: inline-flex;
-  align-items: baseline;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1;
+  display: block;
+  width: auto;
+  height: 28px;
 }
 
 .brand-wordmark-compact {
