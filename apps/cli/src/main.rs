@@ -45,6 +45,8 @@ fn main() -> ExitCode {
 
         Commands::Dependencies(args) => commands::dependency::execute(&args),
 
+        Commands::Inventory(command) => commands::inventory::execute(&command),
+
         Commands::Unused(args) => commands::dependency_storage::unused(&args),
 
         Commands::Security(args) => match args.command {

@@ -41,6 +41,9 @@ vi.mock('../../lib/tauri', () => ({
   loadVolumes: vi.fn().mockResolvedValue([]),
   reviewRelated: vi.fn(),
   scanDependencyStorage: vi.fn(),
+  inspectDocker: vi.fn(),
+  listToolStores: vi.fn(),
+  listOldFiles: vi.fn(),
   listAnalyzers: vi.fn().mockResolvedValue([]),
   reviewDeveloperCaches: vi
     .fn()

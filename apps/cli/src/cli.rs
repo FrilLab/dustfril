@@ -40,6 +40,10 @@ pub enum Commands {
     #[command(visible_alias = "cache")]
     Caches(CachesArgs),
 
+    /// List Docker data, models, test browsers, old repositories, and archives
+    #[command(subcommand)]
+    Inventory(InventoryCommands),
+
     /// Save workspaces, protect folders, and scan several folders together
     #[command(visible_alias = "workspace")]
     Workspaces(WorkspacesArgs),
@@ -62,6 +66,43 @@ pub enum Commands {
 
     /// Compare selected development-tool executables with local baselines
     Integrity(IntegrityArgs),
+}
+
+#[derive(Subcommand)]
+pub enum InventoryCommands {
+    /// Ask a running local Docker for its disk usage
+    Docker {
+        /// Use this Docker context instead of the current one
+        #[arg(long, value_name = "NAME")]
+        context: Option<String>,
+        #[command(flatten)]
+        export: ExportArgs,
+    },
+
+    /// List models and test browsers of Hugging Face, Ollama, and Playwright
+    Models {
+        #[command(flatten)]
+        export: ExportArgs,
+    },
+
+    /// List repositories, worktrees, large archives, and installers
+    Files {
+        /// Folders to look in. Saved workspaces are used without one
+        paths: Vec<PathBuf>,
+        #[command(flatten)]
+        export: ExportArgs,
+    },
+}
+
+#[derive(Args)]
+pub struct ExportArgs {
+    /// Also write the report to this file.
+    #[arg(long, value_name = "FILE")]
+    pub json: Option<PathBuf>,
+
+    /// Write full paths to the report file.
+    #[arg(long, requires = "json")]
+    pub include_paths: bool,
 }
 
 #[derive(Args)]
@@ -423,6 +464,27 @@ mod tests {
                 ..
             })
         ));
+    }
+
+    #[test]
+    fn inventories_have_no_removal_options() {
+        for arguments in [
+            ["dfr", "inventory", "docker", "--context", "colima"].as_slice(),
+            &[
+                "dfr",
+                "inventory",
+                "models",
+                "--json",
+                "a",
+                "--include-paths",
+            ],
+            &["dfr", "inventory", "files", "a", "b"],
+        ] {
+            assert!(Cli::try_parse_from(arguments).is_ok());
+        }
+        for option in ["--clean", "--permanent"] {
+            assert!(Cli::try_parse_from(["dfr", "inventory", "docker", option]).is_err());
+        }
     }
 
     #[test]

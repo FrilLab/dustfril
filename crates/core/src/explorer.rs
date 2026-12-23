@@ -348,20 +348,13 @@ impl Walk<'_> {
         self.files.fetch_add(1, Ordering::Relaxed);
         self.bytes.fetch_add(logical, Ordering::Relaxed);
         let name = name_of(path);
-        let extension = extension(&name);
         Some(Node {
             kind: ExplorerKind::File,
             logical,
             allocated: allocated_bytes(metadata).unwrap_or(0),
             files: 1,
             modified: metadata.modified().ok(),
-            label: if INSTALLERS.contains(&extension.as_str()) {
-                Some(ExplorerLabel::Installer)
-            } else if ARCHIVES.contains(&extension.as_str()) {
-                Some(ExplorerLabel::Archive)
-            } else {
-                None
-            },
+            label: archive_label(&name),
             name,
             children: Vec::new(),
             omitted: 0,
@@ -458,6 +451,18 @@ fn name_of(path: &Path) -> String {
         .unwrap_or(path.as_os_str())
         .to_string_lossy()
         .into_owned()
+}
+
+/// Recognises installers and archives by their extension.
+pub(crate) fn archive_label(name: &str) -> Option<ExplorerLabel> {
+    let extension = extension(name);
+    if INSTALLERS.contains(&extension.as_str()) {
+        Some(ExplorerLabel::Installer)
+    } else if ARCHIVES.contains(&extension.as_str()) {
+        Some(ExplorerLabel::Archive)
+    } else {
+        None
+    }
 }
 
 fn extension(name: &str) -> String {

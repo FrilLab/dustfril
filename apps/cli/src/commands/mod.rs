@@ -7,6 +7,7 @@ pub mod dependency_storage;
 pub mod explore;
 pub mod history;
 pub mod integrity;
+pub mod inventory;
 pub mod related;
 pub mod scan;
 pub mod security;

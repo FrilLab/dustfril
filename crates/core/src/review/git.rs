@@ -5,6 +5,8 @@ use std::path::Path;
 use git2::Repository;
 
 const MAX_COUNTED_COMMITS: usize = 1000;
+const IGNORED: &str =
+    "Files that Git ignores, such as local settings, have no copy in the repository.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum GitView {
@@ -62,8 +64,6 @@ pub(crate) fn view(path: &Path) -> GitView {
 /// What Git says would be lost if the project at `path` were removed. A clean
 /// repository is not a backup, so the result is never empty.
 pub(crate) fn concerns(path: &Path) -> Vec<String> {
-    const IGNORED: &str =
-        "Files that Git ignores, such as local settings, have no copy in the repository.";
     let mut repository = match Repository::discover(path) {
         Ok(repository) => repository,
         Err(error) if error.code() == git2::ErrorCode::NotFound => {
@@ -83,11 +83,70 @@ pub(crate) fn concerns(path: &Path) -> Vec<String> {
     )
 }
 
+/// What Git says would be lost if a linked worktree were removed. Its branch
+/// and stashes stay in the repository it belongs to.
+pub(crate) fn worktree_concerns(path: &Path) -> Vec<String> {
+    let inspect = || -> Result<Vec<String>, git2::Error> {
+        let repository = Repository::open(path)?;
+        let mut options = git2::StatusOptions::new();
+        options.include_untracked(true).exclude_submodules(true);
+        let mut concerns = uncommitted(&repository, &mut options)?;
+        if repository.head_detached()? {
+            let mut commits = repository.revwalk()?;
+            commits.push_head()?;
+            for references in ["refs/heads/*", "refs/remotes/*", "refs/tags/*"] {
+                commits.hide_glob(references)?;
+            }
+            let count = commits.take(MAX_COUNTED_COMMITS).count();
+            if count > 0 {
+                concerns.push(format!(
+                    "{} on no branch and would be hard to find again.",
+                    plural(count, "commit is", "commits are")
+                ));
+            }
+        }
+        Ok(concerns)
+    };
+    let mut concerns =
+        inspect().unwrap_or_else(|_| vec!["The Git status could not be read.".to_owned()]);
+    concerns.push(IGNORED.to_owned());
+    concerns
+}
+
+fn plural(count: usize, one: &str, many: &str) -> String {
+    format!("{count} {}", if count == 1 { one } else { many })
+}
+
+fn uncommitted(
+    repository: &Repository,
+    options: &mut git2::StatusOptions,
+) -> Result<Vec<String>, git2::Error> {
+    let mut concerns = Vec::new();
+    let (mut untracked, mut changed) = (0, 0);
+    for entry in repository.statuses(Some(options))?.iter() {
+        if entry.status() == git2::Status::WT_NEW {
+            untracked += 1;
+        } else {
+            changed += 1;
+        }
+    }
+    if changed > 0 {
+        concerns.push(format!(
+            "{} not committed.",
+            plural(changed, "changed file is", "changed files are")
+        ));
+    }
+    if untracked > 0 {
+        concerns.push(format!(
+            "{} not in Git at all.",
+            plural(untracked, "file or folder is", "files or folders are")
+        ));
+    }
+    Ok(concerns)
+}
+
 fn inspect(repository: &mut Repository, path: &Path) -> Result<Vec<String>, git2::Error> {
     let mut concerns = Vec::new();
-    let plural = |count: usize, one: &str, many: &str| {
-        format!("{count} {}", if count == 1 { one } else { many })
-    };
     let root = repository
         .workdir()
         .and_then(|root| std::fs::canonicalize(root).ok());
@@ -113,26 +172,7 @@ fn inspect(repository: &mut Repository, path: &Path) -> Result<Vec<String>, git2
             ));
         }
     }
-    let (mut untracked, mut changed) = (0, 0);
-    for entry in repository.statuses(Some(&mut options))?.iter() {
-        if entry.status() == git2::Status::WT_NEW {
-            untracked += 1;
-        } else {
-            changed += 1;
-        }
-    }
-    if changed > 0 {
-        concerns.push(format!(
-            "{} not committed.",
-            plural(changed, "changed file is", "changed files are")
-        ));
-    }
-    if untracked > 0 {
-        concerns.push(format!(
-            "{} not in Git at all.",
-            plural(untracked, "file or folder is", "files or folders are")
-        ));
-    }
+    concerns.extend(uncommitted(repository, &mut options)?);
     if !is_root {
         return Ok(concerns);
     }

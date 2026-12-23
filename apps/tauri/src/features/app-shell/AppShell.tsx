@@ -4,7 +4,14 @@ import { ScanProgressBar } from '../../components/ScanProgressBar/ScanProgressBa
 import { Sidebar } from '../../components/Sidebar/Sidebar';
 import { SubNavTabs } from '../../components/ui/SubNavTabs';
 import { formatBytes, formatCount } from '../../lib/format';
-import { reviewDeveloperCaches, reviewRelated, scanDependencyStorage } from '../../lib/tauri';
+import {
+  inspectDocker,
+  listOldFiles,
+  listToolStores,
+  reviewDeveloperCaches,
+  reviewRelated,
+  scanDependencyStorage,
+} from '../../lib/tauri';
 import {
   cleanupSubViews,
   dependencySubViews,
@@ -31,6 +38,7 @@ import { ExplorerView } from './views/ExplorerView';
 import { GithubActionsView } from './views/GithubActionsView';
 import { HistoryView } from './views/HistoryView';
 import { OverviewView } from './views/OverviewView';
+import { DockerView, OldFilesView, ToolStoresView } from './views/InventoryViews';
 import { RelatedFilesView } from './views/RelatedFilesView';
 import { SupplyChainView } from './views/SupplyChainView';
 import { UnusedDependenciesView } from './views/UnusedDependenciesView';
@@ -43,6 +51,9 @@ export function AppShell() {
   const caches = useReviewScan(reviewDeveloperCaches);
   const related = useReviewScan(reviewRelated);
   const dependencyStorage = useReviewScan(scanDependencyStorage);
+  const docker = useReviewScan(inspectDocker);
+  const toolStores = useReviewScan(listToolStores);
+  const oldFiles = useReviewScan(listOldFiles);
   const [dependencySubView, setDependencySubView] = useState<DependencySubView>('inventory');
   const [cleanupSubView, setCleanupSubView] = useState<CleanupSubView>('caches');
 
@@ -204,7 +215,8 @@ export function AppShell() {
                   onRunningChange={app.handleCleanupRunningChange}
                   onCleanupFinished={app.refreshAfterCleanup}
                 />
-              ) : (
+              ) : null}
+              {cleanupSubView === 'related-files' ? (
                 <RelatedFilesView
                   scan={related}
                   busy={app.busyAction !== null}
@@ -215,7 +227,20 @@ export function AppShell() {
                     app.setActiveCategory('explorer');
                   }}
                 />
-              )}
+              ) : null}
+              {cleanupSubView === 'docker' ? (
+                <DockerView scan={docker} busy={app.busyAction !== null} />
+              ) : null}
+              {cleanupSubView === 'models' ? (
+                <ToolStoresView scan={toolStores} busy={app.busyAction !== null} />
+              ) : null}
+              {cleanupSubView === 'old-files' ? (
+                <OldFilesView
+                  scan={oldFiles}
+                  workspaces={app.scopePaths}
+                  busy={app.busyAction !== null}
+                />
+              ) : null}
             </div>
           ) : null}
 

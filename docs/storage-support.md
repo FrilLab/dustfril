@@ -89,6 +89,26 @@ Explorer, and its results cannot be selected.
   storage and cookies.
 - On Windows and Linux, applications are reported as not supported.
 
+## Reports without cleanup
+
+These storage areas are only listed, under `Cleanup` or with `dfr inventory`.
+DustFril has no button for removing them. It shows the owning tool's command,
+which you can copy and run yourself.
+
+| Area | Read from | Shown | Limits |
+| --- | --- | --- | --- |
+| Docker (`dfr inventory docker`) | `docker context ls` and `docker system df` | Images, containers, volumes, and build cache as rounded by Docker, and the size of the Docker Desktop or Colima disk on this Mac | Only contexts whose endpoint is a local Unix socket. Docker is never started. Podman is not supported |
+| Hugging Face (`dfr inventory models`) | `HF_HUB_CACHE`, `HF_HOME`, or the default cache | Models, datasets, and spaces with their revisions | Files in a store shared between repositories are not counted per repository |
+| Ollama | `OLLAMA_MODELS` or the default folder | Models with the bytes they share with other models | Sharing is unknown when one manifest cannot be read |
+| Playwright | `PLAYWRIGHT_BROWSERS_PATH` or the default cache | Browsers and how many known installations use them | Browser profiles in the same folder are user data and not listed |
+| Repositories and worktrees (`dfr inventory files`) | Git metadata of the folders you choose | Size, last Git activity, uncommitted and unpushed work | Worktrees that Git has registered in other folders are included |
+| Archives and installers | File names and sizes in the folders you choose | Files over 20 MB | Not looked for in `node_modules` and folders marked as a cache |
+
+- Space freed inside Docker is not always given back to macOS, because Docker
+  keeps its data in a virtual disk. Never delete the disk itself.
+- What Docker calls reclaimable includes volumes that no container uses now.
+  They can hold a database.
+
 ## Dependencies
 
 `Dependencies > Installed Size` and `dfr dependencies --storage` report sizes.

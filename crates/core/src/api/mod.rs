@@ -9,6 +9,7 @@ pub mod explorer;
 pub mod export;
 pub mod history;
 pub mod integrity;
+pub mod inventory;
 pub mod lockfile;
 pub mod review;
 pub mod scan;

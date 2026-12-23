@@ -30,6 +30,7 @@ import type {
   AnalyzerReport,
   DependencyStorage,
 } from '../types/dependencyStorage';
+import type { DockerReport, OldFiles, ToolStores } from '../types/inventory';
 import type {
   Exploration,
   ExplorerEntry,
@@ -65,6 +66,9 @@ const commands = {
   loadVolumes: 'load_volumes',
   scanDependencyStorage: 'scan_dependency_storage',
   listAnalyzers: 'list_analyzers',
+  inspectDocker: 'inspect_docker',
+  listToolStores: 'list_tool_stores',
+  listOldFiles: 'list_old_files',
   runAnalyzer: 'run_analyzer',
   exportReport: 'export_report',
   reviewRelated: 'review_related',
@@ -165,6 +169,25 @@ export function scanDependencyStorage(
     operationId,
     onProgress: channel,
   });
+}
+
+/** Asks a local Docker context, or the current one, for its disk usage. */
+export function inspectDocker(context: string | null, operationId: string) {
+  return invoke<DockerReport>(commands.inspectDocker, { context, operationId });
+}
+
+export function listToolStores(_request: undefined, operationId: string) {
+  return invoke<ToolStores>(commands.listToolStores, { operationId });
+}
+
+export function listOldFiles(
+  folders: string[],
+  operationId: string,
+  onProgress: (progress: ReviewScanProgress) => void,
+) {
+  const channel = new Channel<ReviewScanProgress>();
+  channel.onmessage = onProgress;
+  return invoke<OldFiles>(commands.listOldFiles, { folders, operationId, onProgress: channel });
 }
 
 export function listAnalyzers(path: string) {

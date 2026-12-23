@@ -1864,6 +1864,56 @@
   cursor: pointer;
 }
 
+.inventory-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inventory-row {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 56px;
+}
+
+.inventory-row:last-child {
+  border-bottom: 0;
+}
+
+.inventory-row-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.inventory-row-main strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+
+.inventory-size {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.inventory-command {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.inventory-command p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 .command-line {
   overflow-wrap: anywhere;
   white-space: normal;

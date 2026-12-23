@@ -162,7 +162,7 @@ fn measure(
 }
 
 /// Drops repeated and nested roots, however they are spelled.
-fn distinct_roots(requested: &[PathBuf]) -> (Vec<PathBuf>, Vec<SkippedRoot>) {
+pub(crate) fn distinct_roots(requested: &[PathBuf]) -> (Vec<PathBuf>, Vec<SkippedRoot>) {
     let mut skipped = Vec::new();
     let mut resolved = Vec::<(PathBuf, PathBuf)>::new();
     for path in requested {

@@ -3,6 +3,7 @@ mod contract;
 mod dependency_storage;
 mod explorer;
 mod history;
+mod inventory;
 mod operations;
 mod workspaces;
 
@@ -530,6 +531,9 @@ pub fn run() {
             dependency_storage::list_analyzers,
             dependency_storage::run_analyzer,
             dependency_storage::export_report,
+            inventory::inspect_docker,
+            inventory::list_tool_stores,
+            inventory::list_old_files,
             explorer::explore_folder,
             explorer::list_explored_folder,
             explorer::search_explored,

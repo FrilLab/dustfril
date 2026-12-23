@@ -16,6 +16,7 @@ mod explorer;
 mod fs;
 mod history;
 mod integrity;
+mod inventory;
 mod lockfile;
 pub mod operation;
 mod persist;

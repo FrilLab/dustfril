@@ -77,14 +77,14 @@ impl Environment {
     }
 
     /// The per-user cache directory tools use by convention.
-    pub(super) fn caches(&self) -> PathBuf {
+    pub(crate) fn caches(&self) -> PathBuf {
         match self.system {
             System::MacOs => self.home.join("Library/Caches"),
             _ => self.xdg_cache(),
         }
     }
 
-    pub(super) fn xdg_cache(&self) -> PathBuf {
+    pub(crate) fn xdg_cache(&self) -> PathBuf {
         self.variable("XDG_CACHE_HOME")
             .unwrap_or_else(|| self.home.join(".cache"))
     }
