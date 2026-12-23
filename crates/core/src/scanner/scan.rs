@@ -67,6 +67,7 @@ pub(crate) fn discover(
             artifacts.extend(detector.artifacts_for_project_with_summary(
                 dir,
                 &project,
+                options,
                 Some(summary),
             ));
             projects.push(project);
