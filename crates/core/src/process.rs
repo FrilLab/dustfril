@@ -1,7 +1,7 @@
 //! Runs a program with a time limit, an output limit, and cancellation.
 
 use std::{
-    io::Read,
+    io::{self, Read},
     process::{Child, Command, ExitStatus, Stdio},
     sync::{
         Arc,
@@ -37,12 +37,12 @@ pub(crate) fn run(
     let program = command.get_program().to_string_lossy().into_owned();
     #[cfg(unix)]
     std::os::unix::process::CommandExt::process_group(command, 0);
-    let mut child = command
+    command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|error| format!("{program} could not start: {error}"))?;
+        .stderr(Stdio::piped());
+    let mut child =
+        spawn(command).map_err(|error| format!("{program} could not start: {error}"))?;
     let overflow = Arc::new(AtomicBool::new(false));
     let stdout = collect(child.stdout.take(), limits.output_bytes, &overflow);
     let stderr = collect(child.stderr.take(), limits.output_bytes, &overflow);
@@ -79,6 +79,20 @@ pub(crate) fn run(
             stderr,
         })
     })
+}
+
+/// Linux refuses to start a program that is still open for writing, such as one
+/// that was updated a moment ago.
+fn spawn(command: &mut Command) -> io::Result<Child> {
+    for _ in 0..20 {
+        match command.spawn() {
+            Err(error) if error.kind() == io::ErrorKind::ExecutableFileBusy => {
+                thread::sleep(POLL_INTERVAL);
+            }
+            outcome => return outcome,
+        }
+    }
+    command.spawn()
 }
 
 fn collect(
