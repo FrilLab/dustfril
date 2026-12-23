@@ -116,6 +116,32 @@ describe('DeveloperCacheView', () => {
     expect(dialog).toHaveTextContent('Moved 4.0 KB to the Trash');
   });
 
+  it('keeps the result readable after the last cache was removed', async () => {
+    vi.mocked(reviewDeveloperCaches)
+      .mockResolvedValueOnce({ ...review, candidates: [registry] })
+      .mockResolvedValue({ ...review, id: 'review-2', candidates: [] });
+    vi.mocked(prepareCleanup).mockResolvedValue(
+      reviewPlan({ items: [{ candidate: registry, useState: { state: 'notObserved' } }] }),
+    );
+    vi.mocked(executeCleanup).mockResolvedValue({
+      deletedPaths: [registry.path],
+      failedPaths: [],
+      freedSizeBytes: 0,
+      trashedSizeBytes: 4096,
+    });
+
+    render(<View />);
+    fireEvent.click(screen.getByRole('button', { name: 'Scan Caches' }));
+    fireEvent.click(await screen.findByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Review cleanup' }));
+    const dialog = screen.getByRole('dialog');
+    await waitFor(() => expect(dialog).toHaveTextContent(registry.path));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Move to Trash' }));
+
+    expect(await screen.findByText('No caches were found')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toHaveTextContent('Moved 4.0 KB to the Trash');
+  });
+
   it('separates missing and unsupported tools and shows native commands', async () => {
     vi.mocked(reviewDeveloperCaches).mockResolvedValue(review);
 

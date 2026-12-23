@@ -29,7 +29,8 @@ const NODE_CACHES: &[NodeCache] = &[
         impact: "The next build takes longer. The last build output is kept.",
     },
     NodeCache {
-        path: ".turbo",
+        // `.turbo/config.json` beside it links the project to a remote cache.
+        path: ".turbo/cache",
         name: "Turborepo cache",
         package: Some("turbo"),
         impact: "Turborepo runs every task again once.",
