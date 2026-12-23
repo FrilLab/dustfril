@@ -538,7 +538,16 @@ impl Engine {
                 continue;
             }
 
-            match entry.process(&policy, &processes, mode, self.trash) {
+            // What the plan said would be skipped stays skipped, even if the
+            // reason is gone by now: nobody confirmed removing it.
+            let outcome = match &item.refused {
+                Some(reason) => Err(entry
+                    .revalidate(&policy, &processes, mode)
+                    .err()
+                    .unwrap_or_else(|| Failure::blocked(reason.clone()))),
+                None => entry.process(&policy, &processes, mode, self.trash),
+            };
+            match outcome {
                 Ok((status, trash_path)) => {
                     result.push(entry, status, None, trash_path);
                     processed.push(entry.path().to_path_buf());
@@ -662,7 +671,7 @@ impl Entry {
             && draft.action == ActionPolicy::TrashOrPermanent
             && draft.confidence == Confidence::High
             && !draft.category.needs_acknowledgement();
-        let content = ContentSummary::new(&draft.footprint, draft.last_modified);
+        let content = ContentSummary::new(&draft.footprint);
         let candidate = ReviewCandidate {
             id: format!("item-{index}"),
             provider: draft.provider.to_owned(),
