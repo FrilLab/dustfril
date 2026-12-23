@@ -13,6 +13,7 @@ mod fs;
 mod history;
 mod integrity;
 mod lockfile;
+pub mod operation;
 mod scanner;
 mod security;
 mod storage;

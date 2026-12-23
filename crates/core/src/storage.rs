@@ -111,6 +111,7 @@ mod tests {
                         last_modified: None,
                         age_days: None,
                         recommendation,
+                        footprint: Default::default(),
                     },
                 )
                 .collect(),
@@ -144,8 +145,16 @@ mod tests {
         let workspace = root.path().join("workspace");
         std::fs::create_dir(&workspace).unwrap();
 
-        let root_stats = fs2::statvfs(root.path()).unwrap();
-        let summary = summarize(&workspace, &AnalysisResult::default()).unwrap();
+        // Other processes write to the same volume, so compare only when the
+        // samples taken around the call agree.
+        let (root_stats, summary) = (0..1_000)
+            .find_map(|_| {
+                let before = fs2::statvfs(root.path()).unwrap();
+                let summary = summarize(&workspace, &AnalysisResult::default()).unwrap();
+                let after = fs2::statvfs(root.path()).unwrap();
+                (before.available_space() == after.available_space()).then_some((after, summary))
+            })
+            .expect("volume capacity never settled");
 
         assert_eq!(summary.volume.total_bytes, root_stats.total_space());
         assert_eq!(

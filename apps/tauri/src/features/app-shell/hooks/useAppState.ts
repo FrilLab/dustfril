@@ -72,6 +72,7 @@ export function useAppState() {
   const [analysisResult, setAnalysisResult] = useState<AnalysisResponse | null>(null);
   const [cleanupPlan, setCleanupPlan] = useState<CleanupPlanResponse | null>(null);
   const [storageSummary, setStorageSummary] = useState<StorageSummary | null>(null);
+  const [volume, setVolume] = useState<VolumeStorage | null>(null);
   const [dependencyResult, setDependencyResult] = useState<DependencyInventoryResponse | null>(null);
   const [historyEntries, setHistoryEntries] = useState<ActivityRecord[]>([]);
   const [artifactHistory, setArtifactHistory] = useState<ArtifactSnapshotHistory | null>(null);
@@ -117,6 +118,21 @@ export function useAppState() {
       .then(setHistoryEntries)
       .catch((invokeError) => setError(String(invokeError)));
   }, []);
+
+  // Capacity comes from the filesystem alone, so it is available before, and
+  // independently of, any scan.
+  useEffect(() => {
+    let current = true;
+    setVolume(null);
+    if (root) {
+      refreshStorageVolume(root)
+        .then((response) => current && setVolume(response ?? null))
+        .catch(() => current && setVolume(null));
+    }
+    return () => {
+      current = false;
+    };
+  }, [root]);
 
   const showingArtifactHistory =
     activeCategory === 'history' && historySubView === 'artifact-history';
@@ -617,9 +633,10 @@ export function useAppState() {
 
       let refreshedVolume: VolumeStorage | null = null;
       let storageRefreshWarning: string | null = null;
-      if (deleteMode === 'Permanent' && result.deletedPaths.length > 0) {
+      if (result.deletedPaths.length > 0) {
         try {
           refreshedVolume = await refreshStorageVolume(root);
+          setVolume(refreshedVolume);
         } catch (invokeError) {
           storageRefreshWarning = `Failed to refresh storage statistics: ${String(invokeError)}`;
         }
@@ -724,6 +741,7 @@ export function useAppState() {
     analysisResult,
     cleanupPlan,
     storageSummary,
+    volume,
     dependencyResult,
     selectedCleanupItems: cleanupReviewItems,
     selectedCleanupPaths,
@@ -783,5 +801,5 @@ function formatCleanupFailure(result: CleanupResultResponse, historyWarning?: st
     .join('; ');
   const historyMessage = historyWarning ? ` ${historyWarning}` : '';
 
-  return `Cleanup completed with ${result.failedPaths.length} failure(s). Freed ${formatBytes(result.freedSizeBytes)}. Failed: ${failures}.${historyMessage}`;
+  return `Cleanup completed with ${result.failedPaths.length} failure(s). Deleted ${formatBytes(result.freedSizeBytes)}, moved ${formatBytes(result.trashedSizeBytes ?? 0)} to Trash. Failed: ${failures}.${historyMessage}`;
 }

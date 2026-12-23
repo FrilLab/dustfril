@@ -27,7 +27,11 @@ vi.mock('../../lib/tauri', () => ({
     retainedSnapshotCount: 0,
     retentionLimit: 32,
   }),
-  refreshStorageVolume: vi.fn(),
+  refreshStorageVolume: vi.fn().mockResolvedValue({
+    totalBytes: 100 * 1024 ** 3,
+    usedBytes: 88 * 1024 ** 3,
+    availableBytes: 12 * 1024 ** 3,
+  }),
   workflowSecurityScan: vi.fn(),
   loadActivityHistory: vi.fn().mockResolvedValue([]),
   clearActivityHistory: vi.fn().mockResolvedValue(undefined),
@@ -97,6 +101,15 @@ describe('AppShell navigation and workflows', () => {
     );
     expect(workflowSecurityScan).toHaveBeenCalledWith({ root: '/workspace', ecosystems: [] });
     expect(loadActivityHistory).toHaveBeenCalledOnce();
+  });
+
+  it('shows volume capacity on launch without scanning', async () => {
+    render(<AppShell />);
+
+    expect(await screen.findByText('88 GB used of 100 GB')).toBeInTheDocument();
+    expect(screen.getByText('Contents not scanned')).toBeInTheDocument();
+    expect(refreshStorageVolume).toHaveBeenCalledWith('/workspace');
+    expect(analyzeWorkspace).not.toHaveBeenCalled();
   });
 
   it.each([

@@ -5,25 +5,104 @@ use directories::BaseDirs;
 use crate::{
     error::DustResult,
     models::{
-        CleanupCandidate, CleanupFailure, CleanupFailureReason, CleanupPlan, CleanupResult,
-        DeleteMode,
+        CleanupCandidate, CleanupFailure, CleanupFailureReason, CleanupItemOutcome,
+        CleanupItemStatus, CleanupPlan, CleanupResult, DeleteMode, VolumeObservation,
     },
     scanner::detector_for,
 };
 
 use super::plan::normalize_candidates;
 
-/// Deletes all paths in a cleanup plan and summarizes reclaimed space.
+impl CleanupResult {
+    fn record_success(&mut self, path: &Path, planned_bytes: u64, mode: DeleteMode) {
+        self.deleted_paths.push(path.to_path_buf());
+        let (total, status) = match mode {
+            DeleteMode::Trash => (
+                &mut self.trashed_size_bytes,
+                CleanupItemStatus::MovedToTrash,
+            ),
+            DeleteMode::Permanent => (&mut self.freed_size_bytes, CleanupItemStatus::Removed),
+        };
+        *total = total.saturating_add(planned_bytes);
+        self.items.push(CleanupItemOutcome {
+            path: path.to_path_buf(),
+            status,
+            planned_bytes,
+            reason: None,
+            trash_path: None,
+        });
+    }
+
+    fn record_failure(&mut self, path: &Path, planned_bytes: u64, reason: CleanupFailureReason) {
+        self.items.push(CleanupItemOutcome {
+            path: path.to_path_buf(),
+            status: match reason {
+                CleanupFailureReason::NotFound => CleanupItemStatus::Missing,
+                CleanupFailureReason::UnsafePath | CleanupFailureReason::SymbolicLink => {
+                    CleanupItemStatus::Blocked
+                }
+                CleanupFailureReason::PermissionDenied | CleanupFailureReason::Other(_) => {
+                    CleanupItemStatus::Failed
+                }
+            },
+            planned_bytes,
+            reason: Some(reason.to_string()),
+            trash_path: None,
+        });
+        self.failed_paths.push(CleanupFailure {
+            path: path.to_path_buf(),
+            reason,
+        });
+    }
+}
+
+/// Available capacity of every distinct volume holding a set of paths, sampled
+/// through a surviving parent directory.
+struct VolumeProbe(Vec<(std::path::PathBuf, u64)>);
+
+impl VolumeProbe {
+    fn before<'a>(paths: impl IntoIterator<Item = &'a Path>) -> Self {
+        let mut devices = Vec::new();
+        let mut volumes = Vec::new();
+        for parent in paths.into_iter().filter_map(Path::parent) {
+            let device = fs::metadata(parent)
+                .ok()
+                .and_then(|metadata| crate::fs::file_id(&metadata))
+                .map(|(device, _)| device);
+            if devices.contains(&device) {
+                continue;
+            }
+            if let Ok(available) = fs2::available_space(parent) {
+                devices.push(device);
+                volumes.push((parent.to_path_buf(), available));
+            }
+        }
+        Self(volumes)
+    }
+
+    fn after(self) -> Vec<VolumeObservation> {
+        self.0
+            .into_iter()
+            .filter_map(|(path, available_before_bytes)| {
+                Some(VolumeObservation {
+                    available_after_bytes: fs2::available_space(&path).ok()?,
+                    path,
+                    available_before_bytes,
+                })
+            })
+            .collect()
+    }
+}
+
+/// Processes all paths in a cleanup plan and reports what happened to each.
 pub fn execute_cleanup(plan: &CleanupPlan, mode: DeleteMode) -> DustResult<CleanupResult> {
     let mut result = CleanupResult::default();
+    let probe = VolumeProbe::before(plan.candidates.iter().map(|item| item.path.as_path()));
 
     let mut candidates = Vec::with_capacity(plan.candidates.len());
     for candidate in &plan.candidates {
         if let Err(reason) = validate_candidate(candidate) {
-            result.failed_paths.push(CleanupFailure {
-                path: candidate.path.clone(),
-                reason,
-            });
+            result.record_failure(&candidate.path, candidate.size_bytes, reason);
         } else {
             candidates.push(candidate.clone());
         }
@@ -33,28 +112,23 @@ pub fn execute_cleanup(plan: &CleanupPlan, mode: DeleteMode) -> DustResult<Clean
 
     for candidate in &candidates {
         if let Err(reason) = validate_candidate(candidate) {
-            result.failed_paths.push(CleanupFailure {
-                path: candidate.path.clone(),
-                reason,
-            });
+            result.record_failure(&candidate.path, candidate.size_bytes, reason);
             continue;
         }
 
         match delete_path(&candidate.path, mode) {
-            Ok(_) => {
-                result.deleted_paths.push(candidate.path.clone());
-                result.freed_size_bytes += candidate.size_bytes;
-            }
-
+            Ok(()) => result.record_success(&candidate.path, candidate.size_bytes, mode),
             Err(error) => {
-                result.failed_paths.push(CleanupFailure {
-                    path: candidate.path.clone(),
-                    reason: failure_reason(&error),
-                });
+                result.record_failure(
+                    &candidate.path,
+                    candidate.size_bytes,
+                    failure_reason(&error),
+                );
             }
         }
     }
 
+    result.volumes = probe.after();
     Ok(result)
 }
 
@@ -184,14 +258,12 @@ where
     D: Fn(&Path, DeleteMode) -> io::Result<()>,
 {
     let mut result = CleanupResult::default();
+    let probe = VolumeProbe::before(paths.iter().map(|(path, _)| path.as_path()));
     let mut candidates = Vec::with_capacity(paths.len());
 
     for (path, size_bytes) in paths {
         if let Err(reason) = validate_provider_path(path, &is_provider_path) {
-            result.failed_paths.push(CleanupFailure {
-                path: path.clone(),
-                reason,
-            });
+            result.record_failure(path, *size_bytes, reason);
         } else {
             candidates.push((path.clone(), *size_bytes));
         }
@@ -211,22 +283,17 @@ where
 
     for (path, size_bytes) in candidates {
         if let Err(reason) = validate_provider_path(&path, &is_provider_path) {
-            result.failed_paths.push(CleanupFailure { path, reason });
+            result.record_failure(&path, size_bytes, reason);
             continue;
         }
 
         match delete(&path, mode) {
-            Ok(()) => {
-                result.deleted_paths.push(path);
-                result.freed_size_bytes = result.freed_size_bytes.saturating_add(size_bytes);
-            }
-            Err(error) => result.failed_paths.push(CleanupFailure {
-                path,
-                reason: failure_reason(&error),
-            }),
+            Ok(()) => result.record_success(&path, size_bytes, mode),
+            Err(error) => result.record_failure(&path, size_bytes, failure_reason(&error)),
         }
     }
 
+    result.volumes = probe.after();
     result
 }
 
@@ -310,5 +377,30 @@ mod provider_cleanup_tests {
         );
         assert_eq!(result.deleted_paths, vec![cache]);
         assert!(result.failed_paths.is_empty());
+        assert_eq!(result.trashed_size_bytes, 16);
+        assert_eq!(result.freed_size_bytes, 0);
+        assert_eq!(result.items[0].status, CleanupItemStatus::MovedToTrash);
+        assert_eq!(result.volumes.len(), 1);
+    }
+
+    #[test]
+    fn permanent_removal_reports_removed_bytes_and_no_trashed_bytes() {
+        let temp = TempDir::new().unwrap();
+        let cache = temp.path().join("registry");
+        fs::create_dir(&cache).unwrap();
+
+        let result = execute_directory_paths(
+            &[(cache, 7), (temp.path().join("missing"), 9)],
+            DeleteMode::Permanent,
+            |_| true,
+        );
+
+        assert_eq!(result.freed_size_bytes, 7);
+        assert_eq!(result.trashed_size_bytes, 0);
+        let statuses: Vec<_> = result.items.iter().map(|item| item.status).collect();
+        assert_eq!(
+            statuses,
+            [CleanupItemStatus::Missing, CleanupItemStatus::Removed]
+        );
     }
 }

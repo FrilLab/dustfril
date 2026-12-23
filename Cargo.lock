@@ -957,6 +957,7 @@ dependencies = [
  "directories",
  "fs2",
  "git2",
+ "libc",
  "rayon",
  "serde",
  "serde_json",

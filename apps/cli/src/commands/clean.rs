@@ -145,7 +145,7 @@ fn print_cleanup_plan(plan: &CleanupPlan) {
         println!();
     }
 
-    println!("Total Reclaimable Space");
+    println!("Total Selected Size");
     println!("  {}\n", format::format_size(plan.reclaimable_size_bytes()));
 }
 
@@ -153,7 +153,24 @@ fn print_cleanup_result(result: &CleanupResult) {
     println!("Cleanup completed.");
     println!("Deleted: {}", result.deleted_paths.len());
     println!("Failed: {}", result.failed_paths.len());
-    println!("Freed: {}", format::format_size(result.freed_size_bytes));
+    if result.trashed_size_bytes > 0 {
+        println!(
+            "Moved to Trash: {} (disk space is released after you empty the Trash)",
+            format::format_size(result.trashed_size_bytes)
+        );
+    } else {
+        println!(
+            "Permanently deleted: {}",
+            format::format_size(result.freed_size_bytes)
+        );
+    }
+    for volume in &result.volumes {
+        println!(
+            "Available on this volume: {} before, {} after",
+            format::format_size(volume.available_before_bytes),
+            format::format_size(volume.available_after_bytes)
+        );
+    }
 
     if !result.deleted_paths.is_empty() {
         println!("\nDeleted");

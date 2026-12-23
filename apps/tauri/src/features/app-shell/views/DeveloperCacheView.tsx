@@ -348,9 +348,12 @@ function CleanupOutcome({ result, mode }: { result: CleanupResultResponse; mode:
     <StatusBanner tone={result.failedPaths.length ? 'danger' : 'info'} role="status">
       <strong>
         {result.deletedPaths.length
-          ? `${mode === 'Trash' ? 'Moved' : 'Deleted'} ${result.deletedPaths.length} cache root${result.deletedPaths.length === 1 ? '' : 's'} · ${formatBytes(result.freedSizeBytes)} reclaimed`
+          ? `${mode === 'Trash' ? 'Moved' : 'Deleted'} ${result.deletedPaths.length} cache root${result.deletedPaths.length === 1 ? '' : 's'} · ${formatBytes(mode === 'Trash' ? (result.trashedSizeBytes ?? 0) : result.freedSizeBytes)}`
           : 'No cache roots were cleaned'}
       </strong>
+      {mode === 'Trash' && result.deletedPaths.length ? (
+        <div>Disk space is released only after the Trash is emptied in Finder.</div>
+      ) : null}
       {result.failedPaths.map((failure) => (
         <div key={`${failure.path}-${failure.reason}`}>
           {failure.path}: {failure.reason}

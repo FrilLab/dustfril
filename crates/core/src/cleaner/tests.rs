@@ -14,6 +14,7 @@ fn artifact(recommendation: CleanupRecommendation) -> ArtifactAnalysis {
         last_modified: None,
         age_days: Some(100),
         recommendation,
+        footprint: Default::default(),
     }
 }
 
@@ -58,6 +59,7 @@ fn safe_to_clean_becomes_candidate() {
         last_modified: None,
         age_days: Some(200),
         recommendation: CleanupRecommendation::SafeToClean,
+        footprint: Default::default(),
     };
 
     let analysis = AnalysisResult {
@@ -82,6 +84,7 @@ fn keep_is_not_candidate() {
         last_modified: None,
         age_days: Some(5),
         recommendation: CleanupRecommendation::Keep,
+        footprint: Default::default(),
     };
 
     let analysis = AnalysisResult {
@@ -265,6 +268,7 @@ fn recommendation_controls_default_selection_not_eligibility() {
                 last_modified: None,
                 age_days: Some(100),
                 recommendation: CleanupRecommendation::SafeToClean,
+                footprint: Default::default(),
             },
             ArtifactAnalysis {
                 artifact: Artifact::new("/project/node_modules".into(), Ecosystem::Node),
@@ -272,6 +276,7 @@ fn recommendation_controls_default_selection_not_eligibility() {
                 last_modified: None,
                 age_days: Some(60),
                 recommendation: CleanupRecommendation::NeedsReview,
+                footprint: Default::default(),
             },
             ArtifactAnalysis {
                 artifact: Artifact::new("/project/build".into(), Ecosystem::Java),
@@ -279,6 +284,7 @@ fn recommendation_controls_default_selection_not_eligibility() {
                 last_modified: None,
                 age_days: Some(5),
                 recommendation: CleanupRecommendation::Keep,
+                footprint: Default::default(),
             },
         ],
         total_size_bytes: 150,
@@ -324,6 +330,7 @@ fn explicit_selection_allows_review_and_keep_recommendations() {
                 last_modified: None,
                 age_days: None,
                 recommendation: CleanupRecommendation::NeedsReview,
+                footprint: Default::default(),
             },
             ArtifactAnalysis {
                 artifact: Artifact::new(keep.clone(), Ecosystem::Node),
@@ -331,6 +338,7 @@ fn explicit_selection_allows_review_and_keep_recommendations() {
                 last_modified: None,
                 age_days: None,
                 recommendation: CleanupRecommendation::Keep,
+                footprint: Default::default(),
             },
         ],
         total_size_bytes: 50,

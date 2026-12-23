@@ -1,8 +1,7 @@
-use std::path::Path;
 use std::time::SystemTime;
 
 use crate::error::DustResult;
-use crate::fs::measure_directory;
+use crate::fs::{DirectoryMeasurement, combined_footprint, measure_directory};
 use crate::models::{
     AnalysisResult, Artifact, ArtifactAnalysis, RecommendationPolicy, ScanResult,
     normalize_artifacts,
@@ -22,7 +21,7 @@ impl Analyzer {
         scan_result: ScanResult,
         policy: RecommendationPolicy,
     ) -> DustResult<AnalysisResult> {
-        let analyzed_artifacts: Vec<(ArtifactAnalysis, u64)> =
+        let analyzed_artifacts: Vec<(ArtifactAnalysis, DirectoryMeasurement)> =
             normalize_artifacts(scan_result.artifacts)
                 .into_par_iter()
                 .map(|artifact| Self::analyze_artifact(artifact, policy))
@@ -30,44 +29,44 @@ impl Analyzer {
 
         let measurement_failures = analyzed_artifacts
             .iter()
-            .map(|(_, failures)| *failures)
+            .map(|(_, measurement)| measurement.failures)
             .fold(0, u64::saturating_add);
+        let footprint = combined_footprint(
+            analyzed_artifacts
+                .iter()
+                .map(|(_, measurement)| measurement),
+        );
         let mut artifacts: Vec<ArtifactAnalysis> = analyzed_artifacts
             .into_iter()
             .map(|(artifact, _)| artifact)
             .collect();
         artifacts.sort_by_key(|artifact| std::cmp::Reverse(artifact.size_bytes));
 
-        let total_size_bytes = artifacts
-            .iter()
-            .map(|artifact| artifact.size_bytes)
-            .fold(0, u64::saturating_add);
-
         Ok(AnalysisResult {
             artifacts,
-            total_size_bytes,
+            total_size_bytes: footprint.logical_bytes,
             measurement_failures,
+            footprint,
         })
     }
 
     fn analyze_artifact(
         artifact: Artifact,
         policy: RecommendationPolicy,
-    ) -> (ArtifactAnalysis, u64) {
-        let (size_bytes, last_modified, measurement_failures) =
-            calculate_artifact_metadata(&artifact.path);
-        let age_days = calculate_age_days(last_modified);
-        let recommendation = policy.recommendation(age_days);
+    ) -> (ArtifactAnalysis, DirectoryMeasurement) {
+        let measurement = measure_directory(&artifact.path);
+        let age_days = calculate_age_days(measurement.latest_modified);
 
         (
             ArtifactAnalysis {
                 artifact,
-                size_bytes,
-                last_modified,
+                size_bytes: measurement.size_bytes,
+                last_modified: measurement.latest_modified,
                 age_days,
-                recommendation,
+                recommendation: policy.recommendation(age_days),
+                footprint: measurement.footprint(),
             },
-            measurement_failures,
+            measurement,
         )
     }
 }
@@ -79,15 +78,6 @@ fn calculate_age_days(modified: Option<SystemTime>) -> Option<u64> {
     const SECONDS_PER_DAY: u64 = 60 * 60 * 24;
 
     Some(duration.as_secs() / SECONDS_PER_DAY)
-}
-
-fn calculate_artifact_metadata(path: &Path) -> (u64, Option<SystemTime>, u64) {
-    let measurement = measure_directory(path);
-    (
-        measurement.size_bytes,
-        measurement.latest_modified,
-        measurement.failures,
-    )
 }
 
 #[cfg(test)]

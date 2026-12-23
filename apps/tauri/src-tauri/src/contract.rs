@@ -4,19 +4,20 @@ use std::{
 };
 
 use dustfril_core::models::{
-    ArtifactChangeKind, ArtifactSizeChange, ArtifactSnapshot, ArtifactSnapshotArtifact,
-    ArtifactSnapshotResult, ArtifactSnapshotStatus, CleanupFailureReason, CleanupRecommendation,
-    DeleteMode, DependencyBaselineStatus, DependencyChange, DependencyChangeKind, DependencyDiff,
-    DependencyEntry, DependencyLockfile, DependencyLockfileStatus, DependencyMetric,
-    DependencyMetricStatus, DependencyReport, DependencyReportStatus, DependencyScope,
-    DeveloperCacheSelection, DeveloperStorageSummary, DuplicateDependency, Ecosystem,
-    ExecutableObservation, IntegrityCheck, IntegrityFailure, IntegrityFailureKind, IntegrityReport,
-    IntegrityStatus, LifecycleScript, LockfileCheck, LockfileKind, LockfileStatus, PackageManager,
-    ProjectIdentity, ProjectTechnology, RecommendationPolicy, RiskLevel, ScriptType,
-    SecurityFinding, SecurityReport, SecurityWarning, SignatureFailure, SignatureFailureKind,
-    SignaturePlatform, SignatureReport, SignatureStatus, StorageSummary, TechnologyEvidence,
-    ToolSpec, VolumeStorage, Workflow, WorkflowExposureSink, WorkflowFinding,
-    WorkflowFindingCategory, WorkflowScanNotice, WorkflowScanReport, DEFAULT_CLEANUP_AGE_DAYS,
+    ArtifactAnalysis, ArtifactChangeKind, ArtifactSizeChange, ArtifactSnapshot,
+    ArtifactSnapshotArtifact, ArtifactSnapshotResult, ArtifactSnapshotStatus, CleanupFailureReason,
+    CleanupItemOutcome, CleanupRecommendation, CleanupResult, DeleteMode, DependencyBaselineStatus,
+    DependencyChange, DependencyChangeKind, DependencyDiff, DependencyEntry, DependencyLockfile,
+    DependencyLockfileStatus, DependencyMetric, DependencyMetricStatus, DependencyReport,
+    DependencyReportStatus, DependencyScope, DeveloperCacheSelection, DeveloperStorageSummary,
+    DuplicateDependency, Ecosystem, ExecutableObservation, IntegrityCheck, IntegrityFailure,
+    IntegrityFailureKind, IntegrityReport, IntegrityStatus, LifecycleScript, LockfileCheck,
+    LockfileKind, LockfileStatus, PackageManager, ProjectIdentity, ProjectTechnology,
+    RecommendationPolicy, RiskLevel, ScriptType, SecurityFinding, SecurityReport, SecurityWarning,
+    SignatureFailure, SignatureFailureKind, SignaturePlatform, SignatureReport, SignatureStatus,
+    StorageFootprint, StorageSummary, TechnologyEvidence, ToolSpec, VolumeObservation,
+    VolumeStorage, Workflow, WorkflowExposureSink, WorkflowFinding, WorkflowFindingCategory,
+    WorkflowScanNotice, WorkflowScanReport, DEFAULT_CLEANUP_AGE_DAYS,
     MAX_ARTIFACT_SNAPSHOTS_PER_WORKSPACE,
 };
 use serde::{Deserialize, Serialize};
@@ -304,6 +305,23 @@ pub(crate) struct ArtifactAnalysisDto {
     pub(crate) last_modified_ms: Option<u64>,
     pub(crate) age_days: Option<u64>,
     pub(crate) recommendation: RecommendationDto,
+    pub(crate) footprint: StorageFootprint,
+    /// Defensible reclaim estimate, or `None` when it is unknown.
+    pub(crate) reclaimable_bytes: Option<u64>,
+}
+
+pub(crate) fn artifact_analysis_to_dto(artifact: &ArtifactAnalysis) -> ArtifactAnalysisDto {
+    ArtifactAnalysisDto {
+        path: artifact_path(&artifact.artifact.path),
+        ecosystem: artifact.artifact.ecosystem.into(),
+        project: project_identity_to_dto(&artifact.artifact.project),
+        size_bytes: artifact.size_bytes,
+        last_modified_ms: artifact.last_modified.and_then(system_time_to_ms),
+        age_days: artifact.age_days,
+        recommendation: artifact.recommendation.into(),
+        footprint: artifact.footprint.clone(),
+        reclaimable_bytes: artifact.footprint.reclaimable_estimate(),
+    }
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -336,9 +354,39 @@ pub(crate) struct CleanupCandidateDto {
 pub(crate) struct CleanupResultResponse {
     pub(crate) deleted_paths: Vec<String>,
     pub(crate) failed_paths: Vec<CleanupFailureDto>,
+    /// Permanently removed bytes; zero for Trash operations.
     pub(crate) freed_size_bytes: u64,
+    pub(crate) trashed_size_bytes: u64,
+    pub(crate) items: Vec<CleanupItemOutcome>,
+    pub(crate) volumes: Vec<VolumeObservation>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) history_warning: Option<String>,
+}
+
+pub(crate) fn cleanup_result_to_dto(
+    result: CleanupResult,
+    history_warning: Option<String>,
+) -> CleanupResultResponse {
+    CleanupResultResponse {
+        deleted_paths: result
+            .deleted_paths
+            .iter()
+            .map(|path| artifact_path(path))
+            .collect(),
+        failed_paths: result
+            .failed_paths
+            .iter()
+            .map(|failure| CleanupFailureDto {
+                path: artifact_path(&failure.path),
+                reason: cleanup_failure_reason(&failure.reason),
+            })
+            .collect(),
+        freed_size_bytes: result.freed_size_bytes,
+        trashed_size_bytes: result.trashed_size_bytes,
+        items: result.items,
+        volumes: result.volumes,
+        history_warning,
+    }
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -1701,6 +1749,8 @@ mod tests {
                 last_modified_ms: None,
                 age_days: Some(120),
                 recommendation: RecommendationDto::SafeToClean,
+                footprint: StorageFootprint::default(),
+                reclaimable_bytes: None,
             }],
             total_size_bytes: 42,
             history_warning: None,
@@ -1720,7 +1770,18 @@ mod tests {
                     "sizeBytes": 42,
                     "lastModifiedMs": null,
                     "ageDays": 120,
-                    "recommendation": "SafeToClean"
+                    "recommendation": "SafeToClean",
+                    "footprint": {
+                        "logicalBytes": 0,
+                        "allocatedBytes": null,
+                        "exclusiveBytes": null,
+                        "externallyLinkedBytes": 0,
+                        "files": 0,
+                        "cloudPlaceholders": 0,
+                        "mountsSkipped": 0,
+                        "partial": false
+                    },
+                    "reclaimableBytes": null
                 }],
                 "totalSizeBytes": 42
             })
@@ -1903,6 +1964,9 @@ mod tests {
                 reason: "PermissionDenied".to_string(),
             }],
             freed_size_bytes: 42,
+            trashed_size_bytes: 0,
+            items: Vec::new(),
+            volumes: Vec::new(),
             history_warning: None,
         };
 
@@ -1934,7 +1998,10 @@ mod tests {
                     "path": "/workspace/node_modules",
                     "reason": "PermissionDenied"
                 }],
-                "freedSizeBytes": 42
+                "freedSizeBytes": 42,
+                "trashedSizeBytes": 0,
+                "items": [],
+                "volumes": []
             })
         );
     }
@@ -2199,6 +2266,9 @@ jobs:
             deleted_paths: Vec::new(),
             failed_paths: Vec::new(),
             freed_size_bytes: 0,
+            trashed_size_bytes: 0,
+            items: Vec::new(),
+            volumes: Vec::new(),
             history_warning: Some("history is unavailable".to_owned()),
         };
         let analysis = AnalysisResponse {
@@ -2217,6 +2287,9 @@ jobs:
                 "deletedPaths": [],
                 "failedPaths": [],
                 "freedSizeBytes": 0,
+                "trashedSizeBytes": 0,
+                "items": [],
+                "volumes": [],
                 "historyWarning": "history is unavailable"
             })
         );

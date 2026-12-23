@@ -28,7 +28,8 @@ describe('DeveloperCacheView', () => {
     vi.mocked(executeDeveloperCacheCleanup).mockResolvedValue({
       deletedPaths: ['/fake/cargo-home/registry'],
       failedPaths: [],
-      freedSizeBytes: 4096,
+      freedSizeBytes: 0,
+      trashedSizeBytes: 4096,
     });
     const onHistoryRefresh = vi.fn();
 
@@ -53,6 +54,7 @@ describe('DeveloperCacheView', () => {
       'Trash',
     ));
     await waitFor(() => expect(onHistoryRefresh).toHaveBeenCalledOnce());
-    expect(await screen.findByText(/Moved 1 cache root/)).toBeInTheDocument();
+    expect(await screen.findByText('Moved 1 cache root · 4.0 KB')).toBeInTheDocument();
+    expect(screen.getByText(/released only after the Trash is emptied/)).toBeInTheDocument();
   });
 });
