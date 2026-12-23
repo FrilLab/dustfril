@@ -2,6 +2,7 @@ mod cleanup;
 mod contract;
 mod history;
 mod operations;
+mod workspaces;
 
 use std::{
     env,
@@ -14,11 +15,10 @@ use std::{
 use contract::{
     artifact_analysis_to_dto, artifact_path, artifact_snapshot_history_to_dto,
     artifact_snapshot_to_dto, dependency_inventory_to_dto, project_identity_to_dto,
-    storage_summary_to_dto, volume_storage_to_dto, AnalysisResponse, ArtifactDto,
-    CleanupCandidateDto, CleanupHistoryEntryDto, CleanupPlanResponse,
-    DependencyBaselineAcceptOptions, DependencyInventoryResponse, IntegrityScanOptions,
-    IntegrityScanResponse, LifecycleScriptDto, RunOptions, ScanResponse, SecurityScanResponse,
-    StorageSummaryDto, VolumeStorageDto, WorkflowScanResponse, WorkspaceAnalysisResponse,
+    volume_storage_to_dto, AnalysisResponse, ArtifactDto, CleanupCandidateDto,
+    CleanupHistoryEntryDto, CleanupPlanResponse, DependencyBaselineAcceptOptions,
+    DependencyInventoryResponse, IntegrityScanOptions, IntegrityScanResponse, LifecycleScriptDto,
+    RunOptions, ScanResponse, SecurityScanResponse, VolumeStorageDto, WorkflowScanResponse,
 };
 use dustfril_core::{
     api,
@@ -90,9 +90,13 @@ fn discover_workspace_root(start: &Path) -> Option<PathBuf> {
         .map(Path::to_path_buf)
 }
 
+/// The project the app was started in. An app opened from Finder has none, so
+/// the user chooses a folder instead of the app suggesting the whole disk.
 fn default_root_path() -> Result<PathBuf, String> {
-    let current_dir = env::current_dir().map_err(|error| error.to_string())?;
-    Ok(discover_workspace_root(&current_dir).unwrap_or(current_dir))
+    env::current_dir()
+        .ok()
+        .and_then(|directory| discover_workspace_root(&directory))
+        .ok_or_else(|| "Choose a workspace folder first.".to_owned())
 }
 
 fn verify_dependency_inventory_fingerprint(
@@ -157,10 +161,14 @@ fn record_artifact_snapshot_if_enabled(
 }
 
 #[tauri::command]
-async fn default_root() -> Result<String, String> {
-    tokio::task::spawn_blocking(|| default_root_path().map(|path| path.display().to_string()))
-        .await
-        .map_err(|error| error.to_string())?
+async fn default_root() -> Result<Option<String>, String> {
+    tokio::task::spawn_blocking(|| {
+        default_root_path()
+            .ok()
+            .map(|path| path.display().to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -275,79 +283,6 @@ async fn analyze(options: RunOptions) -> Result<AnalysisResponse, String> {
                 .iter()
                 .map(artifact_analysis_to_dto)
                 .collect(),
-        })
-    })
-    .await
-    .map_err(|error| error.to_string())?
-}
-
-/// Runs the complete user-facing Workspace analysis workflow from one scan.
-/// The cleanup plan is derived from that analysis rather than scanning the
-/// selected folder again.
-#[tauri::command]
-async fn analyze_workspace(options: RunOptions) -> Result<WorkspaceAnalysisResponse, String> {
-    let policy = options.recommendation_policy()?;
-    let record_history = options.record_history.unwrap_or(true);
-    let record_artifact_snapshot = options.record_artifact_snapshot.unwrap_or(true);
-    let root = resolve_root(options.root)?;
-    let ecosystems: Vec<_> = options.ecosystems.into_iter().map(Into::into).collect();
-
-    tokio::task::spawn_blocking(move || {
-        let scan_result = match api::scan(&root, &ecosystems) {
-            Ok(result) => result,
-            Err(error) => {
-                if record_history {
-                    record_failed_scan_activity(&root, &error);
-                }
-                return Err(error.to_string());
-            }
-        };
-        let analysis = api::analyze_with_policy(scan_result.clone(), policy)
-            .map_err(|error| error.to_string())?;
-        let cleanup_plan = cleanup_plan_response(&root, &analysis)?;
-        let storage_summary = match api::storage::summarize_with_access_summary(
-            &root,
-            &analysis,
-            Some(&scan_result.access_summary),
-        ) {
-            Ok(summary) => storage_summary_to_dto(summary),
-            Err(error) => StorageSummaryDto::Unavailable {
-                reason: error.to_string(),
-            },
-        };
-
-        let (artifact_snapshot, artifact_snapshot_warning) = record_artifact_snapshot_if_enabled(
-            record_artifact_snapshot,
-            &root,
-            &analysis,
-            &ecosystems,
-        );
-
-        let history_warning = if record_history {
-            match history::record_scan(&root, &scan_result, analysis.total_size_bytes) {
-                Ok(()) => None,
-                Err(error) => Some(format_history_warning("scan", error)),
-            }
-        } else {
-            None
-        };
-
-        let analysis_response = AnalysisResponse {
-            total_size_bytes: analysis.total_size_bytes,
-            history_warning,
-            artifacts: analysis
-                .artifacts
-                .iter()
-                .map(artifact_analysis_to_dto)
-                .collect(),
-        };
-
-        Ok(WorkspaceAnalysisResponse {
-            analysis: analysis_response,
-            cleanup_plan,
-            storage_summary,
-            artifact_snapshot,
-            artifact_snapshot_warning,
         })
     })
     .await
@@ -589,7 +524,10 @@ pub fn run() {
             default_root,
             scan,
             analyze,
-            analyze_workspace,
+            workspaces::analyze_workspace,
+            workspaces::load_preferences,
+            workspaces::change_preferences,
+            workspaces::load_volumes,
             build_cleanup_plan,
             cleanup::prepare_cleanup,
             cleanup::execute_cleanup,

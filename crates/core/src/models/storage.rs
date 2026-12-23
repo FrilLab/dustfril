@@ -80,6 +80,16 @@ pub struct VolumeObservation {
     pub available_after_bytes: u64,
 }
 
+/// One volume and its capacity.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct MountedVolume {
+    /// Where the volume is mounted.
+    pub path: PathBuf,
+    #[serde(flatten)]
+    pub storage: VolumeStorage,
+}
+
 /// Capacity statistics for the filesystem containing a workspace.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]

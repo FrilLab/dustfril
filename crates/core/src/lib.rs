@@ -21,3 +21,5 @@ mod scanner;
 mod security;
 mod storage;
 mod workflow;
+mod workspace_scan;
+mod workspaces;

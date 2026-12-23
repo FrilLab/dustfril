@@ -1,11 +1,12 @@
-use std::time::SystemTime;
+use std::{collections::HashSet, path::PathBuf, time::SystemTime};
 
 use crate::error::DustResult;
-use crate::fs::{DirectoryMeasurement, combined_footprint, measure_directory};
+use crate::fs::{DirectoryMeasurement, combined_footprint, measure_directory_with};
 use crate::models::{
     AnalysisResult, Artifact, ArtifactAnalysis, RecommendationPolicy, ScanResult,
     normalize_artifacts,
 };
+use crate::operation::CancellationToken;
 use rayon::prelude::*;
 
 pub struct Analyzer;
@@ -27,6 +28,13 @@ impl Analyzer {
                 .map(|artifact| Self::analyze_artifact(artifact, policy))
                 .collect();
 
+        Ok(Self::combine(analyzed_artifacts))
+    }
+
+    /// Totals disjoint artifacts, counting shared files once.
+    pub(crate) fn combine(
+        analyzed_artifacts: Vec<(ArtifactAnalysis, DirectoryMeasurement)>,
+    ) -> AnalysisResult {
         let measurement_failures = analyzed_artifacts
             .iter()
             .map(|(_, measurement)| measurement.failures)
@@ -42,19 +50,35 @@ impl Analyzer {
             .collect();
         artifacts.sort_by_key(|artifact| std::cmp::Reverse(artifact.size_bytes));
 
-        Ok(AnalysisResult {
+        AnalysisResult {
             artifacts,
             total_size_bytes: footprint.logical_bytes,
             measurement_failures,
             footprint,
-        })
+        }
     }
 
     fn analyze_artifact(
         artifact: Artifact,
         policy: RecommendationPolicy,
     ) -> (ArtifactAnalysis, DirectoryMeasurement) {
-        let measurement = measure_directory(&artifact.path);
+        Self::analyze_artifact_with(
+            artifact,
+            policy,
+            &CancellationToken::default(),
+            &HashSet::new(),
+        )
+    }
+
+    /// Measures one artifact. Check the measurement's `cancelled` flag before
+    /// using the result.
+    pub(crate) fn analyze_artifact_with(
+        artifact: Artifact,
+        policy: RecommendationPolicy,
+        cancellation: &CancellationToken,
+        excluded: &HashSet<PathBuf>,
+    ) -> (ArtifactAnalysis, DirectoryMeasurement) {
+        let measurement = measure_directory_with(&artifact.path, cancellation, excluded);
         let age_days = calculate_age_days(measurement.latest_modified);
 
         (

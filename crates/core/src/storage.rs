@@ -1,10 +1,10 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::{
     error::{DustError, DustResult},
     models::{
-        AnalysisResult, CleanupRecommendation, DeveloperStorageSummary, ScanAccessSummary,
-        StorageSummary, VolumeStorage,
+        AnalysisResult, CleanupRecommendation, DeveloperStorageSummary, MountedVolume,
+        ScanAccessSummary, StorageSummary, VolumeStorage,
     },
 };
 
@@ -29,6 +29,38 @@ pub fn volume(workspace: &Path) -> DustResult<VolumeStorage> {
         filesystem.total_space(),
         filesystem.available_space(),
     ))
+}
+
+/// Capacity of every distinct volume that holds one of `paths`. Paths that are
+/// unavailable, such as a disconnected disk, are left out.
+pub fn volumes(paths: &[PathBuf]) -> Vec<MountedVolume> {
+    let mut volumes = Vec::<MountedVolume>::new();
+    for path in paths {
+        if let Some(mount_point) = mount_point(path)
+            && !volumes.iter().any(|known| known.path == mount_point)
+            && let Ok(storage) = volume(path)
+        {
+            volumes.push(MountedVolume {
+                path: mount_point,
+                storage,
+            });
+        }
+    }
+    volumes
+}
+
+/// The highest directory on the same volume as `path`.
+pub(crate) fn mount_point(path: &Path) -> Option<PathBuf> {
+    let path = std::fs::canonicalize(path).ok()?;
+    let device = |path: &Path| {
+        let metadata = std::fs::metadata(path).ok()?;
+        Some(crate::fs::file_id(&metadata).map(|(device, _)| device))
+    };
+    let expected = device(&path)?;
+    path.ancestors()
+        .take_while(|ancestor| device(ancestor) == Some(expected))
+        .last()
+        .map(Path::to_path_buf)
 }
 
 /// Builds the storage context while retaining bounded scan-coverage warnings.
@@ -88,8 +120,6 @@ pub fn summarize_with_access_summary(
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
-
     use super::*;
     use crate::models::{Artifact, ArtifactAnalysis, Ecosystem};
 
@@ -156,6 +186,27 @@ mod tests {
         });
 
         assert!(agreed, "the available capacity never matched");
+    }
+
+    #[test]
+    fn folders_on_one_volume_share_an_entry_and_missing_ones_are_left_out() {
+        let root = tempfile::tempdir().unwrap();
+        let nested = root.path().join("nested");
+        std::fs::create_dir(&nested).unwrap();
+
+        let volumes = volumes(&[
+            root.path().to_path_buf(),
+            nested.clone(),
+            root.path().join("disconnected"),
+        ]);
+
+        assert_eq!(volumes.len(), 1);
+        assert!(
+            std::fs::canonicalize(nested)
+                .unwrap()
+                .starts_with(&volumes[0].path)
+        );
+        assert!(volumes[0].storage.total_bytes > 0);
     }
 
     #[test]

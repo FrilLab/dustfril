@@ -1,12 +1,16 @@
 use std::{
+    collections::HashSet,
     fs, io,
     path::{Path, PathBuf},
 };
+
 use walkdir::WalkDir;
 
+use super::measure::{file_id, is_cloud_placeholder};
 use crate::{
     error::{DustError, DustResult},
     models::ScanAccessSummary,
+    operation::CancellationToken,
 };
 
 /// Collect all directories in a filesystem tree.
@@ -27,72 +31,101 @@ pub fn walk_dirs_with_summary(
     root: &Path,
     summary: &mut ScanAccessSummary,
 ) -> DustResult<Vec<PathBuf>> {
-    walk_dirs_with_summary_and_boundary(root, summary, |_, _| false)
+    let mut directories = Vec::new();
+    visit_dirs(root, &WalkOptions::default(), summary, |path, _| {
+        directories.push(path.to_path_buf());
+        true
+    })?;
+    Ok(directories)
 }
 
-/// Collects directories while pruning directories that are opaque to the
-/// caller's discovery policy.
+/// How a traversal treats places it should not or cannot enter.
+#[derive(Debug, Clone, Default)]
+pub struct WalkOptions {
+    /// Absolute paths whose subtrees are left out.
+    pub excluded: HashSet<PathBuf>,
+    pub cancellation: CancellationToken,
+    /// Records unreadable places and continues instead of stopping.
+    pub tolerant: bool,
+}
+
+/// Visits directories top-down without following links and without retaining
+/// them.
 ///
-/// Boundary directories are visited and counted, but are not returned and
-/// their descendants are never enumerated. This lets a scanner report an
-/// artifact found in a parent project without discovering projects inside the
-/// artifact itself.
-pub fn walk_dirs_with_summary_and_boundary<F>(
+/// `visit` returns whether to enter the directory. Every directory is counted,
+/// except those that are never entered: Git data, other volumes, content
+/// stored in the cloud, and excluded paths. A cancelled walk returns
+/// [`DustError::Cancelled`].
+pub fn visit_dirs(
     root: &Path,
+    options: &WalkOptions,
     summary: &mut ScanAccessSummary,
-    mut is_boundary: F,
-) -> DustResult<Vec<PathBuf>>
-where
-    F: FnMut(&Path, &mut ScanAccessSummary) -> bool,
-{
-    match fs::symlink_metadata(root) {
-        Ok(metadata) if metadata.file_type().is_symlink() => {
-            return Err(DustError::InvalidPath(root.to_path_buf()));
-        }
-        Ok(metadata) if metadata.is_dir() => {}
+    mut visit: impl FnMut(&Path, &mut ScanAccessSummary) -> bool,
+) -> DustResult<()> {
+    let root_metadata = match fs::symlink_metadata(root) {
+        Ok(metadata) if metadata.is_dir() => metadata,
         Ok(_) => return Err(DustError::InvalidPath(root.to_path_buf())),
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             return Err(DustError::InvalidPath(root.to_path_buf()));
         }
         Err(error) => return Err(DustError::Io(error)),
-    }
-
-    let mut directories = Vec::new();
+    };
+    let root_device = file_id(&root_metadata).map(|(device, _)| device);
 
     let mut entries = WalkDir::new(root).into_iter();
-    while let Some(next_entry) = entries.next() {
-        let entry = next_entry;
+    while let Some(entry) = entries.next() {
+        if options.cancellation.is_cancelled() {
+            return Err(DustError::Cancelled);
+        }
         let entry = match entry {
             Ok(entry) => entry,
             Err(error) => {
-                let reason = error.to_string();
-                if let Some(path) = error.path() {
-                    summary.record_failure(path, &reason);
-                } else {
-                    summary.record_failure(root, &reason);
+                summary.record_failure(error.path().unwrap_or(root), &error.to_string());
+                if options.tolerant && error.depth() > 0 {
+                    continue;
                 }
                 return Err(DustError::Io(io::Error::other(error)));
             }
         };
 
-        let file_type = entry.file_type();
-
-        if file_type.is_symlink() {
+        if entry.file_type().is_symlink() {
             summary.record_symlink_skipped();
             continue;
         }
-
-        if file_type.is_dir() {
-            summary.record_directory();
-            if is_boundary(entry.path(), summary) {
+        if !entry.file_type().is_dir() {
+            continue;
+        }
+        if entry.depth() > 0 {
+            if entry.file_name() == ".git" {
                 entries.skip_current_dir();
-            } else {
-                directories.push(entry.path().to_path_buf());
+                continue;
             }
+            if options.excluded.contains(entry.path()) {
+                summary.excluded_skipped = summary.excluded_skipped.saturating_add(1);
+                entries.skip_current_dir();
+                continue;
+            }
+            if let Ok(metadata) = entry.metadata() {
+                if is_cloud_placeholder(&metadata) {
+                    summary.cloud_skipped = summary.cloud_skipped.saturating_add(1);
+                    entries.skip_current_dir();
+                    continue;
+                }
+                if file_id(&metadata).map(|(device, _)| device) != root_device {
+                    summary.mounts_skipped = summary.mounts_skipped.saturating_add(1);
+                    entries.skip_current_dir();
+                    continue;
+                }
+            }
+        }
+
+        summary.record_directory();
+        if !visit(entry.path(), summary) {
+            entries.skip_current_dir();
         }
     }
 
-    Ok(directories)
+    Ok(())
 }
 
 #[cfg(test)]
@@ -166,6 +199,86 @@ mod tests {
             walk_dirs(&link),
             Err(DustError::InvalidPath(path)) if path == link
         ));
+    }
+
+    #[test]
+    fn git_data_and_excluded_paths_are_not_entered() {
+        let temp_dir = TempDir::new().unwrap();
+        let root = temp_dir.path();
+        for path in [".git/objects", "kept/inner", "skipped/inner"] {
+            std::fs::create_dir_all(root.join(path)).unwrap();
+        }
+        let options = WalkOptions {
+            excluded: HashSet::from([root.join("skipped")]),
+            ..WalkOptions::default()
+        };
+        let mut summary = ScanAccessSummary::new(root);
+        let mut visited = Vec::new();
+
+        visit_dirs(root, &options, &mut summary, |path, _| {
+            visited.push(path.strip_prefix(root).unwrap().to_path_buf());
+            true
+        })
+        .unwrap();
+
+        visited.sort();
+        assert_eq!(visited, ["", "kept", "kept/inner"].map(PathBuf::from));
+        assert_eq!(summary.excluded_skipped, 1);
+    }
+
+    #[test]
+    fn cancellation_stops_the_walk() {
+        let temp_dir = TempDir::new().unwrap();
+        std::fs::create_dir_all(temp_dir.path().join("a/b/c")).unwrap();
+        let options = WalkOptions::default();
+        let mut visited = 0;
+
+        let result = visit_dirs(
+            temp_dir.path(),
+            &options,
+            &mut ScanAccessSummary::default(),
+            |_, _| {
+                visited += 1;
+                options.cancellation.cancel();
+                true
+            },
+        );
+
+        assert!(matches!(result, Err(DustError::Cancelled)));
+        assert_eq!(visited, 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_tolerant_walk_records_unreadable_places_and_continues() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let temp_dir = TempDir::new().unwrap();
+        let locked = temp_dir.path().join("a-locked");
+        std::fs::create_dir(&locked).unwrap();
+        std::fs::create_dir(temp_dir.path().join("b-open")).unwrap();
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let readable_anyway = std::fs::read_dir(&locked).is_ok();
+        let mut summary = ScanAccessSummary::new(temp_dir.path());
+        let mut visited = Vec::new();
+
+        let result = visit_dirs(
+            temp_dir.path(),
+            &WalkOptions {
+                tolerant: true,
+                ..WalkOptions::default()
+            },
+            &mut summary,
+            |path, _| {
+                visited.push(path.to_path_buf());
+                true
+            },
+        );
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o700)).unwrap();
+
+        result.unwrap();
+        assert!(visited.contains(&temp_dir.path().join("b-open")));
+        assert_eq!(summary.failures, u64::from(!readable_anyway));
     }
 
     #[cfg(unix)]

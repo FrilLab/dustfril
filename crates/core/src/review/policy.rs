@@ -142,6 +142,8 @@ pub(crate) struct Policy {
     state_directory: Option<PathBuf>,
     /// Paths the user marked as Keep.
     kept: Vec<PathBuf>,
+    /// Paths the user excluded from scanning.
+    excluded: Vec<PathBuf>,
 }
 
 impl Policy {
@@ -153,7 +155,14 @@ impl Policy {
             working_directory: std::env::current_dir().ok().map(canonical),
             state_directory: crate::persist::data_directory().ok().map(canonical),
             kept: kept.into_iter().map(canonical).collect(),
+            excluded: Vec::new(),
         }
+    }
+
+    /// Protects excluded paths too. A single-folder scan can still reach them.
+    pub(crate) fn excluding(mut self, excluded: Vec<PathBuf>) -> Self {
+        self.excluded = excluded;
+        self
     }
 
     #[cfg(test)]
@@ -239,10 +248,15 @@ impl Policy {
         {
             return Some("it is DustFril's own data".to_owned());
         }
-        self.kept
-            .iter()
-            .find(|kept| overlaps(&parts, &self::parts(kept)))
-            .map(|kept| format!("you marked {} as Keep", kept.display()))
+        let overlapping = |paths: &[PathBuf]| {
+            paths
+                .iter()
+                .find(|path| overlaps(&parts, &self::parts(path)))
+                .map(|path| path.display().to_string())
+        };
+        overlapping(&self.kept)
+            .map(|path| format!("you marked {path} as Keep"))
+            .or_else(|| overlapping(&self.excluded).map(|path| format!("you excluded {path}")))
     }
 }
 
@@ -277,6 +291,7 @@ mod tests {
                 "/Users/me/Library/Application Support/dev.FrilLab.DustFril",
             )),
             kept: vec![PathBuf::from("/Users/me/work/pinned")],
+            excluded: Vec::new(),
         }
     }
 
@@ -339,5 +354,20 @@ mod tests {
         ] {
             assert_eq!(policy().refusal(Path::new(path)), None, "{path}");
         }
+    }
+
+    #[test]
+    fn excluded_folders_are_protected_with_their_parents_and_contents() {
+        let policy = Policy::default().excluding(vec![PathBuf::from("/work/app/target")]);
+
+        for path in ["/work/app/target", "/work/app/target/debug", "/work/app"] {
+            assert!(
+                policy
+                    .refusal(Path::new(path))
+                    .unwrap()
+                    .contains("excluded")
+            );
+        }
+        assert!(policy.refusal(Path::new("/work/other/target")).is_none());
     }
 }

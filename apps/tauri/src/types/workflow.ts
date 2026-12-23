@@ -1,3 +1,5 @@
+import type { ScanCoverage } from './workspaces';
+
 export type Ecosystem =
   | 'Rust'
   | 'Node'
@@ -137,6 +139,7 @@ export type WorkspaceAnalysisResponse = {
   analysis: AnalysisResponse;
   cleanupPlan: CleanupPlanResponse;
   storageSummary: StorageSummary;
+  coverage?: ScanCoverage;
   artifactSnapshot?: ArtifactSnapshotResult;
   artifactSnapshotWarning?: string;
 };
@@ -544,6 +547,8 @@ export type ActivityRecord = {
 
 export type RunOptions = {
   root: string;
+  /** Several roots to scan together. Takes precedence over `root`. */
+  roots?: string[];
   ecosystems: Ecosystem[];
   recordHistory?: boolean;
   cleanupAgeDays?: number;

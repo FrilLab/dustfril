@@ -2,41 +2,57 @@ use std::path::Path;
 
 use crate::{
     error::{DustError, DustResult},
-    fs::walk_dirs_with_summary_and_boundary,
-    models::{Ecosystem, ScanAccessSummary, ScanResult, normalize_artifacts},
+    fs::{WalkOptions, visit_dirs},
+    models::{Artifact, Ecosystem, ScanAccessSummary, ScanResult, normalize_artifacts},
     scanner::detector,
 };
 
 pub fn scan(root: &Path, ecosystems: &[Ecosystem]) -> DustResult<ScanResult> {
-    let detectors = detector::select_detectors(ecosystems);
-
     let mut result = ScanResult {
         access_summary: ScanAccessSummary::new(root),
         ..ScanResult::default()
     };
-
-    let directories = match walk_dirs_with_summary_and_boundary(
+    match discover(
         root,
-        &mut result.access_summary,
-        is_discovery_boundary,
+        ecosystems,
+        &WalkOptions::default(),
+        &mut result,
+        |_| {},
     ) {
-        Ok(directories) => directories,
-        Err(source @ DustError::InvalidPath(_)) => return Err(source),
-        Err(source) => {
-            return Err(DustError::ScanAccess {
-                source: Box::new(source),
-                access_summary: result.access_summary,
-            });
-        }
-    };
+        Ok(()) => Ok(result),
+        Err(source @ DustError::InvalidPath(_)) => Err(source),
+        Err(source) => Err(DustError::ScanAccess {
+            source: Box::new(source),
+            access_summary: Box::new(result.access_summary),
+        }),
+    }
+}
 
-    let mut artifacts = Vec::new();
-    let mut projects = Vec::new();
-    for dir in directories {
+/// Finds projects and artifacts, reporting each directory's artifacts as they
+/// are found. `result` holds what was found even when the walk ends early.
+pub(crate) fn discover(
+    root: &Path,
+    ecosystems: &[Ecosystem],
+    options: &WalkOptions,
+    result: &mut ScanResult,
+    mut found: impl FnMut(Discovery<'_>),
+) -> DustResult<()> {
+    let detectors = detector::select_detectors(ecosystems);
+    let ScanResult {
+        artifacts,
+        projects,
+        access_summary,
+    } = result;
+
+    let walked = visit_dirs(root, options, access_summary, |dir, summary| {
+        // An artifact belongs to the project beside it. Nothing inside it is
+        // discovered on its own.
+        if is_discovery_boundary(dir, summary) {
+            return false;
+        }
+        let first_new = artifacts.len();
         for detector in &detectors {
-            let Some(project) =
-                detector.project_with_summary(&dir, root, &mut result.access_summary)
-            else {
+            let Some(project) = detector.project_with_summary(dir, root, summary) else {
                 continue;
             };
 
@@ -48,30 +64,40 @@ pub fn scan(root: &Path, ecosystems: &[Ecosystem]) -> DustResult<ScanResult> {
                 continue;
             }
 
-            if !projects.contains(&project) {
-                projects.push(project.clone());
-            }
-
             artifacts.extend(detector.artifacts_for_project_with_summary(
-                &dir,
+                dir,
                 &project,
-                Some(&mut result.access_summary),
+                options,
+                Some(summary),
             ));
+            projects.push(project);
         }
-    }
+        found(Discovery {
+            directories: summary.directories_visited,
+            directory: dir,
+            artifacts: &artifacts[first_new..],
+        });
+        true
+    });
 
-    result.artifacts = normalize_artifacts(artifacts);
+    *artifacts = normalize_artifacts(std::mem::take(artifacts));
     projects.sort_by(|left, right| {
         left.root
             .cmp(&right.root)
             .then_with(|| left.ecosystem.cmp(&right.ecosystem))
     });
-    result.projects = projects;
-    for _ in &result.artifacts {
-        result.access_summary.record_artifact_candidate();
+    projects.dedup();
+    for _ in artifacts.iter() {
+        access_summary.record_artifact_candidate();
     }
+    walked
+}
 
-    Ok(result)
+/// What one visited directory contributed.
+pub(crate) struct Discovery<'a> {
+    pub directories: u64,
+    pub directory: &'a Path,
+    pub artifacts: &'a [Artifact],
 }
 
 fn is_discovery_boundary(path: &Path, summary: &mut ScanAccessSummary) -> bool {
