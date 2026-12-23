@@ -6,6 +6,7 @@ import {
   MonitorIcon,
   MoonIcon,
   OverviewIcon,
+  SearchIcon,
   SecurityIcon,
   SunIcon,
   WorkspaceIcon,
@@ -26,6 +27,7 @@ type SidebarProps = {
 const NAV_ICONS: Record<SidebarCategory, ReactNode> = {
   overview: <OverviewIcon />,
   workspace: <WorkspaceIcon />,
+  explorer: <SearchIcon />,
   dependencies: <DependenciesIcon />,
   caches: <CachesIcon />,
   security: <SecurityIcon />,

@@ -11,6 +11,7 @@ mod cleaner;
 mod dependency;
 mod dependency_baseline;
 mod developer_cache;
+mod explorer;
 mod fs;
 mod history;
 mod integrity;

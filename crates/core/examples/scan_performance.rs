@@ -14,7 +14,7 @@ use std::{
 };
 
 use dustfril_core::{
-    api::workspaces::scan,
+    api::{explorer::explore, workspaces::scan},
     models::{WorkspaceScan, WorkspaceScanRequest},
     operation::CancellationToken,
 };
@@ -54,6 +54,15 @@ fn main() {
             *first_update.lock().unwrap(),
         );
     }
+
+    let started = Instant::now();
+    let explored =
+        explore(&root, &[], &CancellationToken::default(), &|_| {}).expect("explore failed");
+    println!(
+        "Explorer: {:.1?} for {} files",
+        started.elapsed(),
+        explored.root.files
+    );
 
     for delay in [20, 100, 300] {
         println!(

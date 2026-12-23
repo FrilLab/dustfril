@@ -4,6 +4,7 @@ import { categoryLabel, isSelectable, reclaimLabel } from '../../model/review';
 import type { CleanupRequest, Review, ReviewCandidate } from '../../types/review';
 import type { DeleteMode } from '../../types/workflow';
 import { ReviewCleanupDialog } from '../ReviewCleanupDialog/ReviewCleanupDialog';
+import { PathActions } from '../PathActions';
 import { Button } from '../ui/Button';
 import { StatusBanner } from '../ui/StatusBanner';
 
@@ -177,6 +178,7 @@ function CandidateRow({
           <Detail label="Expected to free" value={reclaimLabel(candidate.reclaimableBytes)} />
           <Detail label="Last changed" value={formatDate(candidate.lastModifiedMs)} />
         </dl>
+        <PathActions path={candidate.path} />
       </details>
       <p className="muted-copy">{candidate.impact}</p>
       {candidate.manualAction ? (

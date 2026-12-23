@@ -12,11 +12,13 @@ import { AppHeader } from './components/AppHeader';
 import { ScopePanel } from './components/ScopePanel';
 import { useExecutableIntegrity } from './hooks/useExecutableIntegrity';
 import { useAppState } from './hooks/useAppState';
+import { useExplorer } from './hooks/useExplorer';
 import { useReviewScan } from './hooks/useReviewScan';
 import { ArtifactHistoryView } from './views/ArtifactHistoryView';
 import { DependenciesView } from './views/DependenciesView';
 import { DeveloperCacheView } from './views/DeveloperCacheView';
 import { ExecutableIntegrityView } from './views/ExecutableIntegrityView';
+import { ExplorerView } from './views/ExplorerView';
 import { GithubActionsView } from './views/GithubActionsView';
 import { HistoryView } from './views/HistoryView';
 import { OverviewView } from './views/OverviewView';
@@ -26,6 +28,7 @@ import { WorkspaceView } from './views/WorkspaceView';
 export function AppShell() {
   const app = useAppState();
   const executableIntegrity = useExecutableIntegrity();
+  const explorer = useExplorer();
   const caches = useReviewScan(reviewDeveloperCaches);
 
   const showAnalyzeAction =
@@ -126,6 +129,14 @@ export function AppShell() {
               onDeleteModeChange={app.setDeleteMode}
               onCleanupAgeChange={app.handleCleanupAgeChange}
               onRequestCleanup={app.handleRequestCleanup}
+            />
+          ) : null}
+
+          {app.activeCategory === 'explorer' ? (
+            <ExplorerView
+              explorer={explorer}
+              folders={app.scopePaths}
+              busy={app.busyAction !== null}
             />
           ) : null}
 

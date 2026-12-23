@@ -30,6 +30,9 @@ pub enum Commands {
     /// Clean detected artifacts
     Clean(CleanArgs),
 
+    /// Show the largest folders and files of a folder without changing it
+    Explore(ExploreArgs),
+
     /// Measure and clean caches of development tools
     #[command(visible_alias = "cache")]
     Caches(CachesArgs),
@@ -53,6 +56,35 @@ pub enum Commands {
 
     /// Compare selected development-tool executables with local baselines
     Integrity(IntegrityArgs),
+}
+
+#[derive(Args)]
+pub struct ExploreArgs {
+    pub path: Option<PathBuf>,
+
+    /// Number of entries in each list
+    #[arg(long, default_value_t = 20)]
+    pub top: usize,
+
+    /// List installers and archives instead of all files
+    #[arg(long, conflicts_with = "artifacts")]
+    pub installers: bool,
+
+    /// List recognised project artifacts instead of files
+    #[arg(long)]
+    pub artifacts: bool,
+
+    /// Only names that contain this text
+    #[arg(long)]
+    pub search: Option<String>,
+
+    /// Only items of at least this size
+    #[arg(long, value_name = "MB")]
+    pub min_mb: Option<u64>,
+
+    /// Only items that did not change for this long
+    #[arg(long, value_name = "DAYS")]
+    pub older_than_days: Option<u64>,
 }
 
 #[derive(Args)]

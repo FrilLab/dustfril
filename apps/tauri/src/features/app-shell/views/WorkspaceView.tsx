@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
 import { EmptyState } from '../../../components/EmptyState/EmptyState';
 import { FolderIcon, SearchIcon } from '../../../components/icons';
+import { PathActions } from '../../../components/PathActions';
 import { SortableHeader } from '../../../components/SortableHeader/SortableHeader';
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -539,6 +540,7 @@ function Inspector({
             </div>
           ))}
         </dl>
+        <PathActions path={artifact.path} />
         {onKeep && candidate && !candidate.blocked ? (
           <Button variant="secondary" size="sm" onClick={() => onKeep(artifact.project.root)}>
             Keep this project

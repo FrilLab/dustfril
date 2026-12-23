@@ -150,6 +150,7 @@ describe('AppShell navigation and workflows', () => {
   it.each([
     'Overview',
     'Workspace',
+    'Explorer',
     'Dependencies',
     'Caches',
     'Security',

@@ -1,6 +1,7 @@
 export type SidebarCategory =
   | 'overview'
   | 'workspace'
+  | 'explorer'
   | 'dependencies'
   | 'caches'
   | 'security'
@@ -25,6 +26,11 @@ export const categoryConfigs: CategoryConfig[] = [
     key: 'workspace',
     title: 'Workspace',
     description: 'Analyzed project artifacts, ecosystem filters, and cleanup controls',
+  },
+  {
+    key: 'explorer',
+    title: 'Explorer',
+    description: 'Largest folders and files in a folder you choose',
   },
   {
     key: 'dependencies',
