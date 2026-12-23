@@ -7,8 +7,8 @@ use crate::{
     caches,
     error::DustResult,
     models::{
-        AnalysisResult, CacheScanProgress, CacheScanRequest, DeleteMode, Review, ReviewExecution,
-        ReviewPlan,
+        AnalysisResult, CacheScanProgress, CacheScanRequest, DeleteMode, GoalSelection, Review,
+        ReviewExecution, ReviewPlan,
     },
     operation::CancellationToken,
     related, review,
@@ -37,6 +37,12 @@ pub fn review_related(
     cancellation: &CancellationToken,
 ) -> DustResult<Review> {
     related::review(review::engine(), target, exclusions, cancellation)
+}
+
+/// Suggests recommended, unshared items that together free `goal_bytes`, and
+/// reports what is missing when they cannot. Nothing is changed.
+pub fn suggest_for_goal(review_id: &str, goal_bytes: u64) -> DustResult<GoalSelection> {
+    review::engine().suggest(review_id, goal_bytes)
 }
 
 /// Builds an exact plan from reviewed identities. Nothing is changed.

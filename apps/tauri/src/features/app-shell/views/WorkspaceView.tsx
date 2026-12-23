@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
 import { EmptyState } from '../../../components/EmptyState/EmptyState';
 import { FolderIcon, SearchIcon } from '../../../components/icons';
+import { ExportReport } from '../../../components/ExportReport';
 import { PathActions } from '../../../components/PathActions';
 import { SortableHeader } from '../../../components/SortableHeader/SortableHeader';
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
+import { useTranslate } from '../../../i18n/language';
 import { formatAge, formatBytes, formatCount, formatDate } from '../../../lib/format';
 import {
   artifactDetailLines,
@@ -59,9 +61,12 @@ type WorkspaceViewProps = {
   onDeleteModeChange: (mode: DeleteMode) => void;
   onCleanupAgeChange: (days: number) => void | Promise<void>;
   onRequestCleanup: (paths: string[]) => void;
+  /** Selects items for a wanted amount of space. */
+  goal?: ReactNode;
 };
 
 export function WorkspaceView(props: WorkspaceViewProps) {
+  const t = useTranslate();
   const [sort, setSort] = useState<WorkspaceSortState>({ column: 'size', direction: 'desc' });
   const activeFilter: EcosystemFilter = props.ecosystemFilter ?? 'All';
   const sourceForEcosystemCounts = props.allArtifacts ?? props.artifacts;
@@ -218,6 +223,12 @@ export function WorkspaceView(props: WorkspaceViewProps) {
           </strong>{' '}
           · <strong>{formatBytes(visibleTotalSizeBytes)}</strong> total
         </span>
+        {props.analysisReady && visibleArtifacts.length ? (
+          <ExportReport
+            fileName="dustfril-workspace.json"
+            report={{ totalSizeBytes: visibleTotalSizeBytes, artifacts: visibleArtifacts }}
+          />
+        ) : null}
       </div>
 
       {props.error ? (
@@ -245,9 +256,10 @@ export function WorkspaceView(props: WorkspaceViewProps) {
             onTogglePath={props.onTogglePath}
           />
 
+          {props.goal}
           <div className="workspace-controls">
             <div className="cleanup-mode-control">
-              <span className="control-label">Mode</span>
+              <span className="control-label">{t('Mode')}</span>
               <div className="mode-toggle" role="group" aria-label="MODE">
                 {props.deleteModes.map((mode) => {
                   const active = props.deleteMode === mode;
@@ -264,7 +276,7 @@ export function WorkspaceView(props: WorkspaceViewProps) {
                       aria-pressed={active}
                       onClick={() => props.onDeleteModeChange(mode)}
                     >
-                      {mode === 'Trash' ? 'Move to Trash' : 'Delete permanently'}
+                      {t(mode === 'Trash' ? 'Move to Trash' : 'Delete permanently')}
                     </button>
                   );
                 })}
@@ -272,7 +284,7 @@ export function WorkspaceView(props: WorkspaceViewProps) {
             </div>
             <div className="cleanup-selection-summary">
               <span>
-                {formatCount(visibleSelectedPaths.length)} selected ·{' '}
+                {t('{count} selected', { count: formatCount(visibleSelectedPaths.length) })} ·{' '}
                 {formatBytes(visibleSelectedBytes)}
               </span>
               <Button
@@ -281,7 +293,7 @@ export function WorkspaceView(props: WorkspaceViewProps) {
                 onClick={() => props.onRequestCleanup(visibleSelectedPaths)}
                 disabled={!props.canReviewCleanup || visibleSelectedPaths.length === 0}
               >
-                Review Cleanup
+                {t('Review Cleanup')}
               </Button>
             </div>
           </div>

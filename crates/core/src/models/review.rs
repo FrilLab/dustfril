@@ -202,3 +202,15 @@ pub struct ReviewExecution {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub history_warning: Option<String>,
 }
+
+/// A suggestion for reaching a number of bytes. Nothing is selected or changed
+/// by it.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct GoalSelection {
+    pub candidate_ids: Vec<String>,
+    /// Sum of the reclaim estimates of the suggested items.
+    pub expected_bytes: u64,
+    /// What the suggested items cannot reach, or zero.
+    pub missing_bytes: u64,
+}

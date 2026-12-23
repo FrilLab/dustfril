@@ -542,6 +542,7 @@ pub fn run() {
             workspaces::change_preferences,
             workspaces::load_volumes,
             build_cleanup_plan,
+            cleanup::suggest_for_goal,
             cleanup::prepare_cleanup,
             cleanup::execute_cleanup,
             cleanup::review_developer_caches,

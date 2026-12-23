@@ -12,6 +12,7 @@ import {
   WorkspaceIcon,
 } from '../icons';
 import type { CategoryConfig, SidebarCategory } from '../../model/categories';
+import { useLanguage, type LanguagePreference } from '../../i18n/language';
 import { useTheme, type ThemePreference } from '../../theme/theme';
 
 export type SidebarEntry = CategoryConfig & {
@@ -46,6 +47,7 @@ const THEME_OPTIONS: ReadonlyArray<{
 
 export function Sidebar(props: SidebarProps) {
   const { theme, setTheme } = useTheme();
+  const { t, preference, setPreference } = useLanguage();
 
   return (
     <aside className="app-sidebar">
@@ -74,7 +76,7 @@ export function Sidebar(props: SidebarProps) {
               title={entry.description}
             >
               {NAV_ICONS[entry.key]}
-              <span className="sidebar-item-label">{entry.title}</span>
+              <span className="sidebar-item-label">{t(entry.title)}</span>
               {entry.count !== null ? (
                 <span className="sidebar-count" aria-hidden="true">
                   {entry.count}
@@ -86,6 +88,17 @@ export function Sidebar(props: SidebarProps) {
       </nav>
 
       <div className="sidebar-footer">
+        <select
+          className="language-select"
+          aria-label={t('Language')}
+          value={preference}
+          onChange={(event) => setPreference(event.currentTarget.value as LanguagePreference)}
+        >
+          <option value="system">{t('System language')}</option>
+          <option value="en">English</option>
+          <option value="ko">한국어</option>
+          <option value="ja">日本語</option>
+        </select>
         <div className="theme-switcher" role="group" aria-label="Color theme">
           {THEME_OPTIONS.map((option) => {
             const active = theme === option.value;
@@ -100,7 +113,7 @@ export function Sidebar(props: SidebarProps) {
                 onClick={() => setTheme(option.value)}
               >
                 {option.icon}
-                <span className="theme-option-label">{option.label}</span>
+                <span className="theme-option-label">{t(option.label)}</span>
               </button>
             );
           })}

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useTranslate } from '../../i18n/language';
 
 export type TabOption<T extends string> = {
   id: T;
@@ -21,6 +22,7 @@ export function SubNavTabs<T extends string>({
   onChange,
   trailing,
 }: SubNavTabsProps<T>) {
+  const t = useTranslate();
   return (
     <div className="subnav-bar">
       <div className="subnav-tabs" role="tablist" aria-label={label}>
@@ -35,7 +37,7 @@ export function SubNavTabs<T extends string>({
               className={`subnav-tab${selected ? ' subnav-tab-active' : ''}`}
               onClick={() => onChange(option.id)}
             >
-              <span>{option.label}</span>
+              <span>{t(option.label)}</span>
               {option.count !== undefined && option.count !== null ? (
                 <span className="subnav-tab-count tabular-nums" aria-hidden="true">
                   {option.count}

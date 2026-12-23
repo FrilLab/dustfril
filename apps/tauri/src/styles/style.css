@@ -1864,6 +1864,24 @@
   cursor: pointer;
 }
 
+.goal-select {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.goal-select input {
+  width: 72px;
+}
+
+.language-select {
+  width: 100%;
+  margin-bottom: 8px;
+}
+
 .inventory-list {
   display: grid;
   margin: 0;

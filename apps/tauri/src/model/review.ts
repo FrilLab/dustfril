@@ -1,5 +1,6 @@
 import type { CleanupItemStatus, CleanupResultResponse } from '../types/workflow';
 import type { CandidateCategory, Confidence, RelatedTarget, ReviewCandidate } from '../types/review';
+import { english, type Translate } from '../i18n/language';
 import { formatBytes } from '../lib/format';
 
 export function categoryLabel(category: CandidateCategory) {
@@ -80,8 +81,8 @@ export function outcomeLabel(status: CleanupItemStatus) {
   }
 }
 
-export function reclaimLabel(bytes: number | null) {
-  return bytes === null ? 'Unknown' : `About ${formatBytes(bytes)}`;
+export function reclaimLabel(bytes: number | null, t: Translate = english) {
+  return bytes === null ? t('Unknown') : t('About {size}', { size: formatBytes(bytes) });
 }
 
 export function isSelectable(candidate: ReviewCandidate) {

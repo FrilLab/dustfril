@@ -127,11 +127,14 @@ describe('DependencyStorageView', () => {
     render(<View />);
     fireEvent.click(screen.getByRole('button', { name: 'Measure Dependencies' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Export JSON…' }));
+    expect(exportReport).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Saved')).toBeInTheDocument();
     expect(exportReport).toHaveBeenLastCalledWith('dustfril-dependencies.json', storage, false);
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Include full paths' }));
     fireEvent.click(screen.getByRole('button', { name: 'Export JSON…' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include full paths' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(exportReport).toHaveBeenLastCalledWith('dustfril-dependencies.json', storage, true),
     );

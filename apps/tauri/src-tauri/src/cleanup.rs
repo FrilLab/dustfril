@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use dustfril_core::{
     api,
-    models::{CacheScanProgress, CacheScanRequest, Review, ReviewPlan},
+    models::{CacheScanProgress, CacheScanRequest, GoalSelection, Review, ReviewPlan},
 };
 use serde::Serialize;
 use tauri::ipc::Channel;
@@ -62,6 +62,18 @@ pub(crate) async fn review_related(path: PathBuf, operation_id: String) -> Resul
             .exclusions;
         api::review::review_related(&path, &exclusions, &operation.cancellation)
             .map_err(|error| error.to_string())
+    })
+    .await
+}
+
+/// Suggests items that together free the requested space.
+#[tauri::command]
+pub(crate) async fn suggest_for_goal(
+    review_id: String,
+    goal_bytes: u64,
+) -> Result<GoalSelection, String> {
+    blocking(move || {
+        api::review::suggest_for_goal(&review_id, goal_bytes).map_err(|error| error.to_string())
     })
     .await
 }

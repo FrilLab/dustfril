@@ -28,8 +28,8 @@ use crate::{
     models::{
         ActionPolicy, ActivityRecord, CandidateCategory, CleanupFailure, CleanupFailureReason,
         CleanupItemOutcome, CleanupItemStatus, CleanupResult, Confidence, DeleteMode, Evidence,
-        EvidenceKind, PlanItem, Review, ReviewCandidate, ReviewExecution, ReviewPlan,
-        StorageFootprint, TargetType, UseState, VolumeObservation,
+        EvidenceKind, GoalSelection, PlanItem, Review, ReviewCandidate, ReviewExecution,
+        ReviewPlan, StorageFootprint, TargetType, UseState, VolumeObservation,
     },
     operation::CancellationToken,
 };
@@ -244,6 +244,58 @@ impl Engine {
     }
 
     /// Turns reviewed identities into an exact plan with a one-time token.
+    /// Suggests the fewest items that free `goal_bytes`. Only recommended
+    /// generated items with strong evidence, one owner, a known estimate, and
+    /// no sign of use are suggested, also when they are not enough.
+    pub(crate) fn suggest(&self, review_id: &str, goal_bytes: u64) -> DustResult<GoalSelection> {
+        let mut entries = {
+            let registry = self.lock();
+            let stored = registry
+                .reviews
+                .iter()
+                .find(|stored| {
+                    stored.review.id == review_id && stored.created.elapsed() < self.review_lifetime
+                })
+                .ok_or_else(|| {
+                    DustError::StaleReview("this review is no longer available".to_owned())
+                })?;
+            stored.entries.clone()
+        };
+        let policy = (self.policy)()?;
+        let processes = (self.processes)();
+        entries.retain(|entry| {
+            let candidate = &entry.candidate;
+            candidate.selected_by_default
+                && candidate.action != ActionPolicy::ReviewOnly
+                && candidate.confidence == Confidence::High
+                && !candidate.shared
+                && candidate.contained_in.is_empty()
+                && !candidate.footprint.partial
+                && matches!(
+                    candidate.category,
+                    CandidateCategory::GeneratedArtifact | CandidateCategory::Cache
+                )
+                && candidate.reclaimable_bytes.is_some_and(|bytes| bytes > 0)
+                && entry.refusal(&policy, DeleteMode::Trash).is_none()
+                && matches!(entry.use_state(&processes), UseState::NotObserved)
+        });
+        entries.sort_by_key(|entry| {
+            std::cmp::Reverse(entry.candidate.reclaimable_bytes.unwrap_or_default())
+        });
+        let mut selection = GoalSelection::default();
+        for entry in entries {
+            if selection.expected_bytes >= goal_bytes {
+                break;
+            }
+            selection.expected_bytes = selection
+                .expected_bytes
+                .saturating_add(entry.candidate.reclaimable_bytes.unwrap_or_default());
+            selection.candidate_ids.push(entry.candidate.id);
+        }
+        selection.missing_bytes = goal_bytes.saturating_sub(selection.expected_bytes);
+        Ok(selection)
+    }
+
     pub(crate) fn prepare(
         &self,
         review_id: &str,

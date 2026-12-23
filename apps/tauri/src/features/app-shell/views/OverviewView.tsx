@@ -3,6 +3,7 @@ import { EmptyState } from '../../../components/EmptyState/EmptyState';
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
+import { useTranslate } from '../../../i18n/language';
 import { formatBytes, formatCount, formatDate } from '../../../lib/format';
 import {
   cleanupBytes,
@@ -34,11 +35,15 @@ type OverviewViewProps = {
   error: string | null;
   onInspectArtifact: (path: string) => void;
   onOpenHistory: () => void;
+  /** Caches measured in this session. They are never measured unasked. */
+  caches?: { bytes: number; places: number; scannedAt: number } | null;
+  onOpenCleanup?: () => void;
   /** Saved scope, shown before the activity section. */
   children?: ReactNode;
 };
 
 export function OverviewView(props: OverviewViewProps) {
+  const t = useTranslate();
   const reclaimableCandidates = props.candidates.filter(
     (candidate) => candidate.selectedByDefault,
   );
@@ -137,7 +142,7 @@ export function OverviewView(props: OverviewViewProps) {
 
       <section className="view-section" aria-labelledby="largest-artifacts-heading">
         <div className="view-section-header">
-          <h2 id="largest-artifacts-heading">Largest artifacts</h2>
+          <h2 id="largest-artifacts-heading">{t('Largest artifacts')}</h2>
           {largestArtifacts.length ? (
             <span className="view-section-meta">
               {props.analysisReady ? `Top ${largestArtifacts.length}` : 'Largest so far'}
@@ -180,19 +185,39 @@ export function OverviewView(props: OverviewViewProps) {
         )}
       </section>
 
+      {props.onOpenCleanup ? (
+        <section className="view-section" aria-labelledby="overview-caches-heading">
+          <div className="view-section-header">
+            <h2 id="overview-caches-heading">{t('Developer caches')}</h2>
+            <Button variant="ghost" size="xs" onClick={props.onOpenCleanup}>
+              {t('Open Cleanup')}
+            </Button>
+          </div>
+          <p className="muted-copy">
+            {props.caches
+              ? t('{size} in {count} places, measured {date}', {
+                  size: formatBytes(props.caches.bytes),
+                  count: formatCount(props.caches.places),
+                  date: formatDate(props.caches.scannedAt),
+                })
+              : t('Not measured yet.')}
+          </p>
+        </section>
+      ) : null}
+
       {props.children}
 
       <section className="view-section" aria-labelledby="last-cleanup-heading">
         <div className="view-section-header">
-          <h2 id="last-cleanup-heading">Recent cleanup</h2>
+          <h2 id="last-cleanup-heading">{t('Recent cleanup')}</h2>
           <Button variant="ghost" size="xs" onClick={props.onOpenHistory}>
-            View history
+            {t('View history')}
           </Button>
         </div>
         {lastCleanup ? (
           <LastCleanupSummary entry={lastCleanup} />
         ) : (
-          <p className="muted-copy">No cleanup operations yet.</p>
+          <p className="muted-copy">{t('No cleanup operations yet.')}</p>
         )}
       </section>
     </div>
@@ -210,16 +235,17 @@ function SummaryCell({
   detail?: string;
   placeholder: string;
 }) {
+  const t = useTranslate();
   return (
     <div className="summary-cell">
-      <span className="summary-cell-label">{label}</span>
+      <span className="summary-cell-label">{t(label)}</span>
       {value !== null ? (
         <>
           <strong className="summary-cell-value">{value}</strong>
           {detail ? <span className="summary-cell-detail">{detail}</span> : null}
         </>
       ) : (
-        <span className="summary-cell-value summary-cell-value-muted">{placeholder}</span>
+        <span className="summary-cell-value summary-cell-value-muted">{t(placeholder)}</span>
       )}
     </div>
   );
@@ -234,11 +260,12 @@ function StorageSection({
   summary: StorageSummary | null;
   volume: VolumeStorage | null;
 }) {
+  const t = useTranslate();
   if (!analysisReady) {
     return volume ? (
       <section className="view-section" aria-labelledby="storage-heading">
         <div className="view-section-header">
-          <h2 id="storage-heading">Volume storage</h2>
+          <h2 id="storage-heading">{t('Volume storage')}</h2>
         </div>
         <VolumeOnlyStorage volume={volume} />
       </section>
@@ -248,7 +275,7 @@ function StorageSection({
   return (
     <section className="view-section" aria-labelledby="storage-heading">
       <div className="view-section-header">
-        <h2 id="storage-heading">Volume storage</h2>
+        <h2 id="storage-heading">{t('Volume storage')}</h2>
       </div>
 
       {summary?.status === 'unavailable' ? (

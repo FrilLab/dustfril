@@ -349,6 +349,29 @@ pub struct CleanArgs {
     // Preview cleanup operations without deleting files.
     #[arg(long)]
     pub dry_run: bool,
+
+    /// Select only as many recommended items as needed to free this much, such as 10GB
+    #[arg(long, value_name = "SIZE", value_parser = parse_size)]
+    pub free: Option<u64>,
+}
+
+/// Reads sizes in the units DustFril prints, where 1 KB is 1024 bytes.
+fn parse_size(text: &str) -> Result<u64, String> {
+    let text = text.trim().to_ascii_uppercase();
+    let digits = text
+        .find(|character: char| !character.is_ascii_digit() && character != '.')
+        .unwrap_or(text.len());
+    let (number, unit) = text.split_at(digits);
+    let power = match unit.trim() {
+        "MB" | "M" => 2,
+        "GB" | "G" => 3,
+        "TB" | "T" => 4,
+        _ => return Err("use a size such as 500MB or 10GB".to_owned()),
+    };
+    match number.parse::<f64>() {
+        Ok(number) if number > 0.0 => Ok((number * 1024_f64.powi(power)) as u64),
+        _ => Err("use a size such as 500MB or 10GB".to_owned()),
+    }
 }
 
 impl CleanArgs {
@@ -392,6 +415,7 @@ mod tests {
     #[test]
     fn clean_args_ecosystems_delegates_to_path_args() {
         let args = CleanArgs {
+            free: None,
             path_args: PathArgs {
                 path: None,
                 rust: false,
@@ -464,6 +488,15 @@ mod tests {
                 ..
             })
         ));
+    }
+
+    #[test]
+    fn a_goal_needs_a_size_with_a_unit() {
+        assert_eq!(parse_size("1.5GB"), Ok(1536 * 1024 * 1024));
+        assert_eq!(parse_size("500 mb"), Ok(500 * 1024 * 1024));
+        for invalid in ["10", "0GB", "-1GB", "GB", "ten GB", "5 XB"] {
+            assert!(parse_size(invalid).is_err(), "{invalid}");
+        }
     }
 
     #[test]

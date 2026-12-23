@@ -760,3 +760,57 @@ mod unix {
         assert_eq!(fs::read(outside).unwrap(), [7; 4096]);
     }
 }
+
+#[test]
+fn a_goal_never_selects_ambiguous_items() {
+    let fixture = Fixture::new();
+    let sized = |name: &str, bytes: u64| {
+        let path = fixture.directory(name);
+        let mut draft = fixture.draft(&path);
+        draft.footprint.exclusive_bytes = Some(bytes);
+        draft.footprint.logical_bytes = bytes;
+        draft.footprint.allocated_bytes = Some(bytes);
+        draft
+    };
+    let mut shared = sized("shared", 1000);
+    shared.shared = true;
+    let mut unsure = sized("unsure", 1000);
+    unsure.confidence = Confidence::Medium;
+    let mut recent = sized("recent", 1000);
+    recent.recommended = false;
+    let mut partial = sized("partial", 1000);
+    partial.footprint.partial = true;
+    let mut settings = sized("settings", 1000);
+    settings.category = CandidateCategory::Configuration;
+    let mut manual = sized("manual", 1000);
+    manual.action = ActionPolicy::ReviewOnly;
+    let review = fixture.review(vec![
+        shared,
+        unsure,
+        recent,
+        partial,
+        settings,
+        manual,
+        sized("small", 100),
+        sized("large", 300),
+        sized("middle", 200),
+    ]);
+    let names = |goal: u64| {
+        let selection = fixture.engine.suggest(&review.id, goal).unwrap();
+        let names: Vec<_> = selection
+            .candidate_ids
+            .iter()
+            .map(|id| {
+                let candidate = review.candidates.iter().find(|item| item.id == *id);
+                candidate.unwrap().path.file_name().unwrap().to_owned()
+            })
+            .collect();
+        (names, selection.expected_bytes, selection.missing_bytes)
+    };
+
+    assert_eq!(names(250), (vec!["large".into()], 300, 0));
+    assert_eq!(names(301), (vec!["large".into(), "middle".into()], 500, 0));
+    let (all, expected, missing) = names(5000);
+    assert_eq!((all.len(), expected, missing), (3, 600, 4400));
+    assert!(fixture.engine.suggest("unknown", 1).is_err());
+}

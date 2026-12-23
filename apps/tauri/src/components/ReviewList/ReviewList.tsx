@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useTranslate } from '../../i18n/language';
 import { formatBytes, formatDate } from '../../lib/format';
 import { openWebPage } from '../../lib/tauri';
 import { documentationFor, searchUrl } from '../../model/documentation';
@@ -39,6 +40,7 @@ export function ReviewList({
   onFinished,
   onClosed,
 }: ReviewListProps) {
+  const t = useTranslate();
   const [mode, setMode] = useState<DeleteMode>('Trash');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [request, setRequest] = useState<CleanupRequest | null>(null);
@@ -60,7 +62,7 @@ export function ReviewList({
     <>
       {groups.map((group) => (
         <div key={group.title ?? label}>
-          {group.title ? <h2 className="review-group-title">{group.title}</h2> : null}
+          {group.title ? <h2 className="review-group-title">{t(group.title)}</h2> : null}
           <div className="cache-list" aria-label={group.title ?? label} role="group">
             {group.candidates.map((candidate) => (
               <CandidateRow
@@ -83,7 +85,7 @@ export function ReviewList({
 
       <div className="workspace-controls review-list-controls">
         <div className="cleanup-mode-control">
-          <span className="control-label">Mode</span>
+          <span className="control-label">{t('Mode')}</span>
           <div className="mode-toggle" role="group" aria-label="Cleanup mode">
             {(['Trash', 'Permanent'] as const).map((deleteMode) => {
               const active = mode === deleteMode;
@@ -101,7 +103,7 @@ export function ReviewList({
                   disabled={busy}
                   onClick={() => setMode(deleteMode)}
                 >
-                  {deleteMode === 'Trash' ? 'Move to Trash' : 'Delete permanently'}
+                  {t(deleteMode === 'Trash' ? 'Move to Trash' : 'Delete permanently')}
                 </button>
               );
             })}
@@ -114,7 +116,7 @@ export function ReviewList({
             disabled={busy || !recommendedIds(review).length}
             onClick={() => setSelectedIds(recommendedIds(review))}
           >
-            Select recommended
+            {t('Select recommended')}
           </Button>
           <Button
             variant="ghost"
@@ -122,10 +124,10 @@ export function ReviewList({
             disabled={busy || !selected.length}
             onClick={() => setSelectedIds([])}
           >
-            Clear selection
+            {t('Clear selection')}
           </Button>
           <span>
-            {selected.length} selected · {formatBytes(total.bytes)}
+            {t('{count} selected', { count: selected.length })} · {formatBytes(total.bytes)}
             {total.incomplete ? ` · ${total.incomplete} not fully measured` : ''}
           </span>
           <Button
@@ -140,7 +142,7 @@ export function ReviewList({
               })
             }
           >
-            Review cleanup
+            {t('Review cleanup')}
           </Button>
         </div>
       </div>
@@ -192,6 +194,7 @@ function CandidateRow({
   disabled: boolean;
   onToggle: () => void;
 }) {
+  const t = useTranslate();
   const reviewOnly = candidate.action === 'reviewOnly';
   const title =
     candidate.owner === candidate.name
@@ -211,9 +214,11 @@ function CandidateRow({
         <span className="cache-row-title">
           <strong>{title}</strong>
           <small>
-            {categoryLabel(candidate.category)} ·{' '}
-            {candidate.shared ? 'Shared by every project' : confidenceLabels[candidate.confidence]}
-            {reviewOnly ? ' · Review only' : ''}
+            {t(categoryLabel(candidate.category))} ·{' '}
+            {t(
+              candidate.shared ? 'Shared by every project' : confidenceLabels[candidate.confidence],
+            )}
+            {reviewOnly ? ` · ${t('Review only')}` : ''}
           </small>
         </span>
         <strong className="cache-row-size">
@@ -222,7 +227,7 @@ function CandidateRow({
       </label>
 
       <details className="cache-row-details">
-        <summary>Details</summary>
+        <summary>{t('Details')}</summary>
         <dl className="kv-grid">
           <Detail label="Path" value={candidate.path} mono />
           <div className="kv-item">
@@ -231,7 +236,7 @@ function CandidateRow({
               <dd key={item.detail}>{item.detail}</dd>
             ))}
           </div>
-          <Detail label="Expected to free" value={reclaimLabel(candidate.reclaimableBytes)} />
+          <Detail label={t('Expected to free')} value={reclaimLabel(candidate.reclaimableBytes, t)} />
           <Detail label="Last changed" value={formatDate(candidate.lastModifiedMs)} />
         </dl>
         {candidate.category === 'dustFrilState' ? null : <PathActions path={candidate.path} />}
@@ -244,7 +249,7 @@ function CandidateRow({
         </p>
       ) : null}
       {candidate.blocked && !reviewOnly ? (
-        <StatusBanner>Protected: {candidate.blocked}</StatusBanner>
+        <StatusBanner>{t('Protected: {reason}', { reason: candidate.blocked })}</StatusBanner>
       ) : null}
     </article>
   );

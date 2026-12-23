@@ -1,5 +1,6 @@
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
+import { useTranslate } from '../../../i18n/language';
 import { formatBytes, formatCount, formatDate } from '../../../lib/format';
 import { leafName } from '../../../model/presentation';
 import { lowVolumes } from '../../../model/workspaces';
@@ -20,27 +21,30 @@ type ScopePanelProps = {
 
 /** What DustFril scans, skips, and never cleans. */
 export function ScopePanel(props: ScopePanelProps) {
+  const t = useTranslate();
   const { preferences, busy } = props;
 
   return (
     <>
       {lowVolumes(props.volumes, preferences).map((volume) => (
         <StatusBanner tone="warning" role="alert" key={volume.path}>
-          {volume.path} has only {formatBytes(volume.availableBytes)} available, which is below your
-          limit.
+          {t('{volume} has only {size} available, which is below your limit.', {
+            volume: volume.path,
+            size: formatBytes(volume.availableBytes),
+          })}
         </StatusBanner>
       ))}
 
       <section className="view-section" aria-labelledby="workspaces-heading">
         <div className="view-section-header">
-          <h2 id="workspaces-heading">Saved workspaces</h2>
+          <h2 id="workspaces-heading">{t('Saved workspaces')}</h2>
           <Button
             variant="ghost"
             size="xs"
             disabled={busy}
             onClick={() => props.onAddFolder('addWorkspace')}
           >
-            Add folder
+            {t('Add folder')}
           </Button>
         </div>
         {preferences.workspaces.length ? (
@@ -60,7 +64,7 @@ export function ScopePanel(props: ScopePanelProps) {
                 <span className="scope-meta">
                   {lastScan
                     ? `${formatBytes(lastScan.logicalBytes)}${lastScan.partial ? ' or more' : ''} in ${formatCount(lastScan.artifacts)} artifacts · scanned ${formatDate(lastScan.finishedMs)}`
-                    : 'Never scanned'}
+                    : t('Never scanned')}
                 </span>
                 <Button
                   variant="ghost"
@@ -69,7 +73,7 @@ export function ScopePanel(props: ScopePanelProps) {
                   aria-label={`Remove ${path} from saved workspaces`}
                   onClick={() => props.onChange({ type: 'removeWorkspace', path })}
                 >
-                  Remove
+                  {t('Remove')}
                 </Button>
               </li>
             ))}
@@ -103,9 +107,9 @@ export function ScopePanel(props: ScopePanelProps) {
       {props.volumes.length ? (
         <section className="view-section" aria-labelledby="volumes-heading">
           <div className="view-section-header">
-            <h2 id="volumes-heading">Volumes</h2>
+            <h2 id="volumes-heading">{t('Volumes')}</h2>
             <Button variant="ghost" size="xs" onClick={props.onRefreshVolumes}>
-              Refresh
+              {t('Refresh')}
             </Button>
           </div>
           <ul className="scope-list" aria-label="Volumes">
@@ -114,14 +118,14 @@ export function ScopePanel(props: ScopePanelProps) {
               return (
                 <li key={volume.path}>
                   <span className="scope-open">
-                    <strong>{volume.path === '/' ? 'Startup disk' : leafName(volume.path)}</strong>
+                    <strong>{volume.path === '/' ? t('Startup disk') : leafName(volume.path)}</strong>
                     <small>
                       {formatBytes(volume.availableBytes)} available of{' '}
                       {formatBytes(volume.totalBytes)}
                     </small>
                   </span>
                   <label className="scope-meta">
-                    Warn below{' '}
+                    {t('Warn below')}{' '}
                     <select
                       aria-label={`Low space warning for ${volume.path}`}
                       value={threshold ? Math.round(threshold.minimumAvailableBytes / GIB) : 0}
@@ -138,7 +142,7 @@ export function ScopePanel(props: ScopePanelProps) {
                         );
                       }}
                     >
-                      <option value={0}>Off</option>
+                      <option value={0}>{t('Off')}</option>
                       {THRESHOLDS.map((gib) => (
                         <option key={gib} value={gib}>
                           {gib} GB
@@ -173,12 +177,13 @@ function PathList({
   onAdd: () => void;
   onRemove: (path: string) => void;
 }) {
+  const t = useTranslate();
   return (
     <section className="view-section" aria-label={heading}>
       <div className="view-section-header">
-        <h2>{heading}</h2>
+        <h2>{t(heading)}</h2>
         <Button variant="ghost" size="xs" disabled={busy} onClick={onAdd}>
-          Add folder
+          {t('Add folder')}
         </Button>
       </div>
       {paths.length ? (
@@ -196,14 +201,14 @@ function PathList({
                 aria-label={`Remove ${path} from ${heading.toLowerCase()}`}
                 onClick={() => onRemove(path)}
               >
-                Remove
+                {t('Remove')}
               </Button>
             </li>
           ))}
         </ul>
       ) : (
         <p className="muted-copy">
-          {empty} {description}
+          {t(empty)} {t(description)}
         </p>
       )}
     </section>

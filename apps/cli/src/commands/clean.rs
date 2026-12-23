@@ -110,12 +110,24 @@ fn prepare(args: &CleanArgs, mode: DeleteMode) -> Result<Option<ReviewPlan>, Dus
     let scan = api::scan(&path, &args.ecosystems())?;
     let analysis = api::analyze(scan)?;
     let review = api::review::review_artifacts(&path, &analysis)?;
-    let selected = review
-        .candidates
-        .iter()
-        .filter(|candidate| candidate.selected_by_default)
-        .map(|candidate| candidate.id.clone())
-        .collect::<Vec<_>>();
+    let selected = if let Some(goal) = args.free {
+        let suggestion = api::review::suggest_for_goal(&review.id, goal)?;
+        if suggestion.missing_bytes > 0 {
+            println!(
+                "The goal of {} cannot be reached. Recommended items free about {}.",
+                format::format_size(goal),
+                format::format_size(suggestion.expected_bytes)
+            );
+        }
+        suggestion.candidate_ids
+    } else {
+        review
+            .candidates
+            .iter()
+            .filter(|candidate| candidate.selected_by_default)
+            .map(|candidate| candidate.id.clone())
+            .collect::<Vec<_>>()
+    };
     if selected.is_empty() {
         return Ok(None);
     }

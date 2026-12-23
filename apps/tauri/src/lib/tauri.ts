@@ -57,6 +57,7 @@ const commands = {
   securityScan: 'security_scan',
   integrityScan: 'integrity_scan',
   workflowScan: 'workflow_scan',
+  suggestForGoal: 'suggest_for_goal',
   prepareCleanup: 'prepare_cleanup',
   executeCleanup: 'execute_cleanup',
   cancelOperation: 'cancel_operation',
@@ -188,6 +189,14 @@ export function listOldFiles(
   const channel = new Channel<ReviewScanProgress>();
   channel.onmessage = onProgress;
   return invoke<OldFiles>(commands.listOldFiles, { folders, operationId, onProgress: channel });
+}
+
+/** Suggests recommended items that together free the wanted amount. */
+export function suggestForGoal(reviewId: string, goalBytes: number) {
+  return invoke<{ candidateIds: string[]; expectedBytes: number; missingBytes: number }>(
+    commands.suggestForGoal,
+    { reviewId, goalBytes },
+  );
 }
 
 export function listAnalyzers(path: string) {

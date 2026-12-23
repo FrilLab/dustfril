@@ -2,6 +2,7 @@ import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStateP
 import { ReviewList } from '../../../components/ReviewList/ReviewList';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
+import { useTranslate } from '../../../i18n/language';
 import { formatDate } from '../../../lib/format';
 import type { CacheProvider, CacheScanRequest } from '../../../types/review';
 import type { ReviewScan } from '../hooks/useReviewScan';
@@ -22,6 +23,7 @@ const stateLabels: Record<CacheProvider['state'], string> = {
 };
 
 export function DeveloperCacheView(props: DeveloperCacheViewProps) {
+  const t = useTranslate();
   const { scan } = props;
   const { review } = scan;
   const start = () => scan.scan({ workspaces: props.workspaces });
@@ -31,7 +33,7 @@ export function DeveloperCacheView(props: DeveloperCacheViewProps) {
     <section className="view-scroll" aria-labelledby="developer-cache-title">
       <header className="view-header">
         <div className="view-header-copy">
-          <h1 id="developer-cache-title">Developer caches</h1>
+          <h1 id="developer-cache-title">{t('Developer caches')}</h1>
           <p className="view-subtitle">
             Caches and stores of Cargo, npm, pnpm, Yarn, Bun, Gradle, Maven, pip, uv, Xcode, and
             Homebrew, and caches inside the projects of your workspaces.
@@ -40,7 +42,7 @@ export function DeveloperCacheView(props: DeveloperCacheViewProps) {
         </div>
         {scan.running ? (
           <Button variant="secondary" size="sm" onClick={scan.stop} disabled={scan.stopping}>
-            {scan.stopping ? 'Stopping…' : 'Stop'}
+            {t(scan.stopping ? 'Stopping…' : 'Stop')}
           </Button>
         ) : (
           <Button
@@ -49,7 +51,7 @@ export function DeveloperCacheView(props: DeveloperCacheViewProps) {
             onClick={() => void start()}
             disabled={props.busy}
           >
-            {review ? 'Scan again' : 'Scan Caches'}
+            {t(review ? 'Scan again' : 'Scan Caches')}
           </Button>
         )}
       </header>

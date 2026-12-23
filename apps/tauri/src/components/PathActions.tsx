@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { useTranslate } from '../i18n/language';
 import { revealInFileManager } from '../lib/tauri';
 import { Button } from './ui/Button';
 
 /** Reveals an item in Finder or copies its path. Neither changes the item. */
 export function PathActions({ path }: { path: string }) {
+  const t = useTranslate();
   const [status, setStatus] = useState<string | null>(null);
 
   async function run(action: () => Promise<void>, done: string | null) {
@@ -11,7 +13,7 @@ export function PathActions({ path }: { path: string }) {
       await action();
       setStatus(done);
     } catch {
-      setStatus('Failed');
+      setStatus(t('Failed'));
     }
   }
 
@@ -23,15 +25,15 @@ export function PathActions({ path }: { path: string }) {
         aria-label={`Reveal ${path}`}
         onClick={() => void run(() => revealInFileManager(path), null)}
       >
-        Reveal
+        {t('Reveal')}
       </Button>
       <Button
         variant="ghost"
         size="xs"
         aria-label={`Copy path ${path}`}
-        onClick={() => void run(() => navigator.clipboard.writeText(path), 'Copied')}
+        onClick={() => void run(() => navigator.clipboard.writeText(path), t('Copied'))}
       >
-        Copy path
+        {t('Copy path')}
       </Button>
       <span className="scope-meta" role="status">
         {status}

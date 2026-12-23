@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { GoalSelect } from '../../components/GoalSelect';
 import { ReviewCleanupDialog } from '../../components/ReviewCleanupDialog/ReviewCleanupDialog';
 import { ScanProgressBar } from '../../components/ScanProgressBar/ScanProgressBar';
 import { Sidebar } from '../../components/Sidebar/Sidebar';
@@ -21,6 +22,7 @@ import {
   type DependencySubView,
 } from '../../model/categories';
 import { StatusBanner } from '../../components/ui/StatusBanner';
+import { selectedTotal } from '../../model/review';
 import { coverageNotice } from '../../model/workspaces';
 import { pathBreadcrumb } from '../../model/presentation';
 import { AppHeader } from './components/AppHeader';
@@ -116,6 +118,19 @@ export function AppShell() {
               error={app.error}
               onInspectArtifact={app.openWorkspaceArtifact}
               onOpenHistory={app.openActivityHistory}
+              caches={
+                caches.review && caches.scannedAt
+                  ? {
+                      bytes: selectedTotal(caches.review.candidates).bytes,
+                      places: caches.review.candidates.length,
+                      scannedAt: caches.scannedAt,
+                    }
+                  : null
+              }
+              onOpenCleanup={() => {
+                setCleanupSubView('caches');
+                app.setActiveCategory('caches');
+              }}
             >
               <ScopePanel
                 preferences={app.preferences}
@@ -155,6 +170,16 @@ export function AppShell() {
               onDeleteModeChange={app.setDeleteMode}
               onCleanupAgeChange={app.handleCleanupAgeChange}
               onRequestCleanup={app.handleRequestCleanup}
+              goal={
+                app.cleanupPlan ? (
+                  <GoalSelect
+                    key={app.cleanupPlan.reviewId}
+                    reviewId={app.cleanupPlan.reviewId}
+                    disabled={app.busyAction !== null}
+                    onSelect={app.selectCandidates}
+                  />
+                ) : null
+              }
             />
           ) : null}
 

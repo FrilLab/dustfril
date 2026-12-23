@@ -1,5 +1,6 @@
 import { FolderIcon } from '../../../components/icons';
 import { Button } from '../../../components/ui/Button';
+import { useTranslate } from '../../../i18n/language';
 import { leafName } from '../../../model/presentation';
 import { ALL_WORKSPACES } from '../../../model/workspaces';
 
@@ -20,6 +21,7 @@ type AppHeaderProps = {
 };
 
 export function AppHeader(props: AppHeaderProps) {
+  const t = useTranslate();
   const unsaved = props.root && !props.workspaces.includes(props.root);
   const showAll = props.allWorkspaces && props.allowAll;
 
@@ -36,7 +38,7 @@ export function AppHeader(props: AppHeaderProps) {
               onChange={(event) => props.onSelectScope(event.currentTarget.value)}
             >
               {props.allowAll && props.workspaces.length > 1 ? (
-                <option value={ALL_WORKSPACES}>All saved workspaces</option>
+                <option value={ALL_WORKSPACES}>{t('All saved workspaces')}</option>
               ) : null}
               {props.workspaces.map((path) => (
                 <option key={path} value={path}>
@@ -53,7 +55,7 @@ export function AppHeader(props: AppHeaderProps) {
           onClick={() => void props.onAddWorkspace()}
           disabled={props.busy}
         >
-          Add Workspace
+          {t('Add Workspace')}
         </Button>
 
         {props.busyLabel ? (
@@ -71,7 +73,7 @@ export function AppHeader(props: AppHeaderProps) {
             onClick={() => void props.onAnalyzeWorkspace()}
             disabled={!props.canAnalyze}
           >
-            {props.busy ? 'Analyzing…' : showAll ? 'Analyze All' : 'Analyze Workspace'}
+            {t(props.busy ? 'Analyzing…' : showAll ? 'Analyze All' : 'Analyze Workspace')}
           </Button>
         ) : null}
       </div>
