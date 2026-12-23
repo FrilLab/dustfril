@@ -280,7 +280,7 @@ fn crates_are_compared_only_with_lockfiles_that_were_read() {
     fixture.file("work/a/Cargo.toml", "[package]\nname = \"a\"");
     fixture.file(
         "work/Cargo.lock",
-        "version = 4\n[[package]]\nname = \"serde\"\nversion = \"1.0.2\"\n[[package]]\nname = \"sha-1\"\nversion = \"0.10.0\"\n",
+        "version = 4\n[[package]]\nname = \"a\"\nversion = \"0.1.0\"\n[[package]]\nname = \"serde\"\nversion = \"1.0.2\"\n[[package]]\nname = \"sha-1\"\nversion = \"0.10.0\"\n",
     );
 
     let storage = fixture.scan(&["work"]);
@@ -318,6 +318,60 @@ fn crates_are_compared_only_with_lockfiles_that_were_read() {
 
     let storage = fixture.scan(&[]);
     assert_eq!(storage.crates.not_observed_bytes, None);
+}
+
+#[test]
+fn a_member_scanned_alone_uses_the_lockfile_of_its_workspace() {
+    let fixture = Fixture::new();
+    let index = "index.crates.io-1949cf8c6b5b557f";
+    for file in ["serde-1.0.1", "serde-1.0.2"] {
+        fixture.file(&format!(".cargo/registry/cache/{index}/{file}.crate"), "x");
+    }
+    fixture.file("work/Cargo.toml", "[workspace]\nmembers = [\"a\"]");
+    fixture.file("work/a/Cargo.toml", "[package]\nname = \"a\"");
+    fixture.file("work/other/Cargo.toml", "[package]\nname = \"other\"");
+    fixture.file(
+        "work/Cargo.lock",
+        "version = 4\n[[package]]\nname = \"a\"\nversion = \"0.1.0\"\n[[package]]\nname = \"serde\"\nversion = \"1.0.2\"\n",
+    );
+
+    let storage = fixture.scan(&["work/a"]);
+    assert_eq!(storage.crates.lockfiles_read, 1);
+    let reference = |version| cached(&storage, "serde", version).reference;
+    assert_eq!(reference("1.0.2"), CrateReference::Referenced);
+    assert_eq!(reference("1.0.1"), CrateReference::NotObserved);
+
+    // The lockfile above does not record what this package uses.
+    let storage = fixture.scan(&["work/other"]);
+    let reference = |version| cached(&storage, "serde", version).reference;
+    assert_eq!(reference("1.0.2"), CrateReference::Referenced);
+    assert_eq!(reference("1.0.1"), CrateReference::Unknown);
+    assert_eq!(storage.crates.not_observed_bytes, None);
+}
+
+#[test]
+fn copies_of_one_crate_in_several_registry_folders_are_added_up() {
+    let fixture = Fixture::new();
+    for index in [
+        "github.com-1ecc6299db9ec823",
+        "index.crates.io-1949cf8c6b5b557f",
+    ] {
+        fixture.file(
+            &format!(".cargo/registry/cache/{index}/serde-1.0.1.crate"),
+            "archive",
+        );
+        fixture.file(
+            &format!(".cargo/registry/src/{index}/serde-1.0.1/lib.rs"),
+            "source",
+        );
+    }
+
+    let storage = fixture.scan(&[]);
+
+    assert_eq!(storage.crates.crate_count, 1);
+    let serde = cached(&storage, "serde", "1.0.1");
+    assert_eq!((serde.archive_bytes, serde.unpacked_bytes), (14, 12));
+    assert_eq!(storage.crates.logical_bytes, 26);
 }
 
 #[test]
