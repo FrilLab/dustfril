@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { formatBytes, formatDate } from '../../lib/format';
 import { categoryLabel, isSelectable, reclaimLabel } from '../../model/review';
 import type { CleanupRequest, Review, ReviewCandidate } from '../../types/review';
@@ -19,17 +19,16 @@ type ReviewListProps = {
 /** Selectable review candidates with the shared cleanup review. */
 export function ReviewList({ label, review, busy, onRunningChange, onFinished }: ReviewListProps) {
   const [mode, setMode] = useState<DeleteMode>('Trash');
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedIds, setSelectedIds] = useState(() => recommendedIds(review));
+  const [selectionReview, setSelectionReview] = useState(review);
   const [request, setRequest] = useState<CleanupRequest | null>(null);
 
-  // Identities are meaningless outside their review.
-  useEffect(() => {
-    setSelectedIds(
-      review.candidates
-        .filter((candidate) => candidate.selectedByDefault && isSelectable(candidate))
-        .map((candidate) => candidate.id),
-    );
-  }, [review]);
+  // Identities are meaningless outside their review. An effect would run after
+  // the new review is on screen, with the old identities still selected.
+  if (selectionReview !== review) {
+    setSelectionReview(review);
+    setSelectedIds(recommendedIds(review));
+  }
 
   const candidates = [...review.candidates].sort(
     (left, right) => right.footprint.logicalBytes - left.footprint.logicalBytes,
@@ -121,6 +120,12 @@ export function ReviewList({ label, review, busy, onRunningChange, onFinished }:
       ) : null}
     </>
   );
+}
+
+function recommendedIds(review: Review) {
+  return review.candidates
+    .filter((candidate) => candidate.selectedByDefault && isSelectable(candidate))
+    .map((candidate) => candidate.id);
 }
 
 function CandidateRow({
