@@ -566,6 +566,32 @@ fn defaults_exclude_shared_uncertain_and_partial_items() {
 }
 
 #[test]
+fn cloud_content_and_mounted_volumes_are_blocked() {
+    let fixture = Fixture::new();
+    let target = fixture.directory("target");
+    let mut in_cloud = fixture.draft(&target);
+    in_cloud.footprint.cloud_placeholders = 1;
+    let mut mounted = fixture.draft(&target);
+    mounted.footprint.mounts_skipped = 1;
+    let review = fixture.review(vec![in_cloud, mounted]);
+
+    for candidate in &review.candidates {
+        assert!(candidate.blocked.is_some());
+        assert!(!candidate.selected_by_default);
+    }
+    let plan = fixture.plan(&review, DeleteMode::Permanent);
+    assert!(
+        fixture
+            .run(&plan)
+            .result
+            .items
+            .iter()
+            .all(|item| item.status == CleanupItemStatus::Blocked)
+    );
+    assert!(target.exists());
+}
+
+#[test]
 fn review_only_items_cannot_be_planned() {
     let fixture = Fixture::new();
     let mut draft = fixture.draft(&fixture.directory("models"));

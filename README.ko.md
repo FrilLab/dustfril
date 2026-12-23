@@ -1,5 +1,11 @@
 # DustFril
 
+> 🚧 **아직 현재 macOS 릴리스를 내려받지 마세요.**
+>
+> 공개된 `v0.1.0` DMG는 서명과 공증을 받지 않아 Gatekeeper가 실행을 막을 수
+> 있습니다. 서명된 배포는 [#161](https://github.com/FrilLab/dustfril/issues/161)에서
+> 다룹니다. 지금 사용하려면 아래 안내에 따라 직접 빌드하세요.
+
 DustFril은 개발 산출물을 스캔, 분석, 점검, 정리하기 위한 워크스페이스입니다.
 
 이 저장소는 재사용 가능한 Rust 코어 크레이트, CLI 앱, Tauri 데스크톱 앱으로 나뉘어 있습니다.
@@ -13,48 +19,79 @@ DustFril은 개발 산출물을 스캔, 분석, 점검, 정리하기 위한 워�
 
 ## 현재 기능
 
-- Rust, Node.js, Java 워크스페이스의 정리 가능한 산출물 스캔
-- 산출물 크기, 경과 일수, 정리 권장 상태 분석
-- 실제 삭제 전 정리 계획 미리 보기
-- 휴지통 이동 또는 영구 삭제 모드로 정리 실행
-- `preinstall`, `postinstall` 같은 Node 라이프사이클 스크립트 점검
-- 스캔·정리 활동 이력을 버전 형식으로 운영체제 앱 데이터 디렉터리에 저장
-- Node 및 Rust 프로젝트의 오프라인 공급망 보안 점검
-- 매니페스트와 lockfile에서 Node 및 Rust 의존성 inventory를 결정적으로 계산
-- 명시적 로컬 baseline과 의존성 inventory를 비교해 추가·삭제·버전·지원되는 소스 변경을 출력
-- 지원 lockfile의 존재 여부와 Git 상태 점검
-- 대상 개발 도구를 실행하지 않고 로컬 SHA-256 baseline과 실행 파일 무결성 비교
-- CLI 정리 이력을 운영체제 앱 데이터 디렉터리에 저장
-- 로컬 GitHub Actions 워크플로를 실행하지 않고 읽기 전용으로 보안 점검
+이 저장소의 코드를 기준으로 한 설명입니다. 공개된 `v0.1.0`에는 대부분 들어 있지
+않습니다. 자세한 내용은 [v0.2 변경 사항](docs/releases/v0.2.0.md)을 참고하세요.
 
-공급망 보안 스캐너는 v0.0.1 이후 작업입니다. v0.1.0 릴리스는 아래에 설명한
-데스크톱 산출물 정리 흐름과 분석·이력 기능을 포함합니다.
+**디스크 공간 확인과 정리**
 
-## macOS v0.1.0 릴리스
+- 스캔하기 전에 볼륨의 사용량과 남은 용량 표시
+- 여러 작업 폴더를 저장하고 한 번에 스캔, 진행 상황 표시와 중지
+- Rust, Node.js, Java, CMake, .NET, Python, Swift, Dart/Flutter, Kotlin, PHP,
+  Elixir, Zig 프로젝트의 빌드 산출물 탐지
+- Cargo, npm, pnpm, Yarn, Bun, Gradle, pip, Xcode 캐시와 프로젝트 내부 빌드 도구
+  캐시 측정 및 정리
+- 프로젝트, 파일, macOS 앱 하나에 속한다는 근거가 있는 항목만 표시
+- 선택한 폴더에서 가장 큰 폴더와 파일 탐색
+- 원하는 용량을 확보하는 데 필요한 만큼만 선택
+- 폴더를 유지(정리하지 않음) 또는 제외(스캔하지 않음)로 지정
 
-[DustFril v0.1.0 GitHub Release](https://github.com/FrilLab/dustfril/releases/tag/v0.1.0)에서
-Apple Silicon용 빌드를 내려받습니다.
+**보고만 하고 삭제하지 않는 항목**
 
-1. `DustFril_0.1.0_aarch64.dmg`와 `.sha256` 체크섬을 내려받습니다.
-2. `shasum -a 256 -c DustFril_0.1.0_aarch64.dmg.sha256`로 DMG를 검증합니다.
-3. DMG를 열고 `DustFril.app`을 `응용 프로그램`으로 복사합니다.
-4. DustFril을 실행합니다.
+- 설치된 Node.js 패키지, 내려받은 크레이트, 전역 패키지의 용량
+- Docker 데이터, Hugging Face와 Ollama 모델, Playwright 브라우저, 오래된 저장소와
+  worktree, 큰 압축 파일과 설치 파일
+- 이미 설치한 Knip 또는 cargo-machete로 찾은 미사용 가능성이 있는 의존성
 
-이 릴리스는 Apple Silicon(`aarch64`)만 지원하며 Intel 및 universal 빌드는
-제공하지 않습니다. DustFril v0.1.0은 현재 서명되지 않았고 공증되지 않은
-초기 릴리스이므로 첫 실행 시 macOS 보안 경고가 나타날 수 있습니다. 서명 및
-공증 배포는 #161에서 별도로 다룹니다.
+**안전**
 
-이번 릴리스의 설치 방법은 GitHub Releases 직접 다운로드만 문서화합니다.
-Homebrew와 Chocolatey 배포는 각각 #162와 #163에서 별도로 다룹니다.
+- 모든 정리는 먼저 검토하고, 한 번만 실행되며, 삭제 직전에 항목을 다시 확인
+- 기본값은 휴지통이며, 휴지통 이동에 실패해도 영구 삭제로 바꾸지 않음
+- 공유되거나, 불확실하거나, 최근에 사용했거나, 일부만 측정한 항목은 미리 선택하지 않음
+- 근거가 없는 용량은 알 수 없음으로 표시
+
+**점검과 기록**
+
+- 오프라인 공급망 점검, GitHub Actions 점검, 의존성 baseline, 개발 도구의 SHA-256 baseline
+- 로컬 활동 기록과 산출물 용량 기록
+
+플랫폼별 지원 범위와 테스트는 [저장 공간 지원 표](docs/storage-support.md)와
+[v0.2 검증 결과](docs/v0.2-validation.md)에 있습니다. 개발과 검증은 Apple Silicon
+macOS에서 합니다. Linux에서는 Cargo 캐시와 프로젝트 산출물만 정리할 수 있고,
+Windows는 검증하지 않았습니다.
+
+## 소스에서 설치
+
+서명된 설치 파일은 아직 없습니다. 본인의 Mac에서 직접 빌드해 사용하세요.
+[Rust](https://rustup.rs), Node.js 24, Xcode Command Line Tools가 필요합니다.
+
+```bash
+git clone https://github.com/FrilLab/dustfril.git
+cd dustfril
+cargo install --path apps/cli --locked   # dfr 명령
+cd apps/tauri
+npm ci
+npm run tauri build -- --bundles app     # 데스크톱 앱
+```
+
+앱은 `target/release/bundle/macos/DustFril.app`에 만들어집니다. 응용 프로그램 폴더로
+복사해도 됩니다. Developer ID 서명이 없으므로 빌드한 Mac에서만 사용하고 다른
+사람에게 전달하지 마세요.
 
 ## 현재 탐지 대상
 
-| 생태계 | 탐지 대상 |
+| 기술 | 탐지 대상 |
 | ------ | --------- |
-| Rust   | `target/` |
-| Node.js | `node_modules/` |
-| Java   | `build/` |
+| Rust / Cargo, Java / Maven | `target/` |
+| Java, Kotlin / Gradle | `build/` |
+| JavaScript, TypeScript / Node.js | `node_modules/` |
+| C, C++ / CMake | 검증된 `build/`, `cmake-build-*` |
+| C#, F# / .NET | 프로젝트의 `bin/`, `obj/` |
+| Python | 프로젝트의 `.venv/`와 지원하는 캐시 |
+| Swift / SwiftPM | `.build/` |
+| Dart, Flutter | `.dart_tool/`, Flutter `build/` |
+| PHP / Composer | `vendor/` |
+| Elixir / Mix | `_build/`, `deps/` |
+| Zig | `.zig-cache/`, `zig-out/` |
 
 보안 스캐너가 구조적으로 분석하는 형식은 `package-lock.json`(1–3), pnpm
 YAML, Bun JSONC `bun.lock`(1–2), Cargo.lock(1–4)입니다. Yarn lockfile과
@@ -71,40 +108,36 @@ lockfile 누락으로 잘못 보고하지 않습니다. Core API는 `Missing`, `
 cargo run -p dustfril-cli -- <command>
 ```
 
-예시:
+예시입니다. `dfr`은 위 명령을 뜻합니다.
 
 ```bash
-cargo run -p dustfril-cli -- scan
-cargo run -p dustfril-cli -- analyze
-cargo run -p dustfril-cli -- clean --dry-run
-cargo run -p dustfril-cli -- clean
-cargo run -p dustfril-cli -- clean --permanent
-cargo run -p dustfril-cli -- audit --node
-cargo run -p dustfril-cli -- dependencies --node
-cargo run -p dustfril-cli -- dependencies --compare --node
-cargo run -p dustfril-cli -- dependencies --compare --accept-baseline --node
-cargo run -p dustfril-cli -- security scan --node
-cargo run -p dustfril-cli -- security workflows
-cargo run -p dustfril-cli -- integrity scan --tool node --tool git
-```
-
-생태계 필터나 대상 경로를 함께 지정할 수 있습니다.
-
-```bash
-cargo run -p dustfril-cli -- scan . --rust
-cargo run -p dustfril-cli -- analyze /path/to/workspace --node
+dfr workspaces add ~/projects          # 폴더 저장
+dfr workspaces scan                    # 저장한 폴더 모두 스캔
+dfr workspaces keep ~/projects/thesis  # 이 폴더는 정리하지 않음
+dfr clean ~/projects --dry-run         # 계획만 표시
+dfr clean ~/projects --free 10GB       # 필요한 만큼만 선택
+dfr caches list
+dfr caches clean <path> --dry-run
+dfr related ~/projects/old-app
+dfr explore ~/Downloads --installers
+dfr inventory docker
+dfr dependencies ~/projects/web --storage
 ```
 
 지원 명령:
 
-- `scan [path] [--rust] [--node] [--java]`
-- `analyze [path] [--rust] [--node] [--java]`
-- `clean [path] [--dry-run] [--permanent] [--rust] [--node] [--java]`
-- `audit [path] [--node]`
-- `dependencies [path] [--compare] [--accept-baseline] [--rust] [--node] [--java]`
-- `security scan [path] [--node]`
+- `scan [path]`, `analyze [path]`, `snapshot [path]` (`--rust`, `--node`, `--java`)
+- `clean [path] [--dry-run] [--permanent] [--free <size>] [--rust] [--node] [--java]`
+- `workspaces list|add|remove|exclude|include|keep|unkeep|scan`
+- `caches list|clean`
+- `related <target> [--clean <number>] [--dry-run] [--permanent]`
+- `explore [path] [--top <n>] [--installers] [--artifacts] [--search <text>] [--min-mb <n>] [--older-than-days <n>]`
+- `inventory docker|models|files [--json <file>] [--include-paths]`
+- `dependencies [path] [--compare] [--accept-baseline] [--storage] [--json <file>]`
+- `unused [path] [--run knip|cargo-machete]`
+- `audit [path] [--node]`, `security scan [path]`, `security workflows [path]`
 - `integrity scan [--tool <name>]...`
-- `security workflows [path]`
+- `history`
 
 `security scan`은 `package.json`, `Cargo.toml`, `package-lock.json`,
 `pnpm-lock.yaml`, `bun.lock`, `Cargo.lock`을 읽기 전용으로 오프라인 점검합니다.
@@ -121,8 +154,8 @@ cargo run -p dustfril-cli -- analyze /path/to/workspace --node
 `Cargo.toml`과 `Cargo.lock`(1–4)을 지원합니다. Cargo workspace 루트는 member
 매니페스트를 집계하는 별도 설계가 마련될 때까지 명시적으로 지원하지 않습니다.
 lockfile 누락과 Yarn, 레거시 `bun.lockb`, Java 및 지원하지 않는 package manager는
-명시적인 상태로 출력합니다. 설치된 의존성의 디스크 크기나 취약점 점수는 계산하지
-않습니다.
+명시적인 상태로 출력합니다. 취약점 점수는 계산하지 않습니다. 설치된 용량은
+`dependencies --storage`로 측정합니다.
 
 `dependencies --compare`는 OS 앱 데이터 디렉터리의 버전 형식
 `dependency-baseline.json`에 저장된 명시적 baseline과 현재 정규화된
@@ -155,13 +188,18 @@ partial 분석 notice로 출력합니다. 워크플로·action을 실행하거�
 
 ## 데스크톱 앱
 
-데스크톱 앱은 현재 아래 워크플로를 UI로 제공합니다.
+| 화면 | 내용 |
+| --- | --- |
+| 개요 | 볼륨 용량, 최근 결과, 저장한 작업 폴더, 유지·제외 폴더, 용량 부족 경고 |
+| 작업 폴더 | 프로젝트 산출물과 근거, 목표 용량 선택, 정리 |
+| 탐색기 | 선택한 폴더에서 가장 큰 폴더와 파일 |
+| 의존성 | 목록, 설치 용량, 미사용 가능성 |
+| 정리 | 캐시, 관련 파일, Docker, 모델 및 브라우저, 오래된 파일 |
+| 보안 | 공급망, GitHub Actions, 실행 파일 무결성 |
+| 기록 | 스캔과 정리 기록, 산출물 용량 변화 |
 
-- scan
-- analyze
-- cleanup plan
-- cleanup execution
-- lifecycle script audit
+메뉴, 동작, 정리 확인 화면은 한국어, 영어, 일본어로 제공합니다. 긴 설명은 영어로
+표시됩니다.
 
 `apps/tauri`에서 실행합니다.
 
@@ -175,15 +213,10 @@ npm run tauri dev
 워크스페이스 루트에서 Rust 테스트를 실행합니다.
 
 ```bash
-cargo test
+cargo test --workspace
 ```
 
-## 로드맵
-
-- 더 많은 생태계별 캐시와 산출물 탐지기 추가
-- 더 자세한 감사 결과와 대응 가이드
-- 데스크톱 워크플로 확장
-- 설정 파일과 고급 필터링 지원
+데스크톱 테스트는 `apps/tauri`에서 `npm test -- --run`으로 실행합니다.
 
 ## 라이선스
 

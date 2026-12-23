@@ -149,3 +149,33 @@ changes files.
 
 Reports can be saved as local JSON. Locations are shortened to their last part
 unless you choose to include full paths.
+
+## Support by platform
+
+| Capability | macOS (Apple Silicon) | Linux | Windows |
+| --- | --- | --- | --- |
+| Volume capacity, sizes, hard links | Validated | Automated tests | Not validated |
+| Project output | Removable, validated | Removable, automated tests | Not validated |
+| Cargo caches | Removable, validated | Removable, automated tests | Not validated |
+| Other tool caches | Removable, validated with fixtures | Review only | Not supported |
+| Related files of projects and files | Validated | Automated tests | Not validated |
+| Applications | Validated with fixtures | Not supported | Not supported |
+| Trash | Validated, including the Trash of another volume | Not validated on a desktop | Not validated |
+| Docker, models, browsers, old files | Report only | Report only, automated tests | Not validated |
+| Restricting an analyzer | Enforced by the system | Not enforced, and said so | Not enforced, and said so |
+
+"Validated" means exercised in the real application or program on macOS 27.2.1.
+Results and gaps are in [v0.2 validation](v0.2-validation.md).
+
+## Tests behind each area
+
+| Area | Measured from | Default selection | Tests in `crates/core/src` |
+| --- | --- | --- | --- |
+| Project output | Project metadata | Old, complete, and not shared | `scanner/tests.rs`, `review/tests.rs`, `review/git.rs` |
+| Sizes | File system metadata | Not applicable | `fs/measure.rs`, `workspace_scan.rs`, `storage.rs` |
+| Tool caches | Documented location and its layout | Never when shared | `caches/tests.rs` |
+| Related files | Exact names and identifiers | Generated output and own caches only | `related/tests.rs` |
+| Review and removal | The reviewed identity and content | Not applicable | `review/tests.rs`, `review/policy.rs`, `active_use.rs` |
+| Dependencies | Lockfiles and installed manifests | No removal | `dependency_storage/tests.rs` |
+| Docker, models, browsers, old files | Own metadata of each tool | No removal | `inventory/` |
+| Saved folders and protections | DustFril preferences | Not applicable | `workspaces.rs` |

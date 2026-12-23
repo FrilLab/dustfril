@@ -10,12 +10,13 @@ use std::{
 };
 
 fn dfr(home: &Path, arguments: &[&str]) -> String {
-    let output = Command::new(env!("CARGO_BIN_EXE_dfr"))
-        .env_clear()
-        .env("HOME", home)
-        .args(arguments)
-        .output()
-        .unwrap();
+    let mut command = Command::new(env!("CARGO_BIN_EXE_dfr"));
+    command.env_clear().env("HOME", home).args(arguments);
+    // Without it a coverage run writes its data into the source folder.
+    if let Some(profile) = std::env::var_os("LLVM_PROFILE_FILE") {
+        command.env("LLVM_PROFILE_FILE", profile);
+    }
+    let output = command.output().unwrap();
     format!(
         "{}{}",
         String::from_utf8_lossy(&output.stdout),
