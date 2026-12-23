@@ -160,9 +160,11 @@ export function useAppState() {
     };
   }, [root]);
 
-  const volumeScope = JSON.stringify([
+  /** The open folder and every saved workspace. */
+  const scopePaths = [
     ...new Set([root, ...preferences.workspaces.map(({ path }) => path)].filter(Boolean)),
-  ]);
+  ];
+  const volumeScope = JSON.stringify(scopePaths);
 
   useEffect(() => {
     let current = true;
@@ -838,6 +840,7 @@ export function useAppState() {
     volume,
     volumes,
     preferences,
+    scopePaths,
     allWorkspaces,
     coverage,
     scanning: busyAction === 'analyze-workspace',

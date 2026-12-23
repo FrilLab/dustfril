@@ -1,5 +1,6 @@
 pub mod analyze;
 pub mod audit;
+pub mod caches;
 pub mod clean;
 pub mod dependency;
 pub mod history;

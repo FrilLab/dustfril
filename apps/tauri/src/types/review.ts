@@ -31,6 +31,8 @@ export type ReviewCandidate = {
   impact: string;
   shared: boolean;
   action: 'trashOrPermanent' | 'reviewOnly';
+  /** The tool's own command or screen for managing the item. */
+  manualAction?: string;
   selectedByDefault: boolean;
   footprint: StorageFootprint;
   reclaimableBytes: number | null;
@@ -43,6 +45,23 @@ export type Review = {
   scope: string;
   candidates: ReviewCandidate[];
   warnings: string[];
+  /** State of each cache provider, for a review of developer caches. */
+  providers?: CacheProvider[];
+};
+
+export type CacheProvider = {
+  tool: string;
+  state: 'found' | 'notFound' | 'unsupported';
+  detail: string;
+};
+
+export type CacheScanRequest = {
+  workspaces: string[];
+};
+
+export type ReviewScanProgress = {
+  measured: number;
+  total: number;
 };
 
 export type UseState =

@@ -51,7 +51,10 @@ fn artifact(analysis: &ArtifactAnalysis) -> CandidateDraft {
         impact: artifact_impact(ecosystem).to_owned(),
         shared: false,
         action: ActionPolicy::TrashOrPermanent,
-        recommended: analysis.recommendation.selected_by_default(),
+        manual_action: None,
+        // Packages installed by hand into an environment are not restored.
+        recommended: analysis.recommendation.selected_by_default()
+            && !analysis.artifact.path.ends_with(".venv"),
         footprint: analysis.footprint.clone(),
         last_modified: analysis.last_modified,
         ownership: Arc::new(move |path| owned_by_project(path, ecosystem)),
@@ -91,6 +94,7 @@ pub(crate) fn plan_candidates(candidates: &[CleanupCandidate]) -> Vec<CandidateD
                 impact: artifact_impact(ecosystem).to_owned(),
                 shared: false,
                 action: ActionPolicy::TrashOrPermanent,
+                manual_action: None,
                 recommended: false,
                 footprint: measurement.footprint(),
                 last_modified: measurement.latest_modified,
@@ -135,6 +139,7 @@ pub(crate) fn developer_cache(
         impact: cache.cleanup_impact.clone(),
         shared: true,
         action: ActionPolicy::TrashOrPermanent,
+        manual_action: None,
         recommended: false,
         footprint: measurement.footprint(),
         last_modified: measurement.latest_modified,

@@ -6,6 +6,7 @@ mod active_use;
 mod analyzer;
 mod artifact_snapshot;
 mod audit_tool;
+mod caches;
 mod cleaner;
 mod dependency;
 mod dependency_baseline;

@@ -165,7 +165,7 @@ describe('AppShell navigation and workflows', () => {
 
     expect(navButton).toHaveAttribute('aria-current', 'page');
     if (title === 'Caches') {
-      await waitFor(() => expect(reviewDeveloperCaches).toHaveBeenCalledOnce());
+      expect(reviewDeveloperCaches).not.toHaveBeenCalled();
       expect(screen.getByRole('heading', { name: 'Developer caches' })).toBeInTheDocument();
     }
     expect(analyzeWorkspace).not.toHaveBeenCalled();

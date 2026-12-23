@@ -24,7 +24,14 @@ import type {
   Preferences,
   ScanProgress,
 } from '../types/workspaces';
-import type { CleanupProgress, CleanupRequest, Review, ReviewPlan } from '../types/review';
+import type {
+  CacheScanRequest,
+  CleanupProgress,
+  CleanupRequest,
+  Review,
+  ReviewPlan,
+  ReviewScanProgress,
+} from '../types/review';
 
 const commands = {
   defaultRoot: 'default_root',
@@ -179,6 +186,17 @@ export function acceptDependencyBaseline(options: DependencyBaselineAcceptOption
   return invoke<DependencyInventoryResponse>(commands.acceptDependencyBaseline, { options });
 }
 
-export function reviewDeveloperCaches() {
-  return invoke<Review>(commands.reviewDeveloperCaches);
+/** Measures tool caches on request. `cancelOperation` stops it early. */
+export function reviewDeveloperCaches(
+  { workspaces }: CacheScanRequest,
+  operationId: string,
+  onProgress: (progress: ReviewScanProgress) => void,
+) {
+  const channel = new Channel<ReviewScanProgress>();
+  channel.onmessage = onProgress;
+  return invoke<Review>(commands.reviewDeveloperCaches, {
+    workspaces,
+    operationId,
+    onProgress: channel,
+  });
 }

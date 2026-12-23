@@ -1,8 +1,10 @@
 //! Reviewed cleanup commands. The frontend sends opaque identities only.
 
+use std::path::PathBuf;
+
 use dustfril_core::{
     api,
-    models::{Review, ReviewPlan},
+    models::{CacheScanProgress, CacheScanRequest, Review, ReviewPlan},
 };
 use serde::Serialize;
 use tauri::ipc::Channel;
@@ -29,10 +31,23 @@ async fn blocking<T: Send + 'static>(
 
 /// Finds developer caches and offers them for review.
 #[tauri::command]
-pub(crate) async fn review_developer_caches() -> Result<Review, String> {
-    blocking(|| {
-        let discovery = api::developer_cache::discover().map_err(|error| error.to_string())?;
-        api::review::review_developer_caches(&discovery).map_err(|error| error.to_string())
+pub(crate) async fn review_developer_caches(
+    workspaces: Vec<PathBuf>,
+    operation_id: String,
+    on_progress: Channel<CacheScanProgress>,
+) -> Result<Review, String> {
+    blocking(move || {
+        let operation = Operation::start(operation_id);
+        let request = CacheScanRequest {
+            workspaces,
+            exclusions: api::workspaces::load()
+                .map_err(|error| error.to_string())?
+                .exclusions,
+        };
+        api::review::review_developer_caches(&request, &operation.cancellation, &|progress| {
+            let _ = on_progress.send(progress);
+        })
+        .map_err(|error| error.to_string())
     })
     .await
 }

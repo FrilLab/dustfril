@@ -4,10 +4,11 @@ use std::path::Path;
 
 pub use crate::review::CleanupProgress;
 use crate::{
-    developer_cache,
+    caches,
     error::DustResult,
     models::{
-        AnalysisResult, DeleteMode, DeveloperCacheDiscovery, Review, ReviewExecution, ReviewPlan,
+        AnalysisResult, CacheScanProgress, CacheScanRequest, DeleteMode, Review, ReviewExecution,
+        ReviewPlan,
     },
     operation::CancellationToken,
     review,
@@ -18,9 +19,14 @@ pub fn review_artifacts(root: &Path, analysis: &AnalysisResult) -> DustResult<Re
     review::engine().register(root, review::providers::artifacts(analysis), Vec::new())
 }
 
-/// Offers discovered developer caches for review.
-pub fn review_developer_caches(discovery: &DeveloperCacheDiscovery) -> DustResult<Review> {
-    developer_cache::review(discovery)
+/// Locates and measures developer caches and offers them for review. Nothing
+/// is started, changed, or sent anywhere.
+pub fn review_developer_caches(
+    request: &CacheScanRequest,
+    cancellation: &CancellationToken,
+    on_progress: &(dyn Fn(CacheScanProgress) + Sync),
+) -> DustResult<Review> {
+    caches::review(review::engine(), request, cancellation, on_progress)
 }
 
 /// Builds an exact plan from reviewed identities. Nothing is changed.

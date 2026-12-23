@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use super::{CleanupResult, DeleteMode, StorageFootprint};
+use super::{CacheProvider, CleanupResult, DeleteMode, StorageFootprint};
 
 /// What a candidate is, independently of whether removing it is wise.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
@@ -122,6 +122,9 @@ pub struct ReviewCandidate {
     /// Whether other projects or tools may rely on the item.
     pub shared: bool,
     pub action: ActionPolicy,
+    /// The tool's own command or screen for managing the item.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub manual_action: Option<String>,
     pub selected_by_default: bool,
     pub footprint: StorageFootprint,
     /// Defensible reclaim estimate, or `None` when unknown.
@@ -141,6 +144,9 @@ pub struct Review {
     pub scope: PathBuf,
     pub candidates: Vec<ReviewCandidate>,
     pub warnings: Vec<String>,
+    /// State of each cache provider, for a review of developer caches.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub providers: Vec<CacheProvider>,
 }
 
 /// One selected item of a plan.

@@ -3,6 +3,7 @@ import { ScanProgressBar } from '../../components/ScanProgressBar/ScanProgressBa
 import { Sidebar } from '../../components/Sidebar/Sidebar';
 import { SubNavTabs } from '../../components/ui/SubNavTabs';
 import { formatBytes, formatCount } from '../../lib/format';
+import { reviewDeveloperCaches } from '../../lib/tauri';
 import { historySubViews, securitySubViews } from '../../model/categories';
 import { StatusBanner } from '../../components/ui/StatusBanner';
 import { coverageNotice } from '../../model/workspaces';
@@ -11,6 +12,7 @@ import { AppHeader } from './components/AppHeader';
 import { ScopePanel } from './components/ScopePanel';
 import { useExecutableIntegrity } from './hooks/useExecutableIntegrity';
 import { useAppState } from './hooks/useAppState';
+import { useReviewScan } from './hooks/useReviewScan';
 import { ArtifactHistoryView } from './views/ArtifactHistoryView';
 import { DependenciesView } from './views/DependenciesView';
 import { DeveloperCacheView } from './views/DeveloperCacheView';
@@ -24,6 +26,7 @@ import { WorkspaceView } from './views/WorkspaceView';
 export function AppShell() {
   const app = useAppState();
   const executableIntegrity = useExecutableIntegrity();
+  const caches = useReviewScan(reviewDeveloperCaches);
 
   const showAnalyzeAction =
     app.activeCategory === 'overview' || app.activeCategory === 'workspace';
@@ -141,6 +144,8 @@ export function AppShell() {
 
           {app.activeCategory === 'caches' ? (
             <DeveloperCacheView
+              scan={caches}
+              workspaces={app.scopePaths}
               busy={app.busyAction !== null}
               onRunningChange={app.handleCleanupRunningChange}
               onCleanupFinished={app.refreshAfterCleanup}

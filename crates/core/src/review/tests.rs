@@ -72,6 +72,7 @@ impl Fixture {
             impact: String::new(),
             shared: false,
             action: ActionPolicy::TrashOrPermanent,
+            manual_action: None,
             recommended: true,
             footprint: measurement.footprint(),
             last_modified: measurement.latest_modified,
