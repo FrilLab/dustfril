@@ -1,5 +1,6 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
+import { revealItemInDir } from '@tauri-apps/plugin-opener';
 import type {
   AnalysisResponse,
   ArtifactSnapshotHistory,
@@ -24,6 +25,13 @@ import type {
   Preferences,
   ScanProgress,
 } from '../types/workspaces';
+import type {
+  Exploration,
+  ExplorerEntry,
+  ExplorerListing,
+  ExplorerProgress,
+  ExplorerQuery,
+} from '../types/explorer';
 import type {
   CacheScanRequest,
   CleanupProgress,
@@ -50,6 +58,9 @@ const commands = {
   loadPreferences: 'load_preferences',
   changePreferences: 'change_preferences',
   loadVolumes: 'load_volumes',
+  exploreFolder: 'explore_folder',
+  listExploredFolder: 'list_explored_folder',
+  searchExplored: 'search_explored',
   loadActivityHistory: 'load_activity_history',
   clearActivityHistory: 'clear_activity_history',
   loadCleanupHistory: 'load_cleanup_history',
@@ -199,4 +210,28 @@ export function reviewDeveloperCaches(
     operationId,
     onProgress: channel,
   });
+}
+
+/** Measures a folder the user chose. The size tree stays in Core. */
+export function exploreFolder(
+  path: string,
+  operationId: string,
+  onProgress: (progress: ExplorerProgress) => void,
+) {
+  const channel = new Channel<ExplorerProgress>();
+  channel.onmessage = onProgress;
+  return invoke<Exploration>(commands.exploreFolder, { path, operationId, onProgress: channel });
+}
+
+export function listExploredFolder(id: string, path: string) {
+  return invoke<ExplorerListing>(commands.listExploredFolder, { id, path });
+}
+
+export function searchExplored(id: string, query: ExplorerQuery) {
+  return invoke<ExplorerEntry[]>(commands.searchExplored, { id, query });
+}
+
+/** Shows an item in Finder or the platform's file manager. */
+export function revealInFileManager(path: string) {
+  return revealItemInDir(path);
 }

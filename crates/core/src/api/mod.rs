@@ -4,6 +4,7 @@ pub mod audit;
 pub mod clean;
 pub mod dependency;
 pub mod developer_cache;
+pub mod explorer;
 pub mod history;
 pub mod integrity;
 pub mod lockfile;

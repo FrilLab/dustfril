@@ -275,6 +275,16 @@ pub(crate) fn is_cloud_placeholder(metadata: &Metadata) -> bool {
     platform::is_dataless(metadata)
 }
 
+/// Blocks allocated for a file, where the platform reports them.
+pub(crate) fn allocated_bytes(metadata: &Metadata) -> Option<u64> {
+    platform::allocated_bytes(metadata)
+}
+
+/// Number of names a file has.
+pub(crate) fn link_count(metadata: &Metadata) -> u64 {
+    platform::link_count(metadata)
+}
+
 /// Device and inode of an entry, where the platform exposes them.
 pub(crate) fn file_id(metadata: &Metadata) -> Option<FileId> {
     platform::file_id(metadata)

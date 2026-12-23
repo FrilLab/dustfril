@@ -1,5 +1,6 @@
 mod cleanup;
 mod contract;
+mod explorer;
 mod history;
 mod operations;
 mod workspaces;
@@ -524,6 +525,9 @@ pub fn run() {
             default_root,
             scan,
             analyze,
+            explorer::explore_folder,
+            explorer::list_explored_folder,
+            explorer::search_explored,
             workspaces::analyze_workspace,
             workspaces::load_preferences,
             workspaces::change_preferences,

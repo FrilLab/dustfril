@@ -7,10 +7,11 @@ import {
 } from './categories';
 
 describe('desktop module navigation', () => {
-  it('declares the six primary desktop destinations without duplicates', () => {
+  it('declares the seven primary desktop destinations without duplicates', () => {
     expect(categoryConfigs.map((config) => config.title)).toEqual([
       'Overview',
       'Workspace',
+      'Explorer',
       'Dependencies',
       'Caches',
       'Security',
