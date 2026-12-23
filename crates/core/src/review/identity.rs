@@ -36,15 +36,15 @@ impl Mismatch {
 pub(crate) struct ContentSummary {
     files: u64,
     logical_bytes: u64,
-    last_modified: Option<SystemTime>,
+    fingerprint: u64,
 }
 
 impl ContentSummary {
-    pub(crate) fn new(footprint: &StorageFootprint, last_modified: Option<SystemTime>) -> Self {
+    pub(crate) fn new(footprint: &StorageFootprint) -> Self {
         Self {
             files: footprint.files,
             logical_bytes: footprint.logical_bytes,
-            last_modified,
+            fingerprint: footprint.fingerprint,
         }
     }
 
@@ -52,10 +52,7 @@ impl ContentSummary {
         let measurement =
             measure_directory_with(path, &CancellationToken::default(), &Default::default());
         let footprint = measurement.footprint();
-        (
-            Self::new(&footprint, measurement.latest_modified),
-            footprint,
-        )
+        (Self::new(&footprint), footprint)
     }
 }
 
