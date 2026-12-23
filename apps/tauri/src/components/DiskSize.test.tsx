@@ -8,7 +8,7 @@ const { footprint } = reviewCandidate();
 describe('DiskSize', () => {
   it('says when a folder could not be measured completely', () => {
     render(<DiskSize bytes={44} footprint={{ ...footprint, partial: true }} />);
-    expect(screen.getByText('Not fully measured')).toBeInTheDocument();
+    expect(screen.getByText('Incomplete')).toBeInTheDocument();
   });
 
   it('shows the disk use of many small files and nothing for usual sizes', () => {

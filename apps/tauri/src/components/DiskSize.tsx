@@ -12,7 +12,7 @@ export function DiskSize({
 }) {
   const t = useTranslate();
   if (footprint?.partial) {
-    return <small className="disk-size">{t('Not fully measured')}</small>;
+    return <small className="disk-size">{t('Incomplete')}</small>;
   }
   const size = differentDiskSize(bytes, footprint);
   return size ? <small className="disk-size">{t('{size} on disk', { size })}</small> : null;
