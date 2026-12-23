@@ -26,6 +26,7 @@ use crate::{
     },
     operation::CancellationToken,
     scanner,
+    workspace_scan::scannable_roots,
 };
 
 const MAX_METADATA_BYTES: u64 = 4 * 1024 * 1024;
@@ -52,8 +53,13 @@ fn scan_in(
     let started = Instant::now();
     let mut storage = DependencyStorage::default();
     let mut projects = Vec::new();
-    let mut complete = true;
-    for root in &request.workspaces {
+    let roots = scannable_roots(
+        &request.workspaces,
+        &request.exclusions,
+        &mut storage.warnings,
+    );
+    let mut complete = storage.warnings.is_empty();
+    for root in &roots {
         let mut result = ScanResult {
             access_summary: ScanAccessSummary::new(root),
             ..ScanResult::default()

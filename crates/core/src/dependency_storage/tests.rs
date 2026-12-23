@@ -350,6 +350,39 @@ fn a_member_scanned_alone_uses_the_lockfile_of_its_workspace() {
 }
 
 #[test]
+fn an_excluded_workspace_leaves_crate_usage_unknown() {
+    let fixture = Fixture::new();
+    fixture.file(
+        ".cargo/registry/cache/index.crates.io-1949cf8c6b5b557f/serde-1.0.1.crate",
+        "x",
+    );
+    for project in ["a", "b"] {
+        fixture.file(
+            &format!("{project}/Cargo.toml"),
+            &format!("[package]\nname = \"{project}\""),
+        );
+        fixture.file(&format!("{project}/Cargo.lock"), "version = 4\n");
+    }
+
+    let storage = scan_in(
+        &fixture.environment,
+        &CacheScanRequest {
+            workspaces: vec![fixture.path("a"), fixture.path("b")],
+            exclusions: vec![fs::canonicalize(fixture.path("b")).unwrap()],
+        },
+        &CancellationToken::default(),
+        &|_| {},
+    );
+
+    assert_eq!(storage.crates.lockfiles_read, 1);
+    assert_eq!(
+        cached(&storage, "serde", "1.0.1").reference,
+        CrateReference::Unknown
+    );
+    assert!(storage.warnings[0].contains("excluded"));
+}
+
+#[test]
 fn copies_of_one_crate_in_several_registry_folders_are_added_up() {
     let fixture = Fixture::new();
     for index in [

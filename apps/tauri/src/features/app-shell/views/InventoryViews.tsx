@@ -21,7 +21,7 @@ type InventoryPageProps = {
   description: string;
   action: string;
   empty: string;
-  scan: ReviewScan<never, unknown>;
+  scan: Omit<ReviewScan<never, unknown>, 'reviewed'>;
   disabled: boolean;
   onScan: () => void;
   extraAction?: ReactNode;
@@ -362,6 +362,11 @@ export function OldFilesView({
 }) {
   const report = scan.review;
   const [chooserError, setChooserError] = useState<string | null>(null);
+  // "Scan again" repeats the shown scan, so the workspaces need their own way back.
+  const otherFolders =
+    workspaces.length > 0 &&
+    scan.reviewed !== null &&
+    scan.reviewed.join('\n') !== workspaces.join('\n');
 
   async function chooseFolder() {
     try {
@@ -382,17 +387,29 @@ export function OldFilesView({
       action="Scan Workspaces"
       empty="Scan your workspaces, or choose another folder such as Downloads."
       scan={scan}
-      disabled={busy || !workspaces.length}
-      onScan={() => void scan.scan(workspaces)}
+      disabled={busy || !(scan.reviewed ?? workspaces).length}
+      onScan={() => void scan.scan(scan.reviewed ?? workspaces)}
       extraAction={
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={busy}
-          onClick={() => void chooseFolder()}
-        >
-          Choose Folder…
-        </Button>
+        <>
+          {otherFolders ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={busy}
+              onClick={() => void scan.scan(workspaces)}
+            >
+              Scan Workspaces
+            </Button>
+          ) : null}
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={busy}
+            onClick={() => void chooseFolder()}
+          >
+            Choose Folder…
+          </Button>
+        </>
       }
     >
       {chooserError ? (

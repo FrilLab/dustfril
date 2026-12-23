@@ -31,6 +31,7 @@ use crate::{
     operation::CancellationToken,
     review::{CandidateDraft, Engine},
     scanner,
+    workspace_scan::scannable_roots,
 };
 
 /// How a located cache can be cleaned.
@@ -294,7 +295,7 @@ fn projects_in(
         tolerant: true,
     };
     let mut projects = Vec::new();
-    for root in &request.workspaces {
+    for root in &scannable_roots(&request.workspaces, &request.exclusions, warnings) {
         let mut result = ScanResult {
             access_summary: ScanAccessSummary::new(root),
             ..ScanResult::default()

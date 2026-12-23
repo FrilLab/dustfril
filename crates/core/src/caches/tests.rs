@@ -458,6 +458,24 @@ fn project_caches_need_the_tool_to_be_declared() {
 }
 
 #[test]
+fn projects_of_an_excluded_workspace_are_not_searched() {
+    let fixture = Fixture::new();
+    fixture.file("work/web/package.json", r#"{"dependencies":{"next":"15"}}"#);
+    fixture.file("work/web/.next/cache/a", "x");
+    let mut warnings = Vec::new();
+    let mut request = CacheScanRequest {
+        workspaces: vec![fixture.path("work/web")],
+        exclusions: Vec::new(),
+    };
+    let token = CancellationToken::default();
+    assert_eq!(projects_in(&request, &token, &mut warnings).len(), 1);
+
+    request.exclusions = vec![fs::canonicalize(fixture.path("work")).unwrap()];
+    assert!(projects_in(&request, &token, &mut warnings).is_empty());
+    assert!(warnings[0].contains("excluded"));
+}
+
+#[test]
 fn reviewed_caches_are_removed_and_everything_else_stays() {
     let fixture = Fixture::new();
     fixture.file(".npm/_cacache/content-v2/a", "12345");
