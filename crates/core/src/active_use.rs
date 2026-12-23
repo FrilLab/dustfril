@@ -6,23 +6,12 @@
 use std::{
     fs::File,
     path::{Path, PathBuf},
-    process::Command,
-    time::Duration,
 };
 
 use fs2::FileExt;
 use walkdir::WalkDir;
 
-use crate::{
-    models::UseState,
-    operation::CancellationToken,
-    process::{self, Limits},
-};
-
-const INSPECTION_LIMITS: Limits = Limits {
-    timeout: Duration::from_secs(8),
-    output_bytes: 64 * 1024 * 1024,
-};
+use crate::models::UseState;
 
 /// Tools whose presence in a project directory means its generated output is
 /// in use. Shells and editors are deliberately absent.
@@ -182,10 +171,21 @@ fn held_build_lock(path: &Path) -> Option<PathBuf> {
 
 #[cfg(target_os = "macos")]
 fn capture_processes() -> Result<Vec<ObservedProcess>, String> {
+    use std::{process::Command, time::Duration};
+
+    use crate::{
+        operation::CancellationToken,
+        process::{self, Limits},
+    };
+
+    const LIMITS: Limits = Limits {
+        timeout: Duration::from_secs(8),
+        output_bytes: 64 * 1024 * 1024,
+    };
     let user = rustix_user_id();
     let output = process::run(
         Command::new("/usr/sbin/lsof").args(["-nP", "-w", "-u", &user, "-d", "cwd,txt", "-Fpcfn"]),
-        &INSPECTION_LIMITS,
+        &LIMITS,
         &CancellationToken::default(),
     )?
     .stdout;
@@ -354,7 +354,7 @@ mod tests {
     fn the_platform_snapshot_sees_a_real_child_process() {
         let root = tempfile::tempdir().unwrap();
         let directory = std::fs::canonicalize(root.path()).unwrap();
-        let mut child = Command::new("/bin/sleep")
+        let mut child = std::process::Command::new("/bin/sleep")
             .arg("30")
             .current_dir(&directory)
             .spawn()
