@@ -1864,6 +1864,21 @@
   cursor: pointer;
 }
 
+.cache-row-details > summary {
+  color: var(--text-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.cache-row-details > dl {
+  margin-top: 8px;
+}
+
+.review-list-controls {
+  position: sticky;
+  bottom: 0;
+}
+
 .cache-row-title {
   display: flex;
   flex-direction: column;

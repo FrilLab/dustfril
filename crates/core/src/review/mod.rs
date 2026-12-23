@@ -59,6 +59,7 @@ pub(crate) struct CandidateDraft {
     pub impact: String,
     pub shared: bool,
     pub action: ActionPolicy,
+    pub manual_action: Option<String>,
     /// Provider advice. The engine still withholds unsafe defaults.
     pub recommended: bool,
     pub footprint: StorageFootprint,
@@ -184,6 +185,7 @@ impl Engine {
                 .map(|entry| entry.candidate.clone())
                 .collect(),
             warnings,
+            providers: Vec::new(),
         };
         let mut registry = self.lock();
         registry
@@ -591,6 +593,7 @@ impl Entry {
             impact: draft.impact,
             shared: draft.shared,
             action: draft.action,
+            manual_action: draft.manual_action,
             selected_by_default,
             reclaimable_bytes: draft.footprint.reclaimable_estimate(),
             footprint: draft.footprint,

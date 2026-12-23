@@ -30,6 +30,10 @@ pub enum Commands {
     /// Clean detected artifacts
     Clean(CleanArgs),
 
+    /// Measure and clean caches of development tools
+    #[command(visible_alias = "cache")]
+    Caches(CachesArgs),
+
     /// Save workspaces, protect folders, and scan several folders together
     #[command(visible_alias = "workspace")]
     Workspaces(WorkspacesArgs),
@@ -49,6 +53,35 @@ pub enum Commands {
 
     /// Compare selected development-tool executables with local baselines
     Integrity(IntegrityArgs),
+}
+
+#[derive(Args)]
+pub struct CachesArgs {
+    #[command(subcommand)]
+    pub command: CacheCommands,
+}
+
+#[derive(Subcommand)]
+pub enum CacheCommands {
+    /// Measure known caches and the caches of projects in saved workspaces
+    List,
+    /// Clean listed caches after a preview and confirmation
+    Clean(CacheCleanArgs),
+}
+
+#[derive(Args)]
+pub struct CacheCleanArgs {
+    /// Paths exactly as shown by `dfr caches list`
+    #[arg(required = true)]
+    pub paths: Vec<PathBuf>,
+
+    /// Delete permanently instead of moving to the Trash
+    #[arg(long)]
+    pub permanent: bool,
+
+    /// Preview without changing anything
+    #[arg(long)]
+    pub dry_run: bool,
 }
 
 #[derive(Args)]
@@ -253,6 +286,17 @@ mod tests {
         };
 
         assert_eq!(args.ecosystems(), vec![Ecosystem::Node, Ecosystem::Java]);
+    }
+
+    #[test]
+    fn cache_cleanup_needs_explicit_paths() {
+        assert!(Cli::try_parse_from(["dfr", "caches", "clean"]).is_err());
+        let cli = Cli::try_parse_from(["dfr", "caches", "clean", "/a", "--dry-run"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Commands::Caches(CachesArgs { command: CacheCommands::Clean(args) })
+                if args.dry_run && !args.permanent && args.paths.len() == 1
+        ));
     }
 
     #[test]

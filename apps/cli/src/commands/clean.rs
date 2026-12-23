@@ -15,11 +15,7 @@ use crate::{
 
 pub fn dry_run(args: &CleanArgs) -> bool {
     match prepare(args, mode(args)) {
-        Ok(Some(plan)) => {
-            print_plan(&plan);
-            println!("No files were deleted.");
-            true
-        }
+        Ok(Some(plan)) => preview(&plan),
         Ok(None) => {
             println!("No cleanup candidates found.");
             true
@@ -48,7 +44,19 @@ pub fn execute(args: &CleanArgs) -> bool {
         }
     };
 
-    print_plan(&plan);
+    confirm_and_execute(&plan)
+}
+
+/// Shows a plan without executing it.
+pub fn preview(plan: &ReviewPlan) -> bool {
+    print_plan(plan);
+    println!("No files were deleted.");
+    true
+}
+
+/// Shows a plan, asks for confirmation, and executes it once.
+pub fn confirm_and_execute(plan: &ReviewPlan) -> bool {
+    print_plan(plan);
     if plan.items.iter().all(|item| item.refused.is_some()) {
         println!("Nothing can be cleaned right now.");
         return false;
