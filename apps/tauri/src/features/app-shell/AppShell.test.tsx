@@ -3,6 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from './AppShell';
 import {
   analyzeWorkspace,
+  cancelOperation,
+  changePreferences,
+  defaultRoot,
+  loadPreferences,
   chooseWorkspaceFolder,
   clearActivityHistory,
   executeCleanup,
@@ -15,7 +19,12 @@ import {
   scanExecutableIntegrity,
   workflowSecurityScan,
 } from '../../lib/tauri';
-import type { ArtifactSnapshotHistory, IntegrityScanResponse } from '../../types/workflow';
+import type {
+  ArtifactSnapshotHistory,
+  IntegrityScanResponse,
+  WorkspaceAnalysisResponse,
+} from '../../types/workflow';
+import type { Preferences, ScanProgress } from '../../types/workspaces';
 import { reviewCandidate, reviewPlan } from '../../test/review';
 
 vi.mock('../../lib/tauri', () => ({
@@ -24,7 +33,12 @@ vi.mock('../../lib/tauri', () => ({
   defaultRoot: vi.fn().mockResolvedValue('/workspace'),
   executeCleanup: vi.fn(),
   prepareCleanup: vi.fn(),
-  cancelOperation: vi.fn(),
+  cancelOperation: vi.fn().mockResolvedValue(true),
+  loadPreferences: vi
+    .fn()
+    .mockResolvedValue({ workspaces: [], exclusions: [], kept: [], thresholds: [] }),
+  changePreferences: vi.fn(),
+  loadVolumes: vi.fn().mockResolvedValue([]),
   reviewDeveloperCaches: vi
     .fn()
     .mockResolvedValue({ id: 'caches', scope: '/', candidates: [], warnings: [] }),
@@ -79,6 +93,21 @@ const historyEntry = {
     success: true,
     details: { path: '/workspace', artifacts: 1, size: 1024 },
   },
+};
+
+function saved(...paths: string[]): Preferences {
+  return {
+    workspaces: paths.map((path) => ({ path })),
+    exclusions: [],
+    kept: [],
+    thresholds: [],
+  };
+}
+
+const emptyAnalysis: WorkspaceAnalysisResponse = {
+  analysis: { artifacts: [], totalSizeBytes: 0 },
+  cleanupPlan: { reviewId: 'review-1', candidates: [], reclaimableSizeBytes: 0 },
+  storageSummary: { status: 'unavailable', reason: 'not needed' },
 };
 
 describe('AppShell navigation and workflows', () => {
@@ -514,8 +543,11 @@ describe('AppShell navigation and workflows', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Artifact History' }));
     await waitFor(() => expect(loadArtifactSnapshotHistory).toHaveBeenCalledWith('/workspace'));
 
-    fireEvent.click(screen.getByRole('button', { name: 'workspace' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'other' })).toBeInTheDocument());
+    vi.mocked(changePreferences).mockResolvedValue(saved('/other'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add Workspace' }));
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'Workspace' })).toHaveValue('/other'),
+    );
     await waitFor(() => expect(loadArtifactSnapshotHistory).toHaveBeenCalledWith('/other'));
 
     resolveOriginal?.({
@@ -537,5 +569,71 @@ describe('AppShell navigation and workflows', () => {
       ).toBeInTheDocument(),
     );
     expect(screen.queryByText('Baseline created')).not.toBeInTheDocument();
+  });
+
+  it('opens on the saved workspaces and scans all of them with one action', async () => {
+    vi.mocked(defaultRoot).mockResolvedValueOnce(null);
+    vi.mocked(loadPreferences).mockResolvedValue(saved('/a', '/b'));
+    vi.mocked(analyzeWorkspace).mockResolvedValue(emptyAnalysis);
+
+    render(<AppShell />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Analyze All' }));
+
+    await waitFor(() => expect(analyzeWorkspace).toHaveBeenCalledOnce());
+    expect(vi.mocked(analyzeWorkspace).mock.calls[0][0].roots).toEqual(['/a', '/b']);
+    vi.mocked(loadPreferences).mockResolvedValue(saved());
+  });
+
+  it('shows sizes while scanning, stops on request, and says the result is incomplete', async () => {
+    let report: ((progress: ScanProgress) => void) | undefined;
+    let finish: ((response: WorkspaceAnalysisResponse) => void) | undefined;
+    vi.mocked(analyzeWorkspace).mockImplementation((_options, _operation, onProgress) => {
+      report = onProgress;
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    });
+
+    render(<AppShell />);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze Workspace' }));
+    await waitFor(() => expect(report).toBeDefined());
+    act(() =>
+      report?.({
+        phase: 'discovering',
+        directories: 1200,
+        artifactsFound: 3,
+        artifactsMeasured: 1,
+        measuredBytes: analyzedArtifact.sizeBytes,
+        current: 'dustfril',
+        elapsedMs: 400,
+        measured: [analyzedArtifact],
+      }),
+    );
+
+    expect(screen.getByRole('button', { name: 'Inspect dustfril target' })).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Scan progress' })).not.toHaveAttribute(
+      'aria-valuenow',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    const operationId = vi.mocked(analyzeWorkspace).mock.calls[0][1];
+    expect(cancelOperation).toHaveBeenCalledWith(operationId);
+
+    await act(async () =>
+      finish?.({
+        ...emptyAnalysis,
+        coverage: {
+          roots: ['/workspace'],
+          skipped: [],
+          partial: true,
+          cancelled: true,
+          elapsedMs: 500,
+        },
+      }),
+    );
+    expect(await screen.findByText(/The scan was stopped/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument();
   });
 });

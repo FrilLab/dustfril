@@ -70,8 +70,8 @@ DustFril uses a compact two-column desktop shell:
     6. **History** — Tabbed sub-navigation for **Activity** and **Artifact History**.
   - Footer theme switcher (`Light` / `Dark` / `Auto`).
 - **Top bar** (`44px`):
-  - Workspace folder selector and live busy indicator.
-  - Contextual primary action (`Analyze Workspace`) shown only on `Overview` and `Workspace`.
+  - Saved-workspace selector (with **All saved workspaces** on `Overview` and `Workspace`), `Add Workspace`, and live busy indicator.
+  - Contextual primary action (`Analyze Workspace` or `Analyze All`) shown only on `Overview` and `Workspace`.
 - **Status bar** (`28px`):
   - Active workspace path breadcrumb (displayed once rather than repeated in every view header) and analyzed artifact summary.
 
@@ -87,7 +87,11 @@ DustFril uses a compact two-column desktop shell:
 - Use a single compact horizontal storage bar distinguishing workspace artifacts,
   other used space, and available volume capacity.
 - List up to five largest artifacts with direct navigation into Workspace inspection,
-  followed by a concise recent cleanup row.
+  followed by saved workspaces, kept and excluded folders, volumes, and a concise
+  recent cleanup row.
+- While scanning, show counters and a **Stop** action. Show a percentage only once every
+  artifact is known.
+- Say plainly when a result is stopped or incomplete.
 
 ### Workspace
 

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { EmptyState } from '../../../components/EmptyState/EmptyState';
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -34,6 +34,8 @@ type OverviewViewProps = {
   error: string | null;
   onInspectArtifact: (path: string) => void;
   onOpenHistory: () => void;
+  /** Saved scope, shown before the activity section. */
+  children?: ReactNode;
 };
 
 export function OverviewView(props: OverviewViewProps) {
@@ -136,11 +138,13 @@ export function OverviewView(props: OverviewViewProps) {
       <section className="view-section" aria-labelledby="largest-artifacts-heading">
         <div className="view-section-header">
           <h2 id="largest-artifacts-heading">Largest artifacts</h2>
-          {props.analysisReady && largestArtifacts.length ? (
-            <span className="view-section-meta">Top {largestArtifacts.length}</span>
+          {largestArtifacts.length ? (
+            <span className="view-section-meta">
+              {props.analysisReady ? `Top ${largestArtifacts.length}` : 'Largest so far'}
+            </span>
           ) : null}
         </div>
-        {!props.analysisReady ? (
+        {!props.analysisReady && !largestArtifacts.length ? (
           <EmptyState compact message="Analyze this workspace to load artifacts." />
         ) : largestArtifacts.length ? (
           <div className="overview-artifact-table" role="table" aria-label="Largest artifacts">
@@ -175,6 +179,8 @@ export function OverviewView(props: OverviewViewProps) {
           <EmptyState compact message="No supported development artifacts were found." />
         )}
       </section>
+
+      {props.children}
 
       <section className="view-section" aria-labelledby="last-cleanup-heading">
         <div className="view-section-header">

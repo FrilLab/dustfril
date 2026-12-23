@@ -111,10 +111,23 @@ pub struct ScanAccessSummary {
     pub artifact_candidates: u64,
     /// Symbolic links skipped by the non-following traversal policy.
     pub symlinks_skipped: u64,
+    /// Directories on other volumes that were not entered.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub mounts_skipped: u64,
+    /// Directories whose content is stored in the cloud.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub cloud_skipped: u64,
+    /// Directories the user excluded.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub excluded_skipped: u64,
     /// Total traversal or detector-access failures observed.
     pub failures: u64,
     /// Bounded representative failures. This is not a complete failure log.
     pub failure_samples: Vec<ScanAccessFailure>,
+}
+
+fn is_zero(value: &u64) -> bool {
+    *value == 0
 }
 
 impl Default for ScanAccessSummary {
@@ -126,6 +139,9 @@ impl Default for ScanAccessSummary {
             metadata_files_inspected: 0,
             artifact_candidates: 0,
             symlinks_skipped: 0,
+            mounts_skipped: 0,
+            cloud_skipped: 0,
+            excluded_skipped: 0,
             failures: 0,
             failure_samples: Vec::new(),
         }
@@ -133,6 +149,11 @@ impl Default for ScanAccessSummary {
 }
 
 impl ScanAccessSummary {
+    /// Whether some of the requested scope could not be looked at.
+    pub fn is_incomplete(&self) -> bool {
+        self.failures > 0 || self.cloud_skipped > 0 || self.mounts_skipped > 0
+    }
+
     /// Starts an access summary for a workspace root.
     pub fn new(root: impl Into<PathBuf>) -> Self {
         Self {

@@ -122,7 +122,12 @@ pub(crate) fn engine() -> &'static Engine {
     static ENGINE: OnceLock<Engine> = OnceLock::new();
     ENGINE.get_or_init(|| Engine {
         registry: Mutex::default(),
-        policy: Box::new(|| Ok(Policy::current(Vec::new()))),
+        // Without readable preferences the protections are unknown, so cleanup
+        // stops instead of ignoring them.
+        policy: Box::new(|| {
+            let preferences = crate::workspaces::load()?;
+            Ok(Policy::current(preferences.kept).excluding(preferences.exclusions))
+        }),
         processes: ProcessSnapshot::capture,
         trash: remove::move_to_trash,
         record: Box::new(crate::history::record),

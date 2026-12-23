@@ -52,6 +52,8 @@ type WorkspaceViewProps = {
   error: string | null;
   onSelectItem: (path: string) => void;
   onCloseInspector: () => void;
+  /** Protects a project folder from cleanup. */
+  onKeep?: (path: string) => void;
   onTogglePath: (path: string) => void;
   onDeleteModeChange: (mode: DeleteMode) => void;
   onCleanupAgeChange: (days: number) => void | Promise<void>;
@@ -290,6 +292,7 @@ export function WorkspaceView(props: WorkspaceViewProps) {
             candidate={candidatesByPath.get(selectedArtifact.path)}
             selectedPaths={visibleSelectedPaths}
             onClose={props.onCloseInspector}
+            onKeep={props.busy ? undefined : props.onKeep}
           />
         ) : null}
       </div>
@@ -484,11 +487,13 @@ function Inspector({
   candidate,
   selectedPaths,
   onClose,
+  onKeep,
 }: {
   artifact: ArtifactAnalysis | null;
   candidate: CleanupCandidate | undefined;
   selectedPaths: string[];
   onClose: () => void;
+  onKeep?: (path: string) => void;
 }) {
   if (!artifact) {
     return null;
@@ -534,6 +539,11 @@ function Inspector({
             </div>
           ))}
         </dl>
+        {onKeep && candidate && !candidate.blocked ? (
+          <Button variant="secondary" size="sm" onClick={() => onKeep(artifact.project.root)}>
+            Keep this project
+          </Button>
+        ) : null}
       </div>
     </aside>
   );

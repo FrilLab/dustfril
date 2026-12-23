@@ -21,10 +21,15 @@ use dustfril_core::models::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::workspaces::ScanCoverageDto;
+
 #[derive(Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct RunOptions {
     pub(crate) root: Option<String>,
+    /// Several roots to scan together. Takes precedence over `root`.
+    #[serde(default)]
+    pub(crate) roots: Option<Vec<String>>,
     pub(crate) ecosystems: Vec<EcosystemDto>,
     #[serde(default)]
     pub(crate) record_history: Option<bool>,
@@ -264,6 +269,7 @@ pub(crate) struct WorkspaceAnalysisResponse {
     pub(crate) analysis: AnalysisResponse,
     pub(crate) cleanup_plan: CleanupPlanResponse,
     pub(crate) storage_summary: StorageSummaryDto,
+    pub(crate) coverage: ScanCoverageDto,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) artifact_snapshot: Option<ArtifactSnapshotResultDto>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1765,6 +1771,13 @@ mod tests {
                 scope_path: "/workspace".to_string(),
                 categories: vec![EcosystemDto::Rust, EcosystemDto::Node],
             },
+            coverage: ScanCoverageDto {
+                roots: vec!["/workspace".into()],
+                skipped: Vec::new(),
+                partial: false,
+                cancelled: false,
+                elapsed_ms: 7,
+            },
             artifact_snapshot: None,
             artifact_snapshot_warning: None,
         };
@@ -1793,6 +1806,13 @@ mod tests {
                     }],
                     "reclaimableSizeBytes": 42,
                     "reviewId": "review-1"
+                },
+                "coverage": {
+                    "roots": ["/workspace"],
+                    "skipped": [],
+                    "partial": false,
+                    "cancelled": false,
+                    "elapsedMs": 7
                 },
                 "storageSummary": {
                     "status": "available",

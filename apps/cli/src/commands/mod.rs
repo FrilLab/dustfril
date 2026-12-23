@@ -7,3 +7,4 @@ pub mod integrity;
 pub mod scan;
 pub mod security;
 pub mod snapshot;
+pub mod workspaces;

@@ -1,10 +1,14 @@
 import { ReviewCleanupDialog } from '../../components/ReviewCleanupDialog/ReviewCleanupDialog';
+import { ScanProgressBar } from '../../components/ScanProgressBar/ScanProgressBar';
 import { Sidebar } from '../../components/Sidebar/Sidebar';
 import { SubNavTabs } from '../../components/ui/SubNavTabs';
 import { formatBytes, formatCount } from '../../lib/format';
 import { historySubViews, securitySubViews } from '../../model/categories';
+import { StatusBanner } from '../../components/ui/StatusBanner';
+import { coverageNotice } from '../../model/workspaces';
 import { pathBreadcrumb } from '../../model/presentation';
 import { AppHeader } from './components/AppHeader';
+import { ScopePanel } from './components/ScopePanel';
 import { useExecutableIntegrity } from './hooks/useExecutableIntegrity';
 import { useAppState } from './hooks/useAppState';
 import { ArtifactHistoryView } from './views/ArtifactHistoryView';
@@ -24,6 +28,7 @@ export function AppShell() {
   const showAnalyzeAction =
     app.activeCategory === 'overview' || app.activeCategory === 'workspace';
   const busyLabel = busyActionLabel(app.busyAction, executableIntegrity.busy);
+  const notice = showAnalyzeAction ? coverageNotice(app.coverage) : null;
   const statusSummary = app.analysisResult
     ? `${formatCount(app.workspaceArtifacts.length)} artifact${app.workspaceArtifacts.length === 1 ? '' : 's'} · ${formatBytes(app.analysisResult.totalSizeBytes)}`
     : null;
@@ -43,11 +48,29 @@ export function AppShell() {
           busyLabel={busyLabel}
           showAnalyzeAction={showAnalyzeAction}
           canAnalyze={app.canAnalyze}
-          onChooseWorkspace={app.handleChooseWorkspace}
+          workspaces={app.preferences.workspaces.map(({ path }) => path)}
+          allWorkspaces={app.allWorkspaces}
+          allowAll={showAnalyzeAction}
+          onSelectScope={app.handleSelectScope}
+          onAddWorkspace={() => app.handleAddFolder('addWorkspace')}
           onAnalyzeWorkspace={app.handleAnalyzeWorkspace}
         />
 
         <section className="main-pane">
+          {app.scanning ? (
+            <ScanProgressBar
+              progress={app.scanProgress}
+              stopping={app.scanStopping}
+              onStop={app.stopScan}
+            />
+          ) : null}
+          {notice ? (
+            <div className="workspace-banner-wrap">
+              <StatusBanner tone="warning" role="status">
+                {notice}
+              </StatusBanner>
+            </div>
+          ) : null}
           {app.activeCategory === 'overview' ? (
             <OverviewView
               root={app.root}
@@ -61,7 +84,17 @@ export function AppShell() {
               error={app.error}
               onInspectArtifact={app.openWorkspaceArtifact}
               onOpenHistory={app.openActivityHistory}
-            />
+            >
+              <ScopePanel
+                preferences={app.preferences}
+                volumes={app.volumes}
+                busy={app.busyAction !== null}
+                onOpenWorkspace={app.handleSelectScope}
+                onAddFolder={(kind) => void app.handleAddFolder(kind)}
+                onChange={(change) => void app.handlePreferenceChange(change)}
+                onRefreshVolumes={app.refreshVolumes}
+              />
+            </OverviewView>
           ) : null}
 
           {app.activeCategory === 'workspace' ? (
@@ -81,7 +114,8 @@ export function AppShell() {
               deleteModes={app.deleteModes}
               cleanupAgeDays={app.cleanupAgeDays}
               busy={app.busyAction !== null}
-              analysisReady={app.analysisResult !== null}
+              analysisReady={app.analysisResult !== null || app.workspaceArtifacts.length > 0}
+              onKeep={(path) => void app.handlePreferenceChange({ type: 'keep', path })}
               error={app.error}
               onSelectItem={app.setSelectedItemId}
               onCloseInspector={() => app.setSelectedItemId(null)}
@@ -178,7 +212,9 @@ export function AppShell() {
 
         <footer className="app-statusbar">
           <div className="breadcrumb" title={app.root}>
-            {app.root ? (
+            {app.allWorkspaces && showAnalyzeAction ? (
+              <span>All saved workspaces</span>
+            ) : app.root ? (
               pathBreadcrumb(app.root).map((segment, index) => (
                 <span key={`${segment}-${index}`}>
                   {index ? <span className="breadcrumb-separator">/</span> : null}

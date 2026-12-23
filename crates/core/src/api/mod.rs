@@ -11,6 +11,7 @@ pub mod review;
 pub mod scan;
 pub mod storage;
 pub mod workflow;
+pub mod workspaces;
 
 pub use analyze::*;
 pub use audit::*;

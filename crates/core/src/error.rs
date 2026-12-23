@@ -15,7 +15,7 @@ pub enum DustError {
     /// before traversal stopped.
     ScanAccess {
         source: Box<Self>,
-        access_summary: ScanAccessSummary,
+        access_summary: Box<ScanAccessSummary>,
     },
     /// Indicates an unrecoverable analysis failure.
     AnalysisFailed,
@@ -182,7 +182,7 @@ mod tests {
         let summary = ScanAccessSummary::new("/workspace");
         let error = DustError::ScanAccess {
             source: Box::new(DustError::Io(io::Error::other("permission denied"))),
-            access_summary: summary.clone(),
+            access_summary: Box::new(summary.clone()),
         };
 
         assert_eq!(error.to_string(), "I/O error: permission denied");

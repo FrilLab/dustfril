@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   analyzeWorkspace,
+  cancelOperation,
+  changePreferences,
   acceptDependencyBaseline,
   chooseWorkspaceFolder,
   compareDependencyBaseline,
@@ -9,6 +11,8 @@ import {
   loadArtifactSnapshotHistory,
   loadDependencyInventory,
   loadActivityHistory,
+  loadPreferences,
+  loadVolumes,
   refreshStorageVolume,
   securityScan,
   workflowSecurityScan,
@@ -29,6 +33,7 @@ import type { SidebarEntry } from '../../../components/Sidebar/Sidebar';
 import type {
   ActivityRecord,
   AnalysisResponse,
+  ArtifactAnalysis,
   ArtifactSnapshotHistory,
   CleanupPlanResponse,
   CleanupResultResponse,
@@ -41,7 +46,16 @@ import type {
   WorkflowScanResponse,
 } from '../../../types/workflow';
 import type { CleanupRequest } from '../../../types/review';
+import {
+  emptyPreferences,
+  type MountedVolume,
+  type PreferenceChange,
+  type Preferences,
+  type ScanCoverage,
+  type ScanProgress,
+} from '../../../types/workspaces';
 import { needsRescan } from '../../../model/review';
+import { ALL_WORKSPACES, keptBy } from '../../../model/workspaces';
 import {
   cleanupAgeOptions,
   defaultCleanupAgeDays,
@@ -59,6 +73,15 @@ export type EcosystemFilter = Ecosystem | 'All';
 
 export function useAppState() {
   const [root, setRoot] = useState('');
+  const [preferences, setPreferences] = useState<Preferences>(emptyPreferences);
+  const [volumes, setVolumes] = useState<MountedVolume[]>([]);
+  const [allWorkspaces, setAllWorkspaces] = useState(false);
+  const [scanProgress, setScanProgress] = useState<ScanProgress | null>(null);
+  const [scanStopping, setScanStopping] = useState(false);
+  const [coverage, setCoverage] = useState<ScanCoverage | null>(null);
+  /** Artifacts measured by a running first scan. They cannot be cleaned yet. */
+  const [liveArtifacts, setLiveArtifacts] = useState<ArtifactAnalysis[]>([]);
+  const scanOperationRef = useRef<string | null>(null);
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState<SidebarCategory>('overview');
   const [ecosystemFilter, setEcosystemFilter] = useState<EcosystemFilter>('All');
@@ -108,8 +131,13 @@ export function useAppState() {
   const [artifactHistoryRefreshToken, setArtifactHistoryRefreshToken] = useState(0);
 
   useEffect(() => {
-    defaultRoot()
-      .then((path) => setRoot((current) => current || path))
+    Promise.all([defaultRoot(), loadPreferences()])
+      .then(([startedIn, saved]) => {
+        setPreferences(saved);
+        // The app opens on the saved scope; a project it was started in wins.
+        setRoot((current) => current || startedIn || saved.workspaces[0]?.path || '');
+        setAllWorkspaces(!startedIn && saved.workspaces.length > 1);
+      })
       .catch((invokeError) => setError(String(invokeError)));
 
     loadActivityHistory()
@@ -131,6 +159,20 @@ export function useAppState() {
       current = false;
     };
   }, [root]);
+
+  const volumeScope = JSON.stringify([
+    ...new Set([root, ...preferences.workspaces.map(({ path }) => path)].filter(Boolean)),
+  ]);
+
+  useEffect(() => {
+    let current = true;
+    loadVolumes(JSON.parse(volumeScope))
+      .then((loaded) => current && setVolumes(loaded))
+      .catch(() => current && setVolumes([]));
+    return () => {
+      current = false;
+    };
+  }, [volumeScope]);
 
   const showingArtifactHistory =
     activeCategory === 'history' && historySubView === 'artifact-history';
@@ -168,7 +210,20 @@ export function useAppState() {
       });
   }, [showingArtifactHistory, artifactHistoryRefreshToken, root]);
 
-  const workspaceArtifacts = analysisResult?.artifacts ?? [];
+  const workspaceArtifacts = analysisResult?.artifacts ?? liveArtifacts;
+  /** The plan with folders kept since the scan shown as protected. */
+  const protectedPlan = useMemo(
+    () =>
+      cleanupPlan && {
+        ...cleanupPlan,
+        candidates: cleanupPlan.candidates.map((candidate) =>
+          !candidate.blocked && keptBy(candidate.path, preferences.kept)
+            ? { ...candidate, blocked: 'You marked this folder as Keep.' }
+            : candidate,
+        ),
+      },
+    [cleanupPlan, preferences.kept],
+  );
   const filteredArtifacts = useMemo(
     () => filterArtifacts(workspaceArtifacts, search),
     [workspaceArtifacts, search],
@@ -237,10 +292,30 @@ export function useAppState() {
   }
 
   function handleRootChange(nextRoot: string) {
-    if (nextRoot === root) {
+    if (nextRoot === root && !allWorkspaces) {
       return;
     }
 
+    setAllWorkspaces(false);
+    resetWorkspaceState(nextRoot);
+  }
+
+  function handleSelectScope(scope: string) {
+    if (busyAction !== null) {
+      return;
+    }
+    if (scope !== ALL_WORKSPACES) {
+      handleRootChange(scope);
+    } else if (!allWorkspaces) {
+      setAllWorkspaces(true);
+      resetWorkspaceState(root);
+    }
+  }
+
+  function resetWorkspaceState(nextRoot: string) {
+    setCoverage(null);
+    setLiveArtifacts([]);
+    setScanProgress(null);
     workspaceRequestRef.current += 1;
     dispatchWorkspaceOperation({
       type: 'invalidate',
@@ -281,18 +356,59 @@ export function useAppState() {
     setBusyAction(null);
   }
 
-  async function handleChooseWorkspace() {
+  async function handlePreferenceChange(change: PreferenceChange) {
+    try {
+      const saved = await changePreferences(change);
+      setPreferences(saved);
+      if (saved.workspaces.length < 2) {
+        setAllWorkspaces(false);
+      }
+      return saved;
+    } catch (invokeError) {
+      setError(String(invokeError));
+      return null;
+    }
+  }
+
+  async function handleAddFolder(type: 'addWorkspace' | 'addExclusion' | 'keep') {
     if (busyAction !== null) {
       return;
     }
 
     try {
-      const selected = await chooseWorkspaceFolder(root || undefined);
-      if (selected) {
-        handleRootChange(selected);
+      const selected = await chooseWorkspaceFolder(
+        root || undefined,
+        type === 'addWorkspace'
+          ? 'Choose Workspace'
+          : type === 'keep'
+            ? 'Choose a Folder to Keep'
+            : 'Choose a Folder to Exclude',
+      );
+      if (!selected) {
+        return;
+      }
+      const known = new Set(preferences.workspaces.map(({ path }) => path));
+      const saved = await handlePreferenceChange({ type, path: selected });
+      if (type === 'addWorkspace' && saved) {
+        // Core stores the resolved path, which can differ from the chosen one.
+        const added = saved.workspaces.find(({ path }) => !known.has(path))?.path ?? selected;
+        handleRootChange(added);
       }
     } catch (invokeError) {
       setError(String(invokeError));
+    }
+  }
+
+  function refreshVolumes() {
+    loadVolumes(JSON.parse(volumeScope))
+      .then(setVolumes)
+      .catch(() => setVolumes([]));
+  }
+
+  function stopScan() {
+    if (scanOperationRef.current) {
+      setScanStopping(true);
+      void cancelOperation(scanOperationRef.current).catch(() => setScanStopping(false));
     }
   }
 
@@ -385,15 +501,35 @@ export function useAppState() {
     await runAction('analyze-workspace', async () => {
       const requestId = ++workspaceRequestRef.current;
       dispatchWorkspaceOperation({ type: 'start', requestId });
+      const operationId = crypto.randomUUID();
+      scanOperationRef.current = operationId;
+      setScanStopping(false);
+      setScanProgress(null);
+      setLiveArtifacts([]);
 
       try {
-        const response = await analyzeWorkspace({
-          root,
-          ecosystems: [...ecosystems],
-          cleanupAgeDays: policyAgeDays,
-          recordHistory,
-          recordArtifactSnapshot,
-        });
+        const response = await analyzeWorkspace(
+          {
+            root,
+            ...(allWorkspaces
+              ? { roots: preferences.workspaces.map(({ path }) => path) }
+              : undefined),
+            ecosystems: [...ecosystems],
+            cleanupAgeDays: policyAgeDays,
+            recordHistory,
+            recordArtifactSnapshot,
+          },
+          operationId,
+          (progress) => {
+            if (requestId !== workspaceRequestRef.current) {
+              return;
+            }
+            setScanProgress(progress);
+            if (progress.measured.length) {
+              setLiveArtifacts((current) => [...current, ...progress.measured]);
+            }
+          },
+        );
 
         dispatchWorkspaceOperation({
           type: 'success',
@@ -411,6 +547,7 @@ export function useAppState() {
         setAnalysisResult(response.analysis);
         setCleanupPlan(response.cleanupPlan);
         setStorageSummary(response.storageSummary);
+        setCoverage(response.coverage ?? null);
         if (recordArtifactSnapshot) {
           setArtifactHistoryPersistenceWarning(
             [response.analysis.historyWarning, response.artifactSnapshotWarning]
@@ -435,11 +572,17 @@ export function useAppState() {
             .filter((warning): warning is string => Boolean(warning))
             .join(' ') || null,
         );
-        const refreshedHistory = await loadActivityHistory();
+        refreshVolumes();
+        const [refreshedHistory, saved] = await Promise.all([
+          loadActivityHistory(),
+          // Holds the time and size of the scan that just finished.
+          loadPreferences(),
+        ]);
         if (requestId !== workspaceRequestRef.current) {
           return;
         }
         setHistoryEntries(refreshedHistory);
+        setPreferences(saved);
       } catch (invokeError) {
         dispatchWorkspaceOperation({
           type: 'error',
@@ -447,6 +590,13 @@ export function useAppState() {
           error: String(invokeError),
         });
         throw invokeError;
+      } finally {
+        if (scanOperationRef.current === operationId) {
+          scanOperationRef.current = null;
+          setScanStopping(false);
+          setScanProgress(null);
+          setLiveArtifacts([]);
+        }
       }
     });
   }
@@ -576,18 +726,18 @@ export function useAppState() {
   }
 
   function handleRequestCleanup(paths: string[]) {
-    if (busyAction !== null || cleanupPlan === null) {
+    if (busyAction !== null || protectedPlan === null) {
       return;
     }
 
-    const candidateIds = cleanupPlan.candidates
+    const candidateIds = protectedPlan.candidates
       .filter((candidate) => paths.includes(candidate.path) && !candidate.blocked)
       .map((candidate) => candidate.id);
     if (!candidateIds.length) {
       return;
     }
 
-    setCleanupRequest({ reviewId: cleanupPlan.reviewId, candidateIds, mode: deleteMode });
+    setCleanupRequest({ reviewId: protectedPlan.reviewId, candidateIds, mode: deleteMode });
   }
 
   function handleCleanupRunningChange(running: boolean) {
@@ -596,6 +746,7 @@ export function useAppState() {
 
   /** Reloads capacity and history, which every kind of cleanup changes. */
   async function refreshAfterCleanup(): Promise<VolumeStorage | null> {
+    refreshVolumes();
     const [refreshedVolume, refreshedHistory] = await Promise.all([
       root ? refreshStorageVolume(root).catch(() => null) : null,
       loadActivityHistory().catch(() => null),
@@ -682,9 +833,16 @@ export function useAppState() {
     busyAction,
     error,
     analysisResult,
-    cleanupPlan,
+    cleanupPlan: protectedPlan,
     storageSummary,
     volume,
+    volumes,
+    preferences,
+    allWorkspaces,
+    coverage,
+    scanning: busyAction === 'analyze-workspace',
+    scanProgress,
+    scanStopping,
     dependencyResult,
     selectedCleanupPaths,
     cleanupAgeDays,
@@ -720,7 +878,11 @@ export function useAppState() {
     openWorkspaceArtifact,
     openActivityHistory,
     handleRootChange,
-    handleChooseWorkspace,
+    handleSelectScope,
+    handleAddFolder,
+    handlePreferenceChange,
+    refreshVolumes,
+    stopScan,
     handleAnalyzeWorkspace,
     handleSecurityScan,
     handleWorkflowSecurityScan,

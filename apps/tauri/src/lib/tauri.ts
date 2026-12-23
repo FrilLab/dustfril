@@ -18,6 +18,12 @@ import type {
   WorkflowScanResponse,
   WorkspaceAnalysisResponse,
 } from '../types/workflow';
+import type {
+  MountedVolume,
+  PreferenceChange,
+  Preferences,
+  ScanProgress,
+} from '../types/workspaces';
 import type { CleanupProgress, CleanupRequest, Review, ReviewPlan } from '../types/review';
 
 const commands = {
@@ -34,6 +40,9 @@ const commands = {
   executeCleanup: 'execute_cleanup',
   cancelOperation: 'cancel_operation',
   refreshStorageVolume: 'refresh_storage_volume',
+  loadPreferences: 'load_preferences',
+  changePreferences: 'change_preferences',
+  loadVolumes: 'load_volumes',
   loadActivityHistory: 'load_activity_history',
   clearActivityHistory: 'clear_activity_history',
   loadCleanupHistory: 'load_cleanup_history',
@@ -45,7 +54,7 @@ const commands = {
 } as const;
 
 export function defaultRoot() {
-  return invoke<string>(commands.defaultRoot);
+  return invoke<string | null>(commands.defaultRoot);
 }
 
 export function scanArtifacts(options: RunOptions) {
@@ -60,16 +69,40 @@ export function buildCleanupPlan(options: RunOptions) {
   return invoke<CleanupPlanResponse>(commands.buildCleanupPlan, { options });
 }
 
-export function analyzeWorkspace(options: RunOptions) {
-  return invoke<WorkspaceAnalysisResponse>(commands.analyzeWorkspace, { options });
+/** Scans explicitly requested roots. `cancelOperation` stops it early. */
+export function analyzeWorkspace(
+  options: RunOptions,
+  operationId: string,
+  onProgress: (progress: ScanProgress) => void,
+) {
+  const channel = new Channel<ScanProgress>();
+  channel.onmessage = onProgress;
+  return invoke<WorkspaceAnalysisResponse>(commands.analyzeWorkspace, {
+    options,
+    operationId,
+    onProgress: channel,
+  });
 }
 
-export async function chooseWorkspaceFolder(defaultPath?: string) {
+export function loadPreferences() {
+  return invoke<Preferences>(commands.loadPreferences);
+}
+
+export function changePreferences(change: PreferenceChange) {
+  return invoke<Preferences>(commands.changePreferences, { change });
+}
+
+/** Reads the capacity of every volume that holds one of the paths. */
+export function loadVolumes(paths: string[]) {
+  return invoke<MountedVolume[]>(commands.loadVolumes, { paths });
+}
+
+export async function chooseWorkspaceFolder(defaultPath?: string, title = 'Choose Workspace') {
   const selected = await open({
     directory: true,
     multiple: false,
     defaultPath,
-    title: 'Choose Workspace',
+    title,
   });
 
   return typeof selected === 'string' ? selected : null;

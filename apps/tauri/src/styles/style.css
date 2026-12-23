@@ -644,21 +644,20 @@
   background: var(--surface-hover);
 }
 
-.workspace-picker:disabled {
-  opacity: 0.5;
-}
-
-.workspace-picker-name {
+.workspace-picker select {
   min-width: 0;
+  max-width: 240px;
+  height: 28px;
   overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.workspace-picker-chevron {
-  color: var(--text-muted);
-  font-size: 11px;
-  line-height: 1;
+.workspace-picker:has(select:disabled) {
+  opacity: 0.5;
 }
 
 .topbar-status-pill {
@@ -2499,6 +2498,102 @@
     grid-template-columns: 104px 82px minmax(90px, 1fr) minmax(110px, 1.2fr) 98px 16px;
     min-width: 582px;
   }
+}
+
+.scan-progress {
+  flex: none;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-subtle);
+}
+
+.scan-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.scan-progress-counters {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scan-progress-track {
+  height: 3px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--accent-track);
+}
+
+.scan-progress-track > span {
+  display: block;
+  height: 100%;
+  background: var(--accent-progress);
+}
+
+.scan-progress-indeterminate > span {
+  width: 30%;
+  animation: scan-progress-slide 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes scan-progress-slide {
+  to {
+    margin-left: 70%;
+  }
+}
+
+.scope-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scope-list > li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.scope-list > li:last-child {
+  border-bottom: 0;
+}
+
+.scope-open {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--text-primary);
+  font-size: 12px;
+  text-align: left;
+}
+
+button.scope-open:hover:not(:disabled) strong {
+  text-decoration: underline;
+}
+
+.scope-open small {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scope-meta {
+  color: var(--text-muted);
+  font-size: 11px;
 }
 
 @media (prefers-reduced-motion: reduce) {

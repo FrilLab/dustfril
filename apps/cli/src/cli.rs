@@ -30,6 +30,10 @@ pub enum Commands {
     /// Clean detected artifacts
     Clean(CleanArgs),
 
+    /// Save workspaces, protect folders, and scan several folders together
+    #[command(visible_alias = "workspace")]
+    Workspaces(WorkspacesArgs),
+
     /// Show the unified local activity history
     History,
 
@@ -45,6 +49,37 @@ pub enum Commands {
 
     /// Compare selected development-tool executables with local baselines
     Integrity(IntegrityArgs),
+}
+
+#[derive(Args)]
+pub struct WorkspacesArgs {
+    #[command(subcommand)]
+    pub command: WorkspaceCommands,
+}
+
+#[derive(Subcommand)]
+pub enum WorkspaceCommands {
+    /// Show saved workspaces, kept folders, and excluded folders
+    List,
+    /// Save a folder for scanning
+    Add { path: PathBuf },
+    /// Forget a saved folder; its content is not touched
+    Remove { path: PathBuf },
+    /// Never scan or clean a folder
+    Exclude { path: PathBuf },
+    /// Stop excluding a folder
+    Include { path: PathBuf },
+    /// Scan a folder but never clean it
+    Keep { path: PathBuf },
+    /// Allow a kept folder to be cleaned again
+    Unkeep { path: PathBuf },
+    /// Scan the given folders, or every saved workspace
+    Scan(WorkspaceScanArgs),
+}
+
+#[derive(Args)]
+pub struct WorkspaceScanArgs {
+    pub paths: Vec<PathBuf>,
 }
 
 #[derive(Args)]
@@ -218,6 +253,17 @@ mod tests {
         };
 
         assert_eq!(args.ecosystems(), vec![Ecosystem::Node, Ecosystem::Java]);
+    }
+
+    #[test]
+    fn cli_parses_workspace_commands() {
+        let cli = Cli::try_parse_from(["dfr", "workspaces", "scan", "a", "b"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Commands::Workspaces(WorkspacesArgs { command: WorkspaceCommands::Scan(args) })
+                if args.paths.len() == 2
+        ));
+        assert!(Cli::try_parse_from(["dfr", "workspaces", "keep"]).is_err());
     }
 
     #[test]

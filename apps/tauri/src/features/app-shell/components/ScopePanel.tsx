@@ -1,0 +1,211 @@
+import { Button } from '../../../components/ui/Button';
+import { StatusBanner } from '../../../components/ui/StatusBanner';
+import { formatBytes, formatCount, formatDate } from '../../../lib/format';
+import { leafName } from '../../../model/presentation';
+import { lowVolumes } from '../../../model/workspaces';
+import type { MountedVolume, PreferenceChange, Preferences } from '../../../types/workspaces';
+
+const GIB = 1024 ** 3;
+const THRESHOLDS = [5, 10, 20, 50, 100];
+
+type ScopePanelProps = {
+  preferences: Preferences;
+  volumes: MountedVolume[];
+  busy: boolean;
+  onOpenWorkspace: (path: string) => void;
+  onAddFolder: (kind: 'addWorkspace' | 'addExclusion' | 'keep') => void;
+  onChange: (change: PreferenceChange) => void;
+  onRefreshVolumes: () => void;
+};
+
+/** What DustFril scans, skips, and never cleans. */
+export function ScopePanel(props: ScopePanelProps) {
+  const { preferences, busy } = props;
+
+  return (
+    <>
+      {lowVolumes(props.volumes, preferences).map((volume) => (
+        <StatusBanner tone="warning" role="alert" key={volume.path}>
+          {volume.path} has only {formatBytes(volume.availableBytes)} available, which is below your
+          limit.
+        </StatusBanner>
+      ))}
+
+      <section className="view-section" aria-labelledby="workspaces-heading">
+        <div className="view-section-header">
+          <h2 id="workspaces-heading">Saved workspaces</h2>
+          <Button
+            variant="ghost"
+            size="xs"
+            disabled={busy}
+            onClick={() => props.onAddFolder('addWorkspace')}
+          >
+            Add folder
+          </Button>
+        </div>
+        {preferences.workspaces.length ? (
+          <ul className="scope-list" aria-label="Saved workspaces">
+            {preferences.workspaces.map(({ path, lastScan }) => (
+              <li key={path}>
+                <button
+                  type="button"
+                  className="scope-open"
+                  title={path}
+                  disabled={busy}
+                  onClick={() => props.onOpenWorkspace(path)}
+                >
+                  <strong>{leafName(path)}</strong>
+                  <small>{path}</small>
+                </button>
+                <span className="scope-meta">
+                  {lastScan
+                    ? `${formatBytes(lastScan.logicalBytes)}${lastScan.partial ? ' or more' : ''} in ${formatCount(lastScan.artifacts)} artifacts · scanned ${formatDate(lastScan.finishedMs)}`
+                    : 'Never scanned'}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  disabled={busy}
+                  aria-label={`Remove ${path} from saved workspaces`}
+                  onClick={() => props.onChange({ type: 'removeWorkspace', path })}
+                >
+                  Remove
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted-copy">
+            Add the folders that hold your projects to scan them together.
+          </p>
+        )}
+      </section>
+
+      <PathList
+        heading="Kept folders"
+        description="Scanned, but never cleaned."
+        empty="Nothing is marked as Keep."
+        paths={preferences.kept}
+        busy={busy}
+        onAdd={() => props.onAddFolder('keep')}
+        onRemove={(path) => props.onChange({ type: 'stopKeeping', path })}
+      />
+      <PathList
+        heading="Excluded folders"
+        description="Never scanned."
+        empty="No folder is excluded."
+        paths={preferences.exclusions}
+        busy={busy}
+        onAdd={() => props.onAddFolder('addExclusion')}
+        onRemove={(path) => props.onChange({ type: 'removeExclusion', path })}
+      />
+
+      {props.volumes.length ? (
+        <section className="view-section" aria-labelledby="volumes-heading">
+          <div className="view-section-header">
+            <h2 id="volumes-heading">Volumes</h2>
+            <Button variant="ghost" size="xs" onClick={props.onRefreshVolumes}>
+              Refresh
+            </Button>
+          </div>
+          <ul className="scope-list" aria-label="Volumes">
+            {props.volumes.map((volume) => {
+              const threshold = preferences.thresholds.find((item) => item.volume === volume.path);
+              return (
+                <li key={volume.path}>
+                  <span className="scope-open">
+                    <strong>{volume.path === '/' ? 'Startup disk' : leafName(volume.path)}</strong>
+                    <small>
+                      {formatBytes(volume.availableBytes)} available of{' '}
+                      {formatBytes(volume.totalBytes)}
+                    </small>
+                  </span>
+                  <label className="scope-meta">
+                    Warn below{' '}
+                    <select
+                      aria-label={`Low space warning for ${volume.path}`}
+                      value={threshold ? Math.round(threshold.minimumAvailableBytes / GIB) : 0}
+                      onChange={(event) => {
+                        const gib = Number(event.currentTarget.value);
+                        props.onChange(
+                          gib
+                            ? {
+                                type: 'setThreshold',
+                                volume: volume.path,
+                                minimumAvailableBytes: gib * GIB,
+                              }
+                            : { type: 'clearThreshold', volume: volume.path },
+                        );
+                      }}
+                    >
+                      <option value={0}>Off</option>
+                      {THRESHOLDS.map((gib) => (
+                        <option key={gib} value={gib}>
+                          {gib} GB
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+    </>
+  );
+}
+
+function PathList({
+  heading,
+  description,
+  empty,
+  paths,
+  busy,
+  onAdd,
+  onRemove,
+}: {
+  heading: string;
+  description: string;
+  empty: string;
+  paths: string[];
+  busy: boolean;
+  onAdd: () => void;
+  onRemove: (path: string) => void;
+}) {
+  return (
+    <section className="view-section" aria-label={heading}>
+      <div className="view-section-header">
+        <h2>{heading}</h2>
+        <Button variant="ghost" size="xs" disabled={busy} onClick={onAdd}>
+          Add folder
+        </Button>
+      </div>
+      {paths.length ? (
+        <ul className="scope-list" aria-label={heading}>
+          {paths.map((path) => (
+            <li key={path}>
+              <span className="scope-open" title={path}>
+                <strong>{leafName(path)}</strong>
+                <small>{path}</small>
+              </span>
+              <Button
+                variant="ghost"
+                size="xs"
+                disabled={busy}
+                aria-label={`Remove ${path} from ${heading.toLowerCase()}`}
+                onClick={() => onRemove(path)}
+              >
+                Remove
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted-copy">
+          {empty} {description}
+        </p>
+      )}
+    </section>
+  );
+}
