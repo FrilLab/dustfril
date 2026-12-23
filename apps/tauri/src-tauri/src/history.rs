@@ -2,10 +2,7 @@ use std::path::Path;
 
 use dustfril_core::{
     api,
-    models::{
-        ActivityKind, ActivityRecord, CleanupCandidate, CleanupResult, DeleteMode, Ecosystem,
-        ScanResult, SecurityReport,
-    },
+    models::{ActivityKind, ActivityRecord, Ecosystem, ScanResult, SecurityReport},
 };
 use serde::Serialize;
 
@@ -18,27 +15,6 @@ pub struct ActivityRecordDto {
     pub timestamp_ms: u64,
     pub kind: String,
     pub result: dustfril_core::models::ActivityResult,
-}
-
-/// Records cleanup history with the workspace and analyzed candidates used by
-/// the desktop cleanup review.
-pub fn record_with_context(
-    target_path: &Path,
-    candidates: &[CleanupCandidate],
-    mode: DeleteMode,
-    result: &CleanupResult,
-) -> Result<(), String> {
-    api::history::record_cleanup_with_context(target_path, candidates, mode, result)
-        .map_err(|error| error.to_string())
-}
-
-pub fn record_failure_with_context(
-    target_path: &Path,
-    mode: DeleteMode,
-    reason: &str,
-) -> Result<(), String> {
-    api::history::record_cleanup_failure_with_context(target_path, mode, reason)
-        .map_err(|error| error.to_string())
 }
 
 /// Records a completed scan for the desktop activity log.
@@ -162,6 +138,7 @@ fn cleanup_entry_to_dto(
 mod tests {
     use super::*;
     use crate::contract::DeleteModeDto;
+    use dustfril_core::models::DeleteMode;
     use dustfril_core::models::{ActivityResult, CleanupHistoryEntry};
     use serde_json::json;
 

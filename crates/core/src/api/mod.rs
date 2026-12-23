@@ -7,6 +7,7 @@ pub mod developer_cache;
 pub mod history;
 pub mod integrity;
 pub mod lockfile;
+pub mod review;
 pub mod scan;
 pub mod storage;
 pub mod workflow;

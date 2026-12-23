@@ -1,127 +1,65 @@
+mod cleanup;
 mod contract;
 mod history;
+mod operations;
 
 use std::{
-    collections::HashMap,
     env,
     fmt::Display,
     fs,
     io::ErrorKind,
     path::{Path, PathBuf},
-    sync::{
-        atomic::{AtomicU64, Ordering},
-        Mutex, OnceLock,
-    },
 };
 
 use contract::{
     artifact_analysis_to_dto, artifact_path, artifact_snapshot_history_to_dto,
-    artifact_snapshot_to_dto, cleanup_result_to_dto, dependency_inventory_to_dto,
-    project_identity_to_dto, storage_summary_to_dto, volume_storage_to_dto, AnalysisResponse,
-    ArtifactDto, CleanupCandidateDto, CleanupHistoryEntryDto, CleanupPlanResponse,
-    CleanupResultResponse, DependencyBaselineAcceptOptions, DependencyInventoryResponse,
-    ExecuteCleanupRequest, ExecuteDeveloperCacheCleanupRequest, IntegrityScanOptions,
+    artifact_snapshot_to_dto, dependency_inventory_to_dto, project_identity_to_dto,
+    storage_summary_to_dto, volume_storage_to_dto, AnalysisResponse, ArtifactDto,
+    CleanupCandidateDto, CleanupHistoryEntryDto, CleanupPlanResponse,
+    DependencyBaselineAcceptOptions, DependencyInventoryResponse, IntegrityScanOptions,
     IntegrityScanResponse, LifecycleScriptDto, RunOptions, ScanResponse, SecurityScanResponse,
     StorageSummaryDto, VolumeStorageDto, WorkflowScanResponse, WorkspaceAnalysisResponse,
 };
 use dustfril_core::{
     api,
     error::DustError,
-    models::{
-        AnalysisResult, ArtifactAnalysis, ArtifactSelection, DeleteMode, DependencyReport,
-        DeveloperCacheDiscovery, Ecosystem,
-    },
+    models::{AnalysisResult, DependencyReport, Ecosystem},
 };
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-struct AnalysisCacheKey {
-    root: PathBuf,
-    ecosystems: Vec<Ecosystem>,
-}
-
-#[derive(Debug, Clone)]
-struct CachedAnalysis {
-    scope: AnalysisCacheKey,
-    analysis: AnalysisResult,
-}
-
-impl AnalysisCacheKey {
-    fn new(root: &Path, ecosystems: &[Ecosystem]) -> Self {
-        let mut ecosystems = if ecosystems.is_empty() {
-            vec![Ecosystem::Rust, Ecosystem::Node, Ecosystem::Java]
-        } else {
-            ecosystems.to_vec()
-        };
-        ecosystems.sort_unstable();
-        ecosystems.dedup();
-
-        Self {
-            root: root.to_path_buf(),
-            ecosystems,
-        }
-    }
-}
-
-static NEXT_ANALYSIS_ID: AtomicU64 = AtomicU64::new(1);
-static ANALYSIS_CACHE: OnceLock<Mutex<HashMap<u64, CachedAnalysis>>> = OnceLock::new();
-
-fn analysis_cache() -> &'static Mutex<HashMap<u64, CachedAnalysis>> {
-    ANALYSIS_CACHE.get_or_init(|| Mutex::new(HashMap::new()))
-}
-
-fn cache_analysis(root: &Path, ecosystems: &[Ecosystem], analysis: &AnalysisResult) -> String {
-    let id = NEXT_ANALYSIS_ID.fetch_add(1, Ordering::Relaxed);
-    if let Ok(mut cache) = analysis_cache().lock() {
-        cache.insert(
-            id,
-            CachedAnalysis {
-                scope: AnalysisCacheKey::new(root, ecosystems),
-                analysis: analysis.clone(),
-            },
-        );
-    }
-    id.to_string()
-}
-
-fn cached_analysis(
-    analysis_id: &str,
+/// Offers the analysis for review. Recommendations stay visible on every
+/// candidate, but Core decides what is selected by default.
+fn cleanup_plan_response(
     root: &Path,
-    ecosystems: &[Ecosystem],
-) -> Option<AnalysisResult> {
-    let id = analysis_id.parse().ok()?;
-    let cache = analysis_cache().lock().ok()?;
-    let cached = cache.get(&id)?;
+    analysis: &AnalysisResult,
+) -> Result<CleanupPlanResponse, String> {
+    let review =
+        api::review::review_artifacts(root, analysis).map_err(|error| error.to_string())?;
+    let candidates = analysis
+        .artifacts
+        .iter()
+        .zip(review.candidates)
+        .map(|(artifact, candidate)| CleanupCandidateDto {
+            id: candidate.id,
+            path: artifact_path(&artifact.artifact.path),
+            ecosystem: artifact.artifact.ecosystem.into(),
+            project: project_identity_to_dto(&artifact.artifact.project),
+            size_bytes: artifact.size_bytes,
+            age_days: artifact.age_days,
+            recommendation: artifact.recommendation.into(),
+            selected_by_default: candidate.selected_by_default,
+            blocked: candidate.blocked,
+        })
+        .collect::<Vec<_>>();
 
-    (cached.scope == AnalysisCacheKey::new(root, ecosystems)).then(|| cached.analysis.clone())
-}
-
-fn cleanup_candidate_from_analysis(
-    artifact: &ArtifactAnalysis,
-    selected_by_default: bool,
-) -> CleanupCandidateDto {
-    CleanupCandidateDto {
-        path: artifact_path(&artifact.artifact.path),
-        ecosystem: artifact.artifact.ecosystem.into(),
-        project: project_identity_to_dto(&artifact.artifact.project),
-        size_bytes: artifact.size_bytes,
-        age_days: artifact.age_days,
-        recommendation: artifact.recommendation.into(),
-        selected_by_default,
-    }
-}
-
-fn cleanup_candidate_from_core_candidate(
-    candidate: dustfril_core::models::CleanupCandidate,
-) -> CleanupCandidateDto {
-    CleanupCandidateDto {
-        path: artifact_path(&candidate.path),
-        ecosystem: candidate.ecosystem.into(),
-        project: project_identity_to_dto(&candidate.project),
-        size_bytes: candidate.size_bytes,
-        age_days: candidate.age_days,
-        recommendation: candidate.recommendation.into(),
-        selected_by_default: candidate.recommendation.selected_by_default(),
-    }
+    Ok(CleanupPlanResponse {
+        reclaimable_size_bytes: candidates
+            .iter()
+            .filter(|candidate| candidate.selected_by_default)
+            .map(|candidate| candidate.size_bytes)
+            .fold(0, u64::saturating_add),
+        candidates,
+        review_id: review.id,
+    })
 }
 
 fn resolve_root(root: Option<String>) -> Result<PathBuf, String> {
@@ -366,9 +304,7 @@ async fn analyze_workspace(options: RunOptions) -> Result<WorkspaceAnalysisRespo
         };
         let analysis = api::analyze_with_policy(scan_result.clone(), policy)
             .map_err(|error| error.to_string())?;
-        let analysis_id = cache_analysis(&root, &ecosystems, &analysis);
-        let plan = api::clean::build_plan_from_analysis(analysis.clone())
-            .map_err(|error| error.to_string())?;
+        let cleanup_plan = cleanup_plan_response(&root, &analysis)?;
         let storage_summary = match api::storage::summarize_with_access_summary(
             &root,
             &analysis,
@@ -403,20 +339,6 @@ async fn analyze_workspace(options: RunOptions) -> Result<WorkspaceAnalysisRespo
                 .artifacts
                 .iter()
                 .map(artifact_analysis_to_dto)
-                .collect(),
-        };
-        let cleanup_plan = CleanupPlanResponse {
-            reclaimable_size_bytes: plan.reclaimable_size_bytes(),
-            analysis_id,
-            candidates: analysis
-                .artifacts
-                .iter()
-                .map(|artifact| {
-                    cleanup_candidate_from_analysis(
-                        artifact,
-                        artifact.recommendation.selected_by_default(),
-                    )
-                })
                 .collect(),
         };
 
@@ -457,99 +379,7 @@ async fn build_cleanup_plan(options: RunOptions) -> Result<CleanupPlanResponse, 
         let scan_result = api::scan(&root, &ecosystems).map_err(|error| error.to_string())?;
         let analysis =
             api::analyze_with_policy(scan_result, policy).map_err(|error| error.to_string())?;
-        let analysis_id = cache_analysis(&root, &ecosystems, &analysis);
-        let plan =
-            api::clean::build_plan_from_analysis(analysis).map_err(|error| error.to_string())?;
-
-        Ok(CleanupPlanResponse {
-            reclaimable_size_bytes: plan.reclaimable_size_bytes(),
-            analysis_id,
-            candidates: plan
-                .candidates
-                .into_iter()
-                .map(cleanup_candidate_from_core_candidate)
-                .collect(),
-        })
-    })
-    .await
-    .map_err(|error| error.to_string())?
-}
-
-#[tauri::command]
-async fn execute_cleanup(request: ExecuteCleanupRequest) -> Result<CleanupResultResponse, String> {
-    let mode = request.mode.into();
-    let root = resolve_root(Some(request.root))?;
-    let ecosystems: Vec<_> = request.ecosystems.into_iter().map(Into::into).collect();
-    let analysis_id = request.analysis_id;
-    let selected: Vec<_> = request
-        .selected_artifacts
-        .into_iter()
-        .map(|selection| ArtifactSelection {
-            path: PathBuf::from(selection.path),
-            ecosystem: selection.ecosystem.into(),
-        })
-        .collect();
-
-    tokio::task::spawn_blocking(move || {
-        let analysis = cached_analysis(&analysis_id, &root, &ecosystems)
-            .ok_or_else(|| "The selected workspace analysis is no longer available".to_string())?;
-        let plan = api::clean::build_plan_from_analysis_with_selection(&analysis, &selected)
-            .map_err(|error| error.to_string())?;
-        let result = match api::clean::execute(&plan, mode) {
-            Ok(result) => result,
-            Err(error) => {
-                if let Err(history_error) =
-                    history::record_failure_with_context(&root, mode, &error.to_string())
-                {
-                    report_failed_activity_record("cleanup", history_error);
-                }
-                return Err(error.to_string());
-            }
-        };
-        let history_warning =
-            match history::record_with_context(&root, &plan.candidates, mode, &result) {
-                Ok(()) => None,
-                Err(error) => Some(format_history_warning("cleanup", error)),
-            };
-
-        Ok(cleanup_result_to_dto(result, history_warning))
-    })
-    .await
-    .map_err(|error| error.to_string())?
-}
-
-#[tauri::command]
-async fn discover_developer_caches() -> Result<DeveloperCacheDiscovery, String> {
-    tokio::task::spawn_blocking(api::developer_cache::discover)
-        .await
-        .map_err(|error| error.to_string())?
-        .map_err(|error| error.to_string())
-}
-
-#[tauri::command]
-async fn execute_developer_cache_cleanup(
-    request: ExecuteDeveloperCacheCleanupRequest,
-) -> Result<CleanupResultResponse, String> {
-    let mode: DeleteMode = request.mode.into();
-    let selections = request.selections;
-
-    tokio::task::spawn_blocking(move || {
-        let result = match api::developer_cache::cleanup(&selections, mode) {
-            Ok(result) => result,
-            Err(error) => {
-                if let Err(history_error) =
-                    api::history::record_cleanup_failure(mode, &error.to_string())
-                {
-                    report_failed_activity_record("developer cache cleanup", history_error);
-                }
-                return Err(error.to_string());
-            }
-        };
-        let history_warning = api::history::record_cleanup(mode, &result)
-            .err()
-            .map(|error| format_history_warning("developer cache cleanup", error));
-
-        Ok(cleanup_result_to_dto(result, history_warning))
+        cleanup_plan_response(&root, &analysis)
     })
     .await
     .map_err(|error| error.to_string())?
@@ -761,9 +591,10 @@ pub fn run() {
             analyze,
             analyze_workspace,
             build_cleanup_plan,
-            execute_cleanup,
-            discover_developer_caches,
-            execute_developer_cache_cleanup,
+            cleanup::prepare_cleanup,
+            cleanup::execute_cleanup,
+            cleanup::review_developer_caches,
+            operations::cancel_operation,
             refresh_storage_volume,
             load_activity_history,
             clear_activity_history,
@@ -784,95 +615,6 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn analysis_cache_key_separates_scan_scopes() {
-        let root = Path::new("/workspace");
-
-        assert_ne!(
-            AnalysisCacheKey::new(root, &[Ecosystem::Node]),
-            AnalysisCacheKey::new(root, &[Ecosystem::Java])
-        );
-    }
-
-    #[test]
-    fn analysis_cache_key_canonicalizes_equivalent_scopes() {
-        let root = Path::new("/workspace");
-
-        assert_eq!(
-            AnalysisCacheKey::new(root, &[]),
-            AnalysisCacheKey::new(
-                root,
-                &[
-                    Ecosystem::Java,
-                    Ecosystem::Node,
-                    Ecosystem::Rust,
-                    Ecosystem::Node
-                ]
-            )
-        );
-    }
-
-    #[test]
-    fn analysis_cache_stores_and_refreshes_entries_per_scan_scope() {
-        let root = Path::new("/workspace/cache-scope-test");
-
-        let node_id = cache_analysis(
-            root,
-            &[Ecosystem::Node],
-            &AnalysisResult {
-                artifacts: Vec::new(),
-                total_size_bytes: 1,
-                ..AnalysisResult::default()
-            },
-        );
-        let java_id = cache_analysis(
-            root,
-            &[Ecosystem::Java],
-            &AnalysisResult {
-                artifacts: Vec::new(),
-                total_size_bytes: 2,
-                ..AnalysisResult::default()
-            },
-        );
-
-        assert_eq!(
-            cached_analysis(&node_id, root, &[Ecosystem::Node])
-                .expect("node analysis should be cached")
-                .total_size_bytes,
-            1
-        );
-        assert_eq!(
-            cached_analysis(&java_id, root, &[Ecosystem::Java])
-                .expect("java analysis should be cached")
-                .total_size_bytes,
-            2
-        );
-        assert!(cached_analysis(&node_id, root, &[Ecosystem::Java]).is_none());
-
-        let refreshed_node_id = cache_analysis(
-            root,
-            &[Ecosystem::Node],
-            &AnalysisResult {
-                artifacts: Vec::new(),
-                total_size_bytes: 3,
-                ..AnalysisResult::default()
-            },
-        );
-
-        assert_eq!(
-            cached_analysis(&node_id, root, &[Ecosystem::Node])
-                .expect("original node analysis should remain cached")
-                .total_size_bytes,
-            1
-        );
-        assert_eq!(
-            cached_analysis(&refreshed_node_id, root, &[Ecosystem::Node])
-                .expect("refreshed node analysis should be cached")
-                .total_size_bytes,
-            3
-        );
-    }
 
     #[test]
     fn disabled_artifact_snapshot_recording_does_not_touch_snapshot_state() {

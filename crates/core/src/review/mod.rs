@@ -1,0 +1,796 @@
+//! The single engine behind every DustFril cleanup.
+//!
+//! Providers describe what they found. The engine captures the identity of
+//! each item, applies the location policy, and hands out opaque identities.
+//! A caller can only turn those into a plan, and only the plan's one-time
+//! token can be executed. Paths never travel back in.
+
+mod git;
+mod identity;
+mod policy;
+pub(crate) mod providers;
+mod remove;
+
+#[cfg(test)]
+mod tests;
+
+use std::{
+    collections::{HashMap, VecDeque},
+    hash::{BuildHasher, Hasher, RandomState},
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, MutexGuard, OnceLock},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
+
+use crate::{
+    active_use::ProcessSnapshot,
+    error::{DustError, DustResult},
+    models::{
+        ActionPolicy, ActivityRecord, CandidateCategory, CleanupFailure, CleanupFailureReason,
+        CleanupItemOutcome, CleanupItemStatus, CleanupResult, Confidence, DeleteMode, Evidence,
+        EvidenceKind, PlanItem, Review, ReviewCandidate, ReviewExecution, ReviewPlan,
+        StorageFootprint, TargetType, UseState, VolumeObservation,
+    },
+    operation::CancellationToken,
+};
+
+use identity::{ContentSummary, Mismatch, PathIdentity};
+pub(crate) use policy::Policy;
+use remove::RemovalError;
+
+/// Reviews kept in memory. Older ones must be resolved again.
+const MAX_REVIEWS: usize = 32;
+const REVIEW_LIFETIME: Duration = Duration::from_secs(12 * 60 * 60);
+const PLAN_LIFETIME: Duration = Duration::from_secs(10 * 60);
+
+/// Confirms that a provider still owns a path. Runs again at execution.
+pub(crate) type Ownership = Arc<dyn Fn(&Path) -> Result<(), CleanupFailureReason> + Send + Sync>;
+
+/// What a provider knows about one item before the engine reviews it.
+#[derive(Clone)]
+pub(crate) struct CandidateDraft {
+    pub provider: &'static str,
+    pub name: String,
+    pub path: PathBuf,
+    pub owner: String,
+    pub category: CandidateCategory,
+    pub confidence: Confidence,
+    pub evidence: Vec<Evidence>,
+    pub impact: String,
+    pub shared: bool,
+    pub action: ActionPolicy,
+    /// Provider advice. The engine still withholds unsafe defaults.
+    pub recommended: bool,
+    pub footprint: StorageFootprint,
+    pub last_modified: Option<SystemTime>,
+    pub ownership: Ownership,
+    /// Project whose running tools count as using the item.
+    pub project: Option<PathBuf>,
+    /// Programs that may use the item from any directory.
+    pub tools: &'static [&'static str],
+}
+
+#[derive(Clone)]
+struct Entry {
+    candidate: ReviewCandidate,
+    identity: Result<PathIdentity, Mismatch>,
+    content: ContentSummary,
+    ownership: Ownership,
+    project: Option<PathBuf>,
+    tools: &'static [&'static str],
+}
+
+struct StoredReview {
+    review: Review,
+    entries: Vec<Entry>,
+    created: Instant,
+}
+
+struct StoredPlan {
+    plan: ReviewPlan,
+    entries: Vec<Entry>,
+    created: Instant,
+}
+
+#[derive(Default)]
+struct Registry {
+    reviews: VecDeque<StoredReview>,
+    plans: HashMap<String, StoredPlan>,
+}
+
+/// Progress reported between items, where cancellation is safe.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CleanupProgress {
+    pub completed: usize,
+    pub total: usize,
+}
+
+type TrashFn = fn(&PathIdentity) -> Result<Option<PathBuf>, RemovalError>;
+type RecordFn = Box<dyn Fn(ActivityRecord) -> DustResult<()> + Send + Sync>;
+
+pub(crate) struct Engine {
+    registry: Mutex<Registry>,
+    policy: Box<dyn Fn() -> DustResult<Policy> + Send + Sync>,
+    processes: fn() -> ProcessSnapshot,
+    trash: TrashFn,
+    record: RecordFn,
+    review_lifetime: Duration,
+    plan_lifetime: Duration,
+}
+
+pub(crate) fn engine() -> &'static Engine {
+    static ENGINE: OnceLock<Engine> = OnceLock::new();
+    ENGINE.get_or_init(|| Engine {
+        registry: Mutex::default(),
+        policy: Box::new(|| Ok(Policy::current(Vec::new()))),
+        processes: ProcessSnapshot::capture,
+        trash: remove::move_to_trash,
+        record: Box::new(crate::history::record),
+        review_lifetime: REVIEW_LIFETIME,
+        plan_lifetime: PLAN_LIFETIME,
+    })
+}
+
+/// An engine for unit tests: no real Trash, history, or process table.
+#[cfg(test)]
+pub(crate) fn test_engine() -> Engine {
+    Engine {
+        registry: Mutex::default(),
+        policy: Box::new(|| Ok(Policy::current(Vec::new()))),
+        processes: ProcessSnapshot::empty,
+        trash: |_| {
+            Err(RemovalError::Failed(std::io::Error::other(
+                "no Trash in unit tests",
+            )))
+        },
+        record: Box::new(|_| Ok(())),
+        review_lifetime: REVIEW_LIFETIME,
+        plan_lifetime: PLAN_LIFETIME,
+    }
+}
+
+/// An unpredictable identifier for reviews, plans, and temporary names.
+pub(crate) fn random_token() -> String {
+    // Each `RandomState` is seeded from operating-system randomness.
+    let part = || RandomState::new().build_hasher().finish();
+    format!("{:016x}{:016x}", part(), part())
+}
+
+impl Engine {
+    /// Captures the identity of every draft and stores the review.
+    pub(crate) fn register(
+        &self,
+        scope: &Path,
+        drafts: Vec<CandidateDraft>,
+        warnings: Vec<String>,
+    ) -> DustResult<Review> {
+        let policy = (self.policy)()?;
+        let entries = drafts
+            .into_iter()
+            .enumerate()
+            .map(|(index, draft)| Entry::review(index, draft, &policy))
+            .collect::<Vec<_>>();
+
+        let review = Review {
+            id: random_token(),
+            scope: std::fs::canonicalize(scope).unwrap_or_else(|_| scope.to_path_buf()),
+            candidates: entries
+                .iter()
+                .map(|entry| entry.candidate.clone())
+                .collect(),
+            warnings,
+        };
+        let mut registry = self.lock();
+        registry
+            .reviews
+            .retain(|stored| stored.created.elapsed() < self.review_lifetime);
+        while registry.reviews.len() >= MAX_REVIEWS {
+            registry.reviews.pop_front();
+        }
+        registry.reviews.push_back(StoredReview {
+            review: review.clone(),
+            entries,
+            created: Instant::now(),
+        });
+        Ok(review)
+    }
+
+    /// Turns reviewed identities into an exact plan with a one-time token.
+    pub(crate) fn prepare(
+        &self,
+        review_id: &str,
+        selected: &[String],
+        mode: DeleteMode,
+    ) -> DustResult<ReviewPlan> {
+        if mode == DeleteMode::Permanent && !remove::PERMANENT_SUPPORTED {
+            return Err(DustError::InvalidCleanupSelection(
+                "permanent removal cannot be verified on this platform".to_owned(),
+            ));
+        }
+        let (scope, mut entries) = {
+            let registry = self.lock();
+            let stored = registry
+                .reviews
+                .iter()
+                .find(|stored| {
+                    stored.review.id == review_id && stored.created.elapsed() < self.review_lifetime
+                })
+                .ok_or_else(|| {
+                    DustError::StaleReview("this review is no longer available".to_owned())
+                })?;
+            let mut entries = Vec::<Entry>::new();
+            for id in selected {
+                let entry = stored
+                    .entries
+                    .iter()
+                    .find(|entry| entry.candidate.id == *id)
+                    .ok_or_else(|| {
+                        DustError::InvalidCleanupSelection("unknown reviewed item".to_owned())
+                    })?;
+                if entry.candidate.action == ActionPolicy::ReviewOnly {
+                    return Err(DustError::InvalidCleanupSelection(format!(
+                        "{} is shown for review only",
+                        entry.candidate.path.display()
+                    )));
+                }
+                if !entries.iter().any(|known| known.candidate.id == *id) {
+                    entries.push(entry.clone());
+                }
+            }
+            (stored.review.scope.clone(), entries)
+        };
+        if entries.is_empty() {
+            return Err(DustError::InvalidCleanupSelection(
+                "nothing is selected".to_owned(),
+            ));
+        }
+
+        // Ancestors first, so that an item processed as part of its parent is
+        // known to be covered before it is reached.
+        entries.sort_by_key(|entry| entry.path().components().count());
+        let policy = (self.policy)()?;
+        let processes = (self.processes)();
+        let mut items = Vec::<PlanItem>::with_capacity(entries.len());
+        for entry in &entries {
+            let use_state = entry.use_state(&processes);
+            let refused = entry
+                .refusal(&policy, mode)
+                .map(|failure| failure.reason.to_string())
+                .or_else(|| match &use_state {
+                    UseState::Active(reason) => Some(format!("it is in use: {reason}")),
+                    _ => None,
+                });
+            let covered_by = entries
+                .iter()
+                .zip(&items)
+                .find(|(parent, item)| {
+                    item.refused.is_none()
+                        && item.covered_by.is_none()
+                        && entry.path() != parent.path()
+                        && entry.path().starts_with(parent.path())
+                })
+                .map(|(parent, _)| parent.candidate.path.clone());
+            items.push(PlanItem {
+                candidate: entry.candidate.clone(),
+                use_state,
+                refused,
+                covered_by,
+            });
+        }
+
+        let actionable = || {
+            items
+                .iter()
+                .filter(|item| item.refused.is_none() && item.covered_by.is_none())
+        };
+        let mut acknowledge = Vec::new();
+        for item in items.iter().filter(|item| item.refused.is_none()) {
+            let category = item.candidate.category;
+            if category.needs_acknowledgement() && !acknowledge.contains(&category) {
+                acknowledge.push(category);
+            }
+        }
+        let plan = ReviewPlan {
+            token: random_token(),
+            mode,
+            scope,
+            selected_bytes: actionable()
+                .map(|item| item.candidate.footprint.logical_bytes)
+                .fold(0, u64::saturating_add),
+            reclaimable_bytes: actionable()
+                .map(|item| item.candidate.reclaimable_bytes)
+                .try_fold(0_u64, |total, bytes| Some(total.saturating_add(bytes?))),
+            unknown_estimates: actionable()
+                .filter(|item| item.candidate.reclaimable_bytes.is_none())
+                .count(),
+            warnings: plan_warnings(&items),
+            acknowledge,
+            items,
+            expires_in_seconds: self.plan_lifetime.as_secs(),
+        };
+
+        let mut registry = self.lock();
+        registry
+            .plans
+            .retain(|_, stored| stored.created.elapsed() < self.plan_lifetime);
+        registry.plans.insert(
+            plan.token.clone(),
+            StoredPlan {
+                plan: plan.clone(),
+                entries,
+                created: Instant::now(),
+            },
+        );
+        Ok(plan)
+    }
+
+    /// Executes a plan once and records one activity.
+    pub(crate) fn execute(
+        &self,
+        token: &str,
+        acknowledged: bool,
+        cancellation: &CancellationToken,
+        progress: &dyn Fn(CleanupProgress),
+    ) -> DustResult<ReviewExecution> {
+        let (plan, mut execution) = self.run(token, acknowledged, cancellation, progress)?;
+        execution.history_warning = (self.record)(ActivityRecord::reviewed_cleanup(
+            &plan,
+            &execution.result,
+            execution.cancelled,
+        ))
+        .err()
+        .map(|error| format!("The cleanup finished but was not added to History: {error}"));
+        Ok(execution)
+    }
+
+    /// Reviews and processes drafts in one step for callers that present and
+    /// record the plan themselves.
+    pub(crate) fn clean_directly(
+        &self,
+        scope: &Path,
+        drafts: Vec<CandidateDraft>,
+        mode: DeleteMode,
+    ) -> DustResult<CleanupResult> {
+        if drafts.is_empty() {
+            return Ok(CleanupResult::default());
+        }
+        let review = self.register(scope, drafts, Vec::new())?;
+        let selected = review
+            .candidates
+            .iter()
+            .map(|candidate| candidate.id.clone())
+            .collect::<Vec<_>>();
+        let plan = self.prepare(&review.id, &selected, mode)?;
+        let (_, execution) = self.run(&plan.token, true, &CancellationToken::default(), &|_| {})?;
+        Ok(execution.result)
+    }
+
+    fn run(
+        &self,
+        token: &str,
+        acknowledged: bool,
+        cancellation: &CancellationToken,
+        progress: &dyn Fn(CleanupProgress),
+    ) -> DustResult<(ReviewPlan, ReviewExecution)> {
+        let stored = {
+            let mut registry = self.lock();
+            if registry
+                .plans
+                .get(token)
+                .is_some_and(|stored| !stored.plan.acknowledge.is_empty())
+                && !acknowledged
+            {
+                return Err(DustError::InvalidCleanupSelection(
+                    "the selection includes items that must be acknowledged".to_owned(),
+                ));
+            }
+            // Removing the plan before any work makes a second call fail.
+            registry
+                .plans
+                .remove(token)
+                .filter(|stored| stored.created.elapsed() < self.plan_lifetime)
+                .ok_or_else(|| {
+                    DustError::StaleReview(
+                        "this cleanup plan expired or was already used".to_owned(),
+                    )
+                })?
+        };
+        let policy = (self.policy)()?;
+        let processes = (self.processes)();
+        let mode = stored.plan.mode;
+        let probe = VolumeProbe::before(stored.entries.iter().map(Entry::path));
+        let mut result = CleanupResult::default();
+        let mut processed = Vec::<PathBuf>::new();
+        let total = stored.entries.len();
+        let mut cancelled = false;
+
+        for (index, (entry, item)) in stored.entries.iter().zip(&stored.plan.items).enumerate() {
+            progress(CleanupProgress {
+                completed: index,
+                total,
+            });
+            let within =
+                |roots: &[PathBuf]| roots.iter().any(|root| entry.path().starts_with(root));
+            if within(&processed) {
+                result.push(entry, CleanupItemStatus::CoveredByParent, None, None);
+                continue;
+            }
+            if cancellation.is_cancelled() {
+                cancelled = true;
+                let reason = CleanupFailureReason::Other("the operation was cancelled".to_owned());
+                result.fail(entry, CleanupItemStatus::Cancelled, reason);
+                continue;
+            }
+            if item.covered_by.is_some() {
+                // It was reviewed as part of a parent that stayed in place.
+                let failure = Failure::blocked("a selected parent directory was not removed");
+                result.fail(entry, failure.status, failure.reason);
+                continue;
+            }
+
+            // What the plan said would be skipped stays skipped, even if the
+            // reason is gone by now: nobody confirmed removing it.
+            let checked = entry
+                .revalidate(&policy, &processes, mode)
+                .and_then(|identity| match &item.refused {
+                    Some(reason) => Err(Failure::blocked(reason.clone())),
+                    None => Ok(identity),
+                });
+            let failure = match checked {
+                Ok(identity) => {
+                    let removal = match mode {
+                        DeleteMode::Trash => (self.trash)(identity),
+                        DeleteMode::Permanent => {
+                            remove::remove_permanently(identity).map(|()| None)
+                        }
+                    };
+                    match removal {
+                        Ok(trash_path) => {
+                            let status = match mode {
+                                DeleteMode::Trash => CleanupItemStatus::MovedToTrash,
+                                DeleteMode::Permanent => CleanupItemStatus::Removed,
+                            };
+                            result.push(entry, status, None, trash_path);
+                            processed.push(entry.path().to_path_buf());
+                            continue;
+                        }
+                        Err(RemovalError::Refused(mismatch)) => mismatch.into(),
+                        Err(RemovalError::Failed(error)) => Failure {
+                            status: CleanupItemStatus::Failed,
+                            reason: match error.kind() {
+                                std::io::ErrorKind::PermissionDenied => {
+                                    CleanupFailureReason::PermissionDenied
+                                }
+                                _ => CleanupFailureReason::Other(error.to_string()),
+                            },
+                        },
+                        Err(RemovalError::Partial(error)) => Failure {
+                            status: CleanupItemStatus::PartiallyRemoved,
+                            reason: CleanupFailureReason::Other(format!(
+                                "only part of it was removed: {error}"
+                            )),
+                        },
+                    }
+                }
+                Err(failure) => failure,
+            };
+            result.fail(entry, failure.status, failure.reason);
+        }
+        progress(CleanupProgress {
+            completed: total,
+            total,
+        });
+        result.volumes = probe.after();
+
+        let execution = ReviewExecution {
+            mode,
+            result,
+            cancelled,
+            history_warning: None,
+        };
+        Ok((stored.plan, execution))
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Registry> {
+        self.registry
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+    }
+}
+
+struct Failure {
+    status: CleanupItemStatus,
+    reason: CleanupFailureReason,
+}
+
+impl Failure {
+    fn blocked(reason: impl Into<String>) -> Self {
+        Self {
+            status: CleanupItemStatus::Blocked,
+            reason: CleanupFailureReason::Other(reason.into()),
+        }
+    }
+}
+
+impl From<Mismatch> for Failure {
+    fn from(mismatch: Mismatch) -> Self {
+        use CleanupFailureReason::{NotFound, Other, SymbolicLink};
+        let (status, reason) = match mismatch {
+            Mismatch::Missing => (CleanupItemStatus::Missing, NotFound),
+            Mismatch::SymbolicLink => (CleanupItemStatus::Blocked, SymbolicLink),
+            Mismatch::Changed(reason) => (CleanupItemStatus::Changed, Other(reason)),
+            Mismatch::Failed(reason) => (CleanupItemStatus::Failed, Other(reason)),
+        };
+        Self { status, reason }
+    }
+}
+
+impl Entry {
+    /// Captures what the item is now and why it may not be removable.
+    fn review(index: usize, draft: CandidateDraft, policy: &Policy) -> Self {
+        let identity = PathIdentity::capture(&draft.path);
+        let mut evidence = draft.evidence;
+        let mut recommended = draft.recommended;
+        let mut blocked = match &identity {
+            Ok(identity) => policy.refusal(&identity.path),
+            Err(Mismatch::SymbolicLink) => Some("it is a symbolic link".to_owned()),
+            Err(Mismatch::Failed(reason) | Mismatch::Changed(reason)) => Some(reason.clone()),
+            Err(Mismatch::Missing) => Some("it no longer exists".to_owned()),
+        };
+        if draft.footprint.cloud_placeholders > 0 {
+            blocked.get_or_insert("some of its content is stored in the cloud".to_owned());
+        }
+        if draft.footprint.mounts_skipped > 0 {
+            blocked.get_or_insert("another volume is mounted inside it".to_owned());
+        }
+        if draft.category == CandidateCategory::GeneratedArtifact {
+            match git::view(&draft.path) {
+                git::GitView::Tracked => {
+                    blocked.get_or_insert("it contains files committed to Git".to_owned());
+                }
+                git::GitView::Untracked => {
+                    recommended = false;
+                    evidence.push(Evidence::new(
+                        EvidenceKind::GitStatus,
+                        "Git does not ignore this location, so it may hold work you created",
+                    ));
+                }
+                git::GitView::Ignored => evidence.push(Evidence::new(
+                    EvidenceKind::GitStatus,
+                    "Ignored by the repository",
+                )),
+                git::GitView::NoRepository | git::GitView::Unknown => {}
+            }
+        }
+
+        let selected_by_default = recommended
+            && blocked.is_none()
+            && !draft.shared
+            && !draft.footprint.partial
+            && draft.action == ActionPolicy::TrashOrPermanent
+            && draft.confidence == Confidence::High
+            && !draft.category.needs_acknowledgement();
+        let content = ContentSummary::new(&draft.footprint);
+        let candidate = ReviewCandidate {
+            id: format!("item-{index}"),
+            provider: draft.provider.to_owned(),
+            name: draft.name,
+            path: draft.path,
+            owner: draft.owner,
+            target_type: identity
+                .as_ref()
+                .map_or(TargetType::Directory, |identity| identity.target_type),
+            category: draft.category,
+            confidence: draft.confidence,
+            evidence,
+            impact: draft.impact,
+            shared: draft.shared,
+            action: draft.action,
+            selected_by_default,
+            reclaimable_bytes: draft.footprint.reclaimable_estimate(),
+            footprint: draft.footprint,
+            last_modified_ms: draft
+                .last_modified
+                .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+                .and_then(|elapsed| u64::try_from(elapsed.as_millis()).ok()),
+            blocked,
+        };
+        Self {
+            candidate,
+            identity,
+            content,
+            ownership: draft.ownership,
+            project: draft
+                .project
+                .map(|path| std::fs::canonicalize(&path).unwrap_or(path)),
+            tools: draft.tools,
+        }
+    }
+
+    fn path(&self) -> &Path {
+        self.identity
+            .as_ref()
+            .map_or(&self.candidate.path, |identity| &identity.path)
+    }
+
+    fn use_state(&self, processes: &ProcessSnapshot) -> UseState {
+        processes.use_of(self.path(), self.project.as_deref(), self.tools)
+    }
+
+    /// Checks that need no content measurement.
+    fn refusal(&self, policy: &Policy, mode: DeleteMode) -> Option<Failure> {
+        let identity = match &self.identity {
+            Ok(identity) => identity,
+            Err(mismatch) => return Some(mismatch.clone().into()),
+        };
+        if let Some(reason) = &self.candidate.blocked {
+            return Some(Failure::blocked(reason));
+        }
+        if let Some(reason) = policy.refusal(&identity.path) {
+            return Some(Failure::blocked(reason));
+        }
+        let generated = !self.candidate.category.needs_acknowledgement()
+            && self.candidate.confidence == Confidence::High;
+        if mode == DeleteMode::Permanent
+            && !generated
+            && self.candidate.category != CandidateCategory::Primary
+        {
+            return Some(Failure::blocked(
+                "this kind of item can only be moved to the Trash",
+            ));
+        }
+        if let Err(mismatch) = identity.verify() {
+            return Some(mismatch.into());
+        }
+        if let Err(reason) = (self.ownership)(&identity.path) {
+            return Some(Failure {
+                status: match reason {
+                    CleanupFailureReason::UnsafePath => CleanupItemStatus::Blocked,
+                    _ => CleanupItemStatus::Changed,
+                },
+                reason,
+            });
+        }
+        None
+    }
+
+    /// Repeats every check immediately before the item is processed.
+    fn revalidate(
+        &self,
+        policy: &Policy,
+        processes: &ProcessSnapshot,
+        mode: DeleteMode,
+    ) -> Result<&PathIdentity, Failure> {
+        if let Some(failure) = self.refusal(policy, mode) {
+            return Err(failure);
+        }
+        if let UseState::Active(reason) = self.use_state(processes) {
+            return Err(Failure::blocked(format!("it is in use: {reason}")));
+        }
+        let identity = self.identity.as_ref().map_err(|error| error.clone())?;
+        let (content, footprint) = ContentSummary::measure(&identity.path);
+        if footprint.mounts_skipped > 0 || footprint.cloud_placeholders > 0 {
+            return Err(Failure::blocked(
+                "it contains a mounted volume or content stored in the cloud",
+            ));
+        }
+        if content != self.content {
+            return Err(Failure {
+                status: CleanupItemStatus::Changed,
+                reason: CleanupFailureReason::Other(
+                    "its content changed after the review".to_owned(),
+                ),
+            });
+        }
+        Ok(identity)
+    }
+}
+
+impl CleanupResult {
+    fn push(
+        &mut self,
+        entry: &Entry,
+        status: CleanupItemStatus,
+        reason: Option<String>,
+        trash_path: Option<PathBuf>,
+    ) {
+        let planned_bytes = entry.candidate.footprint.logical_bytes;
+        let path = entry.candidate.path.clone();
+        match status {
+            CleanupItemStatus::MovedToTrash => {
+                self.trashed_size_bytes = self.trashed_size_bytes.saturating_add(planned_bytes);
+                self.deleted_paths.push(path.clone());
+            }
+            CleanupItemStatus::Removed => {
+                self.freed_size_bytes = self.freed_size_bytes.saturating_add(planned_bytes);
+                self.deleted_paths.push(path.clone());
+            }
+            _ => {}
+        }
+        self.items.push(CleanupItemOutcome {
+            path,
+            status,
+            planned_bytes,
+            reason,
+            trash_path,
+        });
+    }
+
+    fn fail(&mut self, entry: &Entry, status: CleanupItemStatus, reason: CleanupFailureReason) {
+        self.push(entry, status, Some(reason.to_string()), None);
+        self.failed_paths.push(CleanupFailure {
+            path: entry.candidate.path.clone(),
+            reason,
+        });
+    }
+}
+
+fn plan_warnings(items: &[PlanItem]) -> Vec<String> {
+    let mut warnings = Vec::new();
+    if let Some(reason) = items.iter().find_map(|item| match &item.use_state {
+        UseState::Unknown(reason) => Some(reason),
+        _ => None,
+    }) {
+        warnings.push(format!(
+            "DustFril could not check whether these items are in use: {reason}"
+        ));
+    }
+    if items.iter().any(|item| item.candidate.shared) {
+        warnings.push("Other projects may rely on some of these items.".to_owned());
+    }
+    warnings
+}
+
+/// Available capacity of every distinct volume holding a set of paths, sampled
+/// through a surviving parent directory.
+struct VolumeProbe(Vec<(PathBuf, u64)>);
+
+impl VolumeProbe {
+    fn before<'a>(paths: impl IntoIterator<Item = &'a Path>) -> Self {
+        let mut devices = Vec::new();
+        let mut volumes = Vec::new();
+        for path in paths {
+            let device = |path: &Path| {
+                std::fs::symlink_metadata(path)
+                    .ok()
+                    .and_then(|metadata| crate::fs::file_id(&metadata))
+                    .map(|(device, _)| device)
+            };
+            let Some(id) = device(path)
+                .map(Some)
+                .or_else(|| cfg!(not(unix)).then_some(None))
+            else {
+                continue;
+            };
+            if devices.contains(&id) {
+                continue;
+            }
+            // The highest directory on the same volume outlives the cleanup.
+            let survivor = path
+                .ancestors()
+                .skip(1)
+                .take_while(|ancestor| device(ancestor) == id)
+                .last();
+            if let Some(survivor) = survivor
+                && let Ok(available) = fs2::available_space(survivor)
+            {
+                devices.push(id);
+                volumes.push((survivor.to_path_buf(), available));
+            }
+        }
+        Self(volumes)
+    }
+
+    fn after(self) -> Vec<VolumeObservation> {
+        self.0
+            .into_iter()
+            .filter_map(|(path, available_before_bytes)| {
+                Some(VolumeObservation {
+                    available_after_bytes: fs2::available_space(&path).ok()?,
+                    path,
+                    available_before_bytes,
+                })
+            })
+            .collect()
+    }
+}

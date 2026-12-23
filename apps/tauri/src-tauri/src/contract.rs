@@ -9,16 +9,15 @@ use dustfril_core::models::{
     CleanupItemOutcome, CleanupRecommendation, CleanupResult, DeleteMode, DependencyBaselineStatus,
     DependencyChange, DependencyChangeKind, DependencyDiff, DependencyEntry, DependencyLockfile,
     DependencyLockfileStatus, DependencyMetric, DependencyMetricStatus, DependencyReport,
-    DependencyReportStatus, DependencyScope, DeveloperCacheSelection, DeveloperStorageSummary,
-    DuplicateDependency, Ecosystem, ExecutableObservation, IntegrityCheck, IntegrityFailure,
-    IntegrityFailureKind, IntegrityReport, IntegrityStatus, LifecycleScript, LockfileCheck,
-    LockfileKind, LockfileStatus, PackageManager, ProjectIdentity, ProjectTechnology,
-    RecommendationPolicy, RiskLevel, ScriptType, SecurityFinding, SecurityReport, SecurityWarning,
-    SignatureFailure, SignatureFailureKind, SignaturePlatform, SignatureReport, SignatureStatus,
-    StorageFootprint, StorageSummary, TechnologyEvidence, ToolSpec, VolumeObservation,
-    VolumeStorage, Workflow, WorkflowExposureSink, WorkflowFinding, WorkflowFindingCategory,
-    WorkflowScanNotice, WorkflowScanReport, DEFAULT_CLEANUP_AGE_DAYS,
-    MAX_ARTIFACT_SNAPSHOTS_PER_WORKSPACE,
+    DependencyReportStatus, DependencyScope, DeveloperStorageSummary, DuplicateDependency,
+    Ecosystem, ExecutableObservation, IntegrityCheck, IntegrityFailure, IntegrityFailureKind,
+    IntegrityReport, IntegrityStatus, LifecycleScript, LockfileCheck, LockfileKind, LockfileStatus,
+    PackageManager, ProjectIdentity, ProjectTechnology, RecommendationPolicy, RiskLevel,
+    ScriptType, SecurityFinding, SecurityReport, SecurityWarning, SignatureFailure,
+    SignatureFailureKind, SignaturePlatform, SignatureReport, SignatureStatus, StorageFootprint,
+    StorageSummary, TechnologyEvidence, ToolSpec, VolumeObservation, VolumeStorage, Workflow,
+    WorkflowExposureSink, WorkflowFinding, WorkflowFindingCategory, WorkflowScanNotice,
+    WorkflowScanReport, DEFAULT_CLEANUP_AGE_DAYS, MAX_ARTIFACT_SNAPSHOTS_PER_WORKSPACE,
 };
 use serde::{Deserialize, Serialize};
 
@@ -50,30 +49,6 @@ pub(crate) struct DependencyBaselineAcceptOptions {
     pub(crate) root: Option<String>,
     pub(crate) ecosystems: Vec<EcosystemDto>,
     pub(crate) expected_inventory_fingerprint: String,
-}
-
-#[derive(Debug, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub(crate) struct ExecuteCleanupRequest {
-    pub(crate) root: String,
-    pub(crate) ecosystems: Vec<EcosystemDto>,
-    pub(crate) analysis_id: String,
-    pub(crate) selected_artifacts: Vec<ArtifactSelectionInput>,
-    pub(crate) mode: DeleteModeDto,
-}
-
-#[derive(Debug, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub(crate) struct ExecuteDeveloperCacheCleanupRequest {
-    pub(crate) selections: Vec<DeveloperCacheSelection>,
-    pub(crate) mode: DeleteModeDto,
-}
-
-#[derive(Debug, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub(crate) struct ArtifactSelectionInput {
-    pub(crate) path: String,
-    pub(crate) ecosystem: EcosystemDto,
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -331,13 +306,15 @@ pub(crate) struct CleanupPlanResponse {
     pub(crate) candidates: Vec<CleanupCandidateDto>,
     /// Bytes selected by the recommendation-driven default selection.
     pub(crate) reclaimable_size_bytes: u64,
-    /// Opaque Core-owned analysis identity required to execute this selection.
-    pub(crate) analysis_id: String,
+    /// Opaque Core-owned review the candidate identities belong to.
+    pub(crate) review_id: String,
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct CleanupCandidateDto {
+    /// Opaque identity within the review.
+    pub(crate) id: String,
     pub(crate) path: String,
     pub(crate) ecosystem: EcosystemDto,
     pub(crate) project: ProjectIdentityDto,
@@ -347,6 +324,9 @@ pub(crate) struct CleanupCandidateDto {
     pub(crate) recommendation: RecommendationDto,
     /// Whether the recommendation selects this item in a fresh review.
     pub(crate) selected_by_default: bool,
+    /// Why the item cannot be cleaned, when it cannot.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) blocked: Option<String>,
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -359,12 +339,14 @@ pub(crate) struct CleanupResultResponse {
     pub(crate) trashed_size_bytes: u64,
     pub(crate) items: Vec<CleanupItemOutcome>,
     pub(crate) volumes: Vec<VolumeObservation>,
+    pub(crate) cancelled: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) history_warning: Option<String>,
 }
 
 pub(crate) fn cleanup_result_to_dto(
     result: CleanupResult,
+    cancelled: bool,
     history_warning: Option<String>,
 ) -> CleanupResultResponse {
     CleanupResultResponse {
@@ -385,6 +367,7 @@ pub(crate) fn cleanup_result_to_dto(
         trashed_size_bytes: result.trashed_size_bytes,
         items: result.items,
         volumes: result.volumes,
+        cancelled,
         history_warning,
     }
 }
@@ -1658,30 +1641,6 @@ mod tests {
     }
 
     #[test]
-    fn cleanup_request_wire_format_is_stable() {
-        let request: ExecuteCleanupRequest = serde_json::from_value(json!({
-            "root": "/workspace",
-            "ecosystems": ["Rust", "Node"],
-            "analysisId": "analysis-1",
-            "selectedArtifacts": [{
-                "path": "/workspace/target",
-                "ecosystem": "Rust"
-            }],
-            "mode": "Trash"
-        }))
-        .unwrap();
-
-        assert_eq!(request.mode, DeleteModeDto::Trash);
-        assert_eq!(request.root, "/workspace");
-        assert_eq!(
-            request.ecosystems,
-            vec![EcosystemDto::Rust, EcosystemDto::Node]
-        );
-        assert_eq!(request.analysis_id, "analysis-1");
-        assert_eq!(request.selected_artifacts[0].path, "/workspace/target");
-    }
-
-    #[test]
     fn developer_cache_wire_format_exposes_provider_scope_and_evidence() {
         let discovery = DeveloperCacheDiscovery {
             caches: vec![DeveloperCache {
@@ -1709,28 +1668,6 @@ mod tests {
         assert_eq!(value["caches"][0]["measurementFailures"], 1);
         assert_eq!(value["caches"][0]["path"], "/fake/.cargo/registry");
         assert_eq!(value["warnings"][0], "A cache root was skipped");
-    }
-
-    #[test]
-    fn developer_cache_cleanup_request_accepts_only_the_declared_identity_fields() {
-        let request: ExecuteDeveloperCacheCleanupRequest =
-            serde_json::from_value(serde_json::json!({
-                "selections": [{ "kind": "cargoGit", "path": "/fake/.cargo/git" }],
-                "mode": "Trash"
-            }))
-            .unwrap();
-
-        assert_eq!(request.mode, DeleteModeDto::Trash);
-        assert_eq!(request.selections[0].kind, DeveloperCacheKind::CargoGit);
-        assert_eq!(request.selections[0].path, Path::new("/fake/.cargo/git"));
-
-        assert!(
-            serde_json::from_value::<ExecuteDeveloperCacheCleanupRequest>(serde_json::json!({
-                "selections": [{ "kind": "cargoGit", "path": "/fake/.cargo/git", "sizeBytes": 1 }],
-                "mode": "Trash"
-            }))
-            .is_err()
-        );
     }
 
     #[test]
@@ -1798,6 +1735,7 @@ mod tests {
             },
             cleanup_plan: CleanupPlanResponse {
                 candidates: vec![CleanupCandidateDto {
+                    id: "item-0".to_string(),
                     path: "/workspace/target".to_string(),
                     ecosystem: EcosystemDto::Rust,
                     project: ProjectIdentityDto {
@@ -1810,9 +1748,10 @@ mod tests {
                     age_days: Some(120),
                     recommendation: RecommendationDto::SafeToClean,
                     selected_by_default: true,
+                    blocked: None,
                 }],
                 reclaimable_size_bytes: 42,
-                analysis_id: "analysis-1".to_string(),
+                review_id: "review-1".to_string(),
             },
             storage_summary: StorageSummaryDto::Available {
                 total_bytes: 100,
@@ -1839,6 +1778,7 @@ mod tests {
                 },
                 "cleanupPlan": {
                     "candidates": [{
+                        "id": "item-0",
                         "path": "/workspace/target",
                         "ecosystem": "Rust",
                         "project": {
@@ -1852,7 +1792,7 @@ mod tests {
                     "selectedByDefault": true
                     }],
                     "reclaimableSizeBytes": 42,
-                    "analysisId": "analysis-1"
+                    "reviewId": "review-1"
                 },
                 "storageSummary": {
                     "status": "available",
@@ -1941,6 +1881,7 @@ mod tests {
     fn cleanup_response_wire_formats_are_stable() {
         let plan = CleanupPlanResponse {
             candidates: vec![CleanupCandidateDto {
+                id: "item-0".to_string(),
                 path: "/workspace/target".to_string(),
                 ecosystem: EcosystemDto::Rust,
                 project: ProjectIdentityDto {
@@ -1953,9 +1894,10 @@ mod tests {
                 age_days: None,
                 recommendation: RecommendationDto::SafeToClean,
                 selected_by_default: true,
+                blocked: None,
             }],
             reclaimable_size_bytes: 42,
-            analysis_id: "analysis-1".to_string(),
+            review_id: "review-1".to_string(),
         };
         let result = CleanupResultResponse {
             deleted_paths: vec!["/workspace/target".to_string()],
@@ -1967,6 +1909,7 @@ mod tests {
             trashed_size_bytes: 0,
             items: Vec::new(),
             volumes: Vec::new(),
+            cancelled: false,
             history_warning: None,
         };
 
@@ -1974,6 +1917,7 @@ mod tests {
             serde_json::to_value(plan).unwrap(),
             json!({
                 "candidates": [{
+                    "id": "item-0",
                     "path": "/workspace/target",
                     "ecosystem": "Rust",
                     "project": {
@@ -1987,7 +1931,7 @@ mod tests {
                     "selectedByDefault": true
                 }],
                 "reclaimableSizeBytes": 42,
-                "analysisId": "analysis-1"
+                "reviewId": "review-1"
             })
         );
         assert_eq!(
@@ -2001,7 +1945,8 @@ mod tests {
                 "freedSizeBytes": 42,
                 "trashedSizeBytes": 0,
                 "items": [],
-                "volumes": []
+                "volumes": [],
+                "cancelled": false
             })
         );
     }
@@ -2269,6 +2214,7 @@ jobs:
             trashed_size_bytes: 0,
             items: Vec::new(),
             volumes: Vec::new(),
+            cancelled: false,
             history_warning: Some("history is unavailable".to_owned()),
         };
         let analysis = AnalysisResponse {
@@ -2290,6 +2236,7 @@ jobs:
                 "trashedSizeBytes": 0,
                 "items": [],
                 "volumes": [],
+                "cancelled": false,
                 "historyWarning": "history is unavailable"
             })
         );

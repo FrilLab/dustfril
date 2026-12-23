@@ -548,7 +548,6 @@ fn execute_cleanup_rejects_symbolic_link_candidates() {
 #[cfg(unix)]
 #[test]
 fn protected_path_check_rejects_direct_children_of_filesystem_root() {
-    assert!(super::executor::is_protected_path(&PathBuf::from(
-        "/target"
-    )));
+    let policy = crate::review::Policy::current(Vec::new());
+    assert!(policy.refusal(&PathBuf::from("/target")).is_some());
 }

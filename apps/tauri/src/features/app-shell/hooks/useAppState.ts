@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { formatBytes } from '../../../lib/format';
 import {
   analyzeWorkspace,
   acceptDependencyBaseline,
@@ -7,7 +6,6 @@ import {
   compareDependencyBaseline,
   clearActivityHistory,
   defaultRoot,
-  executeCleanup,
   loadArtifactSnapshotHistory,
   loadDependencyInventory,
   loadActivityHistory,
@@ -42,6 +40,8 @@ import type {
   VolumeStorage,
   WorkflowScanResponse,
 } from '../../../types/workflow';
+import type { CleanupRequest } from '../../../types/review';
+import { needsRescan } from '../../../model/review';
 import {
   cleanupAgeOptions,
   defaultCleanupAgeDays,
@@ -51,7 +51,6 @@ import {
 import {
   createWorkspaceSummary,
   filterArtifacts,
-  selectedCandidateBytes,
 } from '../../../model/presentation';
 
 type WorkspaceAnalysisResponse = Awaited<ReturnType<typeof analyzeWorkspace>>;
@@ -82,9 +81,8 @@ export function useAppState() {
   const [artifactHistoryPersistenceWarning, setArtifactHistoryPersistenceWarning] =
     useState<string | null>(null);
   const [selectedCleanupPaths, setSelectedCleanupPaths] = useState<string[]>([]);
-  const [cleanupReviewPaths, setCleanupReviewPaths] = useState<string[]>([]);
   const [cleanupAgeDays, setCleanupAgeDays] = useState<number>(defaultCleanupAgeDays);
-  const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
+  const [cleanupRequest, setCleanupRequest] = useState<CleanupRequest | null>(null);
   const [workspaceOperation, dispatchWorkspaceOperation] = useReducer(
     reduceAsyncOperation<WorkspaceAnalysisResponse>,
     idleAsyncOperation<WorkspaceAnalysisResponse>(),
@@ -171,7 +169,6 @@ export function useAppState() {
   }, [showingArtifactHistory, artifactHistoryRefreshToken, root]);
 
   const workspaceArtifacts = analysisResult?.artifacts ?? [];
-  const cleanupCandidates = cleanupPlan?.candidates ?? [];
   const filteredArtifacts = useMemo(
     () => filterArtifacts(workspaceArtifacts, search),
     [workspaceArtifacts, search],
@@ -191,15 +188,6 @@ export function useAppState() {
       setSelectedItemId(null);
     }
   }, [ecosystemFilter, filteredArtifacts, selectedItemId]);
-
-  const cleanupReviewItems = useMemo(
-    () => cleanupCandidates.filter((candidate) => cleanupReviewPaths.includes(candidate.path)),
-    [cleanupCandidates, cleanupReviewPaths],
-  );
-  const cleanupReviewTotalBytes = useMemo(
-    () => selectedCandidateBytes(cleanupCandidates, cleanupReviewPaths),
-    [cleanupCandidates, cleanupReviewPaths],
-  );
 
   const summary = useMemo(
     () => createWorkspaceSummary(workspaceArtifacts, cleanupPlan?.reclaimableSizeBytes ?? 0),
@@ -224,7 +212,6 @@ export function useAppState() {
   const canScanWorkflows = busyAction === null && root.length > 0;
   const canReviewCleanup =
     busyAction === null && cleanupPlan !== null && selectedCleanupPaths.length > 0;
-  const confirmSamplePaths = cleanupReviewPaths.slice(0, 5);
 
   async function runAction(action: string, runner: () => Promise<void>) {
     const requestId = ++actionRequestRef.current;
@@ -287,9 +274,8 @@ export function useAppState() {
     setArtifactHistoryPersistenceWarning(null);
     artifactHistoryRequestRef.current += 1;
     setSelectedCleanupPaths([]);
-    setCleanupReviewPaths([]);
     setSelectedItemId(null);
-    setConfirmDialogOpen(false);
+    setCleanupRequest(null);
     setSearch('');
     setEcosystemFilter('All');
     setBusyAction(null);
@@ -438,7 +424,6 @@ export function useAppState() {
             .filter((candidate) => candidate.selectedByDefault)
             .map((candidate) => candidate.path),
         );
-        setCleanupReviewPaths([]);
         setSelectedItemId((current) =>
           current && response.analysis.artifacts.some((artifact) => artifact.path === current)
             ? current
@@ -572,14 +557,6 @@ export function useAppState() {
     }
   }
 
-  async function handleRefreshHistory() {
-    try {
-      setHistoryEntries(await loadActivityHistory());
-    } catch (invokeError) {
-      setError(String(invokeError));
-    }
-  }
-
   function toggleCleanupPath(path: string) {
     setSelectedCleanupPaths((current) =>
       current.includes(path) ? current.filter((value) => value !== path) : [...current, path],
@@ -603,159 +580,130 @@ export function useAppState() {
       return;
     }
 
-    const candidatePaths = new Set(cleanupPlan.candidates.map((candidate) => candidate.path));
-    const reviewPaths = [...new Set(paths)].filter((path) => candidatePaths.has(path));
-    if (!reviewPaths.length) {
+    const candidateIds = cleanupPlan.candidates
+      .filter((candidate) => paths.includes(candidate.path) && !candidate.blocked)
+      .map((candidate) => candidate.id);
+    if (!candidateIds.length) {
       return;
     }
 
-    setCleanupReviewPaths(reviewPaths);
-    setConfirmDialogOpen(true);
+    setCleanupRequest({ reviewId: cleanupPlan.reviewId, candidateIds, mode: deleteMode });
+  }
+
+  function handleCleanupRunningChange(running: boolean) {
+    setBusyAction(running ? 'cleanup-execute' : null);
+  }
+
+  /** Reloads capacity and history, which every kind of cleanup changes. */
+  async function refreshAfterCleanup(): Promise<VolumeStorage | null> {
+    const [refreshedVolume, refreshedHistory] = await Promise.all([
+      root ? refreshStorageVolume(root).catch(() => null) : null,
+      loadActivityHistory().catch(() => null),
+    ]);
+    if (refreshedVolume) {
+      setVolume(refreshedVolume);
+    }
+    if (refreshedHistory) {
+      setHistoryEntries(refreshedHistory);
+    }
+    return refreshedVolume;
   }
 
   /**
    * Sizes of artifacts that share files cannot be subtracted from a total that
    * counts each file once. Only a new measurement gives the right total.
    */
-  async function refreshSharedTotals(removedPaths: string[]) {
+  async function refreshSharedTotals(removed: ReadonlySet<string>) {
     const shared = analysisResult?.artifacts.some(
-      (artifact) =>
-        removedPaths.includes(artifact.path) && artifact.footprint?.externallyLinkedBytes,
+      (artifact) => removed.has(artifact.path) && artifact.footprint?.externallyLinkedBytes,
     );
     if (!shared) {
       return;
     }
     const requestId = ++workspaceRequestRef.current;
-    const response = await analyzeWorkspace({
-      root,
-      ecosystems: [...ecosystems],
-      cleanupAgeDays,
-      recordHistory: false,
-      recordArtifactSnapshot: false,
-    });
-    if (requestId !== workspaceRequestRef.current) {
-      return;
+    try {
+      const response = await analyzeWorkspace({
+        root,
+        ecosystems: [...ecosystems],
+        cleanupAgeDays,
+        recordHistory: false,
+        recordArtifactSnapshot: false,
+      });
+      if (requestId !== workspaceRequestRef.current) {
+        return;
+      }
+      setAnalysisResult(response.analysis);
+      setCleanupPlan(response.cleanupPlan);
+      setStorageSummary(response.storageSummary);
+      const available = new Set(response.cleanupPlan.candidates.map(({ path }) => path));
+      setSelectedCleanupPaths((current) => current.filter((path) => available.has(path)));
+    } catch (invokeError) {
+      if (requestId === workspaceRequestRef.current) {
+        setError(`Sizes could not be measured again: ${String(invokeError)}`);
+      }
     }
-    setAnalysisResult(response.analysis);
-    setCleanupPlan(response.cleanupPlan);
-    setStorageSummary(response.storageSummary);
-    const available = new Set(response.cleanupPlan.candidates.map(({ path }) => path));
-    setSelectedCleanupPaths((current) => current.filter((path) => available.has(path)));
   }
 
-  async function handleConfirmCleanup() {
-    if (!cleanupPlan) {
-      return;
-    }
-
-    const candidates = cleanupPlan.candidates.filter((candidate) =>
-      cleanupReviewPaths.includes(candidate.path),
+  async function handleCleanupFinished(result: CleanupResultResponse) {
+    const refreshedVolume = await refreshAfterCleanup();
+    const removed = new Set(result.deletedPaths);
+    const removedCandidates = (cleanupPlan?.candidates ?? []).filter((candidate) =>
+      removed.has(candidate.path),
+    );
+    const totalBytes = (candidates: typeof removedCandidates) =>
+      candidates.reduce((total, candidate) => total + candidate.sizeBytes, 0);
+    const removedBytes = totalBytes(removedCandidates);
+    const removedRecommendedBytes = totalBytes(
+      removedCandidates.filter((candidate) => candidate.selectedByDefault),
     );
 
-    await runAction('cleanup-execute', async () => {
-      const result = await executeCleanup(
-        root,
-        [...ecosystems],
-        cleanupPlan.analysisId,
-        candidates.map(({ path, ecosystem }) => ({ path, ecosystem })),
-        deleteMode,
-      );
-
-      let refreshedVolume: VolumeStorage | null = null;
-      let storageRefreshWarning: string | null = null;
-      if (result.deletedPaths.length > 0) {
-        try {
-          refreshedVolume = await refreshStorageVolume(root);
-          setVolume(refreshedVolume);
-        } catch (invokeError) {
-          storageRefreshWarning = `Failed to refresh storage statistics: ${String(invokeError)}`;
-        }
+    setError(
+      needsRescan(result)
+        ? 'Some items changed while they were being reviewed. Analyze the workspace again for current sizes.'
+        : null,
+    );
+    setCleanupPlan((current) =>
+      current
+        ? {
+            ...current,
+            candidates: current.candidates.filter((candidate) => !removed.has(candidate.path)),
+            reclaimableSizeBytes: Math.max(
+              0,
+              current.reclaimableSizeBytes - removedRecommendedBytes,
+            ),
+          }
+        : current,
+    );
+    setAnalysisResult((current) => {
+      if (!current) {
+        return current;
       }
-
-      setError(
-        [
-          result.failedPaths.length
-            ? formatCleanupFailure(result, result.historyWarning)
-            : result.historyWarning,
-          storageRefreshWarning,
-        ]
-          .filter((warning): warning is string => Boolean(warning))
-          .join(' ') || null,
-      );
-      setCleanupPlan((current) =>
-        current
-          ? {
-              ...current,
-              candidates: current.candidates.filter(
-                (candidate) => !result.deletedPaths.includes(candidate.path),
-              ),
-              reclaimableSizeBytes: current.candidates
-                .filter(
-                  (candidate) =>
-                    candidate.selectedByDefault && !result.deletedPaths.includes(candidate.path),
-                )
-                .reduce((total, candidate) => total + candidate.sizeBytes, 0),
-            }
-          : current,
-      );
-      setAnalysisResult((current) =>
-        current
-          ? {
-              ...current,
-              artifacts: current.artifacts.filter(
-                (artifact) => !result.deletedPaths.includes(artifact.path),
-              ),
-              totalSizeBytes: current.artifacts
-                .filter((artifact) => !result.deletedPaths.includes(artifact.path))
-                .reduce((total, artifact) => total + artifact.sizeBytes, 0),
-            }
-          : current,
-      );
-      const deletedCandidates = candidates.filter((candidate) =>
-        result.deletedPaths.includes(candidate.path),
-      );
-      const deletedDetectedBytes = deletedCandidates.reduce(
-        (total, candidate) => total + candidate.sizeBytes,
-        0,
-      );
-      const deletedRecommendedBytes = deletedCandidates
-        .filter((candidate) => candidate.selectedByDefault)
-        .reduce((total, candidate) => total + candidate.sizeBytes, 0);
-      setStorageSummary((current) =>
-        current?.status === 'available'
-          ? (() => {
-              const nextDetectedBytes = Math.max(
-                0,
-                current.detectedDevelopmentBytes - deletedDetectedBytes,
-              );
-              const nextVolume = refreshedVolume ?? {
-                totalBytes: current.totalBytes,
-                usedBytes: current.usedBytes,
-                availableBytes: current.availableBytes,
-              };
-
-              return {
-                ...current,
-                ...nextVolume,
-                detectedDevelopmentBytes: nextDetectedBytes,
-                detectedSharePercent:
-                  nextVolume.usedBytes > 0
-                    ? (nextDetectedBytes / nextVolume.usedBytes) * 100
-                    : null,
-                recommendedBytes: Math.max(0, current.recommendedBytes - deletedRecommendedBytes),
-              };
-            })()
-          : current,
-      );
-      setSelectedCleanupPaths((current) =>
-        current.filter((path) => !result.deletedPaths.includes(path)),
-      );
-      setCleanupReviewPaths([]);
-      setSelectedItemId(null);
-      setConfirmDialogOpen(false);
-      setHistoryEntries(await loadActivityHistory());
-      await refreshSharedTotals(result.deletedPaths);
+      const artifacts = current.artifacts.filter((artifact) => !removed.has(artifact.path));
+      return {
+        ...current,
+        artifacts,
+        totalSizeBytes: artifacts.reduce((total, artifact) => total + artifact.sizeBytes, 0),
+      };
     });
+    setStorageSummary((current) => {
+      if (current?.status !== 'available') {
+        return current;
+      }
+      const detectedDevelopmentBytes = Math.max(
+        0,
+        current.detectedDevelopmentBytes - removedBytes,
+      );
+      const next = { ...current, ...refreshedVolume, detectedDevelopmentBytes };
+      return {
+        ...next,
+        detectedSharePercent:
+          next.usedBytes > 0 ? (detectedDevelopmentBytes / next.usedBytes) * 100 : null,
+        recommendedBytes: Math.max(0, current.recommendedBytes - removedRecommendedBytes),
+      };
+    });
+    setSelectedCleanupPaths((current) => current.filter((path) => !removed.has(path)));
+    setSelectedItemId(null);
+    await refreshSharedTotals(removed);
   }
 
   return {
@@ -774,9 +722,7 @@ export function useAppState() {
     storageSummary,
     volume,
     dependencyResult,
-    selectedCleanupItems: cleanupReviewItems,
     selectedCleanupPaths,
-    selectedCandidateBytes: cleanupReviewTotalBytes,
     cleanupAgeDays,
     sidebarEntries,
     workspaceArtifacts,
@@ -787,8 +733,7 @@ export function useAppState() {
     artifactHistoryError,
     artifactHistoryPersistenceWarning,
     latestScanEntry: latestScanForWorkspace(historyEntries, root),
-    confirmDialogOpen,
-    confirmSamplePaths,
+    cleanupRequest,
     workspaceOperation,
     securityOperation,
     canScanSecurity: busyAction === null && root.length > 0,
@@ -806,7 +751,7 @@ export function useAppState() {
     setHistorySubView,
     setSelectedItemId,
     setDeleteMode,
-    setConfirmDialogOpen,
+    closeCleanupReview: () => setCleanupRequest(null),
     toggleCleanupPath,
     openWorkspaceArtifact,
     openActivityHistory,
@@ -820,17 +765,9 @@ export function useAppState() {
     handleCompareDependencyBaseline,
     handleAcceptDependencyBaseline,
     handleClearHistory,
-    handleRefreshHistory,
     handleRequestCleanup,
-    handleConfirmCleanup,
+    handleCleanupRunningChange,
+    handleCleanupFinished,
+    refreshAfterCleanup,
   };
-}
-
-function formatCleanupFailure(result: CleanupResultResponse, historyWarning?: string): string {
-  const failures = result.failedPaths
-    .map((failure) => `${failure.path} (${failure.reason})`)
-    .join('; ');
-  const historyMessage = historyWarning ? ` ${historyWarning}` : '';
-
-  return `Cleanup completed with ${result.failedPaths.length} failure(s). Deleted ${formatBytes(result.freedSizeBytes)}, moved ${formatBytes(result.trashedSizeBytes ?? 0)} to Trash. Failed: ${failures}.${historyMessage}`;
 }

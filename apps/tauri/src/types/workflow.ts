@@ -167,6 +167,8 @@ export type StorageSummary =
     };
 
 export type CleanupCandidate = {
+  /** Opaque identity within the review. */
+  id: string;
   path: string;
   ecosystem: Ecosystem;
   project: ProjectIdentity;
@@ -174,12 +176,12 @@ export type CleanupCandidate = {
   ageDays: number | null;
   recommendation: Recommendation;
   selectedByDefault: boolean;
+  /** Why the item cannot be cleaned, when it cannot. */
+  blocked?: string;
 };
 
-export type ArtifactSelection = Pick<Artifact, 'path' | 'ecosystem'>;
-
 export type CleanupPlanResponse = {
-  analysisId: string;
+  reviewId: string;
   candidates: CleanupCandidate[];
   reclaimableSizeBytes: number;
 };
@@ -223,33 +225,9 @@ export type CleanupResultResponse = {
   trashedSizeBytes?: number;
   items?: CleanupItemOutcome[];
   volumes?: VolumeObservation[];
+  cancelled?: boolean;
   historyWarning?: string;
 };
-
-export type DeveloperCacheKind = 'cargoRegistry' | 'cargoGit';
-export type DeveloperCacheScope = 'global';
-export type DeveloperCacheSupportState = 'supported';
-
-export type DeveloperCache = {
-  kind: DeveloperCacheKind;
-  tool: string;
-  name: string;
-  path: string;
-  scope: DeveloperCacheScope;
-  sizeBytes: number;
-  evidence: string;
-  supportState: DeveloperCacheSupportState;
-  cleanupImpact: string;
-  measurementFailures: number;
-  failureSamples: string[];
-};
-
-export type DeveloperCacheDiscovery = {
-  caches: DeveloperCache[];
-  warnings: string[];
-};
-
-export type DeveloperCacheSelection = Pick<DeveloperCache, 'kind' | 'path'>;
 
 export type LifecycleScript = {
   package: string;

@@ -6,7 +6,8 @@ import {
   chooseWorkspaceFolder,
   clearActivityHistory,
   executeCleanup,
-  discoverDeveloperCaches,
+  prepareCleanup,
+  reviewDeveloperCaches,
   loadArtifactSnapshotHistory,
   loadActivityHistory,
   refreshStorageVolume,
@@ -15,13 +16,18 @@ import {
   workflowSecurityScan,
 } from '../../lib/tauri';
 import type { ArtifactSnapshotHistory, IntegrityScanResponse } from '../../types/workflow';
+import { reviewCandidate, reviewPlan } from '../../test/review';
 
 vi.mock('../../lib/tauri', () => ({
   analyzeWorkspace: vi.fn(),
   chooseWorkspaceFolder: vi.fn(),
   defaultRoot: vi.fn().mockResolvedValue('/workspace'),
   executeCleanup: vi.fn(),
-  discoverDeveloperCaches: vi.fn().mockResolvedValue({ caches: [], warnings: [] }),
+  prepareCleanup: vi.fn(),
+  cancelOperation: vi.fn(),
+  reviewDeveloperCaches: vi
+    .fn()
+    .mockResolvedValue({ id: 'caches', scope: '/', candidates: [], warnings: [] }),
   loadArtifactSnapshotHistory: vi.fn().mockResolvedValue({
     entries: [],
     retainedSnapshotCount: 0,
@@ -130,7 +136,7 @@ describe('AppShell navigation and workflows', () => {
 
     expect(navButton).toHaveAttribute('aria-current', 'page');
     if (title === 'Caches') {
-      await waitFor(() => expect(discoverDeveloperCaches).toHaveBeenCalledOnce());
+      await waitFor(() => expect(reviewDeveloperCaches).toHaveBeenCalledOnce());
       expect(screen.getByRole('heading', { name: 'Developer caches' })).toBeInTheDocument();
     }
     expect(analyzeWorkspace).not.toHaveBeenCalled();
@@ -190,9 +196,10 @@ describe('AppShell navigation and workflows', () => {
         totalSizeBytes: analyzedArtifact.sizeBytes,
       },
       cleanupPlan: {
-        analysisId: 'analysis-1',
+        reviewId: 'review-1',
         candidates: [
           {
+            id: 'item-0',
             path: analyzedArtifact.path,
             ecosystem: analyzedArtifact.ecosystem,
             project: analyzedArtifact.project,
@@ -228,11 +235,11 @@ describe('AppShell navigation and workflows', () => {
       expect(screen.getByRole('button', { name: 'Inspect dustfril target' })).toBeInTheDocument(),
     );
 
-    expect(screen.queryByRole('button', { name: 'Cleanup' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Review Cleanup' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^History/ }));
-    expect(screen.queryByRole('button', { name: 'Cleanup' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Review Cleanup' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Workspace/ }));
-    expect(screen.getByRole('button', { name: 'Cleanup' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Review Cleanup' })).toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Overview' }));
     fireEvent.click(screen.getByRole('button', { name: 'Inspect dustfril target' }));
@@ -325,9 +332,10 @@ describe('AppShell navigation and workflows', () => {
         totalSizeBytes: analyzedArtifact.sizeBytes + analyzedNodeArtifact.sizeBytes,
       },
       cleanupPlan: {
-        analysisId: 'analysis-1',
+        reviewId: 'review-1',
         candidates: [
           {
+            id: 'item-0',
             path: analyzedArtifact.path,
             ecosystem: analyzedArtifact.ecosystem,
             project: analyzedArtifact.project,
@@ -337,6 +345,7 @@ describe('AppShell navigation and workflows', () => {
             selectedByDefault: true,
           },
           {
+            id: 'item-1',
             path: analyzedNodeArtifact.path,
             ecosystem: analyzedNodeArtifact.ecosystem,
             project: analyzedNodeArtifact.project,
@@ -362,6 +371,16 @@ describe('AppShell navigation and workflows', () => {
         categories: ['Rust', 'Node'],
       },
     });
+    vi.mocked(prepareCleanup).mockResolvedValue(
+      reviewPlan({
+        items: [
+          {
+            candidate: reviewCandidate({ path: analyzedArtifact.path }),
+            useState: { state: 'notObserved' },
+          },
+        ],
+      }),
+    );
     vi.mocked(executeCleanup).mockResolvedValue({
       deletedPaths: [analyzedArtifact.path],
       failedPaths: [],
@@ -379,37 +398,19 @@ describe('AppShell navigation and workflows', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Rust/ }));
     expect(screen.getAllByRole('checkbox')).toHaveLength(1);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cleanup' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review Cleanup' }));
+    expect(prepareCleanup).toHaveBeenCalledWith({
+      reviewId: 'review-1',
+      candidateIds: ['item-0'],
+      mode: 'Trash',
+    });
     const dialog = screen.getByRole('dialog');
-    expect(dialog).toHaveTextContent('1 selected');
-    expect(dialog).toHaveTextContent(analyzedArtifact.path);
-    expect(dialog).not.toHaveTextContent(analyzedNodeArtifact.path);
+    await waitFor(() => expect(dialog).toHaveTextContent('1 selected'));
 
     fireEvent.click(dialog.querySelector('.button-confirm') as HTMLButtonElement);
     await waitFor(() => expect(executeCleanup).toHaveBeenCalledOnce());
-    expect(executeCleanup).toHaveBeenCalledWith(
-      '/workspace',
-      [
-        'Rust',
-        'Node',
-        'Java',
-        'CMake',
-        'DotNet',
-        'Python',
-        'Swift',
-        'Dart',
-        'Flutter',
-        'Kotlin',
-        'Php',
-        'Elixir',
-        'Zig',
-        'Go',
-        'Ruby',
-      ],
-      'analysis-1',
-      [{ path: analyzedArtifact.path, ecosystem: 'Rust' }],
-      'Trash',
-    );
+    expect(vi.mocked(executeCleanup).mock.calls[0].slice(0, 2)).toEqual(['token-1', false]);
+    await waitFor(() => expect(dialog).toHaveTextContent('Cleanup finished'));
   });
 
   it('refreshes volume capacity after permanent cleanup', async () => {
@@ -420,9 +421,10 @@ describe('AppShell navigation and workflows', () => {
         totalSizeBytes: sizeBytes,
       },
       cleanupPlan: {
-        analysisId: 'analysis-1',
+        reviewId: 'review-1',
         candidates: [
           {
+            id: 'item-0',
             path: analyzedArtifact.path,
             ecosystem: analyzedArtifact.ecosystem,
             project: analyzedArtifact.project,
@@ -448,6 +450,16 @@ describe('AppShell navigation and workflows', () => {
         categories: ['Rust'],
       },
     });
+    vi.mocked(prepareCleanup).mockResolvedValue(
+      reviewPlan({
+        items: [
+          {
+            candidate: reviewCandidate({ path: analyzedArtifact.path }),
+            useState: { state: 'notObserved' },
+          },
+        ],
+      }),
+    );
     vi.mocked(executeCleanup).mockResolvedValue({
       deletedPaths: [analyzedArtifact.path],
       failedPaths: [],
@@ -468,12 +480,15 @@ describe('AppShell navigation and workflows', () => {
     await waitFor(() => expect(screen.getByRole('checkbox')).toBeChecked());
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Cleanup' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review Cleanup' }));
+    await waitFor(() =>
+      expect(screen.getByRole('dialog').querySelector('.button-confirm')).toBeEnabled(),
+    );
     fireEvent.click(
       screen.getByRole('dialog').querySelector('.button-confirm') as HTMLButtonElement,
     );
 
-    await waitFor(() => expect(refreshStorageVolume).toHaveBeenCalledWith('/workspace'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
     fireEvent.click(screen.getByRole('button', { name: 'Overview' }));
     expect(screen.getByText('300 GB used of 512 GB')).toBeInTheDocument();
   });
@@ -501,8 +516,9 @@ describe('AppShell navigation and workflows', () => {
         totalSizeBytes: gib,
       },
       cleanupPlan: {
-        analysisId: `analysis-${names.length}`,
+        reviewId: `review-${names.length}`,
         candidates: names.map((name) => ({
+          id: `item-${name}`,
           path: `/workspace/${name}/target`,
           ecosystem: analyzedArtifact.ecosystem,
           project: { ...analyzedArtifact.project, displayName: name },
@@ -530,6 +546,16 @@ describe('AppShell navigation and workflows', () => {
     vi.mocked(analyzeWorkspace)
       .mockResolvedValueOnce(response(['a', 'b']))
       .mockResolvedValue(response(['b']));
+    vi.mocked(prepareCleanup).mockResolvedValue(
+      reviewPlan({
+        items: [
+          {
+            candidate: reviewCandidate({ path: '/workspace/a/target' }),
+            useState: { state: 'notObserved' },
+          },
+        ],
+      }),
+    );
     vi.mocked(executeCleanup).mockResolvedValue({
       deletedPaths: ['/workspace/a/target'],
       failedPaths: [],
@@ -548,10 +574,10 @@ describe('AppShell navigation and workflows', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Workspace/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Analyze Workspace' }));
     await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(2));
-    fireEvent.click(screen.getByRole('button', { name: 'Cleanup' }));
-    fireEvent.click(
-      screen.getByRole('dialog').querySelector('.button-confirm') as HTMLButtonElement,
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Review Cleanup' }));
+    const dialog = screen.getByRole('dialog');
+    await waitFor(() => expect(dialog).toHaveTextContent('1 selected'));
+    fireEvent.click(dialog.querySelector('.button-confirm') as HTMLButtonElement);
 
     await waitFor(() => expect(analyzeWorkspace).toHaveBeenCalledTimes(2));
     expect(vi.mocked(analyzeWorkspace).mock.calls[1][0]).toMatchObject({

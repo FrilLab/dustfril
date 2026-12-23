@@ -1,6 +1,7 @@
 use std::{
     collections::{HashMap, HashSet},
     fs::{self, Metadata},
+    hash::{DefaultHasher, Hash, Hasher},
     path::Path,
     time::SystemTime,
 };
@@ -48,6 +49,8 @@ pub struct DirectoryMeasurement {
     pub failures: u64,
     pub failure_samples: Vec<String>,
     pub cancelled: bool,
+    /// Sum of one hash per entry, so that the visiting order does not matter.
+    fingerprint: u64,
     linked: HashMap<FileId, LinkedFile>,
 }
 
@@ -70,6 +73,7 @@ impl DirectoryMeasurement {
             cloud_placeholders: self.cloud_placeholders,
             mounts_skipped: self.mounts_skipped,
             partial: self.is_partial(),
+            fingerprint: self.fingerprint,
         }
     }
 }
@@ -186,6 +190,10 @@ pub fn measure_directory_with(
             continue;
         }
 
+        measurement.fingerprint =
+            measurement
+                .fingerprint
+                .wrapping_add(entry_fingerprint(root, entry.path(), &metadata));
         if metadata.is_file() {
             record_file(&mut measurement, root, entry.path(), &metadata);
         }
@@ -200,6 +208,19 @@ pub fn measure_directory_with(
 
     settle_linked_files(&mut measurement);
     measurement
+}
+
+/// Identifies one entry's place, file, size, and modification time.
+///
+/// The change time is left out on purpose: removing another hard link to the
+/// same file updates it, although this tree did not change.
+fn entry_fingerprint(root: &Path, path: &Path, metadata: &Metadata) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    path.strip_prefix(root).unwrap_or(path).hash(&mut hasher);
+    platform::file_id(metadata).hash(&mut hasher);
+    metadata.len().hash(&mut hasher);
+    metadata.modified().ok().hash(&mut hasher);
+    hasher.finish()
 }
 
 /// Private bytes of one file. A failed query is recorded like any other

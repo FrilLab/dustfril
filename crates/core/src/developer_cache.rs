@@ -1,18 +1,20 @@
 use std::{
     env, fs, io,
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
 use directories::BaseDirs;
 
 use crate::{
-    cleaner::executor::execute_directory_paths,
     error::{DustError, DustResult},
     fs::measure_directory,
     models::{
-        DeleteMode, DeveloperCache, DeveloperCacheDiscovery, DeveloperCacheKind,
-        DeveloperCacheScope, DeveloperCacheSelection, DeveloperCacheSupportState,
+        CleanupFailureReason, DeleteMode, DeveloperCache, DeveloperCacheDiscovery,
+        DeveloperCacheKind, DeveloperCacheScope, DeveloperCacheSelection,
+        DeveloperCacheSupportState, Review,
     },
+    review::{self, CandidateDraft, Policy},
 };
 
 const MAX_DISCOVERY_WARNINGS: usize = 8;
@@ -30,6 +32,7 @@ pub fn discover() -> DustResult<DeveloperCacheDiscovery> {
 fn discover_at(cargo_home: &Path, evidence: &str) -> DeveloperCacheDiscovery {
     let mut discovery = DeveloperCacheDiscovery::default();
     let mut seen = Vec::<PathBuf>::new();
+    let policy = Policy::current(Vec::new());
     for kind in [
         DeveloperCacheKind::CargoRegistry,
         DeveloperCacheKind::CargoGit,
@@ -72,7 +75,7 @@ fn discover_at(cargo_home: &Path, evidence: &str) -> DeveloperCacheDiscovery {
                 continue;
             }
         };
-        if crate::cleaner::executor::is_protected_path(&canonical_path) {
+        if policy.refusal(&canonical_path).is_some() {
             record_warning(
                 &mut discovery,
                 format!("Skipped protected cache root: {}", path.display()),
@@ -92,20 +95,7 @@ fn discover_at(cargo_home: &Path, evidence: &str) -> DeveloperCacheDiscovery {
         }
         seen.push(canonical_path);
 
-        let measurement = measure_directory(&path);
-        discovery.caches.push(DeveloperCache {
-            kind,
-            tool: kind.tool_name().to_owned(),
-            name: kind.cache_name().to_owned(),
-            path,
-            scope: DeveloperCacheScope::Global,
-            size_bytes: measurement.size_bytes,
-            evidence: evidence.to_owned(),
-            support_state: DeveloperCacheSupportState::Supported,
-            cleanup_impact: CLEANUP_IMPACT.to_owned(),
-            measurement_failures: measurement.failures,
-            failure_samples: measurement.failure_samples,
-        });
+        discovery.caches.push(cache_at(cargo_home, kind, evidence));
     }
 
     discovery
@@ -122,50 +112,81 @@ pub fn cleanup(
         ));
     };
 
-    cleanup_at(&cargo_home, selections, mode)
+    cleanup_at(review::engine(), &cargo_home, selections, mode)
 }
 
 fn cleanup_at(
+    engine: &review::Engine,
     cargo_home: &Path,
     selections: &[DeveloperCacheSelection],
     mode: DeleteMode,
 ) -> DustResult<crate::models::CleanupResult> {
-    let provider_paths: Vec<_> = [
-        DeveloperCacheKind::CargoRegistry,
-        DeveloperCacheKind::CargoGit,
-    ]
-    .into_iter()
-    .map(|kind| (kind, cargo_home.join(kind.directory_name())))
-    .collect();
-    let mut requested = Vec::with_capacity(selections.len());
-
+    let mut selected = Vec::<&DeveloperCacheSelection>::with_capacity(selections.len());
     for selection in selections {
-        let Some((_, provider_path)) = provider_paths
-            .iter()
-            .find(|(kind, path)| *kind == selection.kind && *path == selection.path)
-        else {
+        if selection.path != cargo_home.join(selection.kind.directory_name()) {
             return Err(DustError::InvalidCleanupSelection(
                 selection.path.display().to_string(),
             ));
-        };
-
-        if requested
-            .iter()
-            .any(|(requested_path, _): &(PathBuf, u64)| requested_path == provider_path)
-        {
-            continue;
         }
-        requested.push((
-            provider_path.clone(),
-            measure_directory(provider_path).size_bytes,
-        ));
+        if !selected.contains(&selection) {
+            selected.push(selection);
+        }
     }
 
-    Ok(execute_directory_paths(&requested, mode, |path| {
-        provider_paths
-            .iter()
-            .any(|(_, provider_path)| provider_path == path)
-    }))
+    let drafts = selected
+        .into_iter()
+        .map(|selection| draft(&cache_at(cargo_home, selection.kind, ""), cargo_home))
+        .collect();
+    engine.clean_directly(cargo_home, drafts, mode)
+}
+
+/// Offers discovered caches for review.
+pub(crate) fn review(discovery: &DeveloperCacheDiscovery) -> DustResult<Review> {
+    let mut resolution = DeveloperCacheDiscovery::default();
+    let Some((cargo_home, _)) = resolve_cargo_home(&mut resolution) else {
+        return review::engine().register(Path::new("/"), Vec::new(), resolution.warnings);
+    };
+    let drafts = discovery
+        .caches
+        .iter()
+        .map(|cache| draft(cache, &cargo_home))
+        .collect();
+    review::engine().register(&cargo_home, drafts, discovery.warnings.clone())
+}
+
+fn draft(cache: &DeveloperCache, cargo_home: &Path) -> CandidateDraft {
+    // The reviewed path is canonical, so compare it with the canonical
+    // location the provider resolves to when the item is processed.
+    let expected = cargo_home.join(cache.kind.directory_name());
+    review::providers::developer_cache(
+        cache,
+        Arc::new(move |path| {
+            fs::canonicalize(&expected)
+                .is_ok_and(|expected| expected == path)
+                .then_some(())
+                .ok_or_else(|| {
+                    CleanupFailureReason::Other("Cargo no longer uses this location".to_owned())
+                })
+        }),
+    )
+}
+
+fn cache_at(cargo_home: &Path, kind: DeveloperCacheKind, evidence: &str) -> DeveloperCache {
+    let path = cargo_home.join(kind.directory_name());
+    let measurement = measure_directory(&path);
+    DeveloperCache {
+        kind,
+        tool: kind.tool_name().to_owned(),
+        name: kind.cache_name().to_owned(),
+        path,
+        scope: DeveloperCacheScope::Global,
+        size_bytes: measurement.size_bytes,
+        evidence: evidence.to_owned(),
+        support_state: DeveloperCacheSupportState::Supported,
+        cleanup_impact: CLEANUP_IMPACT.to_owned(),
+        measurement_failures: measurement.failures,
+        failure_samples: measurement.failure_samples,
+    }
 }
 
 fn resolve_cargo_home(discovery: &mut DeveloperCacheDiscovery) -> Option<(PathBuf, String)> {
@@ -298,7 +319,13 @@ mod tests {
             path: registry.clone(),
         };
 
-        let result = cleanup_at(&home, &[selection], DeleteMode::Permanent).unwrap();
+        let result = cleanup_at(
+            &review::test_engine(),
+            &home,
+            &[selection],
+            DeleteMode::Permanent,
+        )
+        .unwrap();
 
         assert_eq!(result.deleted_paths, vec![registry.clone()]);
         assert_eq!(result.freed_size_bytes, b"registry-bytes".len() as u64);
@@ -317,7 +344,12 @@ mod tests {
             path: lookalike.clone(),
         };
 
-        let result = cleanup_at(&home, &[selection], DeleteMode::Permanent);
+        let result = cleanup_at(
+            &review::test_engine(),
+            &home,
+            &[selection],
+            DeleteMode::Permanent,
+        );
 
         assert!(matches!(result, Err(DustError::InvalidCleanupSelection(_))));
         assert!(lookalike.exists());
@@ -335,6 +367,7 @@ mod tests {
         };
 
         let result = cleanup_at(
+            &review::test_engine(),
             &home,
             &[selection.clone(), selection],
             DeleteMode::Permanent,

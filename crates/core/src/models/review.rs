@@ -1,0 +1,191 @@
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+
+use super::{CleanupResult, DeleteMode, StorageFootprint};
+
+/// What a candidate is, independently of whether removing it is wise.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "camelCase")]
+pub enum CandidateCategory {
+    /// The item the user chose to inspect.
+    Primary,
+    GeneratedArtifact,
+    Cache,
+    Configuration,
+    ApplicationSupport,
+    DeveloperState,
+    /// Comparison state DustFril derived for one exact workspace.
+    DustFrilState,
+    UserData,
+}
+
+impl CandidateCategory {
+    /// Whether removing the item can lose something a tool cannot recreate.
+    pub fn needs_acknowledgement(self) -> bool {
+        !matches!(self, Self::GeneratedArtifact | Self::Cache)
+    }
+}
+
+/// Strength of the evidence for a relationship. It says nothing about whether
+/// removal is harmless.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "camelCase")]
+pub enum Confidence {
+    Low,
+    Medium,
+    High,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum EvidenceKind {
+    /// The scanner matched project metadata next to the artifact.
+    ProjectArtifact,
+    /// A tool's documented default location.
+    DefaultLocation,
+    /// A location read from the tool's own environment or configuration.
+    ConfiguredLocation,
+    /// The exact bundle identifier in the application's metadata.
+    BundleIdentifierMatch,
+    /// DustFril state keyed by the exact canonical workspace path.
+    WorkspaceIdentityMatch,
+    /// A documented companion file next to the primary file.
+    SupportedSidecarConvention,
+    /// The user picked this exact item.
+    UserSelection,
+    /// Git's view of the item.
+    GitStatus,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Evidence {
+    pub kind: EvidenceKind,
+    pub detail: String,
+}
+
+impl Evidence {
+    pub(crate) fn new(kind: EvidenceKind, detail: impl Into<String>) -> Self {
+        Self {
+            kind,
+            detail: detail.into(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum TargetType {
+    File,
+    Directory,
+}
+
+/// Which cleanup actions policy allows for a candidate.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum ActionPolicy {
+    TrashOrPermanent,
+    /// Shown for review only. DustFril never removes it.
+    ReviewOnly,
+}
+
+/// Whether something is using a candidate right now.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "state", content = "detail", rename_all = "camelCase")]
+pub enum UseState {
+    /// Use was confirmed. Cleanup is refused.
+    Active(String),
+    /// Nothing was observed. This does not prove the item is unused.
+    NotObserved,
+    /// The check could not run.
+    Unknown(String),
+}
+
+/// One item Core offers for review.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewCandidate {
+    /// Opaque identity, meaningful only within its review.
+    pub id: String,
+    /// The provider that found the item.
+    pub provider: String,
+    pub name: String,
+    pub path: PathBuf,
+    /// Project or tool that owns the item.
+    pub owner: String,
+    pub target_type: TargetType,
+    pub category: CandidateCategory,
+    pub confidence: Confidence,
+    pub evidence: Vec<Evidence>,
+    pub impact: String,
+    /// Whether other projects or tools may rely on the item.
+    pub shared: bool,
+    pub action: ActionPolicy,
+    pub selected_by_default: bool,
+    pub footprint: StorageFootprint,
+    /// Defensible reclaim estimate, or `None` when unknown.
+    pub reclaimable_bytes: Option<u64>,
+    pub last_modified_ms: Option<u64>,
+    /// Why the item cannot be selected, when it cannot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blocked: Option<String>,
+}
+
+/// Candidates offered together. The identity is process-local and expires.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Review {
+    pub id: String,
+    /// Canonical scope the candidates were resolved in.
+    pub scope: PathBuf,
+    pub candidates: Vec<ReviewCandidate>,
+    pub warnings: Vec<String>,
+}
+
+/// One selected item of a plan.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanItem {
+    pub candidate: ReviewCandidate,
+    pub use_state: UseState,
+    /// Why this item will be refused, when a check already failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refused: Option<String>,
+    /// Selected ancestor that already includes this item.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub covered_by: Option<PathBuf>,
+}
+
+/// An exact, expiring cleanup plan. Only its token can be executed, once.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewPlan {
+    pub token: String,
+    pub mode: DeleteMode,
+    pub scope: PathBuf,
+    pub items: Vec<PlanItem>,
+    /// Logical bytes of actionable items, without counting nested items twice.
+    pub selected_bytes: u64,
+    /// Expected reclaim after permanent removal or after emptying the Trash.
+    /// `None` when any actionable item has no defensible estimate.
+    pub reclaimable_bytes: Option<u64>,
+    /// Items without a reclaim estimate.
+    pub unknown_estimates: usize,
+    /// Categories the user must acknowledge before execution.
+    pub acknowledge: Vec<CandidateCategory>,
+    pub warnings: Vec<String>,
+    pub expires_in_seconds: u64,
+}
+
+/// Result of one executed plan.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewExecution {
+    pub mode: DeleteMode,
+    pub result: CleanupResult,
+    pub cancelled: bool,
+    /// Set when the files were processed but the activity was not recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub history_warning: Option<String>,
+}

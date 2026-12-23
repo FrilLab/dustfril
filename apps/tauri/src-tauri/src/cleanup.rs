@@ -1,0 +1,80 @@
+//! Reviewed cleanup commands. The frontend sends opaque identities only.
+
+use dustfril_core::{
+    api,
+    models::{Review, ReviewPlan},
+};
+use serde::Serialize;
+use tauri::ipc::Channel;
+
+use crate::{
+    contract::{cleanup_result_to_dto, CleanupResultResponse, DeleteModeDto},
+    operations::Operation,
+};
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct CleanupProgressDto {
+    completed: usize,
+    total: usize,
+}
+
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+/// Finds developer caches and offers them for review.
+#[tauri::command]
+pub(crate) async fn review_developer_caches() -> Result<Review, String> {
+    blocking(|| {
+        let discovery = api::developer_cache::discover().map_err(|error| error.to_string())?;
+        api::review::review_developer_caches(&discovery).map_err(|error| error.to_string())
+    })
+    .await
+}
+
+/// Builds the exact plan for a selection without changing anything.
+#[tauri::command]
+pub(crate) async fn prepare_cleanup(
+    review_id: String,
+    candidate_ids: Vec<String>,
+    mode: DeleteModeDto,
+) -> Result<ReviewPlan, String> {
+    blocking(move || {
+        api::review::prepare(&review_id, &candidate_ids, mode.into())
+            .map_err(|error| error.to_string())
+    })
+    .await
+}
+
+/// Executes a prepared plan once.
+#[tauri::command]
+pub(crate) async fn execute_cleanup(
+    token: String,
+    acknowledged: bool,
+    operation_id: String,
+    on_progress: Channel<CleanupProgressDto>,
+) -> Result<CleanupResultResponse, String> {
+    blocking(move || {
+        let operation = Operation::start(operation_id);
+        let execution =
+            api::review::execute(&token, acknowledged, &operation.cancellation, &|progress| {
+                // A closed window must not stop or fail the cleanup.
+                let _ = on_progress.send(CleanupProgressDto {
+                    completed: progress.completed,
+                    total: progress.total,
+                });
+            })
+            .map_err(|error| error.to_string())?;
+        Ok(cleanup_result_to_dto(
+            execution.result,
+            execution.cancelled,
+            execution.history_warning,
+        ))
+    })
+    .await
+}
