@@ -1,5 +1,5 @@
 //! Cleaner module.
-pub(crate) mod executor;
+mod executor;
 mod plan;
 
 #[cfg(test)]

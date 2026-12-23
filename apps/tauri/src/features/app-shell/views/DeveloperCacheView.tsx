@@ -1,41 +1,34 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
-import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { formatBytes } from '../../../lib/format';
-import {
-  discoverDeveloperCaches,
-  executeDeveloperCacheCleanup,
-} from '../../../lib/tauri';
-import type {
-  DeleteMode,
-  DeveloperCache,
-  DeveloperCacheSelection,
-  DeveloperCacheDiscovery,
-  CleanupResultResponse,
-} from '../../../types/workflow';
+import { reviewDeveloperCaches } from '../../../lib/tauri';
+import { isSelectable, reclaimLabel } from '../../../model/review';
+import type { CleanupRequest, Review, ReviewCandidate } from '../../../types/review';
+import type { DeleteMode } from '../../../types/workflow';
+import { ReviewCleanupDialog } from '../../../components/ReviewCleanupDialog/ReviewCleanupDialog';
 
 type DeveloperCacheViewProps = {
   busy: boolean;
-  onHistoryRefresh: () => void | Promise<void>;
+  onRunningChange: (running: boolean) => void;
+  onCleanupFinished: () => unknown;
 };
 
 export function DeveloperCacheView(props: DeveloperCacheViewProps) {
-  const [discovery, setDiscovery] = useState<DeveloperCacheDiscovery | null>(null);
+  const [review, setReview] = useState<Review | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<DeleteMode>('Trash');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [executing, setExecuting] = useState(false);
-  const [result, setResult] = useState<CleanupResultResponse | null>(null);
+  const [request, setRequest] = useState<CleanupRequest | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      setDiscovery(await discoverDeveloperCaches());
+      setReview(await reviewDeveloperCaches());
+      setSelectedIds([]);
     } catch (invokeError) {
       setError(String(invokeError));
     } finally {
@@ -47,44 +40,18 @@ export function DeveloperCacheView(props: DeveloperCacheViewProps) {
     void refresh();
   }, [refresh]);
 
-  const caches = discovery?.caches ?? [];
+  const caches = review?.candidates ?? [];
   const selectedCaches = useMemo(
-    () => caches.filter((cache) => selectedIds.includes(cacheId(cache))),
+    () => caches.filter((cache) => selectedIds.includes(cache.id)),
     [caches, selectedIds],
   );
-  const selectedBytes = selectedCaches.reduce((total, cache) => total + cache.sizeBytes, 0);
-  const disabled = props.busy || executing;
+  const selectedBytes = selectedCaches.reduce((total, cache) => total + cache.footprint.logicalBytes, 0);
+  const disabled = props.busy;
 
-  function toggleCache(cache: DeveloperCache) {
-    const id = cacheId(cache);
+  function toggleCache(id: string) {
     setSelectedIds((current) =>
       current.includes(id) ? current.filter((selected) => selected !== id) : [...current, id],
     );
-  }
-
-  async function executeCleanup() {
-    if (selectedCaches.length === 0 || disabled) {
-      return;
-    }
-
-    const selections: DeveloperCacheSelection[] = selectedCaches.map(({ kind, path }) => ({
-      kind,
-      path,
-    }));
-    setExecuting(true);
-    setError(null);
-    setResult(null);
-    try {
-      const cleanupResult = await executeDeveloperCacheCleanup(selections, mode);
-      setResult(cleanupResult);
-      setConfirmOpen(false);
-      setSelectedIds([]);
-      await Promise.all([refresh(), props.onHistoryRefresh()]);
-    } catch (invokeError) {
-      setError(String(invokeError));
-    } finally {
-      setExecuting(false);
-    }
   }
 
   return (
@@ -113,14 +80,13 @@ export function DeveloperCacheView(props: DeveloperCacheViewProps) {
             {error}
           </StatusBanner>
         ) : null}
-        {discovery?.warnings.map((warning) => (
+        {review?.warnings.map((warning) => (
           <StatusBanner tone="warning" role="status" key={warning}>
             {warning}
           </StatusBanner>
         ))}
-        {result ? <CleanupOutcome result={result} mode={mode} /> : null}
 
-        {loading && !discovery ? (
+        {loading && !review ? (
           <AsyncStatePanel
             status="loading"
             title="Resolving supported cache roots"
@@ -140,11 +106,11 @@ export function DeveloperCacheView(props: DeveloperCacheViewProps) {
           <div className="cache-list" aria-label="Supported developer caches">
             {caches.map((cache) => (
               <CacheRow
-                key={cacheId(cache)}
+                key={cache.id}
                 cache={cache}
-                selected={selectedIds.includes(cacheId(cache))}
+                selected={selectedIds.includes(cache.id)}
                 disabled={disabled}
-                onToggle={() => toggleCache(cache)}
+                onToggle={() => toggleCache(cache.id)}
               />
             ))}
           </div>
@@ -184,21 +150,29 @@ export function DeveloperCacheView(props: DeveloperCacheViewProps) {
           <Button
             variant={mode === 'Permanent' ? 'danger' : 'primary'}
             size="sm"
-            disabled={selectedCaches.length === 0 || disabled}
-            onClick={() => setConfirmOpen(true)}
+            disabled={!review || selectedCaches.length === 0 || disabled}
+            onClick={() =>
+              review &&
+              setRequest({
+                reviewId: review.id,
+                candidateIds: selectedCaches.map((cache) => cache.id),
+                mode,
+              })
+            }
           >
             Review cleanup
           </Button>
         </div>
       </div>
 
-      {confirmOpen ? (
-        <CacheCleanupConfirmation
-          caches={selectedCaches}
-          mode={mode}
-          busy={executing}
-          onCancel={() => setConfirmOpen(false)}
-          onConfirm={() => void executeCleanup()}
+      {request ? (
+        <ReviewCleanupDialog
+          request={request}
+          onClose={() => setRequest(null)}
+          onRunningChange={props.onRunningChange}
+          onFinished={async () => {
+            await Promise.all([refresh(), props.onCleanupFinished()]);
+          }}
         />
       ) : null}
     </section>
@@ -211,7 +185,7 @@ function CacheRow({
   disabled,
   onToggle,
 }: {
-  cache: DeveloperCache;
+  cache: ReviewCandidate;
   selected: boolean;
   disabled: boolean;
   onToggle: () => void;
@@ -222,17 +196,17 @@ function CacheRow({
         <input
           type="checkbox"
           checked={selected}
-          disabled={disabled}
+          disabled={disabled || !isSelectable(cache)}
           onChange={onToggle}
-          aria-label={`Select ${cache.tool} ${cache.name}`}
+          aria-label={`Select ${cache.owner} ${cache.name}`}
         />
         <span className="cache-row-title">
           <strong>
-            {cache.tool} · {cache.name}
+            {cache.owner} · {cache.name}
           </strong>
-          <small>{cache.scope} cache · Supported</small>
+          <small>{cache.shared ? 'Shared by every project' : 'Single project'}</small>
         </span>
-        <strong className="cache-row-size">{formatBytes(cache.sizeBytes)}</strong>
+        <strong className="cache-row-size">{formatBytes(cache.footprint.logicalBytes)}</strong>
       </label>
 
       <dl className="kv-grid">
@@ -244,126 +218,22 @@ function CacheRow({
         </div>
         <div className="kv-item">
           <dt>Resolved by</dt>
-          <dd>{cache.evidence}</dd>
+          <dd>{cache.evidence.map((item) => item.detail).join(' ')}</dd>
+        </div>
+        <div className="kv-item">
+          <dt>Expected to free</dt>
+          <dd>{reclaimLabel(cache.reclaimableBytes)}</dd>
         </div>
         <div className="kv-item">
           <dt>Impact</dt>
-          <dd>{cache.cleanupImpact}</dd>
+          <dd>{cache.impact}</dd>
         </div>
       </dl>
 
-      {cache.measurementFailures ? (
-        <StatusBanner tone="warning" role="status">
-          Could not read {cache.measurementFailures} entries while measuring this cache.
-          {cache.failureSamples.length ? (
-            <span> Examples: {cache.failureSamples.join(', ')}</span>
-          ) : null}
-        </StatusBanner>
+      {cache.blocked ? <StatusBanner>Protected: {cache.blocked}</StatusBanner> : null}
+      {cache.footprint.partial ? (
+        <StatusBanner>Some content could not be measured, so the size is a minimum.</StatusBanner>
       ) : null}
     </article>
   );
-}
-
-function CacheCleanupConfirmation({
-  caches,
-  mode,
-  busy,
-  onCancel,
-  onConfirm,
-}: {
-  caches: DeveloperCache[];
-  mode: DeleteMode;
-  busy: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
-}) {
-  const trash = mode === 'Trash';
-  const totalBytes = caches.reduce((total, cache) => total + cache.sizeBytes, 0);
-
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !busy) {
-        onCancel();
-      }
-    }
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [busy, onCancel]);
-
-  return (
-    <div className="dialog-backdrop">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="cache-cleanup-title"
-        className={`cleanup-dialog${trash ? '' : ' cleanup-dialog-danger'}`}
-      >
-        <div className="dialog-header">
-          <h2 id="cache-cleanup-title">{trash ? 'Move to Trash?' : 'Delete permanently?'}</h2>
-          <Badge tone={trash ? 'info' : 'danger'}>
-            {trash ? 'Recoverable' : 'Irreversible'}
-          </Badge>
-        </div>
-        <p className="dialog-copy">
-          {trash
-            ? 'The selected global caches will move to the system Trash. Cargo may download or rebuild their contents again.'
-            : 'This permanently deletes the selected global caches. Cargo may download or rebuild their contents again, and offline use may be affected.'}
-        </p>
-        <div className="dialog-summary">
-          <span>{caches.length} selected</span>
-          <strong>{formatBytes(totalBytes)}</strong>
-        </div>
-        <ul className="developer-cache-confirm-list">
-          {caches.map((cache) => (
-            <li key={cacheId(cache)}>
-              <strong>
-                {cache.tool} · {cache.name}
-              </strong>
-              <code>{cache.path}</code>
-              <small>{cache.cleanupImpact}</small>
-            </li>
-          ))}
-        </ul>
-        <div className="dialog-actions">
-          <Button variant="secondary" size="sm" onClick={onCancel} disabled={busy}>
-            Cancel
-          </Button>
-          <Button
-            variant={trash ? 'primary' : 'danger'}
-            size="sm"
-            onClick={onConfirm}
-            disabled={busy}
-            className="button-confirm"
-          >
-            {busy ? 'Cleaning…' : trash ? 'Move to Trash' : 'Delete permanently'}
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function CleanupOutcome({ result, mode }: { result: CleanupResultResponse; mode: DeleteMode }) {
-  return (
-    <StatusBanner tone={result.failedPaths.length ? 'danger' : 'info'} role="status">
-      <strong>
-        {result.deletedPaths.length
-          ? `${mode === 'Trash' ? 'Moved' : 'Deleted'} ${result.deletedPaths.length} cache root${result.deletedPaths.length === 1 ? '' : 's'} · ${formatBytes(mode === 'Trash' ? (result.trashedSizeBytes ?? 0) : result.freedSizeBytes)}`
-          : 'No cache roots were cleaned'}
-      </strong>
-      {mode === 'Trash' && result.deletedPaths.length ? (
-        <div>Disk space is released only after the Trash is emptied in Finder.</div>
-      ) : null}
-      {result.failedPaths.map((failure) => (
-        <div key={`${failure.path}-${failure.reason}`}>
-          {failure.path}: {failure.reason}
-        </div>
-      ))}
-      {result.historyWarning ? <div>{result.historyWarning}</div> : null}
-    </StatusBanner>
-  );
-}
-
-function cacheId(cache: Pick<DeveloperCache, 'kind' | 'path'>) {
-  return `${cache.kind}:${cache.path}`;
 }

@@ -3,7 +3,8 @@ use std::io::{self, Write};
 use dustfril_core::{
     api,
     error::DustError,
-    models::{CleanupPlan, CleanupResult, DeleteMode},
+    models::{CleanupItemStatus, CleanupResult, DeleteMode, ReviewPlan, UseState},
+    operation::CancellationToken,
 };
 
 use crate::{
@@ -13,52 +14,45 @@ use crate::{
 };
 
 pub fn dry_run(args: &CleanArgs) -> bool {
-    let (_, plan) = match build_cleanup_plan(args) {
-        Ok(result) => result,
-        Err(e) => {
-            eprintln!("Cleanup preview failed: {}", e);
-            return false;
+    match prepare(args, mode(args)) {
+        Ok(Some(plan)) => {
+            print_plan(&plan);
+            println!("No files were deleted.");
+            true
         }
-    };
-
-    if plan.candidates.is_empty() {
-        println!("No cleanup candidates found.");
-        return true;
+        Ok(None) => {
+            println!("No cleanup candidates found.");
+            true
+        }
+        Err(error) => {
+            eprintln!("Cleanup preview failed: {error}");
+            false
+        }
     }
-
-    print_cleanup_plan(&plan);
-    println!("No files were deleted.");
-
-    true
 }
 
 pub fn execute(args: &CleanArgs) -> bool {
-    let mode = if args.permanent {
-        DeleteMode::Permanent
-    } else {
-        DeleteMode::default()
-    };
-
-    let (target_path, plan) = match build_cleanup_plan(args) {
-        Ok(result) => result,
-        Err(e) => {
-            if let Err(history_error) = history::record_cleanup_failure(mode, &e.to_string()) {
+    let mode = mode(args);
+    let plan = match prepare(args, mode) {
+        Ok(Some(plan)) => plan,
+        Ok(None) => {
+            println!("No cleanup candidates found.");
+            return true;
+        }
+        Err(error) => {
+            if let Err(history_error) = history::record_cleanup_failure(mode, &error.to_string()) {
                 eprintln!("Failed to record cleanup failure history: {history_error}");
             }
-            eprintln!("Cleanup preparation failed: {}", e);
+            eprintln!("Cleanup preparation failed: {error}");
             return false;
         }
     };
 
-    if plan.candidates.is_empty() {
-        let result = CleanupResult::default();
-        history::record_for_workspace(&target_path, &plan, mode, &result)
-            .unwrap_or_else(|e| eprintln!("Failed to record cleanup history: {e}"));
-        println!("No cleanup candidates found.");
-        return true;
+    print_plan(&plan);
+    if plan.items.iter().all(|item| item.refused.is_some()) {
+        println!("Nothing can be cleaned right now.");
+        return false;
     }
-
-    print_cleanup_plan(&plan);
 
     match confirm_cleanup() {
         Ok(true) => {}
@@ -72,44 +66,57 @@ pub fn execute(args: &CleanArgs) -> bool {
         }
     }
 
-    let result = match api::clean::execute(&plan, mode) {
-        Ok(res) => res,
-        Err(e) => {
-            if let Err(history_error) =
-                history::record_failure_for_workspace(&target_path, mode, &e.to_string())
-            {
-                eprintln!("Failed to record cleanup failure history: {history_error}");
+    let execution =
+        match api::review::execute(&plan.token, false, &CancellationToken::default(), &|_| {}) {
+            Ok(execution) => execution,
+            Err(error) => {
+                eprintln!("Cleanup failed: {error}");
+                return false;
             }
-            eprintln!("Cleanup failed: {}", e);
-            return false;
-        }
-    };
-    history::record_for_workspace(&target_path, &plan, mode, &result)
-        .unwrap_or_else(|e| eprintln!("Failed to record cleanup history: {}", e));
+        };
+    if let Some(warning) = &execution.history_warning {
+        eprintln!("{warning}");
+    }
+    print_cleanup_result(&execution.result);
 
-    print_cleanup_result(&result);
-
-    cleanup_succeeded(&result)
+    cleanup_succeeded(&execution.result)
 }
 
-fn cleanup_succeeded(result: &CleanupResult) -> bool {
-    result.failed_paths.is_empty()
+fn mode(args: &CleanArgs) -> DeleteMode {
+    if args.permanent {
+        DeleteMode::Permanent
+    } else {
+        DeleteMode::default()
+    }
 }
 
-fn build_cleanup_plan(args: &CleanArgs) -> Result<(std::path::PathBuf, CleanupPlan), DustError> {
+/// Reviews the workspace and plans its default selection. Returns `None` when
+/// nothing is recommended.
+fn prepare(args: &CleanArgs, mode: DeleteMode) -> Result<Option<ReviewPlan>, DustError> {
     let path = resolve_path(&args.path_args.path)?;
 
     if !validate_path(&path) {
         return Err(DustError::InvalidPath(path));
     }
 
-    let ecosystems = args.ecosystems();
-
-    let scan = api::scan(&path, &ecosystems)?;
+    let scan = api::scan(&path, &args.ecosystems())?;
     let analysis = api::analyze(scan)?;
-    let plan = api::clean::build_plan_from_analysis(analysis)?;
+    let review = api::review::review_artifacts(&path, &analysis)?;
+    let selected = review
+        .candidates
+        .iter()
+        .filter(|candidate| candidate.selected_by_default)
+        .map(|candidate| candidate.id.clone())
+        .collect::<Vec<_>>();
+    if selected.is_empty() {
+        return Ok(None);
+    }
 
-    Ok((path, plan))
+    api::review::prepare(&review.id, &selected, mode).map(Some)
+}
+
+fn cleanup_succeeded(result: &CleanupResult) -> bool {
+    result.failed_paths.is_empty()
 }
 
 fn confirm_cleanup() -> io::Result<bool> {
@@ -123,30 +130,34 @@ fn confirm_cleanup() -> io::Result<bool> {
     Ok(matches!(input.trim(), "y" | "Y"))
 }
 
-fn print_cleanup_plan(plan: &CleanupPlan) {
+fn print_plan(plan: &ReviewPlan) {
     println!("Cleanup Preview\n");
 
-    for candidate in &plan.candidates {
-        let technology = if candidate.project.technology.display_label.is_empty() {
-            candidate.ecosystem.to_string()
-        } else {
-            candidate.project.technology.display_label.clone()
-        };
-        println!("[{technology}]");
-        println!("  Project: {}", candidate.project.display_name);
-        println!("  Root:    {}", candidate.project.root.display());
-        println!("  Path: {}", candidate.path.display());
-        println!("  Size: {}", format::format_size(candidate.size_bytes));
-
-        if let Some(age_days) = candidate.age_days {
-            println!("  Age: {} day(s)", age_days);
+    for item in &plan.items {
+        let candidate = &item.candidate;
+        println!("[{}] {}", candidate.owner, candidate.name);
+        println!("  Path:   {}", candidate.path.display());
+        println!(
+            "  Size:   {}",
+            format::format_size(candidate.footprint.logical_bytes)
+        );
+        println!("  Impact: {}", candidate.impact);
+        if let Some(reason) = &item.refused {
+            println!("  Skipped: {reason}");
+        } else if let UseState::Unknown(reason) = &item.use_state {
+            println!("  Use:    could not be checked ({reason})");
         }
-
         println!();
     }
 
     println!("Total Selected Size");
-    println!("  {}\n", format::format_size(plan.reclaimable_size_bytes()));
+    println!("  {}", format::format_size(plan.selected_bytes));
+    println!("Expected To Free");
+    println!(
+        "  {}\n",
+        plan.reclaimable_bytes
+            .map_or_else(|| "Unknown".to_owned(), format::format_size)
+    );
 }
 
 fn print_cleanup_result(result: &CleanupResult) {
@@ -183,9 +194,28 @@ fn print_cleanup_result(result: &CleanupResult) {
     if !result.failed_paths.is_empty() {
         println!("\nFailed");
 
-        for failure in &result.failed_paths {
-            println!("  {} ({})", failure.path.display(), failure.reason);
+        for item in result.items.iter().filter(|item| !item.status.succeeded()) {
+            println!(
+                "  {} ({}: {})",
+                item.path.display(),
+                status_label(item.status),
+                item.reason.as_deref().unwrap_or("no reason reported")
+            );
         }
+    }
+}
+
+fn status_label(status: CleanupItemStatus) -> &'static str {
+    match status {
+        CleanupItemStatus::MovedToTrash => "moved to Trash",
+        CleanupItemStatus::Removed => "deleted",
+        CleanupItemStatus::PartiallyRemoved => "partly deleted",
+        CleanupItemStatus::CoveredByParent => "included in its parent",
+        CleanupItemStatus::Missing => "missing",
+        CleanupItemStatus::Changed => "changed since the review",
+        CleanupItemStatus::Blocked => "blocked",
+        CleanupItemStatus::Cancelled => "cancelled",
+        CleanupItemStatus::Failed => "failed",
     }
 }
 

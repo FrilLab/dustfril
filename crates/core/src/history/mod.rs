@@ -1,12 +1,8 @@
 use std::{
-    fs::{self, File, OpenOptions},
-    io::{self, Write},
+    fs, io,
     path::{Path, PathBuf},
-    sync::{Mutex, OnceLock},
 };
 
-use directories::ProjectDirs;
-use fs2::FileExt;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -16,6 +12,7 @@ use crate::{
         ActivityRecord, CleanupCandidate, CleanupHistoryEntry, CleanupResult, DeleteMode,
         Ecosystem, ScanAccessSummary, ScanResult, SecurityReport,
     },
+    persist,
 };
 
 const HISTORY_VERSION: u32 = 1;
@@ -23,21 +20,17 @@ const HISTORY_VERSION: u32 = 1;
 /// Maximum number of complete activity records retained on disk.
 pub const MAX_HISTORY_RECORDS: usize = 500;
 
-static NEXT_TEMP_FILE_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
 #[derive(Debug, Serialize, Deserialize)]
 struct ActivityHistoryFile {
     version: u32,
     records: Vec<ActivityRecord>,
 }
 
-static HISTORY_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-
 /// Appends a unified activity record to the local history.
 pub fn record(activity: ActivityRecord) -> DustResult<()> {
     let path = history_path()?;
 
-    with_history_lock(&path, || append_record(&path, activity))
+    persist::with_lock(&path, || append_record(&path, activity))
 }
 
 /// Records a cleanup operation in the unified activity history.
@@ -133,7 +126,7 @@ pub fn record_security_failure(
 pub fn load_all() -> DustResult<Vec<ActivityRecord>> {
     let path = history_path()?;
 
-    with_history_lock(&path, || load_unlocked(&path))
+    persist::with_lock(&path, || load_unlocked(&path))
 }
 
 /// Clears only the unified activity history.
@@ -144,18 +137,11 @@ pub fn load_all() -> DustResult<Vec<ActivityRecord>> {
 pub fn clear() -> DustResult<()> {
     let path = history_path()?;
 
-    with_history_lock(&path, || clear_file(&path))
+    persist::with_lock(&path, || clear_file(&path))
 }
 
 pub fn history_path() -> io::Result<PathBuf> {
-    let dirs = ProjectDirs::from("dev", "FrilLab", "DustFril")
-        .ok_or_else(|| io::Error::other("Failed to determine data directory"))?;
-
-    let data_dir = dirs.data_dir();
-
-    fs::create_dir_all(data_dir)?;
-
-    Ok(data_dir.join("history.json"))
+    persist::state_path("history.json")
 }
 
 fn load_unlocked(path: &Path) -> DustResult<Vec<ActivityRecord>> {
@@ -238,91 +224,18 @@ fn save(path: &Path, records: &[ActivityRecord]) -> DustResult<()> {
         records: records.to_vec(),
     };
     let json = serde_json::to_string_pretty(&history).map_err(json_error)?;
-    let temporary_path = temporary_path(path);
-
-    let write_result = (|| -> io::Result<()> {
-        let mut file = OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .open(&temporary_path)?;
-        file.write_all(json.as_bytes())?;
-        file.sync_all()?;
-        replace_file(&temporary_path, path)
-    })();
-
-    if let Err(error) = write_result {
-        // The original history remains untouched when serialization or the
-        // replacement fails. Best-effort cleanup avoids leaving stale files
-        // beside the history file without hiding the actual write error.
-        let _ = fs::remove_file(&temporary_path);
-        return Err(error.into());
-    }
-
+    persist::write_atomic(path, json.as_bytes())?;
     Ok(())
-}
-
-fn replace_file(source: &Path, destination: &Path) -> io::Result<()> {
-    fs::rename(source, destination)
-}
-
-fn temporary_path(path: &Path) -> PathBuf {
-    let file_name = path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("history.json");
-    let id = NEXT_TEMP_FILE_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-
-    path.with_file_name(format!(".{file_name}.{}.{}.tmp", std::process::id(), id))
 }
 
 fn json_error(error: serde_json::Error) -> DustError {
     DustError::Io(io::Error::other(error))
 }
 
-fn with_history_lock<T>(path: &Path, operation: impl FnOnce() -> DustResult<T>) -> DustResult<T> {
-    // The process-local mutex protects threads within one executable. The
-    // sidecar lock extends the same critical section across the CLI and
-    // desktop processes while keeping history.json removable during clear.
-    let _process_guard = history_lock()
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
-    let lock_file = open_history_lock(path)?;
-    lock_file.lock_exclusive()?;
-
-    let operation_result = operation();
-    let unlock_result = lock_file.unlock();
-
-    match (operation_result, unlock_result) {
-        (Err(error), _) => Err(error),
-        (Ok(value), Ok(())) => Ok(value),
-        (Ok(_), Err(error)) => Err(error.into()),
-    }
-}
-
-fn open_history_lock(path: &Path) -> io::Result<File> {
-    OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .read(true)
-        .write(true)
-        .open(history_lock_path(path))
-}
-
-fn history_lock_path(path: &Path) -> PathBuf {
-    let file_name = path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("history.json");
-    path.with_file_name(format!(".{file_name}.lock"))
-}
-
-fn history_lock() -> &'static Mutex<()> {
-    HISTORY_LOCK.get_or_init(|| Mutex::new(()))
-}
-
 #[cfg(test)]
 mod tests {
     use chrono::{DateTime, Utc};
+    use fs2::FileExt;
     use serde_json::json;
     use tempfile::TempDir;
 
@@ -734,8 +647,11 @@ mod tests {
         assert_eq!(records[1].kind, ActivityKind::Cleanup);
     }
 
+    #[cfg(unix)]
     #[test]
     fn replacement_failure_keeps_existing_valid_history() {
+        use std::os::unix::fs::PermissionsExt;
+
         let temp = TempDir::new().unwrap();
         let path = temp.path().join("history.json");
         let activity = ActivityRecord::new(
@@ -745,12 +661,17 @@ mod tests {
         record_to(&path, activity.clone()).unwrap();
         let original = std::fs::read_to_string(&path).unwrap();
 
-        let replacement_source = temp.path().join("replacement-source");
-        std::fs::create_dir(&replacement_source).unwrap();
-        let result = replace_file(&replacement_source, &path);
+        let set_mode = |mode| {
+            std::fs::set_permissions(temp.path(), std::fs::Permissions::from_mode(mode)).unwrap();
+        };
+        set_mode(0o500);
+        let result = save(&path, &[]);
+        set_mode(0o700);
 
-        assert!(result.is_err());
-        assert_eq!(std::fs::read_to_string(path).unwrap(), original);
+        // Root ignores directory permissions, so the write can succeed there.
+        if result.is_err() {
+            assert_eq!(std::fs::read_to_string(path).unwrap(), original);
+        }
     }
 
     #[test]
@@ -816,7 +737,7 @@ mod tests {
 
         let ready_path = temp.path().join("child-ready");
         let child_done_path = temp.path().join("child-done");
-        let parent_lock = open_history_lock(&path).unwrap();
+        let parent_lock = persist::open_lock(&path).unwrap();
         parent_lock.lock_exclusive().unwrap();
 
         let mut child = std::process::Command::new(std::env::current_exe().unwrap())
@@ -871,7 +792,7 @@ mod tests {
         let path = PathBuf::from(path);
 
         fs::write(ready_path, "ready").unwrap();
-        with_history_lock(&path, || append_record(&path, activity("after-clear"))).unwrap();
+        persist::with_lock(&path, || append_record(&path, activity("after-clear"))).unwrap();
         fs::write(done_path, "done").unwrap();
     }
 
@@ -910,6 +831,6 @@ mod tests {
     }
 
     fn record_to(path: &Path, activity: ActivityRecord) -> DustResult<()> {
-        with_history_lock(path, || append_record(path, activity))
+        persist::with_lock(path, || append_record(path, activity))
     }
 }

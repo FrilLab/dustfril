@@ -278,7 +278,7 @@ export function WorkspaceView(props: WorkspaceViewProps) {
                 onClick={() => props.onRequestCleanup(visibleSelectedPaths)}
                 disabled={!props.canReviewCleanup || visibleSelectedPaths.length === 0}
               >
-                Cleanup
+                Review Cleanup
               </Button>
             </div>
           </div>
@@ -422,6 +422,8 @@ function WorkspaceResults(props: WorkspaceResultsProps) {
                   <input
                     type="checkbox"
                     checked={selected}
+                    disabled={Boolean(candidate.blocked)}
+                    title={candidate.blocked}
                     onChange={() => props.onTogglePath(candidate.path)}
                     onClick={(event) => event.stopPropagation()}
                     onKeyDown={(event) => event.stopPropagation()}
@@ -460,6 +462,9 @@ function WorkspaceResults(props: WorkspaceResultsProps) {
                 <Badge tone={recommendationTone(artifact.recommendation)}>
                   {recommendationLabel(artifact.recommendation)}
                 </Badge>
+                {candidate?.blocked ? (
+                  <small className="recommendation-guidance">Protected: {candidate.blocked}</small>
+                ) : null}
                 {selected && artifact.recommendation !== 'SafeToClean' ? (
                   <small className="recommendation-guidance">
                     {recommendationGuidance(artifact.recommendation)}

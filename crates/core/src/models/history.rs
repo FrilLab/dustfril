@@ -5,9 +5,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::models::{
-    CleanupCandidate, CleanupResult, DeleteMode, Ecosystem, RiskLevel, ScanAccessSummary,
-    ScanResult, SecurityReport, effective_security_ecosystems,
+    CleanupCandidate, CleanupResult, DeleteMode, Ecosystem, ReviewPlan, RiskLevel,
+    ScanAccessSummary, ScanResult, SecurityReport, effective_security_ecosystems,
 };
+
+/// Most items written to one cleanup record.
+const MAX_RECORDED_ITEMS: usize = 200;
 
 /// The kind of operation represented by an activity record.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -142,6 +145,66 @@ impl ActivityResult {
         }
 
         Self::new(result.failed_paths.is_empty(), details)
+    }
+
+    /// Builds the result payload for an executed review plan. Lists are
+    /// bounded; totals always cover every item.
+    pub fn from_reviewed_cleanup(
+        plan: &ReviewPlan,
+        result: &CleanupResult,
+        cancelled: bool,
+    ) -> Self {
+        let items = result
+            .items
+            .iter()
+            .take(MAX_RECORDED_ITEMS)
+            .map(|item| {
+                let candidate = plan
+                    .items
+                    .iter()
+                    .map(|planned| &planned.candidate)
+                    .find(|candidate| candidate.path == item.path);
+                json!({
+                    "path": sanitize_path(&item.path),
+                    "status": if item.status.succeeded() { "succeeded" } else { "failed" },
+                    "outcome": item.status,
+                    "size": item.planned_bytes,
+                    "project": candidate.map(|candidate| sanitize_text(&candidate.owner)),
+                    "provider": candidate.map(|candidate| &candidate.provider),
+                    "category": candidate.map(|candidate| candidate.category),
+                    "reason": item.reason.as_deref().map(sanitize_text),
+                    "trashPath": item.trash_path.as_deref().map(sanitize_path),
+                })
+            })
+            .collect::<Vec<_>>();
+        let failed = result
+            .failed_paths
+            .iter()
+            .take(MAX_RECORDED_ITEMS)
+            .map(|failure| {
+                json!({
+                    "path": sanitize_path(&failure.path),
+                    "reason": sanitize_text(&failure.reason.to_string()),
+                })
+            })
+            .collect::<Vec<_>>();
+        let deleted = &result.deleted_paths[..result.deleted_paths.len().min(MAX_RECORDED_ITEMS)];
+
+        Self::new(
+            result.failed_paths.is_empty(),
+            json!({
+                "mode": delete_mode_label(plan.mode),
+                "target": sanitize_path(&plan.scope),
+                "deleted": paths_to_values(deleted),
+                "failed": failed,
+                "freed": result.freed_size_bytes,
+                "trashed": result.trashed_size_bytes,
+                "volumes": result.volumes,
+                "items": items,
+                "itemCount": result.items.len(),
+                "cancelled": cancelled,
+            }),
+        )
     }
 
     /// Builds the result payload for a cleanup that failed before a result
@@ -302,6 +365,14 @@ impl ActivityRecord {
         Self::new(
             ActivityKind::Cleanup,
             ActivityResult::from_cleanup_with_context(target_path, mode, candidates, result),
+        )
+    }
+
+    /// One record for a whole reviewed cleanup, whatever its size.
+    pub fn reviewed_cleanup(plan: &ReviewPlan, result: &CleanupResult, cancelled: bool) -> Self {
+        Self::new(
+            ActivityKind::Cleanup,
+            ActivityResult::from_reviewed_cleanup(plan, result, cancelled),
         )
     }
 

@@ -1,60 +1,81 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { executeCleanup, prepareCleanup, reviewDeveloperCaches } from '../../../lib/tauri';
+import { reviewCandidate, reviewPlan } from '../../../test/review';
 import { DeveloperCacheView } from './DeveloperCacheView';
-import { discoverDeveloperCaches, executeDeveloperCacheCleanup } from '../../../lib/tauri';
 
 vi.mock('../../../lib/tauri', () => ({
-  discoverDeveloperCaches: vi.fn(),
-  executeDeveloperCacheCleanup: vi.fn(),
+  reviewDeveloperCaches: vi.fn(),
+  prepareCleanup: vi.fn(),
+  executeCleanup: vi.fn(),
+  cancelOperation: vi.fn(),
 }));
 
-const registryCache = {
-  kind: 'cargoRegistry' as const,
-  tool: 'Cargo',
+const registry = reviewCandidate({
+  provider: 'cargo',
   name: 'Registry cache',
+  owner: 'Cargo',
   path: '/fake/cargo-home/registry',
-  scope: 'global' as const,
-  sizeBytes: 4096,
-  evidence: 'Resolved from the absolute CARGO_HOME environment variable.',
-  supportState: 'supported' as const,
-  cleanupImpact: 'May require downloads and can reduce offline availability.',
-  measurementFailures: 0,
-  failureSamples: [],
-};
+  category: 'cache',
+  shared: true,
+  selectedByDefault: false,
+  evidence: [{ kind: 'defaultLocation', detail: 'Resolved from CARGO_HOME.' }],
+});
+const git = reviewCandidate({
+  ...registry,
+  id: 'item-1',
+  name: 'Git cache',
+  path: '/fake/cargo-home/git',
+  blocked: 'you marked it as Keep',
+});
 
 describe('DeveloperCacheView', () => {
   it('shows provider evidence and requires individual selection and confirmation', async () => {
-    vi.mocked(discoverDeveloperCaches).mockResolvedValue({ caches: [registryCache], warnings: [] });
-    vi.mocked(executeDeveloperCacheCleanup).mockResolvedValue({
-      deletedPaths: ['/fake/cargo-home/registry'],
+    vi.mocked(reviewDeveloperCaches).mockResolvedValue({
+      id: 'review-1',
+      scope: '/fake/cargo-home',
+      candidates: [registry, git],
+      warnings: [],
+    });
+    vi.mocked(prepareCleanup).mockResolvedValue(
+      reviewPlan({ items: [{ candidate: registry, useState: { state: 'notObserved' } }] }),
+    );
+    vi.mocked(executeCleanup).mockResolvedValue({
+      deletedPaths: [registry.path],
       failedPaths: [],
       freedSizeBytes: 0,
       trashedSizeBytes: 4096,
     });
-    const onHistoryRefresh = vi.fn();
+    const onCleanupFinished = vi.fn();
 
-    render(<DeveloperCacheView busy={false} onHistoryRefresh={onHistoryRefresh} />);
+    render(
+      <DeveloperCacheView
+        busy={false}
+        onRunningChange={vi.fn()}
+        onCleanupFinished={onCleanupFinished}
+      />,
+    );
 
     const checkbox = await screen.findByRole('checkbox', { name: 'Select Cargo Registry cache' });
     expect(checkbox).not.toBeChecked();
-    expect(screen.getAllByText(/global cache/i).length).toBeGreaterThan(0);
-    expect(screen.getByText(registryCache.evidence)).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Select Cargo Git cache' })).toBeDisabled();
+    expect(screen.getByText(/you marked it as Keep/)).toBeInTheDocument();
+    expect(screen.getAllByText('Resolved from CARGO_HOME.').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Review cleanup' })).toBeDisabled();
 
     fireEvent.click(checkbox);
     fireEvent.click(screen.getByRole('button', { name: 'Review cleanup' }));
 
     const dialog = screen.getByRole('dialog');
-    expect(dialog).toHaveTextContent('/fake/cargo-home/registry');
-    expect(dialog).toHaveTextContent('Move to Trash?');
+    await waitFor(() => expect(dialog).toHaveTextContent(registry.path));
+    expect(prepareCleanup).toHaveBeenCalledWith({
+      reviewId: 'review-1',
+      candidateIds: ['item-0'],
+      mode: 'Trash',
+    });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Move to Trash' }));
 
-    await waitFor(() => expect(executeDeveloperCacheCleanup).toHaveBeenCalledWith(
-      [{ kind: 'cargoRegistry', path: '/fake/cargo-home/registry' }],
-      'Trash',
-    ));
-    await waitFor(() => expect(onHistoryRefresh).toHaveBeenCalledOnce());
-    expect(await screen.findByText('Moved 1 cache root · 4.0 KB')).toBeInTheDocument();
-    expect(screen.getByText(/released only after the Trash is emptied/)).toBeInTheDocument();
+    await waitFor(() => expect(onCleanupFinished).toHaveBeenCalledOnce());
+    expect(dialog).toHaveTextContent('Moved 4.0 KB to the Trash');
   });
 });

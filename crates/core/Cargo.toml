@@ -7,7 +7,6 @@ edition = "2024"
 rayon = "1.12.0"
 serde = { version = "1", features = ["derive"] }
 walkdir = "2.5.0"
-trash = "5"
 serde_json = "1"
 serde_yaml = "0.9"
 chrono = { version = "0.4", features = ["serde"] }
@@ -20,6 +19,14 @@ sha2 = "0.11"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+rustix = { version = "1", features = ["fs"] }
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+trash = "5"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSError", "NSFileManager", "NSString", "NSURL"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101.0", features = ["Win32_Storage_FileSystem"] }

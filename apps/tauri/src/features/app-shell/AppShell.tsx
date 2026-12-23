@@ -1,4 +1,4 @@
-import { CleanupDialog } from '../../components/CleanupDialog/CleanupDialog';
+import { ReviewCleanupDialog } from '../../components/ReviewCleanupDialog/ReviewCleanupDialog';
 import { Sidebar } from '../../components/Sidebar/Sidebar';
 import { SubNavTabs } from '../../components/ui/SubNavTabs';
 import { formatBytes, formatCount } from '../../lib/format';
@@ -108,7 +108,8 @@ export function AppShell() {
           {app.activeCategory === 'caches' ? (
             <DeveloperCacheView
               busy={app.busyAction !== null}
-              onHistoryRefresh={app.handleRefreshHistory}
+              onRunningChange={app.handleCleanupRunningChange}
+              onCleanupFinished={app.refreshAfterCleanup}
             />
           ) : null}
 
@@ -192,16 +193,14 @@ export function AppShell() {
         </footer>
       </div>
 
-      <CleanupDialog
-        open={app.confirmDialogOpen}
-        itemCount={app.selectedCleanupItems.length}
-        totalBytes={app.selectedCandidateBytes}
-        deleteMode={app.deleteMode}
-        selectedItems={app.selectedCleanupItems}
-        busy={app.busyAction === 'cleanup-execute'}
-        onCancel={() => app.setConfirmDialogOpen(false)}
-        onConfirm={app.handleConfirmCleanup}
-      />
+      {app.cleanupRequest ? (
+        <ReviewCleanupDialog
+          request={app.cleanupRequest}
+          onClose={app.closeCleanupReview}
+          onRunningChange={app.handleCleanupRunningChange}
+          onFinished={app.handleCleanupFinished}
+        />
+      ) : null}
     </main>
   );
 }

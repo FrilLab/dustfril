@@ -30,6 +30,13 @@ pub enum DustError {
     /// Indicates that a cleanup selection was not present in the analyzed
     /// scanner-owned artifact set.
     InvalidCleanupSelection(String),
+    /// Indicates that a review or its one-time token is unknown, expired, or
+    /// already used, so the target must be reviewed again.
+    StaleReview(String),
+    /// Indicates that persisted workspace preferences are invalid.
+    Preferences(String),
+    /// Indicates that the operation stopped because the caller cancelled it.
+    Cancelled,
     /// Indicates that Git status could not be read for an integrity check.
     Git(String),
     /// Indicates that a project manifest could not be parsed for an integrity check.
@@ -76,6 +83,11 @@ impl fmt::Display for DustError {
             DustError::InvalidCleanupSelection(message) => {
                 write!(f, "Invalid cleanup selection: {message}")
             }
+            DustError::StaleReview(message) => write!(f, "Review again: {message}"),
+            DustError::Preferences(message) => {
+                write!(f, "Workspace preferences error: {message}")
+            }
+            DustError::Cancelled => write!(f, "Operation cancelled"),
             DustError::Git(message) => {
                 write!(f, "Git error: {message}")
             }

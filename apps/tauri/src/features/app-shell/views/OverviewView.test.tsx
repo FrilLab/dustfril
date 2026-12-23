@@ -38,6 +38,7 @@ function candidate(item: ArtifactAnalysis): CleanupCandidate {
     sizeBytes: item.sizeBytes,
     ageDays: item.ageDays,
     recommendation: item.recommendation,
+    id: 'item-0',
     selectedByDefault: item.recommendation === 'SafeToClean',
   };
 }

@@ -2,6 +2,7 @@ pub mod api;
 pub mod error;
 pub mod models;
 
+mod active_use;
 mod analyzer;
 mod artifact_snapshot;
 mod audit_tool;
@@ -14,6 +15,8 @@ mod history;
 mod integrity;
 mod lockfile;
 pub mod operation;
+mod persist;
+mod review;
 mod scanner;
 mod security;
 mod storage;

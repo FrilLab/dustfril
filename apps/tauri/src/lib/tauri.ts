@@ -1,19 +1,15 @@
-import { invoke } from '@tauri-apps/api/core';
+import { Channel, invoke } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
 import type {
   AnalysisResponse,
-  ArtifactSelection,
   ArtifactSnapshotHistory,
   ActivityRecord,
   CleanupPlanResponse,
   CleanupResultResponse,
-  DeleteMode,
   IntegrityScanOptions,
   IntegrityScanResponse,
   DependencyBaselineAcceptOptions,
   DependencyInventoryResponse,
-  DeveloperCacheDiscovery,
-  DeveloperCacheSelection,
   LifecycleScript,
   RunOptions,
   ScanResponse,
@@ -22,6 +18,7 @@ import type {
   WorkflowScanResponse,
   WorkspaceAnalysisResponse,
 } from '../types/workflow';
+import type { CleanupProgress, CleanupRequest, Review, ReviewPlan } from '../types/review';
 
 const commands = {
   defaultRoot: 'default_root',
@@ -33,7 +30,9 @@ const commands = {
   securityScan: 'security_scan',
   integrityScan: 'integrity_scan',
   workflowScan: 'workflow_scan',
+  prepareCleanup: 'prepare_cleanup',
   executeCleanup: 'execute_cleanup',
+  cancelOperation: 'cancel_operation',
   refreshStorageVolume: 'refresh_storage_volume',
   loadActivityHistory: 'load_activity_history',
   clearActivityHistory: 'clear_activity_history',
@@ -42,8 +41,7 @@ const commands = {
   loadDependencyInventory: 'load_dependency_inventory',
   compareDependencyBaseline: 'compare_dependency_baseline',
   acceptDependencyBaseline: 'accept_dependency_baseline',
-  discoverDeveloperCaches: 'discover_developer_caches',
-  executeDeveloperCacheCleanup: 'execute_developer_cache_cleanup',
+  reviewDeveloperCaches: 'review_developer_caches',
 } as const;
 
 export function defaultRoot() {
@@ -93,16 +91,31 @@ export function workflowSecurityScan(options: RunOptions) {
   return invoke<WorkflowScanResponse>(commands.workflowScan, { options });
 }
 
+/** Builds the exact plan for a selection. Nothing changes on disk. */
+export function prepareCleanup({ reviewId, candidateIds, mode }: CleanupRequest) {
+  return invoke<ReviewPlan>(commands.prepareCleanup, { reviewId, candidateIds, mode });
+}
+
+/** Executes a prepared plan once. */
 export function executeCleanup(
-  root: string,
-  ecosystems: RunOptions['ecosystems'],
-  analysisId: string,
-  selectedArtifacts: ArtifactSelection[],
-  mode: DeleteMode,
+  token: string,
+  acknowledged: boolean,
+  operationId: string,
+  onProgress: (progress: CleanupProgress) => void,
 ) {
+  const channel = new Channel<CleanupProgress>();
+  channel.onmessage = onProgress;
   return invoke<CleanupResultResponse>(commands.executeCleanup, {
-    request: { root, ecosystems, analysisId, selectedArtifacts, mode },
+    token,
+    acknowledged,
+    operationId,
+    onProgress: channel,
   });
+}
+
+/** Asks a running operation to stop at the next safe point. */
+export function cancelOperation(operationId: string) {
+  return invoke<boolean>(commands.cancelOperation, { operationId });
 }
 
 export function refreshStorageVolume(root: string) {
@@ -133,15 +146,6 @@ export function acceptDependencyBaseline(options: DependencyBaselineAcceptOption
   return invoke<DependencyInventoryResponse>(commands.acceptDependencyBaseline, { options });
 }
 
-export function discoverDeveloperCaches() {
-  return invoke<DeveloperCacheDiscovery>(commands.discoverDeveloperCaches);
-}
-
-export function executeDeveloperCacheCleanup(
-  selections: DeveloperCacheSelection[],
-  mode: DeleteMode,
-) {
-  return invoke<CleanupResultResponse>(commands.executeDeveloperCacheCleanup, {
-    request: { selections, mode },
-  });
+export function reviewDeveloperCaches() {
+  return invoke<Review>(commands.reviewDeveloperCaches);
 }

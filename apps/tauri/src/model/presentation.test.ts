@@ -10,6 +10,7 @@ function candidate(path: string, sizeBytes: number): CleanupCandidate {
     sizeBytes,
     ageDays: 30,
     recommendation: 'SafeToClean',
+    id: 'item-0',
     selectedByDefault: true,
   };
 }

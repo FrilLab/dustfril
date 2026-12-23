@@ -45,6 +45,7 @@ function renderWorkspace(overrides: Partial<ComponentProps<typeof WorkspaceView>
         sizeBytes: item.sizeBytes,
         ageDays: item.ageDays,
         recommendation: item.recommendation,
+        id: 'item-0',
         selectedByDefault: item.recommendation === 'SafeToClean',
       }))}
       ecosystemFilter="All"
@@ -93,7 +94,7 @@ describe('WorkspaceView information hierarchy', () => {
     );
     expect(screen.getByRole('button', { name: 'Move to Trash' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete permanently' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Cleanup' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Review Cleanup' })).toBeDisabled();
     expect(screen.getByRole('checkbox')).toBeEnabled();
     expect(screen.getByText('0 selected · 0 B')).toBeInTheDocument();
     expect(screen.queryByText('Trash is the default cleanup mode.')).not.toBeInTheDocument();
@@ -116,6 +117,7 @@ describe('WorkspaceView information hierarchy', () => {
             sizeBytes: rustArtifact.sizeBytes,
             ageDays: rustArtifact.ageDays,
             recommendation: rustArtifact.recommendation,
+            id: 'item-0',
             selectedByDefault: false,
           },
         ]}
