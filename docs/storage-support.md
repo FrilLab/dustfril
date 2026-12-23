@@ -88,3 +88,44 @@ Explorer, and its results cannot be selected.
 - Not looked at: group containers, login items, helpers, Keychain, HTTP
   storage and cookies.
 - On Windows and Linux, applications are reported as not supported.
+
+## Dependencies
+
+`Dependencies > Installed Size` and `dfr dependencies --storage` report sizes.
+They never offer anything for removal and never start a package manager.
+
+| What | Read from | Compared with | Limits |
+| --- | --- | --- | --- |
+| Installed Node.js packages (npm, pnpm, Yarn, Bun) | `node_modules`, including `.pnpm`, `.bun`, and `.store` | `package-lock.json`, `pnpm-lock.yaml`, or `bun.lock` of the project or its closest parent project | Yarn lockfiles are not supported, so those packages are measured but not compared |
+| Downloaded crates | `registry/cache` and `registry/src` in the Cargo home | Every `Cargo.lock` in the scanned folders | One unreadable or missing lockfile makes the use of all other crates unknown |
+| Global packages | npm next to the `npm` program, and Bun | Nothing. Use is not known | The removal command is shown, not run |
+
+- Files that are hard-linked from outside, such as from the pnpm store, are
+  reported as shared. Removing the package would not free that space.
+- A package source is reduced to its host name. Tokens and private paths in a
+  lockfile are never shown or exported.
+- Build sizes per crate are not shown, because Cargo does not record them.
+
+### Possibly unused dependencies
+
+`Dependencies > Possibly Unused` and `dfr unused` can run
+[Knip](https://knip.dev/) or
+[cargo-machete](https://github.com/bnjbvr/cargo-machete) when you already
+installed them. DustFril never installs them and never passes an option that
+changes files.
+
+- The exact command and folder are shown first. A command runs once, only after
+  you confirm that you trust the project, and for 120 seconds at most.
+- On macOS the system stops the command from using the network and from changing
+  files outside a temporary folder. On other systems this is not enforced, and
+  DustFril says so.
+- The command does not receive your environment variables or home folder.
+- cargo-machete needs a version that supports `--json`. Other output is
+  reported as an error, not as an empty result.
+- Findings are advice. They miss dynamic imports, plugins, scripts, macros,
+  features, and other platforms.
+
+### Export
+
+Reports can be saved as local JSON. Locations are shortened to their last part
+unless you choose to include full paths.

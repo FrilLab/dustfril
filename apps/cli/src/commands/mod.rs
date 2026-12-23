@@ -3,6 +3,7 @@ pub mod audit;
 pub mod caches;
 pub mod clean;
 pub mod dependency;
+pub mod dependency_storage;
 pub mod explore;
 pub mod history;
 pub mod integrity;

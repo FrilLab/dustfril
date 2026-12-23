@@ -65,7 +65,7 @@ DustFril uses a compact two-column desktop shell:
     1. **Overview** — Storage summary, top artifacts, and recent cleanup.
     2. **Workspace** — Primary artifact table, ecosystem filters, search, age policy, cleanup bar, and on-demand inspector.
     3. **Explorer** — Largest folders and files of a folder the user chooses. Read-only.
-    4. **Dependencies** — Read-only manifest/lockfile inventory and baseline comparison.
+    4. **Dependencies** — Three views. **Inventory**: lockfile inventory and explicit baseline. **Installed Size**: packages, crates, and global packages on disk. **Possibly Unused**: opt-in analyzers.
     5. **Cleanup** — Two views. **Caches**: tool and project caches, scanned only on request. **Related Files**: what provably belongs to one project, file, tool cache, or application.
     6. **Security** — Tabbed sub-navigation for **Supply Chain**, **GitHub Actions**, and **Executable Integrity**.
     7. **History** — Tabbed sub-navigation for **Activity** and **Artifact History**.

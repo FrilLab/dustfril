@@ -1,5 +1,6 @@
 mod cleanup;
 mod contract;
+mod dependency_storage;
 mod explorer;
 mod history;
 mod operations;
@@ -525,6 +526,10 @@ pub fn run() {
             default_root,
             scan,
             analyze,
+            dependency_storage::scan_dependency_storage,
+            dependency_storage::list_analyzers,
+            dependency_storage::run_analyzer,
+            dependency_storage::export_report,
             explorer::explore_folder,
             explorer::list_explored_folder,
             explorer::search_explored,

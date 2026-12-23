@@ -54,6 +54,9 @@ pub enum Commands {
     #[command(name = "dependencies", visible_alias = "dependency")]
     Dependencies(DependencyArgs),
 
+    /// List or run installed analyzers that look for unused dependencies
+    Unused(UnusedArgs),
+
     /// Scan lifecycle scripts for suspicious commands
     Security(SecurityArgs),
 
@@ -242,6 +245,27 @@ pub struct DependencyArgs {
     /// Explicitly accept the current inventory after displaying its diff.
     #[arg(long)]
     pub accept_baseline: bool,
+
+    /// Measure installed packages, downloaded crates, and global packages.
+    #[arg(long, conflicts_with_all = ["compare", "accept_baseline"])]
+    pub storage: bool,
+
+    /// Also write the storage report to this file.
+    #[arg(long, value_name = "FILE", requires = "storage")]
+    pub json: Option<PathBuf>,
+
+    /// Write full paths to the report file.
+    #[arg(long, requires = "json")]
+    pub include_paths: bool,
+}
+
+#[derive(Args)]
+pub struct UnusedArgs {
+    pub path: Option<PathBuf>,
+
+    /// Run this analyzer after confirmation: knip or cargo-machete
+    #[arg(long, value_name = "ANALYZER")]
+    pub run: Option<String>,
 }
 
 impl DependencyArgs {
@@ -396,8 +420,20 @@ mod tests {
                 path_args: PathArgs { rust: true, .. },
                 compare: false,
                 accept_baseline: false,
+                ..
             })
         ));
+    }
+
+    #[test]
+    fn dependency_storage_is_separate_from_the_baseline() {
+        assert!(Cli::try_parse_from(["dfr", "dependencies", "--storage", "--json", "a"]).is_ok());
+        for conflicting in ["--compare", "--accept-baseline"] {
+            assert!(
+                Cli::try_parse_from(["dfr", "dependencies", "--storage", conflicting]).is_err()
+            );
+        }
+        assert!(Cli::try_parse_from(["dfr", "dependencies", "--json", "a"]).is_err());
     }
 
     #[test]

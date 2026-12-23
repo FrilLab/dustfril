@@ -4,12 +4,14 @@ import { ScanProgressBar } from '../../components/ScanProgressBar/ScanProgressBa
 import { Sidebar } from '../../components/Sidebar/Sidebar';
 import { SubNavTabs } from '../../components/ui/SubNavTabs';
 import { formatBytes, formatCount } from '../../lib/format';
-import { reviewDeveloperCaches, reviewRelated } from '../../lib/tauri';
+import { reviewDeveloperCaches, reviewRelated, scanDependencyStorage } from '../../lib/tauri';
 import {
   cleanupSubViews,
+  dependencySubViews,
   historySubViews,
   securitySubViews,
   type CleanupSubView,
+  type DependencySubView,
 } from '../../model/categories';
 import { StatusBanner } from '../../components/ui/StatusBanner';
 import { coverageNotice } from '../../model/workspaces';
@@ -22,6 +24,7 @@ import { useExplorer } from './hooks/useExplorer';
 import { useReviewScan } from './hooks/useReviewScan';
 import { ArtifactHistoryView } from './views/ArtifactHistoryView';
 import { DependenciesView } from './views/DependenciesView';
+import { DependencyStorageView } from './views/DependencyStorageView';
 import { DeveloperCacheView } from './views/DeveloperCacheView';
 import { ExecutableIntegrityView } from './views/ExecutableIntegrityView';
 import { ExplorerView } from './views/ExplorerView';
@@ -30,6 +33,7 @@ import { HistoryView } from './views/HistoryView';
 import { OverviewView } from './views/OverviewView';
 import { RelatedFilesView } from './views/RelatedFilesView';
 import { SupplyChainView } from './views/SupplyChainView';
+import { UnusedDependenciesView } from './views/UnusedDependenciesView';
 import { WorkspaceView } from './views/WorkspaceView';
 
 export function AppShell() {
@@ -38,6 +42,8 @@ export function AppShell() {
   const explorer = useExplorer();
   const caches = useReviewScan(reviewDeveloperCaches);
   const related = useReviewScan(reviewRelated);
+  const dependencyStorage = useReviewScan(scanDependencyStorage);
+  const [dependencySubView, setDependencySubView] = useState<DependencySubView>('inventory');
   const [cleanupSubView, setCleanupSubView] = useState<CleanupSubView>('caches');
 
   const showAnalyzeAction =
@@ -150,16 +156,36 @@ export function AppShell() {
           ) : null}
 
           {app.activeCategory === 'dependencies' ? (
-            <DependenciesView
-              root={app.root}
-              result={app.dependencyResult}
-              operationStatus={app.dependencyOperation.status}
-              busy={app.busyAction !== null}
-              error={app.error}
-              onLoad={app.handleLoadDependencyInventory}
-              onCompare={app.handleCompareDependencyBaseline}
-              onAccept={app.handleAcceptDependencyBaseline}
-            />
+            <div className="security-shell">
+              <SubNavTabs
+                label="Dependency views"
+                options={dependencySubViews}
+                value={dependencySubView}
+                onChange={setDependencySubView}
+              />
+              {dependencySubView === 'inventory' ? (
+                <DependenciesView
+                  root={app.root}
+                  result={app.dependencyResult}
+                  operationStatus={app.dependencyOperation.status}
+                  busy={app.busyAction !== null}
+                  error={app.error}
+                  onLoad={app.handleLoadDependencyInventory}
+                  onCompare={app.handleCompareDependencyBaseline}
+                  onAccept={app.handleAcceptDependencyBaseline}
+                />
+              ) : null}
+              {dependencySubView === 'storage' ? (
+                <DependencyStorageView
+                  scan={dependencyStorage}
+                  workspaces={app.scopePaths}
+                  busy={app.busyAction !== null}
+                />
+              ) : null}
+              {dependencySubView === 'unused' ? (
+                <UnusedDependenciesView root={app.root} busy={app.busyAction !== null} />
+              ) : null}
+            </div>
           ) : null}
 
           {app.activeCategory === 'caches' ? (

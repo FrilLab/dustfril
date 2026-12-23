@@ -39,7 +39,13 @@ fn main() -> ExitCode {
 
         Commands::Audit(args) => commands::audit::execute(&args),
 
+        Commands::Dependencies(args) if args.storage => {
+            commands::dependency_storage::storage(&args)
+        }
+
         Commands::Dependencies(args) => commands::dependency::execute(&args),
+
+        Commands::Unused(args) => commands::dependency_storage::unused(&args),
 
         Commands::Security(args) => match args.command {
             cli::SecurityCommands::Scan(args) => commands::security::scan(&args),

@@ -49,6 +49,8 @@ pub enum DustError {
     ArtifactSnapshotState(String),
     /// Indicates that a GitHub Actions workflow could not be inspected.
     Workflow(String),
+    /// Indicates that a program the user allowed did not produce a report.
+    Analyzer(String),
 }
 
 /// Standard result type used by the core crate.
@@ -106,6 +108,7 @@ impl fmt::Display for DustError {
             DustError::Workflow(message) => {
                 write!(f, "Workflow inspection error: {message}")
             }
+            DustError::Analyzer(message) => write!(f, "Analysis failed: {message}"),
         }
     }
 }

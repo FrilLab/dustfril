@@ -2,8 +2,8 @@ import { useRef, useState } from 'react';
 import { cancelOperation } from '../../../lib/tauri';
 import type { Review, ReviewScanProgress } from '../../../types/review';
 
-export type ReviewScan<Request> = {
-  review: Review | null;
+export type ReviewScan<Request, Result = Review> = {
+  review: Result | null;
   scannedAt: number | null;
   progress: ReviewScanProgress | null;
   running: boolean;
@@ -14,15 +14,15 @@ export type ReviewScan<Request> = {
   clear: () => void;
 };
 
-/** Runs one explicit, cancellable scan whose result can be cleaned after review. */
-export function useReviewScan<Request>(
+/** Runs one explicit, cancellable scan and keeps its last result. */
+export function useReviewScan<Request, Result = Review>(
   run: (
     request: Request,
     operationId: string,
     onProgress: (progress: ReviewScanProgress) => void,
-  ) => Promise<Review>,
-): ReviewScan<Request> {
-  const [review, setReview] = useState<Review | null>(null);
+  ) => Promise<Result>,
+): ReviewScan<Request, Result> {
+  const [review, setReview] = useState<Result | null>(null);
   const [scannedAt, setScannedAt] = useState<number | null>(null);
   const [progress, setProgress] = useState<ReviewScanProgress | null>(null);
   const [running, setRunning] = useState(false);

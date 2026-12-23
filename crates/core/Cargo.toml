@@ -20,7 +20,7 @@ sha2 = "0.11"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
-rustix = { version = "1", features = ["fs"] }
+rustix = { version = "1", features = ["fs", "process"] }
 
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 trash = "5"

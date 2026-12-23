@@ -35,7 +35,7 @@ export const categoryConfigs: CategoryConfig[] = [
   {
     key: 'dependencies',
     title: 'Dependencies',
-    description: 'Manifest and lockfile inventory with explicit baseline comparison',
+    description: 'Lockfile inventory, installed size, and possibly unused dependencies',
   },
   {
     key: 'caches',
@@ -58,6 +58,14 @@ export const securitySubViews: ReadonlyArray<{ id: SecuritySubView; label: strin
   { id: 'supply-chain', label: 'Supply Chain' },
   { id: 'github-actions', label: 'GitHub Actions' },
   { id: 'executable-integrity', label: 'Executable Integrity' },
+];
+
+export type DependencySubView = 'inventory' | 'storage' | 'unused';
+
+export const dependencySubViews: ReadonlyArray<{ id: DependencySubView; label: string }> = [
+  { id: 'inventory', label: 'Inventory' },
+  { id: 'storage', label: 'Installed Size' },
+  { id: 'unused', label: 'Possibly Unused' },
 ];
 
 export type CleanupSubView = 'caches' | 'related-files';

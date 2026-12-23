@@ -50,11 +50,30 @@ impl Environment {
         })
     }
 
-    pub(super) fn variable(&self, name: &str) -> Option<PathBuf> {
+    pub(crate) fn variable(&self, name: &str) -> Option<PathBuf> {
         self.variables
             .get(name)
             .filter(|value| !value.is_empty())
             .map(PathBuf::from)
+    }
+
+    /// Directories to look for programs in. A desktop application does not get
+    /// the shell's PATH, so the usual install locations are added.
+    pub(crate) fn search_path(&self) -> Vec<PathBuf> {
+        let mut directories = Vec::new();
+        if let Some(path) = self.variables.get("PATH") {
+            directories.extend(std::env::split_paths(path));
+            if self.system == System::MacOs {
+                directories.extend(["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from));
+            }
+            if self.system != System::Other {
+                directories.extend(["/usr/bin", "/bin"].map(PathBuf::from));
+            }
+        }
+        directories.extend([".cargo/bin", ".bun/bin"].map(|path| self.home.join(path)));
+        let mut seen = std::collections::HashSet::new();
+        directories.retain(|path| path.is_absolute() && seen.insert(path.clone()));
+        directories
     }
 
     /// The per-user cache directory tools use by convention.

@@ -1,0 +1,257 @@
+import { useEffect, useRef, useState } from 'react';
+import { ExportReport } from '../../../components/ExportReport';
+import { Badge } from '../../../components/ui/Badge';
+import { Button } from '../../../components/ui/Button';
+import { StatusBanner } from '../../../components/ui/StatusBanner';
+import { cancelOperation, listAnalyzers, openWebPage, runAnalyzer } from '../../../lib/tauri';
+import type {
+  AnalyzerOption,
+  AnalyzerPlan,
+  AnalyzerReport,
+} from '../../../types/dependencyStorage';
+
+export function UnusedDependenciesView({ root, busy }: { root: string; busy: boolean }) {
+  const [options, setOptions] = useState<AnalyzerOption[] | null>(null);
+  const [reports, setReports] = useState<AnalyzerReport[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [running, setRunning] = useState<string | null>(null);
+  const operationRef = useRef<string | null>(null);
+
+  // Commands and reports belong to one project.
+  useEffect(() => {
+    let current = true;
+    setOptions(null);
+    setReports([]);
+    setError(null);
+    if (root) {
+      listAnalyzers(root)
+        .then((found) => current && setOptions(found))
+        .catch((invokeError) => current && setError(String(invokeError)));
+    }
+    return () => {
+      current = false;
+      if (operationRef.current) {
+        void cancelOperation(operationRef.current).catch(() => undefined);
+        operationRef.current = null;
+        setRunning(null);
+      }
+    };
+  }, [root]);
+
+  async function run(option: AnalyzerOption, plan: AnalyzerPlan) {
+    const operationId = crypto.randomUUID();
+    operationRef.current = operationId;
+    setRunning(option.name);
+    setError(null);
+    const isCurrent = () => operationRef.current === operationId;
+    try {
+      const report = await runAnalyzer(plan.token, true, operationId);
+      if (isCurrent()) {
+        setReports((known) => [
+          report,
+          ...known.filter(({ analyzer }) => analyzer !== report.analyzer),
+        ]);
+      }
+    } catch (invokeError) {
+      if (isCurrent()) {
+        setError(String(invokeError));
+      }
+    } finally {
+      if (isCurrent()) {
+        // A command runs once, so the next run needs a new one.
+        const next = await listAnalyzers(root).catch(() => null);
+        if (isCurrent()) {
+          operationRef.current = null;
+          setOptions(next);
+          setRunning(null);
+        }
+      }
+    }
+  }
+
+  return (
+    <section className="view-scroll" aria-labelledby="unused-title">
+      <header className="view-header">
+        <div className="view-header-copy">
+          <h1 id="unused-title">Possibly unused</h1>
+          <p className="view-subtitle">
+            Dependencies this project declares but may not use, as reported by an analyzer you
+            installed. DustFril never changes your manifest or lockfile.
+          </p>
+        </div>
+        {running ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              if (operationRef.current) {
+                void cancelOperation(operationRef.current);
+              }
+            }}
+          >
+            Stop
+          </Button>
+        ) : null}
+      </header>
+
+      {error ? (
+        <StatusBanner tone="danger" role="alert">
+          {error}
+        </StatusBanner>
+      ) : null}
+      {running ? (
+        <StatusBanner tone="neutral" role="status">
+          Running {running}…
+        </StatusBanner>
+      ) : null}
+      {!root ? <p className="muted-copy">Choose a workspace first.</p> : null}
+      {options?.length === 0 ? (
+        <p className="muted-copy">
+          No analyzer supports this folder. It needs a package.json or a Cargo.toml.
+        </p>
+      ) : null}
+
+      {options?.map((option) => (
+        <Analyzer
+          key={option.plan?.token ?? option.name}
+          option={option}
+          busy={busy || running !== null}
+          onRun={(plan) => void run(option, plan)}
+        />
+      ))}
+
+      {reports.map((report) => (
+        <Findings key={report.analyzer} report={report} />
+      ))}
+
+      <section className="view-section" aria-labelledby="unused-meanings">
+        <div className="view-section-header">
+          <h2 id="unused-meanings">Unused can mean three things</h2>
+        </div>
+        <ul className="warning-list">
+          <li>
+            <strong>Generated folders of old projects</strong> can be created again. Clean them on
+            the Workspace page.
+          </li>
+          <li>
+            <strong>Shared downloads that no known lockfile records</strong> may still be needed
+            elsewhere. See Installed size.
+          </li>
+          <li>
+            <strong>Declared dependencies your code may not use</strong> are listed here. They are
+            advice for a code review, not a way to free space.
+          </li>
+        </ul>
+      </section>
+    </section>
+  );
+}
+
+function Analyzer({
+  option,
+  busy,
+  onRun,
+}: {
+  option: AnalyzerOption;
+  busy: boolean;
+  onRun: (plan: AnalyzerPlan) => void;
+}) {
+  const [trusted, setTrusted] = useState(false);
+  const { plan } = option;
+
+  return (
+    <section className="view-section" aria-label={option.name}>
+      <div className="view-section-header">
+        <h2>{option.name}</h2>
+        <Badge tone="neutral">{plan ? 'Installed' : 'Not installed'}</Badge>
+      </div>
+      {plan ? (
+        <>
+          <dl className="kv-grid">
+            <div className="kv-item">
+              <dt>Folder</dt>
+              <dd className="mono">{plan.directory}</dd>
+            </div>
+            <div className="kv-item">
+              <dt>Exact command</dt>
+              <dd className="mono command-line">{plan.command.join(' ')}</dd>
+            </div>
+          </dl>
+          <p className="muted-copy">
+            {plan.restricted
+              ? 'macOS stops this command from using the network and from changing files.'
+              : 'This system does not stop the command from using the network or changing files.'}{' '}
+            It ends after {plan.timeoutSeconds} seconds at the latest.
+          </p>
+          <label className="dialog-acknowledge">
+            <input
+              type="checkbox"
+              checked={trusted}
+              disabled={busy}
+              onChange={(event) => setTrusted(event.currentTarget.checked)}
+            />
+            <span>
+              I trust this project.
+              {plan.runsProjectCode ? ' Its configuration files can run code.' : ''}
+            </span>
+          </label>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={busy || !trusted}
+            onClick={() => onRun(plan)}
+          >
+            Run {option.name}
+          </Button>
+        </>
+      ) : (
+        <p className="muted-copy">
+          DustFril does not install it. If you have it elsewhere, run{' '}
+          <code>{option.manualCommand}</code> yourself.{' '}
+          <Button
+            variant="ghost"
+            size="xs"
+            onClick={() => void openWebPage(option.documentation)}
+          >
+            Official documentation
+          </Button>
+        </p>
+      )}
+    </section>
+  );
+}
+
+function Findings({ report }: { report: AnalyzerReport }) {
+  return (
+    <section className="view-section" aria-label="Possibly unused dependencies">
+      <div className="view-section-header">
+        <h2>{report.findings.length ? 'Check before you remove' : 'Nothing was reported'}</h2>
+        <span className="view-section-meta">{report.findings.length} possible</span>
+      </div>
+      <p className="section-caption">
+        Analyzers miss dynamic imports, plugins named in configuration, programs called from
+        scripts, macros, features, and other platforms. Remove a dependency with your package
+        manager, then build and test.
+      </p>
+      {report.warnings.map((warning) => (
+        <StatusBanner tone="warning" key={warning}>
+          {warning}
+        </StatusBanner>
+      ))}
+      <div className="dependency-change-list">
+        {report.findings.map((finding) => (
+          <div
+            className="dependency-change-row"
+            key={`${finding.manifest}-${finding.table}-${finding.package}`}
+          >
+            <strong className="mono">{finding.package}</strong>
+            <span className="mono">
+              {finding.manifest} · {finding.table}
+            </span>
+          </div>
+        ))}
+      </div>
+      <ExportReport fileName="dustfril-possibly-unused.json" report={report} />
+    </section>
+  );
+}

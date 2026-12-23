@@ -1864,6 +1864,11 @@
   cursor: pointer;
 }
 
+.command-line {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .related-target {
   display: flex;
   align-items: flex-start;

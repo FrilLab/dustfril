@@ -26,6 +26,11 @@ import type {
   ScanProgress,
 } from '../types/workspaces';
 import type {
+  AnalyzerOption,
+  AnalyzerReport,
+  DependencyStorage,
+} from '../types/dependencyStorage';
+import type {
   Exploration,
   ExplorerEntry,
   ExplorerListing,
@@ -58,6 +63,10 @@ const commands = {
   loadPreferences: 'load_preferences',
   changePreferences: 'change_preferences',
   loadVolumes: 'load_volumes',
+  scanDependencyStorage: 'scan_dependency_storage',
+  listAnalyzers: 'list_analyzers',
+  runAnalyzer: 'run_analyzer',
+  exportReport: 'export_report',
   reviewRelated: 'review_related',
   exploreFolder: 'explore_folder',
   listExploredFolder: 'list_explored_folder',
@@ -141,6 +150,34 @@ export function reviewRelated(path: string, operationId: string) {
 /** Opens a public page in the default browser. */
 export function openWebPage(url: string) {
   return openUrl(url);
+}
+
+/** Measures dependencies on disk. No package manager is started. */
+export function scanDependencyStorage(
+  { workspaces }: CacheScanRequest,
+  operationId: string,
+  onProgress: (progress: ReviewScanProgress) => void,
+) {
+  const channel = new Channel<ReviewScanProgress>();
+  channel.onmessage = onProgress;
+  return invoke<DependencyStorage>(commands.scanDependencyStorage, {
+    workspaces,
+    operationId,
+    onProgress: channel,
+  });
+}
+
+export function listAnalyzers(path: string) {
+  return invoke<AnalyzerOption[]>(commands.listAnalyzers, { path });
+}
+
+export function runAnalyzer(token: string, trusted: boolean, operationId: string) {
+  return invoke<AnalyzerReport>(commands.runAnalyzer, { token, trusted, operationId });
+}
+
+/** Asks where to save a report. Resolves to false when the user cancels. */
+export function exportReport(fileName: string, report: unknown, includeLocations: boolean) {
+  return invoke<boolean>(commands.exportReport, { fileName, report, includeLocations });
 }
 
 export function auditScripts(options: RunOptions) {

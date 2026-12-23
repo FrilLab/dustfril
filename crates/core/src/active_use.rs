@@ -6,17 +6,23 @@
 use std::{
     fs::File,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
-    sync::mpsc,
+    process::Command,
     time::Duration,
 };
 
 use fs2::FileExt;
 use walkdir::WalkDir;
 
-use crate::models::UseState;
+use crate::{
+    models::UseState,
+    operation::CancellationToken,
+    process::{self, Limits},
+};
 
-const INSPECTION_TIMEOUT: Duration = Duration::from_secs(8);
+const INSPECTION_LIMITS: Limits = Limits {
+    timeout: Duration::from_secs(8),
+    output_bytes: 64 * 1024 * 1024,
+};
 
 /// Tools whose presence in a project directory means its generated output is
 /// in use. Shells and editors are deliberately absent.
@@ -177,9 +183,12 @@ fn held_build_lock(path: &Path) -> Option<PathBuf> {
 #[cfg(target_os = "macos")]
 fn capture_processes() -> Result<Vec<ObservedProcess>, String> {
     let user = rustix_user_id();
-    let output = run_bounded(
+    let output = process::run(
         Command::new("/usr/sbin/lsof").args(["-nP", "-w", "-u", &user, "-d", "cwd,txt", "-Fpcfn"]),
-    )?;
+        &INSPECTION_LIMITS,
+        &CancellationToken::default(),
+    )?
+    .stdout;
     // `lsof` exits with 1 when any process vanished, even with useful output.
     let processes = parse_lsof(&output);
     if processes.is_empty() {
@@ -249,35 +258,6 @@ fn parse_lsof(output: &str) -> Vec<ObservedProcess> {
         }
     }
     processes
-}
-
-/// Runs a fixed system tool without a shell and gives up after a deadline.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-fn run_bounded(command: &mut Command) -> Result<String, String> {
-    let program = command.get_program().to_string_lossy().into_owned();
-    let mut child = command
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|error| format!("{program} could not start: {error}"))?;
-    let mut stdout = child.stdout.take().expect("stdout is piped");
-    let (sender, receiver) = mpsc::channel();
-    std::thread::spawn(move || {
-        let mut bytes = Vec::new();
-        let read = std::io::Read::read_to_end(&mut stdout, &mut bytes).map(|_| bytes);
-        let _ = sender.send(read);
-    });
-    let outcome = receiver.recv_timeout(INSPECTION_TIMEOUT);
-    if outcome.is_err() {
-        let _ = child.kill();
-    }
-    let _ = child.wait();
-    match outcome {
-        Ok(Ok(bytes)) => Ok(String::from_utf8_lossy(&bytes).into_owned()),
-        Ok(Err(error)) => Err(format!("{program} output could not be read: {error}")),
-        Err(_) => Err(format!("{program} did not finish in time")),
-    }
 }
 
 #[cfg(test)]
