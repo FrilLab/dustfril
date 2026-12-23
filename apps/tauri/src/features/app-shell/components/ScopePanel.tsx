@@ -63,7 +63,16 @@ export function ScopePanel(props: ScopePanelProps) {
                 </button>
                 <span className="scope-meta">
                   {lastScan
-                    ? `${formatBytes(lastScan.logicalBytes)}${lastScan.partial ? ' or more' : ''} in ${formatCount(lastScan.artifacts)} artifacts · scanned ${formatDate(lastScan.finishedMs)}`
+                    ? t(
+                        lastScan.partial
+                          ? '{size} or more · artifacts: {count} · scanned {date}'
+                          : '{size} · artifacts: {count} · scanned {date}',
+                        {
+                          size: formatBytes(lastScan.logicalBytes),
+                          count: formatCount(lastScan.artifacts),
+                          date: formatDate(lastScan.finishedMs),
+                        },
+                      )
                     : t('Never scanned')}
                 </span>
                 <Button
@@ -80,7 +89,7 @@ export function ScopePanel(props: ScopePanelProps) {
           </ul>
         ) : (
           <p className="muted-copy">
-            Add the folders that hold your projects to scan them together.
+            {t('Add the folders that hold your projects to scan them together.')}
           </p>
         )}
       </section>
@@ -120,8 +129,10 @@ export function ScopePanel(props: ScopePanelProps) {
                   <span className="scope-open">
                     <strong>{volume.path === '/' ? t('Startup disk') : leafName(volume.path)}</strong>
                     <small>
-                      {formatBytes(volume.availableBytes)} available of{' '}
-                      {formatBytes(volume.totalBytes)}
+                      {t('{available} available of {total}', {
+                        available: formatBytes(volume.availableBytes),
+                        total: formatBytes(volume.totalBytes),
+                      })}
                     </small>
                   </span>
                   <label className="scope-meta">

@@ -9,6 +9,7 @@ import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { useTranslate } from '../../../i18n/language';
+import { DiskSize } from '../../../components/DiskSize';
 import { formatAge, formatBytes, formatCount, formatDate } from '../../../lib/format';
 import {
   artifactDetailLines,
@@ -369,6 +370,7 @@ function WorkspaceResults(props: WorkspaceResultsProps) {
     );
   }
 
+  const t = useTranslate();
   return (
     <div className="workspace-table" role="table" aria-label="Workspace artifacts">
       <div className="result-row result-row-header" role="row">
@@ -460,6 +462,7 @@ function WorkspaceResults(props: WorkspaceResultsProps) {
               </span>
               <span role="cell" className="result-size">
                 {formatBytes(artifact.sizeBytes)}
+                <DiskSize bytes={artifact.sizeBytes} footprint={artifact.footprint} />
               </span>
               <span
                 role="cell"
@@ -479,7 +482,9 @@ function WorkspaceResults(props: WorkspaceResultsProps) {
                   {recommendationLabel(artifact.recommendation)}
                 </Badge>
                 {candidate?.blocked ? (
-                  <small className="recommendation-guidance">Protected: {candidate.blocked}</small>
+                  <small className="recommendation-guidance" title={candidate.blocked}>
+                    {t('Protected')}
+                  </small>
                 ) : null}
                 {selected && artifact.recommendation !== 'SafeToClean' ? (
                   <small className="recommendation-guidance">
@@ -508,6 +513,7 @@ function Inspector({
   onClose: () => void;
   onKeep?: (path: string) => void;
 }) {
+  const t = useTranslate();
   if (!artifact) {
     return null;
   }
@@ -552,6 +558,9 @@ function Inspector({
             </div>
           ))}
         </dl>
+        {candidate?.blocked ? (
+          <StatusBanner>{t('Protected: {reason}', { reason: candidate.blocked })}</StatusBanner>
+        ) : null}
         <PathActions path={artifact.path} />
         {onKeep && candidate && !candidate.blocked ? (
           <Button variant="secondary" size="sm" onClick={() => onKeep(artifact.project.root)}>

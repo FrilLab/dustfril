@@ -1,11 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { listAnalyzers, runAnalyzer } from '../../../lib/tauri';
+import { chooseWorkspaceFolder, listAnalyzers, runAnalyzer } from '../../../lib/tauri';
 import type { AnalyzerOption } from '../../../types/dependencyStorage';
 import { UnusedDependenciesView } from './UnusedDependenciesView';
 
 vi.mock('../../../lib/tauri', () => ({
   cancelOperation: vi.fn().mockResolvedValue(undefined),
+  chooseWorkspaceFolder: vi.fn(),
   exportReport: vi.fn(),
   listAnalyzers: vi.fn(),
   openWebPage: vi.fn(),
@@ -43,6 +44,22 @@ describe('UnusedDependenciesView', () => {
     vi.mocked(listAnalyzers)
       .mockResolvedValueOnce(options('first'))
       .mockResolvedValue(options('second'));
+  });
+
+  it('checks a project inside a workspace that only holds projects', async () => {
+    vi.mocked(listAnalyzers).mockReset();
+    vi.mocked(listAnalyzers).mockResolvedValueOnce([]).mockResolvedValue(options('project'));
+    vi.mocked(chooseWorkspaceFolder).mockResolvedValue('/work/web');
+    const { rerender } = render(<UnusedDependenciesView root="/work" busy={false} />);
+    expect(await screen.findByText(/No analyzer supports this folder/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Project…' }));
+    expect(await screen.findByRole('button', { name: 'Run Knip' })).toBeDisabled();
+    expect(listAnalyzers).toHaveBeenLastCalledWith('/work/web');
+
+    // Another workspace starts from its own folder again.
+    rerender(<UnusedDependenciesView root="/other" busy={false} />);
+    await waitFor(() => expect(listAnalyzers).toHaveBeenLastCalledWith('/other'));
   });
 
   it('shows the exact command and runs it only for a trusted project', async () => {

@@ -1,4 +1,4 @@
-import type { Recommendation, RiskLevel } from '../types/workflow';
+import type { Recommendation, RiskLevel, StorageFootprint } from '../types/workflow';
 
 const numberFormatter = new Intl.NumberFormat('en-US');
 
@@ -12,6 +12,21 @@ export function formatBytes(bytes: number) {
   const value = bytes / 1024 ** exponent;
 
   return `${value.toFixed(value >= 10 || exponent === 0 ? 0 : 1)} ${units[exponent]}`;
+}
+
+/** Space taken on the disk, or the size of the content when that is unknown. */
+export function diskBytes(contentBytes: number, footprint?: StorageFootprint) {
+  return footprint?.allocatedBytes ?? contentBytes;
+}
+
+/**
+ * Space taken on the disk when it clearly differs from the size of the content.
+ * Many small files take much more, and sparse files take less.
+ */
+export function differentDiskSize(contentBytes: number, footprint?: StorageFootprint) {
+  const onDisk = diskBytes(contentBytes, footprint);
+  const difference = Math.abs(onDisk - contentBytes);
+  return difference >= 1024 ** 2 && difference >= contentBytes / 10 ? formatBytes(onDisk) : null;
 }
 
 export function formatSignedBytes(bytes: number) {

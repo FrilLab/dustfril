@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { useTranslate } from '../../i18n/language';
-import { formatBytes } from '../../lib/format';
+import { useTranslate, type Translate } from '../../i18n/language';
+import { differentDiskSize, formatBytes } from '../../lib/format';
 import { cancelOperation, executeCleanup, prepareCleanup } from '../../lib/tauri';
 import {
   categoryLabel,
@@ -224,6 +224,11 @@ export function ReviewCleanupDialog(props: ReviewCleanupDialogProps) {
   );
 }
 
+function diskNote({ footprint }: PlanItem['candidate'], t: Translate) {
+  const size = differentDiskSize(footprint.logicalBytes, footprint);
+  return size ? ` (${t('{size} on disk', { size })})` : '';
+}
+
 function PlanGroup({ title, items }: { title: string; items: PlanItem[] }) {
   const t = useTranslate();
   if (!items.length) {
@@ -241,6 +246,7 @@ function PlanGroup({ title, items }: { title: string; items: PlanItem[] }) {
             <small>
               {t(categoryLabel(candidate.category))} ·{' '}
               {formatBytes(candidate.footprint.logicalBytes)}
+              {diskNote(candidate, t)}
               {` · ${refused ? t('Skipped: {reason}', { reason: refused }) : candidate.impact}`}
               {!refused && use.state === 'unknown' ? ` · ${t('Use could not be checked')}` : ''}
             </small>
@@ -263,7 +269,7 @@ function CleanupOutcome({ result, mode }: { result: CleanupResultResponse; mode:
               'Moved {size} to the Trash. To release the space, open the Trash in Finder, check its contents, and empty it.',
               { size: formatBytes(result.trashedSizeBytes ?? 0) },
             )
-          : t('Deleted {size}.', { size: formatBytes(result.freedSizeBytes) })}
+          : t('Deleted files with {size} of content.', { size: formatBytes(result.freedSizeBytes) })}
         {observed ? ` ${observed}` : ''}
       </p>
       {result.historyWarning ? <StatusBanner>{result.historyWarning}</StatusBanner> : null}

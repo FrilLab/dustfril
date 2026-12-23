@@ -3,7 +3,8 @@ import { EmptyState } from '../../../components/EmptyState/EmptyState';
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
-import { useTranslate } from '../../../i18n/language';
+import { DiskSize } from '../../../components/DiskSize';
+import { useTranslate, type Translate } from '../../../i18n/language';
 import { formatBytes, formatCount, formatDate } from '../../../lib/format';
 import {
   cleanupBytes,
@@ -89,7 +90,7 @@ export function OverviewView(props: OverviewViewProps) {
           value={props.analysisReady ? formatBytes(totalDetectedBytes) : null}
           detail={
             props.analysisReady
-              ? `${formatCount(props.artifacts.length)} artifact${props.artifacts.length === 1 ? '' : 's'}`
+              ? artifactCount(props.artifacts.length, t)
               : undefined
           }
           placeholder="Not analyzed"
@@ -99,7 +100,7 @@ export function OverviewView(props: OverviewViewProps) {
           value={props.analysisReady ? formatBytes(props.reclaimableBytes) : null}
           detail={
             props.analysisReady
-              ? `${formatCount(reclaimableCandidates.length)} artifact${reclaimableCandidates.length === 1 ? '' : 's'}`
+              ? artifactCount(reclaimableCandidates.length, t)
               : undefined
           }
           placeholder="Not analyzed"
@@ -109,7 +110,7 @@ export function OverviewView(props: OverviewViewProps) {
           value={props.analysisReady ? formatBytes(needsReviewBytes) : null}
           detail={
             props.analysisReady
-              ? `${formatCount(needsReviewArtifacts.length)} artifact${needsReviewArtifacts.length === 1 ? '' : 's'}`
+              ? artifactCount(needsReviewArtifacts.length, t)
               : undefined
           }
           placeholder="Not analyzed"
@@ -117,14 +118,16 @@ export function OverviewView(props: OverviewViewProps) {
         <SummaryCell
           label="Available storage"
           value={volume ? formatBytes(volume.availableBytes) : null}
-          detail={volume ? `${formatBytes(volume.totalBytes)} volume` : undefined}
+          detail={
+            volume ? t('{size} volume', { size: formatBytes(volume.totalBytes) }) : undefined
+          }
           placeholder="Unavailable"
         />
       </section>
 
       {!props.analysisReady ? (
         <StatusBanner tone="neutral" role="status">
-          Analyze this workspace to see storage and cleanup insights.
+          {t('Analyze this workspace to see storage and cleanup insights.')}
         </StatusBanner>
       ) : null}
 
@@ -145,21 +148,23 @@ export function OverviewView(props: OverviewViewProps) {
           <h2 id="largest-artifacts-heading">{t('Largest artifacts')}</h2>
           {largestArtifacts.length ? (
             <span className="view-section-meta">
-              {props.analysisReady ? `Top ${largestArtifacts.length}` : 'Largest so far'}
+              {props.analysisReady
+                ? t('Top {count}', { count: largestArtifacts.length })
+                : t('Largest so far')}
             </span>
           ) : null}
         </div>
         {!props.analysisReady && !largestArtifacts.length ? (
-          <EmptyState compact message="Analyze this workspace to load artifacts." />
+          <EmptyState compact message={t('Analyze this workspace to load artifacts.')} />
         ) : largestArtifacts.length ? (
           <div className="overview-artifact-table" role="table" aria-label="Largest artifacts">
             <div className="overview-artifact-row overview-artifact-row-header" role="row">
-              <span role="columnheader">Project</span>
-              <span role="columnheader">Artifact</span>
+              <span role="columnheader">{t('Project')}</span>
+              <span role="columnheader">{t('Artifact')}</span>
               <span role="columnheader" className="overview-artifact-size">
-                Size
+                {t('Size')}
               </span>
-              <span role="columnheader">Status</span>
+              <span role="columnheader">{t('Status')}</span>
             </div>
             {largestArtifacts.map((artifact) => (
               <button
@@ -171,17 +176,20 @@ export function OverviewView(props: OverviewViewProps) {
               >
                 <span>{artifact.project.displayName}</span>
                 <span className="mono">{leafName(artifact.path)}</span>
-                <span className="overview-artifact-size">{formatBytes(artifact.sizeBytes)}</span>
+                <span className="overview-artifact-size">
+                  {formatBytes(artifact.sizeBytes)}
+                  <DiskSize bytes={artifact.sizeBytes} footprint={artifact.footprint} />
+                </span>
                 <span>
                   <Badge tone={recommendationBadgeTone(artifact.recommendation)}>
-                    {recommendationLabel(artifact.recommendation)}
+                    {t(recommendationLabel(artifact.recommendation))}
                   </Badge>
                 </span>
               </button>
             ))}
           </div>
         ) : (
-          <EmptyState compact message="No supported development artifacts were found." />
+          <EmptyState compact message={t('No supported development artifacts were found.')} />
         )}
       </section>
 
@@ -222,6 +230,17 @@ export function OverviewView(props: OverviewViewProps) {
       </section>
     </div>
   );
+}
+
+function artifactCount(count: number, t: Translate) {
+  return t(count === 1 ? '{count} artifact' : '{count} artifacts', { count: formatCount(count) });
+}
+
+function usedOf({ usedBytes, totalBytes }: VolumeStorage, t: Translate) {
+  return t('{used} used of {total}', {
+    used: formatBytes(usedBytes),
+    total: formatBytes(totalBytes),
+  });
 }
 
 function SummaryCell({
@@ -295,15 +314,16 @@ function StorageSection({
 
 /** Capacity alone. Nothing has been measured, so used space has no breakdown. */
 function VolumeOnlyStorage({ volume }: { volume: VolumeStorage }) {
+  const t = useTranslate();
   const usedPercent = volume.totalBytes ? (volume.usedBytes / volume.totalBytes) * 100 : 0;
 
   return (
     <div className="storage-block">
       <div className="storage-bar-header">
         <strong>
-          {formatBytes(volume.usedBytes)} used of {formatBytes(volume.totalBytes)}
+          {usedOf(volume, t)}
         </strong>
-        <span>Contents not scanned</span>
+        <span>{t('Contents not scanned')}</span>
       </div>
       <div
         className="storage-bar-track"
@@ -324,6 +344,7 @@ function AvailableStorage({
 }: {
   summary: Extract<StorageSummary, { status: 'available' }>;
 }) {
+  const t = useTranslate();
   const usedPercent = summary.totalBytes
     ? Math.min((summary.usedBytes / summary.totalBytes) * 100, 100)
     : 0;
@@ -335,12 +356,14 @@ function AvailableStorage({
     <div className="storage-block">
       <div className="storage-bar-header">
         <strong>
-          {formatBytes(summary.usedBytes)} used of {formatBytes(summary.totalBytes)}
+          {usedOf(summary, t)}
         </strong>
         <span>
           {summary.detectedSharePercent === null
-            ? 'Detected share unavailable'
-            : `${summary.detectedSharePercent.toFixed(1)}% of used storage`}
+            ? t('Detected share unavailable')
+            : t('{percent}% of used storage', {
+                percent: summary.detectedSharePercent.toFixed(1),
+              })}
         </span>
       </div>
       <div
@@ -357,15 +380,16 @@ function AvailableStorage({
       <div className="storage-legend">
         <span className="storage-legend-item">
           <span className="legend-swatch legend-swatch-dev" aria-hidden="true" />
-          Workspace artifacts ({formatBytes(summary.detectedDevelopmentBytes)})
+          {t('Workspace artifacts')} ({formatBytes(summary.detectedDevelopmentBytes)})
         </span>
         <span className="storage-legend-item">
           <span className="legend-swatch legend-swatch-used" aria-hidden="true" />
-          Not scanned or not classified ({formatBytes(Math.max(0, summary.usedBytes - summary.detectedDevelopmentBytes))})
+          {t('Not scanned or not classified')} (
+          {formatBytes(Math.max(0, summary.usedBytes - summary.detectedDevelopmentBytes))})
         </span>
         <span className="storage-legend-item">
           <span className="legend-swatch legend-swatch-free" aria-hidden="true" />
-          Available ({formatBytes(summary.availableBytes)})
+          {t('Available')} ({formatBytes(summary.availableBytes)})
         </span>
       </div>
       {summary.partial ? (
@@ -379,6 +403,7 @@ function AvailableStorage({
 }
 
 function LastCleanupSummary({ entry }: { entry: ActivityRecord }) {
+  const t = useTranslate();
   const details = entry.result.details;
   const itemCount = cleanupItemCount(details);
   const status = historyStatusLabel(entry);
@@ -387,7 +412,7 @@ function LastCleanupSummary({ entry }: { entry: ActivityRecord }) {
     <div className="last-cleanup-row">
       <strong>{formatDate(entry.timestampMs)}</strong>
       <span>
-        {formatCount(itemCount)} artifact{itemCount === 1 ? '' : 's'} · {formatBytes(cleanupBytes(details))}
+        {artifactCount(itemCount, t)} · {formatBytes(cleanupBytes(details))}
       </span>
       <span>
         {cleanupModeLabel(details.mode)} · {status}

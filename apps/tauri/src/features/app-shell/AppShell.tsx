@@ -4,6 +4,7 @@ import { ReviewCleanupDialog } from '../../components/ReviewCleanupDialog/Review
 import { ScanProgressBar } from '../../components/ScanProgressBar/ScanProgressBar';
 import { Sidebar } from '../../components/Sidebar/Sidebar';
 import { SubNavTabs } from '../../components/ui/SubNavTabs';
+import { useTranslate } from '../../i18n/language';
 import { formatBytes, formatCount } from '../../lib/format';
 import {
   inspectDocker,
@@ -47,6 +48,7 @@ import { UnusedDependenciesView } from './views/UnusedDependenciesView';
 import { WorkspaceView } from './views/WorkspaceView';
 
 export function AppShell() {
+  const t = useTranslate();
   const app = useAppState();
   const executableIntegrity = useExecutableIntegrity();
   const explorer = useExplorer();
@@ -64,7 +66,7 @@ export function AppShell() {
   const busyLabel = busyActionLabel(app.busyAction, executableIntegrity.busy);
   const notice = showAnalyzeAction ? coverageNotice(app.coverage) : null;
   const statusSummary = app.analysisResult
-    ? `${formatCount(app.workspaceArtifacts.length)} artifact${app.workspaceArtifacts.length === 1 ? '' : 's'} · ${formatBytes(app.analysisResult.totalSizeBytes)}`
+    ? `${t(app.workspaceArtifacts.length === 1 ? '{count} artifact' : '{count} artifacts', { count: formatCount(app.workspaceArtifacts.length) })} · ${formatBytes(app.analysisResult.totalSizeBytes)}`
     : null;
 
   return (
@@ -335,7 +337,7 @@ export function AppShell() {
         <footer className="app-statusbar">
           <div className="breadcrumb" title={app.root}>
             {app.allWorkspaces && showAnalyzeAction ? (
-              <span>All saved workspaces</span>
+              <span>{t('All saved workspaces')}</span>
             ) : app.root ? (
               pathBreadcrumb(app.root).map((segment, index) => (
                 <span key={`${segment}-${index}`}>

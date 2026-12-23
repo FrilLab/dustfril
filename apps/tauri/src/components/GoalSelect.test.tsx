@@ -21,7 +21,7 @@ describe('GoalSelect', () => {
     fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '5.5' } });
     fireEvent.click(screen.getByRole('button', { name: 'Select' }));
 
-    expect(await screen.findByText('Selected 2 items that free about 6.0 GB.')).toBeInTheDocument();
+    expect(await screen.findByText('Selected: 2. Frees about 6.0 GB.')).toBeInTheDocument();
     expect(suggestForGoal).toHaveBeenCalledWith('review', 5.5 * GIB);
     expect(onSelect).toHaveBeenCalledWith(['a', 'b']);
   });

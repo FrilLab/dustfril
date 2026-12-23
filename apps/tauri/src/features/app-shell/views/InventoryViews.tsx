@@ -5,6 +5,7 @@ import { PathActions } from '../../../components/PathActions';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
+import { useTranslate } from '../../../i18n/language';
 import { formatBytes, formatCount, formatDate } from '../../../lib/format';
 import { chooseWorkspaceFolder, openWebPage } from '../../../lib/tauri';
 import type {
@@ -30,21 +31,22 @@ type InventoryPageProps = {
 
 /** Frame of a report that is made on request and offers nothing for removal. */
 function InventoryPage(props: InventoryPageProps) {
+  const t = useTranslate();
   const { scan } = props;
   return (
     <section className="view-scroll" aria-labelledby="inventory-title">
       <header className="view-header">
         <div className="view-header-copy">
-          <h1 id="inventory-title">{props.title}</h1>
+          <h1 id="inventory-title">{t(props.title)}</h1>
           <p className="view-subtitle">
             {props.description}
             {scan.scannedAt ? ` Scanned ${formatDate(scan.scannedAt)}.` : ''}
           </p>
         </div>
-        <div className="button-row">
+        <div className="view-header-actions">
           {scan.running ? (
             <Button variant="secondary" size="sm" onClick={scan.stop} disabled={scan.stopping}>
-              {scan.stopping ? 'Stopping…' : 'Stop'}
+              {t(scan.stopping ? 'Stopping…' : 'Stop')}
             </Button>
           ) : (
             <>
@@ -55,7 +57,7 @@ function InventoryPage(props: InventoryPageProps) {
                 disabled={props.disabled}
                 onClick={props.onScan}
               >
-                {scan.review ? 'Scan again' : props.action}
+                {t(scan.review ? 'Scan again' : props.action)}
               </Button>
             </>
           )}
@@ -360,6 +362,7 @@ export function OldFilesView({
   workspaces: string[];
   busy: boolean;
 }) {
+  const t = useTranslate();
   const report = scan.review;
   const [chooserError, setChooserError] = useState<string | null>(null);
 
@@ -391,7 +394,7 @@ export function OldFilesView({
           disabled={busy}
           onClick={() => void chooseFolder()}
         >
-          Choose Folder…
+          {t('Choose Folder…')}
         </Button>
       }
     >

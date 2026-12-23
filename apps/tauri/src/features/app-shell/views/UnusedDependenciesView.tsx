@@ -3,14 +3,31 @@ import { ExportReport } from '../../../components/ExportReport';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
-import { cancelOperation, listAnalyzers, openWebPage, runAnalyzer } from '../../../lib/tauri';
+import { useTranslate } from '../../../i18n/language';
+import {
+  cancelOperation,
+  chooseWorkspaceFolder,
+  listAnalyzers,
+  openWebPage,
+  runAnalyzer,
+} from '../../../lib/tauri';
 import type {
   AnalyzerOption,
   AnalyzerPlan,
   AnalyzerReport,
 } from '../../../types/dependencyStorage';
 
-export function UnusedDependenciesView({ root, busy }: { root: string; busy: boolean }) {
+export function UnusedDependenciesView({
+  root: workspace,
+  busy,
+}: {
+  root: string;
+  busy: boolean;
+}) {
+  const t = useTranslate();
+  // A workspace often only holds projects, and an analyzer needs one of them.
+  const [project, setProject] = useState<{ workspace: string; path: string } | null>(null);
+  const root = project?.workspace === workspace ? project.path : workspace;
   const [options, setOptions] = useState<AnalyzerOption[] | null>(null);
   const [reports, setReports] = useState<AnalyzerReport[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -37,6 +54,17 @@ export function UnusedDependenciesView({ root, busy }: { root: string; busy: boo
       }
     };
   }, [root]);
+
+  async function chooseProject() {
+    try {
+      const path = await chooseWorkspaceFolder(workspace || undefined, 'Choose a Project');
+      if (path) {
+        setProject({ workspace, path });
+      }
+    } catch (invokeError) {
+      setError(String(invokeError));
+    }
+  }
 
   async function run(option: AnalyzerOption, plan: AnalyzerPlan) {
     const operationId = crypto.randomUUID();
@@ -91,8 +119,18 @@ export function UnusedDependenciesView({ root, busy }: { root: string; busy: boo
           >
             Stop
           </Button>
-        ) : null}
+        ) : (
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={busy}
+            onClick={() => void chooseProject()}
+          >
+            {t('Choose Project…')}
+          </Button>
+        )}
       </header>
+      {root !== workspace ? <p className="muted-copy mono">{root}</p> : null}
 
       {error ? (
         <StatusBanner tone="danger" role="alert">
@@ -107,7 +145,8 @@ export function UnusedDependenciesView({ root, busy }: { root: string; busy: boo
       {!root ? <p className="muted-copy">Choose a workspace first.</p> : null}
       {options?.length === 0 ? (
         <p className="muted-copy">
-          No analyzer supports this folder. It needs a package.json or a Cargo.toml.
+          No analyzer supports this folder. Choose a project that has a package.json or a
+          Cargo.toml.
         </p>
       ) : null}
 

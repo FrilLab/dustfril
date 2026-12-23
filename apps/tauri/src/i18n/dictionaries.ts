@@ -92,8 +92,8 @@ export const ko: Record<string, string> = {
   '{count} selected': '{count}개 선택',
   'Free up': '확보할 용량',
   Select: '선택',
-  'Selected {count} items that free about {size}.':
-    '약 {size}를 확보할 수 있는 {count}개 항목을 선택했습니다.',
+  'Selected: {count}. Frees about {size}.':
+    '{count}개 항목을 선택했습니다. 약 {size}를 확보할 수 있습니다.',
   'Recommended items free only about {size}. Newer, shared, or uncertain items are not selected for you.':
     '권장 항목으로는 약 {size}만 확보할 수 있습니다. 최근에 사용했거나, 공유되거나, 불확실한 항목은 자동으로 선택하지 않습니다.',
 
@@ -124,7 +124,7 @@ export const ko: Record<string, string> = {
   'Cleaning…': '정리 중…',
   'Moved {size} to the Trash. To release the space, open the Trash in Finder, check its contents, and empty it.':
     '{size}를 휴지통으로 이동했습니다. 공간을 확보하려면 Finder에서 휴지통을 열어 내용을 확인한 뒤 비우세요.',
-  'Deleted {size}.': '{size}를 삭제했습니다.',
+  'Deleted files with {size} of content.': '내용 크기가 {size}인 파일을 삭제했습니다.',
 
   'Moved to Trash': '휴지통으로 이동함',
   Deleted: '삭제함',
@@ -150,6 +150,41 @@ export const ko: Record<string, string> = {
   'Review only': '검토 전용',
   Details: '자세히',
   'Protected: {reason}': '보호됨: {reason}',
+
+  '{size} on disk': '디스크 사용량 {size}',
+  '{count} artifact': '산출물 {count}개',
+  '{count} artifacts': '산출물 {count}개',
+  '{size} volume': '전체 {size}',
+  '{used} used of {total}': '{total} 중 {used} 사용',
+  '{available} available of {total}': '{total} 중 {available} 사용 가능',
+  'Analyze this workspace to see storage and cleanup insights.': '작업 폴더를 분석하면 용량과 정리할 항목이 표시됩니다.',
+  'Analyze this workspace to load artifacts.': '작업 폴더를 분석하면 산출물이 표시됩니다.',
+  'No supported development artifacts were found.': '지원하는 개발 산출물을 찾지 못했습니다.',
+  'Top {count}': '상위 {count}개',
+  'Largest so far': '지금까지 가장 큰 항목',
+  Project: '프로젝트',
+  Artifact: '산출물',
+  Size: '크기',
+  Status: '상태',
+  Recommended: '권장',
+  Keep: '유지',
+  'Contents not scanned': '내용을 스캔하지 않음',
+  'Detected share unavailable': '감지된 비율을 알 수 없음',
+  '{percent}% of used storage': '사용 중인 용량의 {percent}%',
+  'Workspace artifacts': '작업 폴더 산출물',
+  'Not scanned or not classified': '스캔 또는 분류하지 않음',
+  Available: '사용 가능',
+  '{size} · artifacts: {count} · scanned {date}': '{size} · 산출물 {count}개 · {date} 스캔',
+  '{size} or more · artifacts: {count} · scanned {date}': '{size} 이상 · 산출물 {count}개 · {date} 스캔',
+  'Add the folders that hold your projects to scan them together.': '프로젝트가 들어 있는 폴더를 추가하면 함께 스캔합니다.',
+  'Choose Project…': '프로젝트 선택…',
+  Protected: '보호됨',
+  'Models and browsers': '모델 및 브라우저',
+  'Old files': '오래된 파일',
+  'Measure Docker': 'Docker 측정',
+  'Measure Models and Browsers': '모델 및 브라우저 측정',
+  'Scan Workspaces': '작업 폴더 스캔',
+  'Choose Folder…': '폴더 선택…',
 };
 
 export const ja: Record<string, string> = {
@@ -242,8 +277,8 @@ export const ja: Record<string, string> = {
   '{count} selected': '{count}件を選択',
   'Free up': '確保する容量',
   Select: '選択',
-  'Selected {count} items that free about {size}.':
-    '約{size}を確保できる{count}件を選択しました。',
+  'Selected: {count}. Frees about {size}.':
+    '{count}件を選択しました。約{size}を確保できます。',
   'Recommended items free only about {size}. Newer, shared, or uncertain items are not selected for you.':
     '推奨項目で確保できるのは約{size}だけです。最近使った項目、共有されている項目、不確かな項目は自動では選択しません。',
 
@@ -274,7 +309,7 @@ export const ja: Record<string, string> = {
   'Cleaning…': 'クリーンアップ中…',
   'Moved {size} to the Trash. To release the space, open the Trash in Finder, check its contents, and empty it.':
     '{size}をゴミ箱に入れました。空き容量を増やすには、Finderでゴミ箱を開き、中身を確認してから空にしてください。',
-  'Deleted {size}.': '{size}を削除しました。',
+  'Deleted files with {size} of content.': '内容の合計が{size}のファイルを削除しました。',
 
   'Moved to Trash': 'ゴミ箱に入れました',
   Deleted: '削除しました',
@@ -300,4 +335,39 @@ export const ja: Record<string, string> = {
   'Review only': '確認のみ',
   Details: '詳細',
   'Protected: {reason}': '保護: {reason}',
+
+  '{size} on disk': 'ディスク使用量 {size}',
+  '{count} artifact': '生成物{count}件',
+  '{count} artifacts': '生成物{count}件',
+  '{size} volume': '全体 {size}',
+  '{used} used of {total}': '{total}中{used}を使用',
+  '{available} available of {total}': '{total}中{available}が空き',
+  'Analyze this workspace to see storage and cleanup insights.': 'ワークスペースを分析すると、容量とクリーンアップ候補が表示されます。',
+  'Analyze this workspace to load artifacts.': 'ワークスペースを分析すると、生成物が表示されます。',
+  'No supported development artifacts were found.': '対応する生成物は見つかりませんでした。',
+  'Top {count}': '上位{count}件',
+  'Largest so far': '現時点で最大の項目',
+  Project: 'プロジェクト',
+  Artifact: '生成物',
+  Size: 'サイズ',
+  Status: '状態',
+  Recommended: '推奨',
+  Keep: '保持',
+  'Contents not scanned': '内容は未スキャン',
+  'Detected share unavailable': '検出した割合は不明',
+  '{percent}% of used storage': '使用容量の{percent}%',
+  'Workspace artifacts': 'ワークスペースの生成物',
+  'Not scanned or not classified': '未スキャンまたは未分類',
+  Available: '空き',
+  '{size} · artifacts: {count} · scanned {date}': '{size} · 生成物{count}件 · {date}にスキャン',
+  '{size} or more · artifacts: {count} · scanned {date}': '{size}以上 · 生成物{count}件 · {date}にスキャン',
+  'Add the folders that hold your projects to scan them together.': 'プロジェクトのあるフォルダを追加すると、まとめてスキャンします。',
+  'Choose Project…': 'プロジェクトを選択…',
+  Protected: '保護',
+  'Models and browsers': 'モデルとブラウザ',
+  'Old files': '古いファイル',
+  'Measure Docker': 'Dockerを測定',
+  'Measure Models and Browsers': 'モデルとブラウザを測定',
+  'Scan Workspaces': 'ワークスペースをスキャン',
+  'Choose Folder…': 'フォルダを選択…',
 };

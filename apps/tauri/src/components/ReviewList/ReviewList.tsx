@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslate } from '../../i18n/language';
-import { formatBytes, formatDate } from '../../lib/format';
+import { diskBytes, formatBytes, formatDate } from '../../lib/format';
 import { openWebPage } from '../../lib/tauri';
 import { documentationFor, searchUrl } from '../../model/documentation';
 import {
@@ -14,6 +14,7 @@ import {
 import type { CleanupRequest, Review, ReviewCandidate } from '../../types/review';
 import type { CleanupResultResponse, DeleteMode } from '../../types/workflow';
 import { ReviewCleanupDialog } from '../ReviewCleanupDialog/ReviewCleanupDialog';
+import { DiskSize } from '../DiskSize';
 import { PathActions } from '../PathActions';
 import { Button } from '../ui/Button';
 import { StatusBanner } from '../ui/StatusBanner';
@@ -42,14 +43,21 @@ export function ReviewList({
 }: ReviewListProps) {
   const t = useTranslate();
   const [mode, setMode] = useState<DeleteMode>('Trash');
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedIds, setSelectedIds] = useState(() => recommendedIds(review));
+  const [selectionReview, setSelectionReview] = useState(review);
   const [request, setRequest] = useState<CleanupRequest | null>(null);
 
-  // Identities are meaningless outside their review.
-  useEffect(() => setSelectedIds(recommendedIds(review)), [review]);
+  // Identities are meaningless outside their review. An effect would run after
+  // the new review is on screen, with the old identities still selected.
+  if (selectionReview !== review) {
+    setSelectionReview(review);
+    setSelectedIds(recommendedIds(review));
+  }
 
   const candidates = [...review.candidates].sort(
-    (left, right) => right.footprint.logicalBytes - left.footprint.logicalBytes,
+    (left, right) =>
+      diskBytes(right.footprint.logicalBytes, right.footprint) -
+      diskBytes(left.footprint.logicalBytes, left.footprint),
   );
   const selected = candidates.filter((candidate) => selectedIds.includes(candidate.id));
   const total = selectedTotal(selected);
@@ -223,6 +231,7 @@ function CandidateRow({
         </span>
         <strong className="cache-row-size">
           {sizeLabel(candidate)}
+          <DiskSize bytes={candidate.footprint.logicalBytes} footprint={candidate.footprint} />
         </strong>
       </label>
 

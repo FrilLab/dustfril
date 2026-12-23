@@ -34,7 +34,7 @@ export function GoalSelect({ reviewId, disabled, onSelect }: GoalSelectProps) {
               'Recommended items free only about {size}. Newer, shared, or uncertain items are not selected for you.',
               { size },
             )
-          : t('Selected {count} items that free about {size}.', {
+          : t('Selected: {count}. Frees about {size}.', {
               count: formatCount(candidateIds.length),
               size,
             }),
@@ -47,6 +47,7 @@ export function GoalSelect({ reviewId, disabled, onSelect }: GoalSelectProps) {
   return (
     <form
       className="goal-select"
+      noValidate
       onSubmit={(event) => {
         event.preventDefault();
         void select();
@@ -56,7 +57,6 @@ export function GoalSelect({ reviewId, disabled, onSelect }: GoalSelectProps) {
         <span className="control-label">{t('Free up')}</span>{' '}
         <input
           type="number"
-          min="0.1"
           step="any"
           value={goal}
           onChange={(event) => setGoal(event.currentTarget.value)}
