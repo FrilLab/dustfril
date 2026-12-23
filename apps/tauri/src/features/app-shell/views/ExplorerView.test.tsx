@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   exploreFolder,
@@ -107,6 +108,56 @@ describe('ExplorerView', () => {
         unchangedForDays: 365,
       }),
     );
+  });
+
+  it('opens a folder from the search results, however late it is listed', async () => {
+    vi.mocked(searchExplored).mockResolvedValue([entry('/work/app')]);
+    render(<View />);
+    fireEvent.click(screen.getByRole('button', { name: /work/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Project artifacts' }));
+    await screen.findByRole('list', { name: 'Matches' });
+    let answer = (_: ExplorerListing) => {};
+    vi.mocked(listExploredFolder).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open app' }));
+    await screen.findByRole('list', { name: 'Folder contents' });
+    await act(async () => answer(listings['/work/app']));
+
+    expect(screen.getByText('Project artifact')).toBeInTheDocument();
+    expect(screen.getByText(/12 smaller items/)).toBeInTheDocument();
+  });
+
+  it('looks for files and folders when another page asks for a name', async () => {
+    function Asked() {
+      const explorer = useExplorer();
+      const [open, setOpen] = useState(false);
+      return open ? (
+        <ExplorerView explorer={explorer} folders={['/work']} busy={false} />
+      ) : (
+        <button
+          onClick={() => {
+            explorer.setInitialSearch('MyApp');
+            setOpen(true);
+          }}
+        >
+          ask
+        </button>
+      );
+    }
+    vi.mocked(searchExplored).mockResolvedValue([entry('/work/MyApp')]);
+    render(<Asked />);
+    fireEvent.click(screen.getByText('ask'));
+    fireEvent.click(screen.getByRole('button', { name: /work/ }));
+
+    expect(await screen.findByRole('button', { name: 'Open MyApp' })).toBeInTheDocument();
+    expect(vi.mocked(searchExplored).mock.calls[0][1]).toMatchObject({
+      filter: 'all',
+      text: 'MyApp',
+    });
   });
 
   it('builds the folder trail from the explored root', () => {

@@ -22,7 +22,7 @@ use crate::{
     },
     operation::CancellationToken,
     review::git,
-    workspace_scan::distinct_roots,
+    workspace_scan::scannable_roots,
 };
 
 /// Smaller archives are rarely worth a decision.
@@ -40,22 +40,13 @@ pub(crate) fn report(
         cancellation: cancellation.clone(),
         tolerant: true,
     };
-    let (roots, skipped) = distinct_roots(&request.workspaces);
-    report.warnings.extend(
-        skipped
-            .into_iter()
-            .filter(|skipped| !skipped.covered)
-            .map(|skipped| {
-                format!(
-                    "{} was not scanned: {}",
-                    skipped.path.display(),
-                    skipped.reason
-                )
-            }),
+    let roots = scannable_roots(
+        &request.workspaces,
+        &request.exclusions,
+        &mut report.warnings,
     );
     let mut found = BTreeMap::<PathBuf, Found>::new();
     for root in roots {
-        let root = fs::canonicalize(&root).unwrap_or(root);
         let mut summary = ScanAccessSummary::new(&root);
         let walked = visit_dirs(&root, &options, &mut summary, |directory, _| {
             if let Ok(metadata) = fs::symlink_metadata(directory.join(".git")) {
@@ -303,6 +294,23 @@ mod tests {
             .iter()
             .find(|repository| repository.path == path)
             .unwrap()
+    }
+
+    #[test]
+    fn a_chosen_folder_inside_an_excluded_one_is_not_scanned() {
+        let root = tempfile::tempdir().unwrap();
+        let root = fs::canonicalize(root.path()).unwrap();
+        repository(&root.join("kept/deep/clone"));
+        let archive = fs::File::create(root.join("kept/deep/old.dmg")).unwrap();
+        archive.set_len(MIN_ARCHIVE_BYTES + 1).unwrap();
+
+        for chosen in ["kept", "kept/deep"] {
+            let report = scan(&[&root.join(chosen)], &[&root.join("kept")]);
+
+            assert!(report.repositories.is_empty() && report.archives.is_empty());
+            assert!(report.warnings[0].contains("excluded"));
+        }
+        assert_eq!(scan(&[&root.join("kept")], &[]).archives.len(), 1);
     }
 
     #[test]

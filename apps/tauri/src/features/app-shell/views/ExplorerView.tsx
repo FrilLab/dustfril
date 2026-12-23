@@ -14,6 +14,7 @@ const MIB = 1024 ** 2;
 
 const filters: Array<{ id: ExplorerFilter | 'browse'; label: string }> = [
   { id: 'browse', label: 'Folders' },
+  { id: 'all', label: 'Files and folders' },
   { id: 'files', label: 'Largest files' },
   { id: 'installers', label: 'Installers and archives' },
   { id: 'artifacts', label: 'Project artifacts' },
@@ -28,7 +29,7 @@ type ExplorerViewProps = {
 
 export function ExplorerView({ explorer, folders, busy }: ExplorerViewProps) {
   const [filter, setFilter] = useState<ExplorerFilter | 'browse'>(
-    explorer.initialSearch ? 'files' : 'browse',
+    explorer.initialSearch ? 'all' : 'browse',
   );
   const [text, setText] = useState(explorer.initialSearch);
   const [minimumMib, setMinimumMib] = useState(0);

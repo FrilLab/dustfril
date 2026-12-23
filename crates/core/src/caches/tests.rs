@@ -402,7 +402,13 @@ fn project_caches_need_the_tool_to_be_declared() {
     fixture.file("work/web/.next/server/page.js", "keep");
     fixture.file("work/web/node_modules/.vite/a", "x");
     fixture.file("work/web/node_modules/.cache/babel/a", "x");
-    fixture.file("work/web/.turbo/a", "turbo is not declared");
+    fixture.file("work/web/.turbo/cache/a", "turbo is not declared");
+    fixture.file(
+        "work/mono/package.json",
+        r#"{"devDependencies":{"turbo":"2"}}"#,
+    );
+    fixture.file("work/mono/.turbo/cache/a", "x");
+    fixture.file("work/mono/.turbo/config.json", "keep");
     fixture.file("work/web/.yarn/cache/a.zip", "x");
     fixture.file("work/other/.next/cache/a", "no manifest");
     fixture.file("work/app/settings.gradle", "");
@@ -440,6 +446,7 @@ fn project_caches_need_the_tool_to_be_declared() {
         found,
         [
             ("app/.gradle", true),
+            ("mono/.turbo/cache", true),
             ("tool/out/debug", true),
             ("web/.next/cache", true),
             ("web/.yarn/cache", false),

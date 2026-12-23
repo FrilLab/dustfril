@@ -39,7 +39,7 @@ export type ExplorerListing = {
   omittedBytes: number;
 };
 
-export type ExplorerFilter = 'files' | 'folders' | 'installers' | 'artifacts';
+export type ExplorerFilter = 'all' | 'files' | 'folders' | 'installers' | 'artifacts';
 
 export type ExplorerQuery = {
   filter: ExplorerFilter;

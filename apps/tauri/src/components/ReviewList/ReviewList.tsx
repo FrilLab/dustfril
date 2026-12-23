@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { formatBytes, formatDate } from '../../lib/format';
 import { openWebPage } from '../../lib/tauri';
 import { documentationFor, searchUrl } from '../../model/documentation';
@@ -40,11 +40,16 @@ export function ReviewList({
   onClosed,
 }: ReviewListProps) {
   const [mode, setMode] = useState<DeleteMode>('Trash');
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedIds, setSelectedIds] = useState(() => recommendedIds(review));
+  const [selectionReview, setSelectionReview] = useState(review);
   const [request, setRequest] = useState<CleanupRequest | null>(null);
 
-  // Identities are meaningless outside their review.
-  useEffect(() => setSelectedIds(recommendedIds(review)), [review]);
+  // Identities are meaningless outside their review. An effect would run after
+  // the new review is on screen, with the old identities still selected.
+  if (selectionReview !== review) {
+    setSelectionReview(review);
+    setSelectedIds(recommendedIds(review));
+  }
 
   const candidates = [...review.candidates].sort(
     (left, right) => right.footprint.logicalBytes - left.footprint.logicalBytes,
@@ -58,92 +63,96 @@ export function ReviewList({
 
   return (
     <>
-      {groups.map((group) => (
-        <div key={group.title ?? label}>
-          {group.title ? <h2 className="review-group-title">{group.title}</h2> : null}
-          <div className="cache-list" aria-label={group.title ?? label} role="group">
-            {group.candidates.map((candidate) => (
-              <CandidateRow
-                key={candidate.id}
-                candidate={candidate}
-                selected={selectedIds.includes(candidate.id)}
-                disabled={busy}
-                onToggle={() =>
-                  setSelectedIds((current) =>
-                    current.includes(candidate.id)
-                      ? current.filter((id) => id !== candidate.id)
-                      : [...current, candidate.id],
-                  )
-                }
-              />
-            ))}
-          </div>
-        </div>
-      ))}
+      {candidates.length ? (
+        <>
+          {groups.map((group) => (
+            <div key={group.title ?? label}>
+              {group.title ? <h2 className="review-group-title">{group.title}</h2> : null}
+              <div className="cache-list" aria-label={group.title ?? label} role="group">
+                {group.candidates.map((candidate) => (
+                  <CandidateRow
+                    key={candidate.id}
+                    candidate={candidate}
+                    selected={selectedIds.includes(candidate.id)}
+                    disabled={busy}
+                    onToggle={() =>
+                      setSelectedIds((current) =>
+                        current.includes(candidate.id)
+                          ? current.filter((id) => id !== candidate.id)
+                          : [...current, candidate.id],
+                      )
+                    }
+                  />
+                ))}
+              </div>
+            </div>
+          ))}
 
-      <div className="workspace-controls review-list-controls">
-        <div className="cleanup-mode-control">
-          <span className="control-label">Mode</span>
-          <div className="mode-toggle" role="group" aria-label="Cleanup mode">
-            {(['Trash', 'Permanent'] as const).map((deleteMode) => {
-              const active = mode === deleteMode;
-              const activeClass = active
-                ? deleteMode === 'Permanent'
-                  ? 'mode-active mode-active-danger'
-                  : 'mode-active'
-                : '';
-              return (
-                <button
-                  key={deleteMode}
-                  type="button"
-                  className={activeClass}
-                  aria-pressed={active}
-                  disabled={busy}
-                  onClick={() => setMode(deleteMode)}
-                >
-                  {deleteMode === 'Trash' ? 'Move to Trash' : 'Delete permanently'}
-                </button>
-              );
-            })}
+          <div className="workspace-controls review-list-controls">
+            <div className="cleanup-mode-control">
+              <span className="control-label">Mode</span>
+              <div className="mode-toggle" role="group" aria-label="Cleanup mode">
+                {(['Trash', 'Permanent'] as const).map((deleteMode) => {
+                  const active = mode === deleteMode;
+                  const activeClass = active
+                    ? deleteMode === 'Permanent'
+                      ? 'mode-active mode-active-danger'
+                      : 'mode-active'
+                    : '';
+                  return (
+                    <button
+                      key={deleteMode}
+                      type="button"
+                      className={activeClass}
+                      aria-pressed={active}
+                      disabled={busy}
+                      onClick={() => setMode(deleteMode)}
+                    >
+                      {deleteMode === 'Trash' ? 'Move to Trash' : 'Delete permanently'}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="cleanup-selection-summary">
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={busy || !recommendedIds(review).length}
+                onClick={() => setSelectedIds(recommendedIds(review))}
+              >
+                Select recommended
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={busy || !selected.length}
+                onClick={() => setSelectedIds([])}
+              >
+                Clear selection
+              </Button>
+              <span>
+                {selected.length} selected · {formatBytes(total.bytes)}
+                {total.incomplete ? ` · ${total.incomplete} not fully measured` : ''}
+              </span>
+              <Button
+                variant={mode === 'Permanent' ? 'danger' : 'primary'}
+                size="sm"
+                disabled={selected.length === 0 || busy}
+                onClick={() =>
+                  setRequest({
+                    reviewId: review.id,
+                    candidateIds: selected.map((candidate) => candidate.id),
+                    mode,
+                  })
+                }
+              >
+                Review cleanup
+              </Button>
+            </div>
           </div>
-        </div>
-        <div className="cleanup-selection-summary">
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={busy || !recommendedIds(review).length}
-            onClick={() => setSelectedIds(recommendedIds(review))}
-          >
-            Select recommended
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={busy || !selected.length}
-            onClick={() => setSelectedIds([])}
-          >
-            Clear selection
-          </Button>
-          <span>
-            {selected.length} selected · {formatBytes(total.bytes)}
-            {total.incomplete ? ` · ${total.incomplete} not fully measured` : ''}
-          </span>
-          <Button
-            variant={mode === 'Permanent' ? 'danger' : 'primary'}
-            size="sm"
-            disabled={selected.length === 0 || busy}
-            onClick={() =>
-              setRequest({
-                reviewId: review.id,
-                candidateIds: selected.map((candidate) => candidate.id),
-                mode,
-              })
-            }
-          >
-            Review cleanup
-          </Button>
-        </div>
-      </div>
+        </>
+      ) : null}
 
       {request ? (
         <ReviewCleanupDialog
