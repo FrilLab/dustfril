@@ -482,7 +482,7 @@ mod tests {
 
     #[cfg(unix)]
     mod unix {
-        use std::{io::Write, os::unix::fs::symlink};
+        use std::os::unix::fs::symlink;
 
         use super::*;
 
@@ -580,7 +580,7 @@ mod tests {
             let root = tempfile::tempdir().unwrap();
             let original = root.path().join("original");
             let mut file = fs::File::create(&original).unwrap();
-            file.write_all(&incompressible(1024 * 1024)).unwrap();
+            std::io::Write::write_all(&mut file, &incompressible(1024 * 1024)).unwrap();
             file.sync_all().unwrap();
             drop(file);
             let alone = measure_directory(root.path());
