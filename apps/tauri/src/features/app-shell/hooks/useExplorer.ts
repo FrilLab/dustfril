@@ -25,6 +25,8 @@ export function useExplorer() {
   const [running, setRunning] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Name another page asked to look for. The Explorer page takes it over. */
+  const [initialSearch, setInitialSearch] = useState('');
   const operationRef = useRef<string | null>(null);
   const requestRef = useRef(0);
 
@@ -98,6 +100,8 @@ export function useExplorer() {
     running,
     stopping,
     error,
+    initialSearch,
+    setInitialSearch,
     explore,
     chooseAndExplore,
     open: (path: string) =>

@@ -18,7 +18,8 @@ use std::{
 
 use rayon::prelude::*;
 
-use self::environment::{Environment, Resolved, System};
+use self::environment::Resolved;
+pub(crate) use self::environment::{Environment, System};
 use crate::{
     error::{DustError, DustResult},
     fs::{WalkOptions, measure_directory_with},
@@ -240,6 +241,47 @@ fn review_in(
     Ok(review)
 }
 
+/// Measures the tool cache at exactly `path`, when a provider owns it.
+pub(crate) fn at(
+    environment: &Environment,
+    path: &Path,
+    cancellation: &CancellationToken,
+) -> Option<CandidateDraft> {
+    let mut findings = Findings::default();
+    global::find(environment, &mut findings);
+    findings
+        .caches
+        .into_iter()
+        .find(|cache| fs::canonicalize(&cache.path).is_ok_and(|cache| cache == path))
+        .map(|cache| measured(environment, cache, cancellation))
+}
+
+/// Measures the caches that build tools keep inside `projects`.
+pub(crate) fn of_projects(
+    environment: &Environment,
+    projects: &[crate::models::ProjectIdentity],
+    cancellation: &CancellationToken,
+) -> Vec<CandidateDraft> {
+    let mut findings = Findings::default();
+    for project in projects {
+        projects::find(project, &mut findings);
+    }
+    findings
+        .caches
+        .into_iter()
+        .map(|cache| measured(environment, cache, cancellation))
+        .collect()
+}
+
+fn measured(
+    environment: &Environment,
+    cache: Cache,
+    cancellation: &CancellationToken,
+) -> CandidateDraft {
+    let measurement = measure_directory_with(&cache.path, cancellation, &HashSet::new());
+    draft(cache, &measurement, environment.system == System::MacOs)
+}
+
 /// Finds the projects of the saved workspaces without measuring anything.
 fn projects_in(
     request: &CacheScanRequest,
@@ -315,5 +357,7 @@ fn draft(
         }),
         project: cache.project,
         tools: cache.tools,
+        used_by: None,
+        record: None,
     }
 }

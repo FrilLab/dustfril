@@ -27,12 +27,20 @@ type ExplorerViewProps = {
 };
 
 export function ExplorerView({ explorer, folders, busy }: ExplorerViewProps) {
-  const [filter, setFilter] = useState<ExplorerFilter | 'browse'>('browse');
-  const [text, setText] = useState('');
+  const [filter, setFilter] = useState<ExplorerFilter | 'browse'>(
+    explorer.initialSearch ? 'files' : 'browse',
+  );
+  const [text, setText] = useState(explorer.initialSearch);
   const [minimumMib, setMinimumMib] = useState(0);
   const [unchangedForDays, setUnchangedForDays] = useState(0);
   const { exploration, listing } = explorer;
   const explorationId = exploration?.id;
+
+  useEffect(() => {
+    explorer.setInitialSearch('');
+    // Runs once: the name is part of this page's own state from here on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!explorationId) {
@@ -121,7 +129,7 @@ export function ExplorerView({ explorer, folders, busy }: ExplorerViewProps) {
           <AsyncStatePanel
             status="empty"
             title="Choose a folder to explore"
-            description="Only file names and sizes are read. macOS may ask for access to protected folders."
+            description={`${text ? `Then its contents are searched for “${text}”. ` : ''}Only file names and sizes are read. macOS may ask for access to protected folders.`}
           />
           {folders.length ? (
             <ul className="scope-list" aria-label="Saved folders">

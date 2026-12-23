@@ -37,6 +37,8 @@ export type ReviewCandidate = {
   footprint: StorageFootprint;
   reclaimableBytes: number | null;
   lastModifiedMs: number | null;
+  /** Candidates whose folder includes this one. */
+  containedIn?: string[];
   blocked?: string;
 };
 
@@ -47,6 +49,18 @@ export type Review = {
   warnings: string[];
   /** State of each cache provider, for a review of developer caches. */
   providers?: CacheProvider[];
+  /** The inspected item, for a review of related files. */
+  target?: RelatedTarget;
+};
+
+export type RelatedTarget = {
+  kind: 'projectDirectory' | 'ordinaryFile' | 'developerCache' | 'application' | 'unsupported';
+  name: string;
+  path: string;
+  detail: string;
+  candidateId?: string;
+  bundleIdentifier?: string;
+  version?: string;
 };
 
 export type CacheProvider = {

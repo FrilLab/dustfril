@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use super::{CacheProvider, CleanupResult, DeleteMode, StorageFootprint};
+use super::{CacheProvider, CleanupResult, DeleteMode, RelatedTarget, StorageFootprint};
 
 /// What a candidate is, independently of whether removing it is wise.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
@@ -130,6 +130,10 @@ pub struct ReviewCandidate {
     /// Defensible reclaim estimate, or `None` when unknown.
     pub reclaimable_bytes: Option<u64>,
     pub last_modified_ms: Option<u64>,
+    /// Identities of candidates whose folder includes this one, so that totals
+    /// count nested items once.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub contained_in: Vec<String>,
     /// Why the item cannot be selected, when it cannot.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blocked: Option<String>,
@@ -147,6 +151,9 @@ pub struct Review {
     /// State of each cache provider, for a review of developer caches.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub providers: Vec<CacheProvider>,
+    /// The inspected item, for a review of related files.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<RelatedTarget>,
 }
 
 /// One selected item of a plan.

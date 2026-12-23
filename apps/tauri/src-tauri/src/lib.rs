@@ -536,6 +536,7 @@ pub fn run() {
             cleanup::prepare_cleanup,
             cleanup::execute_cleanup,
             cleanup::review_developer_caches,
+            cleanup::review_related,
             operations::cancel_operation,
             refresh_storage_volume,
             load_activity_history,

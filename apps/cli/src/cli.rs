@@ -30,6 +30,9 @@ pub enum Commands {
     /// Clean detected artifacts
     Clean(CleanArgs),
 
+    /// List what belongs to a file, project, tool cache, or application
+    Related(RelatedArgs),
+
     /// Show the largest folders and files of a folder without changing it
     Explore(ExploreArgs),
 
@@ -56,6 +59,23 @@ pub enum Commands {
 
     /// Compare selected development-tool executables with local baselines
     Integrity(IntegrityArgs),
+}
+
+#[derive(Args)]
+pub struct RelatedArgs {
+    pub target: PathBuf,
+
+    /// Clean the items with these numbers from the list
+    #[arg(long, value_name = "NUMBER", value_delimiter = ',')]
+    pub clean: Vec<usize>,
+
+    /// Show the cleanup plan without changing anything
+    #[arg(long, requires = "clean")]
+    pub dry_run: bool,
+
+    /// Delete permanently instead of moving to the Trash
+    #[arg(long, requires = "clean")]
+    pub permanent: bool,
 }
 
 #[derive(Args)]

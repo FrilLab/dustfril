@@ -78,6 +78,17 @@ impl ProcessSnapshot {
         Self(Ok(Vec::new()))
     }
 
+    /// One program running from `executable`.
+    #[cfg(test)]
+    pub(crate) fn running(executable: &Path) -> Self {
+        Self(Ok(vec![ObservedProcess {
+            pid: 1,
+            command: "fixture".to_owned(),
+            directory: None,
+            executables: vec![executable.to_path_buf()],
+        }]))
+    }
+
     #[cfg(test)]
     pub(crate) fn failed(reason: &str) -> Self {
         Self(Err(reason.to_owned()))

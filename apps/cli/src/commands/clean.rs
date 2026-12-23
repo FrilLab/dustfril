@@ -62,7 +62,7 @@ pub fn confirm_and_execute(plan: &ReviewPlan) -> bool {
         return false;
     }
 
-    match confirm_cleanup() {
+    match confirm_cleanup(!plan.acknowledge.is_empty()) {
         Ok(true) => {}
         Ok(false) => {
             println!("Cleanup cancelled.");
@@ -75,7 +75,7 @@ pub fn confirm_and_execute(plan: &ReviewPlan) -> bool {
     }
 
     let execution =
-        match api::review::execute(&plan.token, false, &CancellationToken::default(), &|_| {}) {
+        match api::review::execute(&plan.token, true, &CancellationToken::default(), &|_| {}) {
             Ok(execution) => execution,
             Err(error) => {
                 eprintln!("Cleanup failed: {error}");
@@ -127,15 +127,26 @@ fn cleanup_succeeded(result: &CleanupResult) -> bool {
     result.failed_paths.is_empty()
 }
 
-fn confirm_cleanup() -> io::Result<bool> {
-    print!("Continue? (y/N): ");
+/// Items that a tool cannot recreate need more than a single key press.
+fn confirm_cleanup(irreplaceable: bool) -> io::Result<bool> {
+    if irreplaceable {
+        print!(
+            "The plan includes items that DustFril cannot recreate. Type \"remove\" to continue: "
+        );
+    } else {
+        print!("Continue? (y/N): ");
+    }
     io::stdout().flush()?;
 
     let mut input = String::new();
 
     io::stdin().read_line(&mut input)?;
 
-    Ok(matches!(input.trim(), "y" | "Y"))
+    Ok(match input.trim() {
+        "remove" => irreplaceable,
+        "y" | "Y" => !irreplaceable,
+        _ => false,
+    })
 }
 
 fn print_plan(plan: &ReviewPlan) {
@@ -166,6 +177,12 @@ fn print_plan(plan: &ReviewPlan) {
         plan.reclaimable_bytes
             .map_or_else(|| "Unknown".to_owned(), format::format_size)
     );
+    for warning in &plan.warnings {
+        println!("Note: {warning}");
+    }
+    if !plan.warnings.is_empty() {
+        println!();
+    }
 }
 
 fn print_cleanup_result(result: &CleanupResult) {

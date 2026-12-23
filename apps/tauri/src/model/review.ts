@@ -1,5 +1,5 @@
 import type { CleanupItemStatus, CleanupResultResponse } from '../types/workflow';
-import type { CandidateCategory, ReviewCandidate } from '../types/review';
+import type { CandidateCategory, Confidence, RelatedTarget, ReviewCandidate } from '../types/review';
 import { formatBytes } from '../lib/format';
 
 export function categoryLabel(category: CandidateCategory) {
@@ -21,6 +21,40 @@ export function categoryLabel(category: CandidateCategory) {
     case 'userData':
       return 'User data';
   }
+}
+
+export const confidenceLabels: Record<Confidence, string> = {
+  high: 'High confidence',
+  medium: 'Medium confidence',
+  low: 'Low confidence',
+};
+
+export const targetKindLabels: Record<RelatedTarget['kind'], string> = {
+  projectDirectory: 'Project',
+  ordinaryFile: 'File',
+  developerCache: 'Developer cache',
+  application: 'Application',
+  unsupported: 'Not supported',
+};
+
+/** Measured size, or that there is none. A missing size is never zero. */
+export function sizeLabel({ footprint }: ReviewCandidate) {
+  if (footprint.partial && !footprint.logicalBytes) {
+    return 'Not measured';
+  }
+  return `${formatBytes(footprint.logicalBytes)}${footprint.partial ? ' or more' : ''}`;
+}
+
+/** Total of a selection, counting items inside a selected folder once. */
+export function selectedTotal(selected: ReviewCandidate[]) {
+  const ids = new Set(selected.map((candidate) => candidate.id));
+  const outermost = selected.filter(
+    (candidate) => !candidate.containedIn?.some((id) => ids.has(id)),
+  );
+  return {
+    bytes: outermost.reduce((total, { footprint }) => total + footprint.logicalBytes, 0),
+    incomplete: outermost.filter(({ footprint }) => footprint.partial).length,
+  };
 }
 
 export function outcomeLabel(status: CleanupItemStatus) {

@@ -60,6 +60,8 @@ fn artifact(analysis: &ArtifactAnalysis) -> CandidateDraft {
         ownership: Arc::new(move |path| owned_by_project(path, ecosystem)),
         project: Some(project.root.clone()),
         tools: &[],
+        used_by: None,
+        record: None,
     }
 }
 
@@ -102,6 +104,8 @@ pub(crate) fn plan_candidates(candidates: &[CleanupCandidate]) -> Vec<CandidateD
                 project: Some(candidate.project.root.clone())
                     .filter(|root| !root.as_os_str().is_empty()),
                 tools: &[],
+                used_by: None,
+                record: None,
             }
         })
         .collect()
@@ -146,6 +150,8 @@ pub(crate) fn developer_cache(
         ownership,
         project: None,
         tools: &["cargo", "rustc"],
+        used_by: None,
+        record: None,
     }
 }
 

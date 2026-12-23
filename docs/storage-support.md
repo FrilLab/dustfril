@@ -52,3 +52,39 @@ are never removable.
 | Gradle `.gradle` | Gradle project, build state inside, and no settings inside | Removable |
 | Cargo profiles in a custom `target-dir` | The project's `.cargo/config.toml` and a recognised profile | Removable |
 | Project artifacts such as `target`, `node_modules`, `.venv`, `build` | Project metadata next to them | Removable on the Workspace page; `.venv` is never preselected |
+
+## Related files
+
+`Cleanup > Related Files` and `dfr related <target>` list what belongs to one
+item. Every rule checks fixed locations. DustFril never searches the home
+folder or a disk for similar names. A manual search by name is available in the
+Explorer, and its results cannot be selected.
+
+| Target | Recognised by | Related items | Selected by default |
+| --- | --- | --- | --- |
+| Project | Project metadata, or a Git repository | Generated files with metadata next to them | Only when recommended by the scan |
+| | | Build tool caches inside the project | No |
+| | | Dependency baseline and artifact snapshots saved for this exact path | No |
+| File | A regular file | `<file>.map` when the last line of a script or style sheet names it | No |
+| | | `<file>.dSYM` when it contains symbols for this exact name | No |
+| Tool cache | One of the tool locations above | None. The cache itself is the target | No |
+| Application (macOS) | `Contents/Info.plist` with a valid bundle identifier | `~/Library/Caches/<id>` | Yes |
+| | | `~/Library/Preferences/<id>.plist` | No |
+| | | `~/Library/Saved Application State/<id>.savedState` | No |
+| | | `~/Library/Application Support/<id>` | No |
+| | | `~/Library/Containers/<id>` | Review only, not measured |
+
+- The item you choose is never selected for you, and removing it needs an extra
+  confirmation. For a project, the confirmation also lists uncommitted files,
+  commits without a remote copy, stashes, and linked worktrees.
+- Everything outside generated files, caches, and the chosen item can only be
+  moved to the Trash. Saved DustFril state is the exception: it is an entry in
+  a state file, so it is deleted at once.
+- A moved project is a different path. State saved for the old path is not
+  offered for the new one.
+- Activity History is a record of past cleanups and is never listed.
+- Applications from Apple are not reviewed. Applications that belong to another
+  user or to the system are review only.
+- Not looked at: group containers, login items, helpers, Keychain, HTTP
+  storage and cookies.
+- On Windows and Linux, applications are reported as not supported.

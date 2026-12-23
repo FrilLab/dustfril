@@ -16,7 +16,7 @@ struct Fixture {
     engine: Engine,
 }
 
-fn fake_trash(identity: &PathIdentity) -> Result<Option<PathBuf>, RemovalError> {
+pub(super) fn fake_trash(identity: &PathIdentity) -> Result<Option<PathBuf>, RemovalError> {
     identity.verify().map_err(RemovalError::Refused)?;
     let bin = identity
         .path
@@ -79,6 +79,8 @@ impl Fixture {
             ownership: Arc::new(|_| Ok(())),
             project: None,
             tools: &[],
+            used_by: None,
+            record: None,
         }
     }
 

@@ -6,6 +6,7 @@ pub mod dependency;
 pub mod explore;
 pub mod history;
 pub mod integrity;
+pub mod related;
 pub mod scan;
 pub mod security;
 pub mod snapshot;

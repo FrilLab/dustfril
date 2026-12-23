@@ -13,7 +13,7 @@ describe('desktop module navigation', () => {
       'Workspace',
       'Explorer',
       'Dependencies',
-      'Caches',
+      'Cleanup',
       'Security',
       'History',
     ]);
@@ -33,6 +33,6 @@ describe('desktop module navigation', () => {
       'Artifact History',
     ]);
     expect(categoryConfig('workspace')?.title).toBe('Workspace');
-    expect(categoryConfig('caches')?.title).toBe('Caches');
+    expect(categoryConfig('caches')?.title).toBe('Cleanup');
   });
 });

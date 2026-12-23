@@ -1,8 +1,17 @@
 import { useEffect, useState } from 'react';
 import { formatBytes, formatDate } from '../../lib/format';
-import { categoryLabel, isSelectable, reclaimLabel } from '../../model/review';
+import { openWebPage } from '../../lib/tauri';
+import { documentationFor, searchUrl } from '../../model/documentation';
+import {
+  categoryLabel,
+  confidenceLabels,
+  isSelectable,
+  reclaimLabel,
+  selectedTotal,
+  sizeLabel,
+} from '../../model/review';
 import type { CleanupRequest, Review, ReviewCandidate } from '../../types/review';
-import type { DeleteMode } from '../../types/workflow';
+import type { CleanupResultResponse, DeleteMode } from '../../types/workflow';
 import { ReviewCleanupDialog } from '../ReviewCleanupDialog/ReviewCleanupDialog';
 import { PathActions } from '../PathActions';
 import { Button } from '../ui/Button';
@@ -13,52 +22,64 @@ type ReviewListProps = {
   review: Review;
   busy: boolean;
   onRunningChange: (running: boolean) => void;
-  onFinished: () => void | Promise<void>;
+  onFinished: (result: CleanupResultResponse) => void | Promise<void>;
+  /** Called when the cleanup review closes, finished or not. */
+  onClosed?: () => void;
 };
 
-/** Selectable review candidates with the shared cleanup review. */
-export function ReviewList({ label, review, busy, onRunningChange, onFinished }: ReviewListProps) {
+/**
+ * Selectable review candidates with the shared cleanup review. A review of
+ * related files shows the inspected item first and groups the others.
+ */
+export function ReviewList({
+  label,
+  review,
+  busy,
+  onRunningChange,
+  onFinished,
+  onClosed,
+}: ReviewListProps) {
   const [mode, setMode] = useState<DeleteMode>('Trash');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [request, setRequest] = useState<CleanupRequest | null>(null);
 
   // Identities are meaningless outside their review.
-  useEffect(() => {
-    setSelectedIds(
-      review.candidates
-        .filter((candidate) => candidate.selectedByDefault && isSelectable(candidate))
-        .map((candidate) => candidate.id),
-    );
-  }, [review]);
+  useEffect(() => setSelectedIds(recommendedIds(review)), [review]);
 
   const candidates = [...review.candidates].sort(
     (left, right) => right.footprint.logicalBytes - left.footprint.logicalBytes,
   );
   const selected = candidates.filter((candidate) => selectedIds.includes(candidate.id));
-  const selectedBytes = selected.reduce(
-    (total, candidate) => total + candidate.footprint.logicalBytes,
-    0,
-  );
+  const total = selectedTotal(selected);
+  const targetId = review.target?.candidateId;
+  const groups = targetId
+    ? groupByCategory(candidates, targetId)
+    : [{ title: null, candidates }];
 
   return (
     <>
-      <div className="cache-list" aria-label={label} role="group">
-        {candidates.map((candidate) => (
-          <CandidateRow
-            key={candidate.id}
-            candidate={candidate}
-            selected={selectedIds.includes(candidate.id)}
-            disabled={busy}
-            onToggle={() =>
-              setSelectedIds((current) =>
-                current.includes(candidate.id)
-                  ? current.filter((id) => id !== candidate.id)
-                  : [...current, candidate.id],
-              )
-            }
-          />
-        ))}
-      </div>
+      {groups.map((group) => (
+        <div key={group.title ?? label}>
+          {group.title ? <h2 className="review-group-title">{group.title}</h2> : null}
+          <div className="cache-list" aria-label={group.title ?? label} role="group">
+            {group.candidates.map((candidate) => (
+              <CandidateRow
+                key={candidate.id}
+                candidate={candidate}
+                selected={selectedIds.includes(candidate.id)}
+                disabled={busy}
+                onToggle={() =>
+                  setSelectedIds((current) =>
+                    current.includes(candidate.id)
+                      ? current.filter((id) => id !== candidate.id)
+                      : [...current, candidate.id],
+                  )
+                }
+              />
+            ))}
+          </div>
+        </div>
+      ))}
 
       <div className="workspace-controls review-list-controls">
         <div className="cleanup-mode-control">
@@ -87,8 +108,25 @@ export function ReviewList({ label, review, busy, onRunningChange, onFinished }:
           </div>
         </div>
         <div className="cleanup-selection-summary">
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy || !recommendedIds(review).length}
+            onClick={() => setSelectedIds(recommendedIds(review))}
+          >
+            Select recommended
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy || !selected.length}
+            onClick={() => setSelectedIds([])}
+          >
+            Clear selection
+          </Button>
           <span>
-            {selected.length} selected · {formatBytes(selectedBytes)}
+            {selected.length} selected · {formatBytes(total.bytes)}
+            {total.incomplete ? ` · ${total.incomplete} not fully measured` : ''}
           </span>
           <Button
             variant={mode === 'Permanent' ? 'danger' : 'primary'}
@@ -110,13 +148,37 @@ export function ReviewList({ label, review, busy, onRunningChange, onFinished }:
       {request ? (
         <ReviewCleanupDialog
           request={request}
-          onClose={() => setRequest(null)}
+          onClose={() => {
+            setRequest(null);
+            onClosed?.();
+          }}
           onRunningChange={onRunningChange}
           onFinished={onFinished}
         />
       ) : null}
     </>
   );
+}
+
+function recommendedIds(review: Review) {
+  return review.candidates
+    .filter((candidate) => candidate.selectedByDefault && isSelectable(candidate))
+    .map((candidate) => candidate.id);
+}
+
+function groupByCategory(candidates: ReviewCandidate[], targetId: string) {
+  const groups = new Map<string, ReviewCandidate[]>();
+  for (const candidate of candidates) {
+    const title =
+      candidate.id === targetId ? 'Selected item' : categoryLabel(candidate.category);
+    groups.set(title, [...(groups.get(title) ?? []), candidate]);
+  }
+  return [...groups]
+    .map(([title, members]) => ({ title, candidates: members }))
+    .sort(
+      (left, right) =>
+        Number(right.title === 'Selected item') - Number(left.title === 'Selected item'),
+    );
 }
 
 function CandidateRow({
@@ -131,6 +193,10 @@ function CandidateRow({
   onToggle: () => void;
 }) {
   const reviewOnly = candidate.action === 'reviewOnly';
+  const title =
+    candidate.owner === candidate.name
+      ? candidate.name
+      : `${candidate.owner} · ${candidate.name}`;
 
   return (
     <article className="cache-row">
@@ -143,18 +209,15 @@ function CandidateRow({
           aria-label={`Select ${candidate.owner} ${candidate.name}`}
         />
         <span className="cache-row-title">
-          <strong>
-            {candidate.owner} · {candidate.name}
-          </strong>
+          <strong>{title}</strong>
           <small>
             {categoryLabel(candidate.category)} ·{' '}
-            {candidate.shared ? 'Shared by every project' : 'Single project'}
+            {candidate.shared ? 'Shared by every project' : confidenceLabels[candidate.confidence]}
             {reviewOnly ? ' · Review only' : ''}
           </small>
         </span>
         <strong className="cache-row-size">
-          {formatBytes(candidate.footprint.logicalBytes)}
-          {candidate.footprint.partial ? ' or more' : ''}
+          {sizeLabel(candidate)}
         </strong>
       </label>
 
@@ -162,14 +225,17 @@ function CandidateRow({
         <summary>Details</summary>
         <dl className="kv-grid">
           <Detail label="Path" value={candidate.path} mono />
-          <Detail
-            label="Found by"
-            value={candidate.evidence.map((item) => item.detail).join('. ')}
-          />
+          <div className="kv-item">
+            <dt>Evidence ({confidenceLabels[candidate.confidence].toLowerCase()})</dt>
+            {candidate.evidence.map((item) => (
+              <dd key={item.detail}>{item.detail}</dd>
+            ))}
+          </div>
           <Detail label="Expected to free" value={reclaimLabel(candidate.reclaimableBytes)} />
           <Detail label="Last changed" value={formatDate(candidate.lastModifiedMs)} />
         </dl>
-        <PathActions path={candidate.path} />
+        {candidate.category === 'dustFrilState' ? null : <PathActions path={candidate.path} />}
+        <DocumentationLinks candidate={candidate} />
       </details>
       <p className="muted-copy">{candidate.impact}</p>
       {candidate.manualAction ? (
@@ -181,6 +247,34 @@ function CandidateRow({
         <StatusBanner>Protected: {candidate.blocked}</StatusBanner>
       ) : null}
     </article>
+  );
+}
+
+/** Links from a fixed list. Neither one contains anything about this item. */
+function DocumentationLinks({ candidate }: { candidate: ReviewCandidate }) {
+  const documentation = documentationFor(candidate);
+  if (!documentation) {
+    return null;
+  }
+  return (
+    <span className="path-actions">
+      <Button
+        variant="ghost"
+        size="xs"
+        title={documentation.url}
+        onClick={() => void openWebPage(documentation.url)}
+      >
+        Official documentation
+      </Button>
+      <Button
+        variant="ghost"
+        size="xs"
+        title={`Opens your browser and searches only for “${documentation.query}”`}
+        onClick={() => void openWebPage(searchUrl(documentation))}
+      >
+        Search online for “{documentation.query}”
+      </Button>
+    </span>
   );
 }
 

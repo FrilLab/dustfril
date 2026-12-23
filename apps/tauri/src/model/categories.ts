@@ -39,8 +39,8 @@ export const categoryConfigs: CategoryConfig[] = [
   },
   {
     key: 'caches',
-    title: 'Caches',
-    description: 'Review and clean supported global developer caches',
+    title: 'Cleanup',
+    description: 'Developer caches and what belongs to a project, file, or application',
   },
   {
     key: 'security',
@@ -58,6 +58,13 @@ export const securitySubViews: ReadonlyArray<{ id: SecuritySubView; label: strin
   { id: 'supply-chain', label: 'Supply Chain' },
   { id: 'github-actions', label: 'GitHub Actions' },
   { id: 'executable-integrity', label: 'Executable Integrity' },
+];
+
+export type CleanupSubView = 'caches' | 'related-files';
+
+export const cleanupSubViews: ReadonlyArray<{ id: CleanupSubView; label: string }> = [
+  { id: 'caches', label: 'Caches' },
+  { id: 'related-files', label: 'Related Files' },
 ];
 
 export const historySubViews: ReadonlyArray<{ id: HistorySubView; label: string }> = [

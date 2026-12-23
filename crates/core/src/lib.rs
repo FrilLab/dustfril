@@ -18,6 +18,7 @@ mod integrity;
 mod lockfile;
 pub mod operation;
 mod persist;
+mod related;
 mod review;
 mod scanner;
 mod security;

@@ -1864,6 +1864,20 @@
   cursor: pointer;
 }
 
+.related-target {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.review-group-title {
+  margin: 12px 0 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .path-actions {
   display: inline-flex;
   align-items: center;

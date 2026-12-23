@@ -17,13 +17,13 @@ use crate::models::{Evidence, EvidenceKind};
 const MAX_SETTINGS_BYTES: u64 = 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum System {
+pub(crate) enum System {
     MacOs,
     Linux,
     Other,
 }
 
-pub(super) struct Environment {
+pub(crate) struct Environment {
     pub home: PathBuf,
     pub system: System,
     pub variables: HashMap<String, OsString>,
@@ -36,7 +36,7 @@ pub(super) type Resolved = Result<(PathBuf, Evidence), String>;
 pub(super) type Setting = (PathBuf, Option<String>);
 
 impl Environment {
-    pub(super) fn current() -> Option<Self> {
+    pub(crate) fn current() -> Option<Self> {
         Some(Self {
             home: BaseDirs::new()?.home_dir().to_path_buf(),
             system: match std::env::consts::OS {

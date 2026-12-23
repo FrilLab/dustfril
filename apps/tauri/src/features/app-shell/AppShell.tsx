@@ -1,10 +1,16 @@
+import { useState } from 'react';
 import { ReviewCleanupDialog } from '../../components/ReviewCleanupDialog/ReviewCleanupDialog';
 import { ScanProgressBar } from '../../components/ScanProgressBar/ScanProgressBar';
 import { Sidebar } from '../../components/Sidebar/Sidebar';
 import { SubNavTabs } from '../../components/ui/SubNavTabs';
 import { formatBytes, formatCount } from '../../lib/format';
-import { reviewDeveloperCaches } from '../../lib/tauri';
-import { historySubViews, securitySubViews } from '../../model/categories';
+import { reviewDeveloperCaches, reviewRelated } from '../../lib/tauri';
+import {
+  cleanupSubViews,
+  historySubViews,
+  securitySubViews,
+  type CleanupSubView,
+} from '../../model/categories';
 import { StatusBanner } from '../../components/ui/StatusBanner';
 import { coverageNotice } from '../../model/workspaces';
 import { pathBreadcrumb } from '../../model/presentation';
@@ -22,6 +28,7 @@ import { ExplorerView } from './views/ExplorerView';
 import { GithubActionsView } from './views/GithubActionsView';
 import { HistoryView } from './views/HistoryView';
 import { OverviewView } from './views/OverviewView';
+import { RelatedFilesView } from './views/RelatedFilesView';
 import { SupplyChainView } from './views/SupplyChainView';
 import { WorkspaceView } from './views/WorkspaceView';
 
@@ -30,6 +37,8 @@ export function AppShell() {
   const executableIntegrity = useExecutableIntegrity();
   const explorer = useExplorer();
   const caches = useReviewScan(reviewDeveloperCaches);
+  const related = useReviewScan(reviewRelated);
+  const [cleanupSubView, setCleanupSubView] = useState<CleanupSubView>('caches');
 
   const showAnalyzeAction =
     app.activeCategory === 'overview' || app.activeCategory === 'workspace';
@@ -154,13 +163,34 @@ export function AppShell() {
           ) : null}
 
           {app.activeCategory === 'caches' ? (
-            <DeveloperCacheView
-              scan={caches}
-              workspaces={app.scopePaths}
-              busy={app.busyAction !== null}
-              onRunningChange={app.handleCleanupRunningChange}
-              onCleanupFinished={app.refreshAfterCleanup}
-            />
+            <div className="security-shell">
+              <SubNavTabs
+                label="Cleanup views"
+                options={cleanupSubViews}
+                value={cleanupSubView}
+                onChange={setCleanupSubView}
+              />
+              {cleanupSubView === 'caches' ? (
+                <DeveloperCacheView
+                  scan={caches}
+                  workspaces={app.scopePaths}
+                  busy={app.busyAction !== null}
+                  onRunningChange={app.handleCleanupRunningChange}
+                  onCleanupFinished={app.refreshAfterCleanup}
+                />
+              ) : (
+                <RelatedFilesView
+                  scan={related}
+                  busy={app.busyAction !== null}
+                  onRunningChange={app.handleCleanupRunningChange}
+                  onCleanupFinished={app.refreshAfterCleanup}
+                  onSearch={(name) => {
+                    explorer.setInitialSearch(name);
+                    app.setActiveCategory('explorer');
+                  }}
+                />
+              )}
+            </div>
           ) : null}
 
           {app.activeCategory === 'security' ? (

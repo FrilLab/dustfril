@@ -1,6 +1,6 @@
 //! Reviewed cleanup: review, prepare an exact plan, then execute it once.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub use crate::review::CleanupProgress;
 use crate::{
@@ -11,7 +11,7 @@ use crate::{
         ReviewPlan,
     },
     operation::CancellationToken,
-    review,
+    related, review,
 };
 
 /// Offers every artifact of an analysis for review.
@@ -27,6 +27,16 @@ pub fn review_developer_caches(
     on_progress: &(dyn Fn(CacheScanProgress) + Sync),
 ) -> DustResult<Review> {
     caches::review(review::engine(), request, cancellation, on_progress)
+}
+
+/// Resolves what belongs to a file, project, tool cache, or application the
+/// user picked. Only locations with a documented relationship are looked at.
+pub fn review_related(
+    target: &Path,
+    exclusions: &[PathBuf],
+    cancellation: &CancellationToken,
+) -> DustResult<Review> {
+    related::review(review::engine(), target, exclusions, cancellation)
 }
 
 /// Builds an exact plan from reviewed identities. Nothing is changed.

@@ -27,6 +27,8 @@ fn main() -> ExitCode {
             }
         }
 
+        Commands::Related(args) => commands::related::execute(&args),
+
         Commands::Explore(args) => commands::explore::execute(&args),
 
         Commands::Caches(args) => commands::caches::execute(args.command),

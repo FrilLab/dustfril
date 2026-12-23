@@ -1,6 +1,6 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
-import { revealItemInDir } from '@tauri-apps/plugin-opener';
+import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener';
 import type {
   AnalysisResponse,
   ArtifactSnapshotHistory,
@@ -58,6 +58,7 @@ const commands = {
   loadPreferences: 'load_preferences',
   changePreferences: 'change_preferences',
   loadVolumes: 'load_volumes',
+  reviewRelated: 'review_related',
   exploreFolder: 'explore_folder',
   listExploredFolder: 'list_explored_folder',
   searchExplored: 'search_explored',
@@ -124,6 +125,22 @@ export async function chooseWorkspaceFolder(defaultPath?: string, title = 'Choos
   });
 
   return typeof selected === 'string' ? selected : null;
+}
+
+/** Chooses one file. On macOS an application counts as a file. */
+export async function chooseFile(title: string) {
+  const selected = await open({ directory: false, multiple: false, title });
+  return typeof selected === 'string' ? selected : null;
+}
+
+/** Resolves what belongs to the item the user picked. Nothing is changed. */
+export function reviewRelated(path: string, operationId: string) {
+  return invoke<Review>(commands.reviewRelated, { path, operationId });
+}
+
+/** Opens a public page in the default browser. */
+export function openWebPage(url: string) {
+  return openUrl(url);
 }
 
 export function auditScripts(options: RunOptions) {

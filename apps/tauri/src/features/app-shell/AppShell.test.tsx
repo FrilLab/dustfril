@@ -39,6 +39,7 @@ vi.mock('../../lib/tauri', () => ({
     .mockResolvedValue({ workspaces: [], exclusions: [], kept: [], thresholds: [] }),
   changePreferences: vi.fn(),
   loadVolumes: vi.fn().mockResolvedValue([]),
+  reviewRelated: vi.fn(),
   reviewDeveloperCaches: vi
     .fn()
     .mockResolvedValue({ id: 'caches', scope: '/', candidates: [], warnings: [] }),
@@ -152,7 +153,7 @@ describe('AppShell navigation and workflows', () => {
     'Workspace',
     'Explorer',
     'Dependencies',
-    'Caches',
+    'Cleanup',
     'Security',
     'History',
   ])('navigates to %s without starting workspace analysis', async (title) => {
@@ -165,7 +166,7 @@ describe('AppShell navigation and workflows', () => {
     fireEvent.click(navButton);
 
     expect(navButton).toHaveAttribute('aria-current', 'page');
-    if (title === 'Caches') {
+    if (title === 'Cleanup') {
       expect(reviewDeveloperCaches).not.toHaveBeenCalled();
       expect(screen.getByRole('heading', { name: 'Developer caches' })).toBeInTheDocument();
     }

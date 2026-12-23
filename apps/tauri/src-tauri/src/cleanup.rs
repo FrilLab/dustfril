@@ -52,6 +52,20 @@ pub(crate) async fn review_developer_caches(
     .await
 }
 
+/// Resolves what belongs to the item the user picked.
+#[tauri::command]
+pub(crate) async fn review_related(path: PathBuf, operation_id: String) -> Result<Review, String> {
+    blocking(move || {
+        let operation = Operation::start(operation_id);
+        let exclusions = api::workspaces::load()
+            .map_err(|error| error.to_string())?
+            .exclusions;
+        api::review::review_related(&path, &exclusions, &operation.cancellation)
+            .map_err(|error| error.to_string())
+    })
+    .await
+}
+
 /// Builds the exact plan for a selection without changing anything.
 #[tauri::command]
 pub(crate) async fn prepare_cleanup(
