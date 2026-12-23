@@ -46,7 +46,7 @@ are never removable.
 
 | Cache | Required evidence | Support |
 | --- | --- | --- |
-| `.next/cache`, `.turbo`, `node_modules/.vite`, `.parcel-cache`, `.angular/cache` | `package.json` declares the tool | Removable |
+| `.next/cache`, `.turbo/cache`, `node_modules/.vite`, `.parcel-cache`, `.angular/cache` | `package.json` declares the tool | Removable |
 | `node_modules/.cache` | `package.json` | Removable |
 | `.yarn/cache` | `package.json` | Review only, because projects can commit it |
 | Gradle `.gradle` | Gradle project, build state inside, and no settings inside | Removable |

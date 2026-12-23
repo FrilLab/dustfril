@@ -24,6 +24,10 @@ pub struct StorageFootprint {
     pub mounts_skipped: u64,
     /// Whether unreadable, skipped, or cancelled content is missing.
     pub partial: bool,
+    /// Changes when any entry is replaced, resized, or modified. Only valid
+    /// for comparisons within this process.
+    #[serde(skip)]
+    pub fingerprint: u64,
 }
 
 impl StorageFootprint {
@@ -58,6 +62,7 @@ impl StorageFootprint {
                 .saturating_add(other.cloud_placeholders),
             mounts_skipped: self.mounts_skipped.saturating_add(other.mounts_skipped),
             partial: self.partial || other.partial,
+            fingerprint: self.fingerprint.wrapping_add(other.fingerprint),
         }
     }
 }

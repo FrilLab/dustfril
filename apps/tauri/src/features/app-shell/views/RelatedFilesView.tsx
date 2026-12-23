@@ -143,21 +143,20 @@ export function RelatedFilesView(props: RelatedFilesViewProps) {
           {review.candidates.length === 1 && target.candidateId ? (
             <p className="muted-copy">Nothing else provably belongs to this item.</p>
           ) : null}
-          {review.candidates.length ? (
-            <ReviewList
-              label="Related files"
-              review={review}
-              busy={props.busy || scan.running}
-              onRunningChange={props.onRunningChange}
-              onFinished={finish}
-              onClosed={() => {
-                if (targetRemoved.current) {
-                  targetRemoved.current = false;
-                  scan.clear();
-                }
-              }}
-            />
-          ) : null}
+          {/* Stays mounted when a cleanup empties the list, so its result can be read. */}
+          <ReviewList
+            label="Related files"
+            review={review}
+            busy={props.busy || scan.running}
+            onRunningChange={props.onRunningChange}
+            onFinished={finish}
+            onClosed={() => {
+              if (targetRemoved.current) {
+                targetRemoved.current = false;
+                scan.clear();
+              }
+            }}
+          />
         </>
       ) : null}
     </section>
