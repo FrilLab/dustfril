@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { ClearHistoryDialog } from '../../../components/ClearHistoryDialog/ClearHistoryDialog';
 import { HistoryList } from '../../../components/HistoryList/HistoryList';
+import { Button } from '../../../components/ui/Button';
+import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { formatCount } from '../../../lib/format';
 import type { ActivityRecord } from '../../../types/workflow';
 
@@ -19,8 +21,8 @@ export function HistoryView(props: HistoryViewProps) {
       await props.onClearHistory();
       setConfirmOpen(false);
     } catch {
-      // The app state owns and displays the command error. Keep the dialog
-      // open so a failed clear cannot look like a successful one.
+      // App state owns and displays the command error. Keep the dialog open
+      // so a failed clear cannot look like a successful one.
     }
   }
 
@@ -30,18 +32,20 @@ export function HistoryView(props: HistoryViewProps) {
         <span className="history-toolbar-count" aria-live="polite">
           {formatCount(props.entries.length)} activit{props.entries.length === 1 ? 'y' : 'ies'}
         </span>
-        <button
-          type="button"
-          className="clear-history-button"
+        <Button
+          variant="secondary"
+          size="xs"
           onClick={() => setConfirmOpen(true)}
           disabled={props.busy || props.entries.length === 0}
         >
           Clear History
-        </button>
+        </Button>
       </div>
       {props.error ? (
-        <div className="history-notice" role="status">
-          {props.error}
+        <div className="workspace-banner-wrap">
+          <StatusBanner tone="warning" role="status">
+            {props.error}
+          </StatusBanner>
         </div>
       ) : null}
       <HistoryList entries={props.entries} />

@@ -1,0 +1,51 @@
+import type { ReactNode } from 'react';
+
+export type TabOption<T extends string> = {
+  id: T;
+  label: string;
+  count?: number | null;
+};
+
+type SubNavTabsProps<T extends string> = {
+  label: string;
+  options: readonly TabOption<T>[];
+  value: T;
+  onChange: (value: T) => void;
+  trailing?: ReactNode;
+};
+
+export function SubNavTabs<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  trailing,
+}: SubNavTabsProps<T>) {
+  return (
+    <div className="subnav-bar">
+      <div className="subnav-tabs" role="tablist" aria-label={label}>
+        {options.map((option) => {
+          const selected = option.id === value;
+          return (
+            <button
+              key={option.id}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              className={`subnav-tab${selected ? ' subnav-tab-active' : ''}`}
+              onClick={() => onChange(option.id)}
+            >
+              <span>{option.label}</span>
+              {option.count !== undefined && option.count !== null ? (
+                <span className="subnav-tab-count tabular-nums" aria-hidden="true">
+                  {option.count}
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+      {trailing ? <div className="subnav-trailing">{trailing}</div> : null}
+    </div>
+  );
+}

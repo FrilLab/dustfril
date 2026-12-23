@@ -14,8 +14,7 @@ import {
   scanExecutableIntegrity,
   workflowSecurityScan,
 } from '../../lib/tauri';
-import type { ArtifactSnapshotHistory } from '../../types/workflow';
-import type { IntegrityScanResponse } from '../../types/workflow';
+import type { ArtifactSnapshotHistory, IntegrityScanResponse } from '../../types/workflow';
 
 vi.mock('../../lib/tauri', () => ({
   analyzeWorkspace: vi.fn(),
@@ -72,7 +71,7 @@ const historyEntry = {
   },
 };
 
-describe('AppShell Overview navigation', () => {
+describe('AppShell navigation and workflows', () => {
   afterEach(() => vi.clearAllMocks());
 
   it('runs the GitHub Actions scan only after an explicit click', async () => {
@@ -83,39 +82,41 @@ describe('AppShell Overview navigation', () => {
     });
 
     render(<AppShell />);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled());
-    fireEvent.click(screen.getByRole('button', { name: 'GitHub Actions' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Security' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'GitHub Actions' }));
 
     expect(workflowSecurityScan).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Analyze Workspace' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Scan Workflows' }));
 
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'No workflow files found' })).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'No workflow files found' })).toBeInTheDocument(),
+    );
     expect(workflowSecurityScan).toHaveBeenCalledWith({ root: '/workspace', ecosystems: [] });
     expect(loadActivityHistory).toHaveBeenCalledOnce();
   });
 
   it.each([
-    ['Rust', false],
-    ['Node.js', false],
-    ['Java', false],
-    ['Cache', false],
-    ['Dependencies', false],
-    ['Artifact History', false],
-    ['Activity', false],
-    ['Supply Chain', false],
-    ['GitHub Actions', false],
-    ['Executable Integrity', false],
-  ])('navigates to the %s module without starting another operation', async (title, planned) => {
+    'Overview',
+    'Workspace',
+    'Dependencies',
+    'Caches',
+    'Security',
+    'History',
+  ])('navigates to %s without starting workspace analysis', async (title) => {
     render(<AppShell />);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
+    );
 
-    fireEvent.click(screen.getByRole('button', { name: title }));
+    const navButton = screen.getByRole('button', { name: new RegExp(`^${title}`) });
+    fireEvent.click(navButton);
 
-    expect(screen.getByRole('button', { name: title })).toHaveAttribute('aria-current', 'page');
-    if (planned) {
-      expect(screen.getByRole('heading', { name: `${title} is planned` })).toBeInTheDocument();
-    }
-    if (title === 'Cache') {
+    expect(navButton).toHaveAttribute('aria-current', 'page');
+    if (title === 'Caches') {
       await waitFor(() => expect(discoverDeveloperCaches).toHaveBeenCalledOnce());
       expect(screen.getByRole('heading', { name: 'Developer caches' })).toBeInTheDocument();
     }
@@ -124,9 +125,12 @@ describe('AppShell Overview navigation', () => {
 
   it('loads artifact history through a read-only query without starting a scan', async () => {
     render(<AppShell />);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
+    );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Artifact History' }));
+    fireEvent.click(screen.getByRole('button', { name: /^History/ }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Artifact History' }));
 
     await waitFor(() => expect(loadArtifactSnapshotHistory).toHaveBeenCalledWith('/workspace'));
     expect(analyzeWorkspace).not.toHaveBeenCalled();
@@ -143,9 +147,12 @@ describe('AppShell Overview navigation', () => {
     );
 
     render(<AppShell />);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
+    );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Executable Integrity' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Security' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Executable Integrity' }));
     fireEvent.click(screen.getByRole('button', { name: 'Run integrity scan' }));
     await waitFor(() => expect(scanExecutableIntegrity).toHaveBeenCalledOnce());
 
@@ -158,7 +165,7 @@ describe('AppShell Overview navigation', () => {
       });
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Executable Integrity' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Security' }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'git' })).toBeInTheDocument());
     expect(screen.getByText('Content changed')).toBeInTheDocument();
   });
@@ -200,24 +207,27 @@ describe('AppShell Overview navigation', () => {
     });
 
     render(<AppShell />);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Analyze Workspace' }));
     await waitFor(() =>
-      expect(document.querySelector('.workspace-summary-strip')).toHaveTextContent(
-        '1 artifact · 11 GB total',
-      ),
+      expect(screen.getByRole('button', { name: 'Inspect dustfril target' })).toBeInTheDocument(),
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Overview' }));
     expect(screen.queryByRole('button', { name: 'Cleanup' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^History/ }));
     expect(screen.queryByRole('button', { name: 'Cleanup' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Workspace/ }));
     expect(screen.getByRole('button', { name: 'Cleanup' })).toBeDisabled();
+
     fireEvent.click(screen.getByRole('button', { name: 'Overview' }));
     fireEvent.click(screen.getByRole('button', { name: 'Inspect dustfril target' }));
 
-    expect(screen.getByRole('button', { name: /^Workspace/ })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button', { name: /^Workspace/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     expect(screen.getByRole('complementary', { name: 'Artifact inspector' })).toBeInTheDocument();
     expect(screen.getAllByText('/workspace/dustfril/target').length).toBeGreaterThan(0);
     expect(screen.getByRole('checkbox')).not.toBeChecked();
@@ -235,8 +245,10 @@ describe('AppShell Overview navigation', () => {
     });
 
     render(<AppShell />);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled());
-    fireEvent.click(screen.getByRole('button', { name: 'Supply Chain' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Security' }));
 
     expect(screen.getByRole('heading', { name: 'Ready for an explicit scan' })).toBeInTheDocument();
     expect(securityScan).not.toHaveBeenCalled();
@@ -263,14 +275,18 @@ describe('AppShell Overview navigation', () => {
         'Ruby',
       ],
     });
-    expect(screen.getByRole('heading', { name: 'Scan completed with zero findings' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Scan completed with zero findings' }),
+    ).toBeInTheDocument();
   });
 
   it('clears activity history only after confirmation and updates the sidebar count', async () => {
     vi.mocked(loadActivityHistory).mockResolvedValueOnce([historyEntry]);
 
     render(<AppShell />);
-    await waitFor(() => expect(screen.getByRole('button', { name: /^History/ })).toHaveTextContent('1'));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /^History/ })).toHaveTextContent('1'),
+    );
     fireEvent.click(screen.getByRole('button', { name: /^History/ }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear History' }));
@@ -282,12 +298,14 @@ describe('AppShell Overview navigation', () => {
     const dialog = screen.getByRole('dialog');
     fireEvent.click(dialog.querySelectorAll('button')[1] as HTMLButtonElement);
 
-    await waitFor(() => expect(screen.getByRole('button', { name: /^History/ })).toHaveTextContent('0'));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /^History/ })).toHaveTextContent('0'),
+    );
     expect(clearActivityHistory).toHaveBeenCalledOnce();
     expect(screen.getByText('No activity yet')).toBeInTheDocument();
   });
 
-  it('confirms and executes only the selected ecosystem artifacts', async () => {
+  it('confirms and executes only the filtered ecosystem artifacts', async () => {
     vi.mocked(analyzeWorkspace).mockResolvedValue({
       analysis: {
         artifacts: [analyzedArtifact, analyzedNodeArtifact],
@@ -338,9 +356,15 @@ describe('AppShell Overview navigation', () => {
     });
 
     render(<AppShell />);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Workspace/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Analyze Workspace' }));
-    await waitFor(() => expect(screen.getByRole('checkbox')).toBeChecked());
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(2));
+
+    fireEvent.click(screen.getByRole('button', { name: /^Rust/ }));
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Cleanup' }));
     const dialog = screen.getByRole('dialog');
@@ -423,13 +447,18 @@ describe('AppShell Overview navigation', () => {
     });
 
     render(<AppShell />);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Workspace/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Analyze Workspace' }));
     await waitFor(() => expect(screen.getByRole('checkbox')).toBeChecked());
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cleanup' }));
-    fireEvent.click(screen.getByRole('dialog').querySelector('.button-confirm') as HTMLButtonElement);
+    fireEvent.click(
+      screen.getByRole('dialog').querySelector('.button-confirm') as HTMLButtonElement,
+    );
 
     await waitFor(() => expect(refreshStorageVolume).toHaveBeenCalledWith('/workspace'));
     fireEvent.click(screen.getByRole('button', { name: 'Overview' }));
@@ -450,12 +479,15 @@ describe('AppShell Overview navigation', () => {
     vi.mocked(chooseWorkspaceFolder).mockResolvedValue('/other');
 
     render(<AppShell />);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled());
-    fireEvent.click(screen.getByRole('button', { name: 'Artifact History' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^History/ }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Artifact History' }));
     await waitFor(() => expect(loadArtifactSnapshotHistory).toHaveBeenCalledWith('/workspace'));
 
     fireEvent.click(screen.getByRole('button', { name: 'workspace' }));
-    await waitFor(() => expect(screen.getByText('/other', { selector: 'p.heading-path' })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'other' })).toBeInTheDocument());
     await waitFor(() => expect(loadArtifactSnapshotHistory).toHaveBeenCalledWith('/other'));
 
     resolveOriginal?.({
@@ -471,7 +503,11 @@ describe('AppShell Overview navigation', () => {
       retentionLimit: 32,
     });
 
-    await waitFor(() => expect(screen.getByText(/No scan has been run for this workspace identity yet/)).toBeInTheDocument());
+    await waitFor(() =>
+      expect(
+        screen.getByText(/No scan has been run for this workspace identity yet/),
+      ).toBeInTheDocument(),
+    );
     expect(screen.queryByText('Baseline created')).not.toBeInTheDocument();
   });
 });

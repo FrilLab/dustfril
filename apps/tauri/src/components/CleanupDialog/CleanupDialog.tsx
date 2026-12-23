@@ -1,5 +1,8 @@
+import { useEffect } from 'react';
 import { formatBytes } from '../../lib/format';
 import type { CleanupCandidate, DeleteMode, Recommendation } from '../../types/workflow';
+import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
 
 type CleanupDialogProps = {
   open: boolean;
@@ -13,6 +16,19 @@ type CleanupDialogProps = {
 };
 
 export function CleanupDialog(props: CleanupDialogProps) {
+  useEffect(() => {
+    if (!props.open) {
+      return;
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !props.busy) {
+        props.onCancel();
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [props.busy, props.onCancel, props.open]);
+
   if (!props.open) {
     return null;
   }
@@ -32,10 +48,15 @@ export function CleanupDialog(props: CleanupDialogProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="cleanup-dialog-title"
-        className="cleanup-dialog"
+        className={`cleanup-dialog${isTrash ? '' : ' cleanup-dialog-danger'}`}
       >
-        <p className="eyebrow">Confirm Cleanup</p>
-        <h2 id="cleanup-dialog-title">{actionLabel}?</h2>
+        <div className="dialog-header">
+          <h2 id="cleanup-dialog-title">{actionLabel}?</h2>
+          <Badge tone={isTrash ? 'info' : 'danger'}>
+            {isTrash ? 'Recoverable' : 'Irreversible'}
+          </Badge>
+        </div>
+
         <p className="dialog-copy">
           {isTrash
             ? 'The selected artifacts will be moved to the system Trash, where they can still be recovered.'
@@ -59,17 +80,18 @@ export function CleanupDialog(props: CleanupDialogProps) {
         ) : null}
 
         <div className="dialog-actions">
-          <button type="button" onClick={props.onCancel} disabled={props.busy} className="button-secondary">
+          <Button variant="secondary" size="sm" onClick={props.onCancel} disabled={props.busy}>
             Cancel
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant={isTrash ? 'primary' : 'danger'}
+            size="sm"
             onClick={() => void props.onConfirm()}
             disabled={props.busy}
             className={`button-confirm${isTrash ? '' : ' button-confirm-danger'}`}
           >
             {props.busy ? 'Cleaning…' : actionLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -79,7 +101,7 @@ export function CleanupDialog(props: CleanupDialogProps) {
 function ReviewGroup({ title, items }: { title: string; items: CleanupCandidate[] }) {
   return (
     <div className="dialog-review-group">
-      <p className="eyebrow">{title}</p>
+      <span className="control-label">{title}</span>
       <ul>
         {items.slice(0, 5).map((item) => (
           <li key={item.path} title={item.path}>

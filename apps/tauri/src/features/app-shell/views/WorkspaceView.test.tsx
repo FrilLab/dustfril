@@ -1,9 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { WorkspaceView } from './WorkspaceView';
 import type { ArtifactAnalysis } from '../../../types/workflow';
 
-const artifact: ArtifactAnalysis = {
+const rustArtifact: ArtifactAnalysis = {
   path: '/workspace/dustfril/target',
   ecosystem: 'Rust',
   project: {
@@ -17,23 +18,43 @@ const artifact: ArtifactAnalysis = {
   recommendation: 'Keep',
 };
 
-function renderWorkspace(deleteMode: 'Trash' | 'Permanent' = 'Trash') {
+const nodeArtifact: ArtifactAnalysis = {
+  path: '/workspace/web/node_modules',
+  ecosystem: 'Node',
+  project: {
+    root: '/workspace/web',
+    displayName: 'web',
+    ecosystem: 'Node',
+  },
+  sizeBytes: 2048,
+  lastModifiedMs: null,
+  ageDays: 45,
+  recommendation: 'SafeToClean',
+};
+
+function renderWorkspace(overrides: Partial<ComponentProps<typeof WorkspaceView>> = {}) {
+  const artifacts = overrides.artifacts ?? [rustArtifact];
   return render(
     <WorkspaceView
-      artifacts={[artifact]}
-      candidates={[{
-        path: artifact.path,
-        ecosystem: artifact.ecosystem,
-        project: artifact.project,
-        sizeBytes: artifact.sizeBytes,
-        ageDays: artifact.ageDays,
-        recommendation: artifact.recommendation,
-        selectedByDefault: false,
-      }]}
-      selectedItemId={artifact.path}
+      allArtifacts={overrides.allArtifacts ?? artifacts}
+      artifacts={artifacts}
+      candidates={artifacts.map((item) => ({
+        path: item.path,
+        ecosystem: item.ecosystem,
+        project: item.project,
+        sizeBytes: item.sizeBytes,
+        ageDays: item.ageDays,
+        recommendation: item.recommendation,
+        selectedByDefault: item.recommendation === 'SafeToClean',
+      }))}
+      ecosystemFilter="All"
+      onEcosystemFilterChange={vi.fn()}
+      search=""
+      onSearchChange={vi.fn()}
+      selectedItemId={rustArtifact.path}
       selectedPaths={[]}
       canReviewCleanup={false}
-      deleteMode={deleteMode}
+      deleteMode="Trash"
       deleteModes={['Trash', 'Permanent']}
       cleanupAgeDays={30}
       busy={false}
@@ -45,28 +66,33 @@ function renderWorkspace(deleteMode: 'Trash' | 'Permanent' = 'Trash') {
       onDeleteModeChange={vi.fn()}
       onCleanupAgeChange={vi.fn()}
       onRequestCleanup={vi.fn()}
+      {...overrides}
     />,
   );
 }
 
 describe('WorkspaceView information hierarchy', () => {
-  it('keeps policy and cleanup controls without permanent recommendation or Trash copy', () => {
+  it('keeps policy, contextual filters, and cleanup controls without permanent recommendation copy', () => {
     renderWorkspace();
 
     expect(document.querySelector('.workspace-summary-strip')).toHaveTextContent(
       '1 artifact · 1.0 KB total',
     );
     expect(screen.getByLabelText('AGE')).toHaveValue('30');
+    expect(screen.getByRole('group', { name: 'Ecosystem filters' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Filter workspace artifacts' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Project' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Type' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Artifact' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Size' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Modified' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Size' })).toHaveAttribute('aria-sort', 'descending');
+    expect(screen.getByRole('columnheader', { name: 'Size' })).toHaveAttribute(
+      'aria-sort',
+      'descending',
+    );
     expect(screen.getByRole('button', { name: 'Move to Trash' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete permanently' })).toBeInTheDocument();
-    expect(screen.getByText('MODE')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cleanup' })).toBeDisabled();
     expect(screen.getByRole('checkbox')).toBeEnabled();
     expect(screen.getByText('0 selected · 0 B')).toBeInTheDocument();
@@ -74,21 +100,74 @@ describe('WorkspaceView information hierarchy', () => {
     expect(screen.queryByText(/cannot be undone/)).not.toBeInTheDocument();
   });
 
-  it('keeps the existing artifact inspector available on demand', () => {
-    renderWorkspace();
+  it('shows the artifact inspector only when an item is selected', () => {
+    const { rerender } = renderWorkspace({ selectedItemId: null });
+    expect(screen.queryByRole('complementary', { name: 'Artifact inspector' })).not.toBeInTheDocument();
+
+    rerender(
+      <WorkspaceView
+        allArtifacts={[rustArtifact]}
+        artifacts={[rustArtifact]}
+        candidates={[
+          {
+            path: rustArtifact.path,
+            ecosystem: rustArtifact.ecosystem,
+            project: rustArtifact.project,
+            sizeBytes: rustArtifact.sizeBytes,
+            ageDays: rustArtifact.ageDays,
+            recommendation: rustArtifact.recommendation,
+            selectedByDefault: false,
+          },
+        ]}
+        selectedItemId={rustArtifact.path}
+        selectedPaths={[]}
+        canReviewCleanup={false}
+        deleteMode="Trash"
+        deleteModes={['Trash', 'Permanent']}
+        cleanupAgeDays={30}
+        busy={false}
+        analysisReady
+        error={null}
+        onSelectItem={vi.fn()}
+        onCloseInspector={vi.fn()}
+        onTogglePath={vi.fn()}
+        onDeleteModeChange={vi.fn()}
+        onCleanupAgeChange={vi.fn()}
+        onRequestCleanup={vi.fn()}
+      />,
+    );
 
     expect(screen.getByRole('complementary', { name: 'Artifact inspector' })).toBeInTheDocument();
     expect(screen.getAllByText('/workspace/dustfril/target').length).toBeGreaterThan(0);
+  });
+
+  it('exposes contextual ecosystem filters for analyzed artifacts', () => {
+    const onEcosystemFilterChange = vi.fn();
+    renderWorkspace({
+      allArtifacts: [rustArtifact, nodeArtifact],
+      artifacts: [rustArtifact, nodeArtifact],
+      selectedItemId: null,
+      onEcosystemFilterChange,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Node\.js/ }));
+    expect(onEcosystemFilterChange).toHaveBeenCalledWith('Node');
   });
 
   it('toggles the active sort direction and exposes only the active indicator', () => {
     renderWorkspace();
 
     fireEvent.click(screen.getByRole('button', { name: 'Project' }));
-    expect(screen.getByRole('columnheader', { name: 'Project' })).toHaveAttribute('aria-sort', 'ascending');
+    expect(screen.getByRole('columnheader', { name: 'Project' })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    );
     expect(screen.getByRole('columnheader', { name: 'Size' })).toHaveAttribute('aria-sort', 'none');
 
     fireEvent.click(screen.getByRole('button', { name: 'Project' }));
-    expect(screen.getByRole('columnheader', { name: 'Project' })).toHaveAttribute('aria-sort', 'descending');
+    expect(screen.getByRole('columnheader', { name: 'Project' })).toHaveAttribute(
+      'aria-sort',
+      'descending',
+    );
   });
 });

@@ -1,9 +1,17 @@
+import type { ReactNode } from 'react';
 import {
-  categorySections,
-  type CategoryConfig,
-  type CategorySection,
-  type SidebarCategory,
-} from '../../model/categories';
+  CachesIcon,
+  DependenciesIcon,
+  HistoryIcon,
+  MonitorIcon,
+  MoonIcon,
+  OverviewIcon,
+  SecurityIcon,
+  SunIcon,
+  WorkspaceIcon,
+} from '../icons';
+import type { CategoryConfig, SidebarCategory } from '../../model/categories';
+import { useTheme, type ThemePreference } from '../../theme/theme';
 
 export type SidebarEntry = CategoryConfig & {
   count: number | null;
@@ -15,86 +23,87 @@ type SidebarProps = {
   onCategoryChange: (category: SidebarCategory) => void;
 };
 
+const NAV_ICONS: Record<SidebarCategory, ReactNode> = {
+  overview: <OverviewIcon />,
+  workspace: <WorkspaceIcon />,
+  dependencies: <DependenciesIcon />,
+  caches: <CachesIcon />,
+  security: <SecurityIcon />,
+  history: <HistoryIcon />,
+};
+
+const THEME_OPTIONS: ReadonlyArray<{
+  value: ThemePreference;
+  label: string;
+  icon: ReactNode;
+}> = [
+  { value: 'light', label: 'Light', icon: <SunIcon /> },
+  { value: 'dark', label: 'Dark', icon: <MoonIcon /> },
+  { value: 'system', label: 'Auto', icon: <MonitorIcon /> },
+];
+
 export function Sidebar(props: SidebarProps) {
-  const entriesBySection = new Map<CategorySection, SidebarEntry[]>();
-  for (const entry of props.entries) {
-    const sectionEntries = entriesBySection.get(entry.section) ?? [];
-    sectionEntries.push(entry);
-    entriesBySection.set(entry.section, sectionEntries);
-  }
+  const { theme, setTheme } = useTheme();
 
   return (
     <aside className="app-sidebar">
-      <nav className="sidebar-nav" aria-label="Primary navigation">
-        {categorySections.map((section) => {
-          const entries = entriesBySection.get(section.key) ?? [];
-          if (!entries.length) {
-            return null;
-          }
+      <div className="sidebar-brand" aria-label="DustFril">
+        <span className="brand-wordmark" aria-hidden="true">
+          <span className="brand-dust">Dust</span>
+          <span className="brand-fril">Fril</span>
+        </span>
+        <span className="brand-wordmark-compact" aria-hidden="true">
+          <span className="brand-dust">D</span>
+          <span className="brand-fril">F</span>
+        </span>
+      </div>
 
+      <nav className="sidebar-nav" aria-label="Primary navigation">
+        {props.entries.map((entry) => {
+          const active = entry.key === props.activeCategory;
           return (
-            <div className="sidebar-section" key={section.key}>
-              <p className="sidebar-heading">{section.title}</p>
-              {entries.map((entry) => (
-                <SidebarButton
-                  key={entry.key}
-                  entry={entry}
-                  active={isCategoryActive(entry.key, props.activeCategory)}
-                  onCategoryChange={props.onCategoryChange}
-                />
-              ))}
-            </div>
+            <button
+              key={entry.key}
+              type="button"
+              data-nav-id={entry.key}
+              onClick={() => props.onCategoryChange(entry.key)}
+              className={`sidebar-item${active ? ' sidebar-item-active' : ''}`}
+              aria-current={active ? 'page' : undefined}
+              title={entry.description}
+            >
+              {NAV_ICONS[entry.key]}
+              <span className="sidebar-item-label">{entry.title}</span>
+              {entry.count !== null ? (
+                <span className="sidebar-count" aria-hidden="true">
+                  {entry.count}
+                </span>
+              ) : null}
+            </button>
           );
         })}
       </nav>
+
+      <div className="sidebar-footer">
+        <div className="theme-switcher" role="group" aria-label="Color theme">
+          {THEME_OPTIONS.map((option) => {
+            const active = theme === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                className={`theme-option${active ? ' theme-option-active' : ''}`}
+                aria-pressed={active}
+                aria-label={`${option.label} theme`}
+                title={`${option.label} theme`}
+                onClick={() => setTheme(option.value)}
+              >
+                {option.icon}
+                <span className="theme-option-label">{option.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
     </aside>
-  );
-}
-
-function isCategoryActive(entry: SidebarCategory, activeCategory: SidebarCategory) {
-  if (entry === 'workspace') {
-    return (
-      activeCategory === 'workspace' ||
-      (activeCategory.startsWith('cleanup-') && activeCategory !== 'cleanup-cache')
-    );
-  }
-  if (entry === 'history') {
-    return activeCategory === 'history' || activeCategory === 'workspace-activity';
-  }
-  return entry === activeCategory;
-}
-
-function SidebarButton({
-  entry,
-  active,
-  onCategoryChange,
-}: {
-  entry: SidebarEntry;
-  active: boolean;
-  onCategoryChange: (category: SidebarCategory) => void;
-}) {
-  const planned = entry.availability === 'planned';
-
-  return (
-    <button
-      type="button"
-      onClick={() => onCategoryChange(entry.key)}
-      className={`sidebar-item${active ? ' sidebar-item-active' : ''}${planned ? ' sidebar-item-planned' : ''}`}
-      aria-current={active ? 'page' : undefined}
-      title={entry.description}
-    >
-      <span className={`sidebar-item-icon sidebar-icon-${entry.section}`} aria-hidden="true">
-        {entry.section === 'favorites'
-          ? '◌'
-          : entry.section === 'cleanup'
-            ? '▣'
-            : entry.section === 'workspace'
-              ? '◷'
-              : '◇'}
-      </span>
-      <span className="sidebar-item-label">{entry.title}</span>
-      {planned ? <span className="sidebar-planned-label" aria-hidden="true">Planned</span> : null}
-      {entry.count !== null ? <span className="sidebar-count" aria-hidden="true">{entry.count}</span> : null}
-    </button>
   );
 }

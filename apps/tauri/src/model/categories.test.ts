@@ -1,40 +1,37 @@
 import { describe, expect, it } from 'vitest';
-import { categoryConfig, categoryConfigs, categorySections } from './categories';
+import {
+  categoryConfig,
+  categoryConfigs,
+  historySubViews,
+  securitySubViews,
+} from './categories';
 
 describe('desktop module navigation', () => {
-  it('declares the desktop information architecture in one place', () => {
-    expect(categorySections.map((section) => section.title)).toEqual([
-      'Favorites',
-      'Cleanup',
-      'Workspace',
-      'Security',
-    ]);
+  it('declares the six primary desktop destinations without duplicates', () => {
     expect(categoryConfigs.map((config) => config.title)).toEqual([
       'Overview',
       'Workspace',
-      'History',
-      'Rust',
-      'Node.js',
-      'Java',
-      'Cache',
       'Dependencies',
-      'Artifact History',
-      'Activity',
+      'Caches',
+      'Security',
+      'History',
+    ]);
+    expect(new Set(categoryConfigs.map((config) => config.key)).size).toBe(
+      categoryConfigs.length,
+    );
+  });
+
+  it('preserves Security and History sub-workflows in structured sub-views', () => {
+    expect(securitySubViews.map((tab) => tab.label)).toEqual([
       'Supply Chain',
       'GitHub Actions',
       'Executable Integrity',
     ]);
-  });
-
-  it('marks implemented desktop modules as available', () => {
-    expect(categoryConfig('cleanup-rust')?.availability).toBe('available');
-    expect(categoryConfig('cleanup-node')?.availability).toBe('available');
-    expect(categoryConfig('cleanup-java')?.availability).toBe('available');
-    expect(categoryConfig('workspace-activity')?.availability).toBe('available');
-    expect(categoryConfig('workspace-artifact-history')?.availability).toBe('available');
-    expect(categoryConfig('workspace-dependencies')?.availability).toBe('available');
-    expect(categoryConfig('security-github-actions')?.availability).toBe('available');
-    expect(categoryConfig('cleanup-cache')?.availability).toBe('available');
-    expect(categoryConfig('security-supply-chain')?.availability).toBe('available');
+    expect(historySubViews.map((tab) => tab.label)).toEqual([
+      'Activity',
+      'Artifact History',
+    ]);
+    expect(categoryConfig('workspace')?.title).toBe('Workspace');
+    expect(categoryConfig('caches')?.title).toBe('Caches');
   });
 });

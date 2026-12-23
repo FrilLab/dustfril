@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react';
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
+import { Badge, type BadgeTone } from '../../../components/ui/Badge';
+import { Button } from '../../../components/ui/Button';
+import { StatusBanner } from '../../../components/ui/StatusBanner';
 import type { AsyncOperationState } from '../../../model/async';
 import type {
   IntegrityCheck,
@@ -71,34 +74,41 @@ export function ExecutableIntegrityView({
   }
 
   return (
-    <div className="integrity-view">
-      <header className="integrity-heading">
-        <div>
-          <p className="eyebrow">Security</p>
+    <div className="view-scroll integrity-view">
+      <header className="view-header">
+        <div className="view-header-copy">
           <h1>Executable Integrity</h1>
-          <p>
-            Inspect the developer tools resolved from PATH and compare their bytes with the local
-            baseline. Inspection reads metadata and bytes only; it never launches a tool.
+          <p className="view-subtitle">
+            Compare PATH-resolved developer tools against the local baseline. Reads metadata and
+            bytes only; never launches a tool.
           </p>
         </div>
-      </header>
-
-      <section className="integrity-controls" aria-label="Executable integrity scan controls">
-        <div className="integrity-controls-heading">
-          <div>
-            <p className="control-label">TOOLS TO INSPECT</p>
-            <p className="integrity-caption">
-              Start with DustFril&apos;s supported developer-tool set, or choose a subset.
-            </p>
-          </div>
-          <button
-            type="button"
-            className="button-secondary"
+        <div className="view-header-actions">
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => setSelectedTools(defaultIntegrityTools)}
             disabled={integrity.busy}
           >
             Restore defaults
-          </button>
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => void integrity.scan(selectedTools)}
+            disabled={integrity.busy || selectedTools.length === 0}
+          >
+            {integrity.busy ? 'Scanning…' : 'Run integrity scan'}
+          </Button>
+        </div>
+      </header>
+
+      <section className="integrity-tool-bar" aria-label="Executable integrity scan controls">
+        <div className="view-section-header">
+          <span className="control-label">Tools to inspect</span>
+          <span className="view-section-meta">
+            {selectedTools.length} tool{selectedTools.length === 1 ? '' : 's'} selected
+          </span>
         </div>
 
         <div className="integrity-tool-grid">
@@ -115,48 +125,32 @@ export function ExecutableIntegrityView({
           ))}
         </div>
 
-        <div className="integrity-custom-tool">
-          <label htmlFor="integrity-custom-tool">Additional tool name or path</label>
-          <div>
-            <input
-              id="integrity-custom-tool"
-              value={customTool}
-              onChange={(event) => setCustomTool(event.currentTarget.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  event.preventDefault();
-                  addCustomTool();
-                }
-              }}
-              placeholder="/path/to/tool or tool-name"
-              disabled={integrity.busy}
-              spellCheck={false}
-            />
-            <button
-              type="button"
-              className="button-secondary"
-              onClick={addCustomTool}
-              disabled={integrity.busy || !customTool.trim()}
-            >
-              Add
-            </button>
-          </div>
-          <p>
-            The value is passed as one structured identifier. It is never interpolated into a
-            shell command or executed.
-          </p>
-        </div>
-
-        <div className="integrity-scan-actions">
-          <span>{selectedTools.length} tool{selectedTools.length === 1 ? '' : 's'} selected</span>
-          <button
-            type="button"
-            className="button-confirm"
-            onClick={() => void integrity.scan(selectedTools)}
-            disabled={integrity.busy || selectedTools.length === 0}
+        <div className="integrity-custom-row">
+          <label htmlFor="integrity-custom-tool" className="control-label">
+            Additional tool name or path
+          </label>
+          <input
+            id="integrity-custom-tool"
+            value={customTool}
+            onChange={(event) => setCustomTool(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                addCustomTool();
+              }
+            }}
+            placeholder="/path/to/tool or tool-name"
+            disabled={integrity.busy}
+            spellCheck={false}
+          />
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={addCustomTool}
+            disabled={integrity.busy || !customTool.trim()}
           >
-            {integrity.busy ? 'Scanning…' : 'Run integrity scan'}
-          </button>
+            Add
+          </Button>
         </div>
       </section>
 
@@ -214,29 +208,33 @@ function IntegrityScanContent({
   }
 
   return (
-    <section className="integrity-results" aria-label="Executable integrity results">
+    <section className="view-section view-section-first" aria-label="Executable integrity results">
       {operation.status === 'loading' ? (
-        <div className="integrity-inline-status" role="status">
+        <StatusBanner tone="info" role="status">
           Comparing a new scan with the previous result…
-        </div>
+        </StatusBanner>
       ) : null}
       {operation.status === 'error' ? (
-        <div className="integrity-inline-status integrity-inline-status-error" role="status">
-          The latest scan failed: {operation.error}. The result below is from the previous completed scan.
-        </div>
+        <StatusBanner tone="danger" role="status">
+          The latest scan failed: {operation.error}. The result below is from the previous completed
+          scan.
+        </StatusBanner>
       ) : null}
+
       <IntegritySummary checks={result.checks} />
-      <p className="integrity-interpretation">
+
+      <StatusBanner tone="neutral" role="status">
         A changed path or hash is integrity evidence for review, not proof of malware or compromise.
-        Unsigned, invalid, and unsupported signature states are reported as evidence only.
-      </p>
-      <p className="integrity-baseline-note">
-        Core persists each successful observation as the next baseline. Missing or failed
-        observations do not erase the last successful baseline.
-      </p>
-      <div className="integrity-check-list">
+        Unsigned, invalid, and unsupported signature states are reported as evidence only. Core
+        persists each successful observation as the next baseline.
+      </StatusBanner>
+
+      <div className="disclosure-list">
         {result.checks.map((check) => (
-          <IntegrityCheckCard check={check} key={`${check.requestedTool}-${check.observation?.resolvedPath ?? check.status}`} />
+          <IntegrityCheckRow
+            check={check}
+            key={`${check.requestedTool}-${check.observation?.resolvedPath ?? check.status}`}
+          />
         ))}
       </div>
     </section>
@@ -244,100 +242,150 @@ function IntegrityScanContent({
 }
 
 function IntegritySummary({ checks }: { checks: IntegrityCheck[] }) {
-  const changed = checks.filter((check) =>
-    check.status === 'contentChanged' || check.status === 'resolvedPathChanged',
+  const changed = checks.filter(
+    (check) => check.status === 'contentChanged' || check.status === 'resolvedPathChanged',
   ).length;
   const unavailable = checks.filter(
     (check) => check.status === 'missing' || check.status === 'inspectionFailed',
   ).length;
-  const signatureReview = checks.filter((check) =>
-    check.signature && ['unsigned', 'invalid', 'inspectionFailed'].includes(check.signature.status),
+  const signatureReview = checks.filter(
+    (check) =>
+      check.signature &&
+      ['unsigned', 'invalid', 'inspectionFailed'].includes(check.signature.status),
   ).length;
 
   return (
-    <div className="integrity-summary-strip" aria-live="polite">
-      <strong>{checks.length} tool{checks.length === 1 ? '' : 's'} checked</strong>
-      <span>{changed} content/path change{changed === 1 ? '' : 's'}</span>
-      <span>{unavailable} unavailable</span>
-      <span>{signatureReview} signature state{signatureReview === 1 ? '' : 's'} to review</span>
+    <div className="summary-strip" aria-live="polite">
+      <div className="summary-cell">
+        <span className="summary-cell-label">Checked</span>
+        <strong className="summary-cell-value">
+          {checks.length} tool{checks.length === 1 ? '' : 's'} checked
+        </strong>
+      </div>
+      <div className="summary-cell">
+        <span className="summary-cell-label">Path / content changes</span>
+        <strong className="summary-cell-value">{changed}</strong>
+      </div>
+      <div className="summary-cell">
+        <span className="summary-cell-label">Unavailable</span>
+        <strong className="summary-cell-value">{unavailable}</strong>
+      </div>
+      <div className="summary-cell">
+        <span className="summary-cell-label">Signature review</span>
+        <strong className="summary-cell-value">{signatureReview}</strong>
+      </div>
     </div>
   );
 }
 
-function IntegrityCheckCard({ check }: { check: IntegrityCheck }) {
+function IntegrityCheckRow({ check }: { check: IntegrityCheck }) {
   const current = check.observation;
   const previous = check.previousObservation;
+  const needsAttention =
+    check.status === 'contentChanged' ||
+    check.status === 'resolvedPathChanged' ||
+    check.status === 'inspectionFailed' ||
+    check.signature?.status === 'invalid';
 
   return (
-    <article className="integrity-check-card">
-      <header className="integrity-check-heading">
-        <div>
-          <p className="control-label">REQUESTED TOOL</p>
-          <h2>{check.requestedTool}</h2>
-        </div>
-        <span className={`integrity-status integrity-status-${check.status}`}>
-          {integrityStatusLabels[check.status]}
+    <details className="disclosure-item" open={needsAttention}>
+      <summary className="disclosure-summary">
+        <span className="disclosure-summary-main">
+          <h2 className="mono" style={{ margin: 0, fontSize: '13px', fontWeight: 600 }}>
+            {check.requestedTool}
+          </h2>
+          <span className="disclosure-summary-sub mono">
+            {current?.resolvedPath ?? 'Not resolved'}
+          </span>
         </span>
-      </header>
+        <span className="disclosure-summary-meta">
+          <Badge tone={integrityTone(check.status)}>{integrityStatusLabels[check.status]}</Badge>
+          {check.signature ? (
+            <Badge tone={signatureTone(check.signature.status)}>
+              {signatureStatusLabels[check.signature.status]}
+            </Badge>
+          ) : null}
+          <span className="disclosure-chevron" aria-hidden="true">
+            ›
+          </span>
+        </span>
+      </summary>
 
-      <div className="integrity-evidence-grid">
-        <Evidence label="Resolved path" value={current?.resolvedPath ?? 'Not resolved'} />
-        <Evidence label="Canonical target" value={current?.canonicalPath ?? 'Not available'} />
-        {current?.symlinkTarget ? <Evidence label="Symlink target" value={current.symlinkTarget} /> : null}
-        {current ? <HashEvidence label="Current SHA-256" value={current.sha256} /> : null}
-        {previous ? <HashEvidence label="Previous SHA-256" value={previous.sha256} /> : null}
-        {previous ? <Evidence label="Previous resolved path" value={previous.resolvedPath} /> : null}
-        {current ? <Evidence label="Observed at" value={current.observedAt} /> : null}
-        {current ? <Evidence label="Size" value={`${current.sizeBytes} bytes`} /> : null}
+      <div className="disclosure-body">
+        <dl className="kv-grid">
+          <Evidence label="Resolved path" value={current?.resolvedPath ?? 'Not resolved'} mono />
+          <Evidence label="Canonical target" value={current?.canonicalPath ?? 'Not available'} mono />
+          {current?.symlinkTarget ? (
+            <Evidence label="Symlink target" value={current.symlinkTarget} mono />
+          ) : null}
+          {previous ? (
+            <Evidence label="Previous resolved path" value={previous.resolvedPath} mono />
+          ) : null}
+          {current ? <Evidence label="Observed at" value={current.observedAt} /> : null}
+          {current ? <Evidence label="Size" value={`${current.sizeBytes} bytes`} /> : null}
+        </dl>
+
+        {current ? (
+          <div>
+            <span className="control-label">Current SHA-256</span>
+            <code className="evidence-code" title={current.sha256}>
+              {current.sha256}
+            </code>
+          </div>
+        ) : null}
+
+        {previous ? (
+          <div>
+            <span className="control-label">Previous SHA-256</span>
+            <code className="evidence-code" title={previous.sha256}>
+              {previous.sha256}
+            </code>
+          </div>
+        ) : null}
+
+        {check.failure ? (
+          <StatusBanner tone="warning" role="status">
+            <strong>{check.failure.kind}:</strong> {check.failure.message}
+          </StatusBanner>
+        ) : null}
+
+        <SignatureEvidence report={check.signature} />
       </div>
-
-      {check.failure ? (
-        <div className="integrity-evidence-warning">
-          <strong>{check.failure.kind}</strong>
-          <span>{check.failure.message}</span>
-        </div>
-      ) : null}
-
-      <SignatureEvidence report={check.signature} />
-    </article>
+    </details>
   );
 }
 
 function SignatureEvidence({ report }: { report?: SignatureReport }) {
   if (!report) {
     return (
-      <div className="integrity-signature integrity-signature-none">
-        <div>
-          <p className="control-label">SIGNATURE EVIDENCE</p>
-          <p>No signature result is available because the target could not be inspected.</p>
-        </div>
-      </div>
+      <p className="muted-copy">
+        No signature result is available because the target could not be inspected.
+      </p>
     );
   }
 
   return (
-    <div className={`integrity-signature integrity-signature-${report.status}`}>
-      <div className="integrity-signature-heading">
-        <div>
-          <p className="control-label">
-            SIGNATURE EVIDENCE · {signaturePlatformLabels[report.platform]}
-          </p>
-          <strong>{signatureStatusLabels[report.status]}</strong>
-        </div>
-        <span className={`integrity-status integrity-status-signature-${report.status}`}>
-          {signatureStatusLabels[report.status]}
+    <div className="view-section">
+      <div className="view-section-header">
+        <span className="control-label">
+          Signature evidence · {signaturePlatformLabels[report.platform]}
         </span>
+        <Badge tone={signatureTone(report.status)}>{signatureStatusLabels[report.status]}</Badge>
       </div>
-      <div className="integrity-evidence-grid">
+      <dl className="kv-grid">
         {report.signer ? <Evidence label="Signer / publisher" value={report.signer} /> : null}
-        {report.teamIdentifier ? <Evidence label="Team identifier" value={report.teamIdentifier} /> : null}
-        {report.verificationCode !== undefined ? (
-          <Evidence label="Verification code" value={String(report.verificationCode)} />
+        {report.teamIdentifier ? (
+          <Evidence label="Team identifier" value={report.teamIdentifier} mono />
         ) : null}
-        {report.verificationMessage ? <Evidence label="Verifier message" value={report.verificationMessage} /> : null}
-      </div>
+        {report.verificationCode !== undefined ? (
+          <Evidence label="Verification code" value={String(report.verificationCode)} mono />
+        ) : null}
+        {report.verificationMessage ? (
+          <Evidence label="Verifier message" value={report.verificationMessage} />
+        ) : null}
+      </dl>
       {report.failure ? (
-        <p className="integrity-signature-detail">
+        <p className="muted-copy">
           {report.failure.kind}: {report.failure.message}
         </p>
       ) : null}
@@ -345,24 +393,49 @@ function SignatureEvidence({ report }: { report?: SignatureReport }) {
   );
 }
 
-function Evidence({ label, value }: { label: string; value: string }) {
+function Evidence({
+  label,
+  value,
+  mono,
+}: {
+  label: string;
+  value: string;
+  mono?: boolean;
+}) {
   return (
-    <div className="integrity-evidence">
+    <div className="kv-item">
       <dt>{label}</dt>
-      <dd>{value}</dd>
+      <dd className={mono ? 'mono' : undefined}>{value}</dd>
     </div>
   );
 }
 
-function HashEvidence({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="integrity-evidence">
-      <dt>{label}</dt>
-      <dd>
-        <code className="integrity-hash" title={value}>
-          {value}
-        </code>
-      </dd>
-    </div>
-  );
+function integrityTone(status: IntegrityStatus): BadgeTone {
+  switch (status) {
+    case 'unchanged':
+      return 'success';
+    case 'newBaseline':
+      return 'info';
+    case 'contentChanged':
+    case 'resolvedPathChanged':
+      return 'warning';
+    case 'missing':
+      return 'neutral';
+    case 'inspectionFailed':
+      return 'danger';
+  }
+}
+
+function signatureTone(status: SignatureStatus): BadgeTone {
+  switch (status) {
+    case 'valid':
+      return 'success';
+    case 'unsigned':
+      return 'warning';
+    case 'invalid':
+    case 'inspectionFailed':
+      return 'danger';
+    case 'unsupported':
+      return 'neutral';
+  }
 }
