@@ -41,6 +41,7 @@ use remove::RemovalError;
 /// Reviews kept in memory. Older ones must be resolved again.
 const MAX_REVIEWS: usize = 32;
 const REVIEW_LIFETIME: Duration = Duration::from_secs(12 * 60 * 60);
+const COMMITTED: &str = "it contains files committed to Git";
 const PLAN_LIFETIME: Duration = Duration::from_secs(10 * 60);
 
 /// Confirms that a provider still owns a path. Runs again at execution.
@@ -647,7 +648,7 @@ impl Entry {
         if draft.category == CandidateCategory::GeneratedArtifact {
             match git::view(&draft.path) {
                 git::GitView::Tracked => {
-                    blocked.get_or_insert("it contains files committed to Git".to_owned());
+                    blocked.get_or_insert(COMMITTED.to_owned());
                 }
                 git::GitView::Untracked => {
                     recommended = false;
@@ -762,6 +763,12 @@ impl Entry {
         }
         if let Err(mismatch) = identity.verify() {
             return Some(mismatch.into());
+        }
+        // Adding files to Git changes nothing in the folder itself.
+        if self.candidate.category == CandidateCategory::GeneratedArtifact
+            && git::view(&identity.path) == git::GitView::Tracked
+        {
+            return Some(Failure::blocked(COMMITTED));
         }
         if let Err(reason) = (self.ownership)(&identity.path) {
             return Some(Failure {
