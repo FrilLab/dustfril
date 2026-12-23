@@ -402,7 +402,13 @@ fn project_caches_need_the_tool_to_be_declared() {
     fixture.file("work/web/.next/server/page.js", "keep");
     fixture.file("work/web/node_modules/.vite/a", "x");
     fixture.file("work/web/node_modules/.cache/babel/a", "x");
-    fixture.file("work/web/.turbo/a", "turbo is not declared");
+    fixture.file("work/web/.turbo/cache/a", "turbo is not declared");
+    fixture.file(
+        "work/mono/package.json",
+        r#"{"devDependencies":{"turbo":"2"}}"#,
+    );
+    fixture.file("work/mono/.turbo/cache/a", "x");
+    fixture.file("work/mono/.turbo/config.json", "keep");
     fixture.file("work/web/.yarn/cache/a.zip", "x");
     fixture.file("work/other/.next/cache/a", "no manifest");
     fixture.file("work/app/settings.gradle", "");
@@ -440,6 +446,7 @@ fn project_caches_need_the_tool_to_be_declared() {
         found,
         [
             ("app/.gradle", true),
+            ("mono/.turbo/cache", true),
             ("tool/out/debug", true),
             ("web/.next/cache", true),
             ("web/.yarn/cache", false),
@@ -448,6 +455,24 @@ fn project_caches_need_the_tool_to_be_declared() {
         ]
         .map(|(path, removable)| (path.to_owned(), removable))
     );
+}
+
+#[test]
+fn projects_of_an_excluded_workspace_are_not_searched() {
+    let fixture = Fixture::new();
+    fixture.file("work/web/package.json", r#"{"dependencies":{"next":"15"}}"#);
+    fixture.file("work/web/.next/cache/a", "x");
+    let mut warnings = Vec::new();
+    let mut request = CacheScanRequest {
+        workspaces: vec![fixture.path("work/web")],
+        exclusions: Vec::new(),
+    };
+    let token = CancellationToken::default();
+    assert_eq!(projects_in(&request, &token, &mut warnings).len(), 1);
+
+    request.exclusions = vec![fs::canonicalize(fixture.path("work")).unwrap()];
+    assert!(projects_in(&request, &token, &mut warnings).is_empty());
+    assert!(warnings[0].contains("excluded"));
 }
 
 #[test]

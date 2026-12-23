@@ -4,6 +4,8 @@ import type { Review, ReviewScanProgress } from '../../../types/review';
 
 export type ReviewScan<Request, Result = Review> = {
   review: Result | null;
+  /** What the shown result was made for. */
+  reviewed: Request | null;
   scannedAt: number | null;
   progress: ReviewScanProgress | null;
   running: boolean;
@@ -23,6 +25,7 @@ export function useReviewScan<Request, Result = Review>(
   ) => Promise<Result>,
 ): ReviewScan<Request, Result> {
   const [review, setReview] = useState<Result | null>(null);
+  const [reviewed, setReviewed] = useState<Request | null>(null);
   const [scannedAt, setScannedAt] = useState<number | null>(null);
   const [progress, setProgress] = useState<ReviewScanProgress | null>(null);
   const [running, setRunning] = useState(false);
@@ -46,6 +49,7 @@ export function useReviewScan<Request, Result = Review>(
       );
       if (isCurrent()) {
         setReview(result);
+        setReviewed(() => request);
         setScannedAt(Date.now());
       }
     } catch (invokeError) {
@@ -73,10 +77,11 @@ export function useReviewScan<Request, Result = Review>(
       operationRef.current = null;
     }
     setReview(null);
+    setReviewed(null);
     setScannedAt(null);
     setError(null);
     setRunning(false);
   }
 
-  return { review, scannedAt, progress, running, stopping, error, scan, stop, clear };
+  return { review, reviewed, scannedAt, progress, running, stopping, error, scan, stop, clear };
 }

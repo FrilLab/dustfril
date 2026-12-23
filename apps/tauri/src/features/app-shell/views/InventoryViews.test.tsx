@@ -145,6 +145,32 @@ describe('inventories', () => {
     expectNoRemoval();
   });
 
+  it('goes back to the workspaces after another folder was scanned', async () => {
+    vi.mocked(chooseWorkspaceFolder).mockResolvedValue('/downloads');
+    vi.mocked(listOldFiles).mockResolvedValue({
+      repositories: [],
+      archives: [],
+      archivesOmitted: 0,
+      warnings: [],
+      cancelled: false,
+    });
+    render(<Files workspaces={['/work']} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Folder…' }));
+    await screen.findByRole('button', { name: 'Scan again' });
+    fireEvent.click(screen.getByRole('button', { name: 'Scan Workspaces' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Scan Workspaces' })).toBeNull(),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Scan again' }));
+
+    await waitFor(() => expect(listOldFiles).toHaveBeenCalledTimes(3));
+    expect(vi.mocked(listOldFiles).mock.calls.map(([folders]) => folders)).toEqual([
+      ['/downloads'],
+      ['/work'],
+      ['/work'],
+    ]);
+  });
+
   it('lists old files of a chosen folder with what would be lost', async () => {
     vi.mocked(chooseWorkspaceFolder).mockResolvedValue('/downloads');
     vi.mocked(listOldFiles).mockResolvedValue({
@@ -172,6 +198,11 @@ describe('inventories', () => {
     expect(vi.mocked(listOldFiles).mock.calls[0]?.[0]).toEqual(['/downloads']);
     expect(screen.getByText('Folder is gone')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reveal /downloads/side' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Scan Workspaces' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Scan again' }));
+    await waitFor(() => expect(listOldFiles).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(listOldFiles).mock.calls[1]?.[0]).toEqual(['/downloads']);
+    await screen.findByText('/downloads/old.dmg');
     expectNoRemoval();
   });
 });

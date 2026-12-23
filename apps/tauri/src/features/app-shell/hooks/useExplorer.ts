@@ -29,6 +29,7 @@ export function useExplorer() {
   const [initialSearch, setInitialSearch] = useState('');
   const operationRef = useRef<string | null>(null);
   const requestRef = useRef(0);
+  const searchingRef = useRef(false);
 
   async function explore(path: string) {
     const operationId = crypto.randomUUID();
@@ -74,10 +75,15 @@ export function useExplorer() {
   }
 
   /** Runs a query and ignores its answer once a newer one was started. */
-  async function query<T>(run: (id: string) => Promise<T>, apply: (value: T) => void) {
+  async function query<T>(
+    searching: boolean,
+    run: (id: string) => Promise<T>,
+    apply: (value: T) => void,
+  ) {
     if (!exploration) {
       return;
     }
+    searchingRef.current = searching;
     const request = ++requestRef.current;
     try {
       const value = await run(exploration.id);
@@ -106,15 +112,19 @@ export function useExplorer() {
     chooseAndExplore,
     open: (path: string) =>
       query(
+        false,
         (id) => listExploredFolder(id, path),
         (value) => {
           setListing(value);
           setResults(null);
         },
       ),
-    search: (request: ExplorerQuery) => query((id) => searchExplored(id, request), setResults),
+    search: (request: ExplorerQuery) => query(true, (id) => searchExplored(id, request), setResults),
+    /** Leaves the search. A folder that is being opened still opens. */
     browse: () => {
-      requestRef.current += 1;
+      if (searchingRef.current) {
+        requestRef.current += 1;
+      }
       setResults(null);
     },
     stop: () => {
