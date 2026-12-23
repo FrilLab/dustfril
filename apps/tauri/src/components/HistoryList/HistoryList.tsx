@@ -10,13 +10,15 @@ import type {
   ScanAccessSummary,
   SecurityActivityFinding,
 } from '../../types/workflow';
-import { formatBytes, formatDate } from '../../lib/format';
+import { formatBytes, formatDate, formatSignedBytes } from '../../lib/format';
 import {
+  cleanupBytes,
   cleanupItems,
   cleanupModeLabel,
   historyResultLabel,
   historyStatusLabel,
   historyTargetLabel,
+  observedVolumeChange,
 } from '../../model/activity';
 import { leafName } from '../../model/presentation';
 import {
@@ -259,6 +261,7 @@ function CleanupDetails({ details }: { details: ActivityDetails }) {
   const succeededCount = items.filter((item) => item.status === 'succeeded').length;
   const failedCount = items.filter((item) => item.status === 'failed').length;
   const affectedCount = succeededCount + failedCount;
+  const volumeChange = observedVolumeChange(details.volumes);
 
   return (
     <>
@@ -266,7 +269,13 @@ function CleanupDetails({ details }: { details: ActivityDetails }) {
         {details.target ? <Detail label="Target / workspace" value={details.target} /> : null}
         <Detail label="Mode" value={cleanupModeLabel(details.mode)} />
         <Detail label="Items" value={String(affectedCount)} />
-        <Detail label="Size" value={formatBytes(details.freed ?? 0)} />
+        <Detail
+          label={details.mode === 'trash' ? 'Moved to Trash' : 'Deleted size'}
+          value={formatBytes(cleanupBytes(details))}
+        />
+        {volumeChange !== null ? (
+          <Detail label="Observed free space change" value={formatSignedBytes(volumeChange)} />
+        ) : null}
         <Detail label="Result" value={`${succeededCount} succeeded · ${failedCount} failed`} />
       </dl>
 

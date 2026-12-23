@@ -4,6 +4,7 @@ import type {
   ActivityKind,
   ActivityRecord,
   CleanupActivityItem,
+  VolumeObservation,
 } from '../types/workflow';
 import { leafName } from './presentation';
 
@@ -26,6 +27,24 @@ export function cleanupItems(details: ActivityDetails): CleanupActivityItem[] {
       reason: failure.reason,
     })),
   ];
+}
+
+/**
+ * Bytes a cleanup processed. Records written before Trash moves were tracked
+ * separately kept the moved bytes in `freed`.
+ */
+export function cleanupBytes(details: ActivityDetails) {
+  return details.mode === 'trash' ? details.trashed || (details.freed ?? 0) : (details.freed ?? 0);
+}
+
+/** Change in available capacity observed around a cleanup, when recorded. */
+export function observedVolumeChange(volumes: VolumeObservation[] | undefined) {
+  return volumes?.length
+    ? volumes.reduce(
+        (total, volume) => total + volume.availableAfterBytes - volume.availableBeforeBytes,
+        0,
+      )
+    : null;
 }
 
 export function cleanupItemCount(details: ActivityDetails) {
@@ -100,7 +119,7 @@ export function historyResultLabel(entry: ActivityRecord) {
       const failed = items.filter((item) => item.status === 'failed').length;
       const verb = details.mode === 'trash' ? 'moved to Trash' : 'deleted';
       const result = `${succeeded} item${succeeded === 1 ? '' : 's'} · ${formatBytes(
-        details.freed ?? 0,
+        cleanupBytes(details),
       )} ${verb}`;
       return failed ? `${result} · ${failed} failed` : result;
     }
@@ -128,7 +147,7 @@ export function historyResultSortKey(entry: ActivityRecord): HistoryResultSortKe
     case 'Cleanup': {
       const items = cleanupItems(details);
       return {
-        bytes: details.freed ?? 0,
+        bytes: cleanupBytes(details),
         itemCount: items.filter((item) => item.status === 'succeeded').length,
         fallbackText: details.mode ?? '',
       };

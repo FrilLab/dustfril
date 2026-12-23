@@ -4,6 +4,77 @@ use serde::{Deserialize, Serialize};
 
 use super::Ecosystem;
 
+/// Independent size measurements of one tree or a set of disjoint trees.
+///
+/// These values answer different questions and must not be added together.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct StorageFootprint {
+    /// File lengths, counting each physical file once.
+    pub logical_bytes: u64,
+    /// Blocks allocated on disk. `None` means the platform cannot report it.
+    pub allocated_bytes: Option<u64>,
+    /// Bytes the filesystem reports as private to this content. Clones and
+    /// files linked from elsewhere are excluded. `None` means unsupported.
+    pub exclusive_bytes: Option<u64>,
+    /// Logical bytes of files that are also hard-linked from outside.
+    pub externally_linked_bytes: u64,
+    pub files: u64,
+    pub cloud_placeholders: u64,
+    pub mounts_skipped: u64,
+    /// Whether unreadable, skipped, or cancelled content is missing.
+    pub partial: bool,
+}
+
+impl StorageFootprint {
+    /// Bytes that permanent removal can be expected to release, or `None` when
+    /// no defensible figure exists: the tree was only partly measured, shares
+    /// files with something outside it, or allocation is unknown.
+    ///
+    /// Filesystem snapshots can still delay the release of these bytes.
+    pub fn reclaimable_estimate(&self) -> Option<u64> {
+        if self.partial || self.externally_linked_bytes > 0 {
+            return None;
+        }
+        match (self.exclusive_bytes, self.allocated_bytes) {
+            (Some(exclusive), Some(allocated)) => Some(exclusive.min(allocated)),
+            (None, allocated) => allocated,
+            (exclusive, None) => exclusive,
+        }
+    }
+
+    pub(crate) fn plus(&self, other: &Self) -> Self {
+        let sum = |left: Option<u64>, right: Option<u64>| Some(left?.saturating_add(right?));
+        Self {
+            logical_bytes: self.logical_bytes.saturating_add(other.logical_bytes),
+            allocated_bytes: sum(self.allocated_bytes, other.allocated_bytes),
+            exclusive_bytes: sum(self.exclusive_bytes, other.exclusive_bytes),
+            externally_linked_bytes: self
+                .externally_linked_bytes
+                .saturating_add(other.externally_linked_bytes),
+            files: self.files.saturating_add(other.files),
+            cloud_placeholders: self
+                .cloud_placeholders
+                .saturating_add(other.cloud_placeholders),
+            mounts_skipped: self.mounts_skipped.saturating_add(other.mounts_skipped),
+            partial: self.partial || other.partial,
+        }
+    }
+}
+
+/// Available capacity of one volume observed around an operation.
+///
+/// Other processes write to the same volume, so the difference is an
+/// observation and not proof of what the operation released.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct VolumeObservation {
+    /// A path on the observed volume.
+    pub path: PathBuf,
+    pub available_before_bytes: u64,
+    pub available_after_bytes: u64,
+}
+
 /// Capacity statistics for the filesystem containing a workspace.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]

@@ -47,6 +47,20 @@ export function selectedCandidateBytes(
   }, 0);
 }
 
+/** Explains why a reclaim estimate is missing instead of showing zero. */
+export function reclaimEstimateLabel(artifact: ArtifactAnalysis) {
+  if (typeof artifact.reclaimableBytes === 'number') {
+    return `About ${formatBytes(artifact.reclaimableBytes)}`;
+  }
+  if (artifact.footprint?.externallyLinkedBytes) {
+    return 'Unknown: files are shared with another location';
+  }
+  if (artifact.footprint?.partial) {
+    return 'Unknown: some content could not be measured';
+  }
+  return 'Unknown';
+}
+
 export function filterArtifacts(artifacts: ArtifactAnalysis[], search: string) {
   const normalizedQuery = search.trim().toLowerCase();
 
@@ -139,6 +153,12 @@ export function artifactDetailLines(
     ['Path', artifact.path],
     ['Kind', kindForArtifact(artifact.ecosystem)],
     ['Size', formatBytes(artifact.sizeBytes)],
+    ...(typeof artifact.footprint?.allocatedBytes === 'number'
+      ? [['Size on disk', formatBytes(artifact.footprint.allocatedBytes)]]
+      : []),
+    ...(artifact.footprint
+      ? [['Expected to free', reclaimEstimateLabel(artifact)]]
+      : []),
     ['Modified', formatDate(artifact.lastModifiedMs)],
     ['Age', formatAge(artifact.ageDays)],
     ['Recommendation', recommendationLabel(artifact.recommendation)],

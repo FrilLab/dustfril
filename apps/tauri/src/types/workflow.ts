@@ -102,6 +102,18 @@ export type ArtifactSnapshotHistory = {
   retentionLimit: number;
 };
 
+/** Independent measurements. They must never be added together. */
+export type StorageFootprint = {
+  logicalBytes: number;
+  allocatedBytes: number | null;
+  exclusiveBytes: number | null;
+  externallyLinkedBytes: number;
+  files: number;
+  cloudPlaceholders: number;
+  mountsSkipped: number;
+  partial: boolean;
+};
+
 export type ArtifactAnalysis = {
   path: string;
   ecosystem: Ecosystem;
@@ -110,6 +122,9 @@ export type ArtifactAnalysis = {
   lastModifiedMs: number | null;
   ageDays: number | null;
   recommendation: Recommendation;
+  footprint?: StorageFootprint;
+  /** Defensible reclaim estimate; null when it is unknown. */
+  reclaimableBytes?: number | null;
 };
 
 export type AnalysisResponse = {
@@ -174,10 +189,40 @@ export type CleanupFailure = {
   reason: string;
 };
 
+export type CleanupItemStatus =
+  | 'movedToTrash'
+  | 'removed'
+  | 'partiallyRemoved'
+  | 'coveredByParent'
+  | 'missing'
+  | 'changed'
+  | 'blocked'
+  | 'cancelled'
+  | 'failed';
+
+export type CleanupItemOutcome = {
+  path: string;
+  status: CleanupItemStatus;
+  plannedBytes: number;
+  reason?: string;
+  trashPath?: string;
+};
+
+export type VolumeObservation = {
+  path: string;
+  availableBeforeBytes: number;
+  availableAfterBytes: number;
+};
+
 export type CleanupResultResponse = {
   deletedPaths: string[];
   failedPaths: CleanupFailure[];
+  /** Permanently removed bytes. Zero for Trash operations. */
   freedSizeBytes: number;
+  /** Bytes moved to the Trash, which still occupy the volume. */
+  trashedSizeBytes?: number;
+  items?: CleanupItemOutcome[];
+  volumes?: VolumeObservation[];
   historyWarning?: string;
 };
 
@@ -484,7 +529,10 @@ export type ActivityDetails = {
   mode?: 'trash' | 'permanent';
   deleted?: string[];
   failed?: ActivityFailure[];
+  /** Permanently removed bytes. Older Trash records stored moved bytes here. */
   freed?: number;
+  trashed?: number;
+  volumes?: VolumeObservation[];
   items?: CleanupActivityItem[];
   ecosystems?: Ecosystem[];
   findingCount?: number;

@@ -115,6 +115,7 @@ mod tests {
             last_modified: None,
             age_days: None,
             recommendation,
+            footprint: Default::default(),
         }
     }
 
@@ -130,6 +131,7 @@ mod tests {
             last_modified: None,
             age_days: Some(age_days),
             recommendation: policy.recommendation(Some(age_days)),
+            footprint: Default::default(),
         })
         .collect();
 

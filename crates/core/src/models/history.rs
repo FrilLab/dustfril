@@ -114,6 +114,8 @@ impl ActivityResult {
                 "deleted": paths_to_values(&result.deleted_paths),
                 "failed": failed_paths,
                 "freed": result.freed_size_bytes,
+                "trashed": result.trashed_size_bytes,
+                "volumes": result.volumes,
             }),
         )
     }
@@ -820,7 +822,8 @@ mod tests {
         let result = CleanupResult {
             deleted_paths: vec![candidate.path.clone()],
             failed_paths: Vec::new(),
-            freed_size_bytes: candidate.size_bytes,
+            trashed_size_bytes: candidate.size_bytes,
+            ..CleanupResult::default()
         };
 
         let activity = ActivityRecord::cleanup_with_context(

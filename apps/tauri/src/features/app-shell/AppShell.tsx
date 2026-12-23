@@ -53,6 +53,7 @@ export function AppShell() {
               root={app.root}
               analysisReady={app.analysisResult !== null}
               storageSummary={app.storageSummary}
+              volume={app.volume}
               artifacts={app.workspaceArtifacts}
               candidates={app.cleanupPlan?.candidates ?? []}
               reclaimableBytes={app.cleanupPlan?.reclaimableSizeBytes ?? 0}

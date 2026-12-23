@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::models::{ArtifactAnalysis, Ecosystem, ProjectIdentity};
+use crate::models::{ArtifactAnalysis, Ecosystem, ProjectIdentity, VolumeObservation};
 
 /// Plan containing artifact paths selected for removal.
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -35,6 +35,54 @@ impl CleanupPlan {
     }
 }
 
+/// What happened to one reviewed item.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum CleanupItemStatus {
+    /// Moved to the Trash. The bytes stay on the volume until it is emptied.
+    MovedToTrash,
+    /// Permanently removed.
+    Removed,
+    /// Permanent removal stopped after deleting part of the item.
+    PartiallyRemoved,
+    /// Contained in another selected item that was processed instead.
+    CoveredByParent,
+    /// No longer present when the operation reached it.
+    Missing,
+    /// Different from what was reviewed, so it was left alone.
+    Changed,
+    /// Refused by a safety rule.
+    Blocked,
+    /// Not attempted because the operation was cancelled.
+    Cancelled,
+    /// The operating system reported an error.
+    Failed,
+}
+
+impl CleanupItemStatus {
+    pub fn succeeded(self) -> bool {
+        matches!(
+            self,
+            Self::MovedToTrash | Self::Removed | Self::CoveredByParent
+        )
+    }
+}
+
+/// Per-item outcome of a cleanup.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CleanupItemOutcome {
+    pub path: PathBuf,
+    pub status: CleanupItemStatus,
+    /// Logical bytes measured when the item was reviewed.
+    pub planned_bytes: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// Where the item is now, when the platform reported it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trash_path: Option<PathBuf>,
+}
+
 /// Summary of an attempted cleanup operation.
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct CleanupResult {
@@ -42,8 +90,18 @@ pub struct CleanupResult {
     pub deleted_paths: Vec<PathBuf>,
     /// Paths that could not be deleted.
     pub failed_paths: Vec<CleanupFailure>,
-    /// Total bytes reclaimed from deleted paths.
+    /// Logical bytes of permanently removed paths. Always zero for items moved
+    /// to the Trash, which still occupy the volume.
     pub freed_size_bytes: u64,
+    /// Logical bytes of items moved to the Trash.
+    #[serde(default)]
+    pub trashed_size_bytes: u64,
+    /// One outcome per reviewed item.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub items: Vec<CleanupItemOutcome>,
+    /// Available capacity observed before and after, per affected volume.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub volumes: Vec<VolumeObservation>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -188,6 +246,7 @@ mod tests {
             last_modified: Some(SystemTime::UNIX_EPOCH),
             age_days: Some(120),
             recommendation: CleanupRecommendation::SafeToClean,
+            footprint: Default::default(),
         };
 
         let candidate = CleanupCandidate::from(analysis);

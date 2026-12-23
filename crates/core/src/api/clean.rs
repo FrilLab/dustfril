@@ -90,6 +90,7 @@ mod tests {
                 last_modified: None,
                 age_days: Some(5),
                 recommendation: CleanupRecommendation::Keep,
+                footprint: Default::default(),
             }],
             total_size_bytes: 42,
             ..AnalysisResult::default()

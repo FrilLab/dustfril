@@ -350,6 +350,7 @@ mod tests {
                 reason: CleanupFailureReason::NotFound,
             }],
             freed_size_bytes: 1024,
+            ..CleanupResult::default()
         }
     }
 
@@ -663,7 +664,8 @@ mod tests {
         let result = CleanupResult {
             deleted_paths: vec![candidate.path.clone()],
             failed_paths: Vec::new(),
-            freed_size_bytes: candidate.size_bytes,
+            trashed_size_bytes: candidate.size_bytes,
+            ..CleanupResult::default()
         };
 
         record_to(

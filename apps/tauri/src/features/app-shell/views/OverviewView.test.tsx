@@ -155,7 +155,8 @@ describe('OverviewView', () => {
       historyEntries: [],
     });
 
-    expect(screen.getAllByText('Not analyzed')).toHaveLength(4);
+    expect(screen.getAllByText('Not analyzed')).toHaveLength(3);
+    expect(screen.getByText('Unavailable')).toBeInTheDocument();
     expect(
       screen.getByText('Analyze this workspace to see storage and cleanup insights.'),
     ).toBeInTheDocument();

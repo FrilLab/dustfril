@@ -27,7 +27,11 @@ vi.mock('../../lib/tauri', () => ({
     retainedSnapshotCount: 0,
     retentionLimit: 32,
   }),
-  refreshStorageVolume: vi.fn(),
+  refreshStorageVolume: vi.fn().mockResolvedValue({
+    totalBytes: 100 * 1024 ** 3,
+    usedBytes: 88 * 1024 ** 3,
+    availableBytes: 12 * 1024 ** 3,
+  }),
   workflowSecurityScan: vi.fn(),
   loadActivityHistory: vi.fn().mockResolvedValue([]),
   clearActivityHistory: vi.fn().mockResolvedValue(undefined),
@@ -97,6 +101,15 @@ describe('AppShell navigation and workflows', () => {
     );
     expect(workflowSecurityScan).toHaveBeenCalledWith({ root: '/workspace', ecosystems: [] });
     expect(loadActivityHistory).toHaveBeenCalledOnce();
+  });
+
+  it('shows volume capacity on launch without scanning', async () => {
+    render(<AppShell />);
+
+    expect(await screen.findByText('88 GB used of 100 GB')).toBeInTheDocument();
+    expect(screen.getByText('Contents not scanned')).toBeInTheDocument();
+    expect(refreshStorageVolume).toHaveBeenCalledWith('/workspace');
+    expect(analyzeWorkspace).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -463,6 +476,91 @@ describe('AppShell navigation and workflows', () => {
     await waitFor(() => expect(refreshStorageVolume).toHaveBeenCalledWith('/workspace'));
     fireEvent.click(screen.getByRole('button', { name: 'Overview' }));
     expect(screen.getByText('300 GB used of 512 GB')).toBeInTheDocument();
+  });
+
+  it('measures again when a removed artifact shared files with another one', async () => {
+    const gib = 1024 ** 3;
+    const footprint = {
+      logicalBytes: gib,
+      allocatedBytes: gib,
+      exclusiveBytes: 0,
+      externallyLinkedBytes: gib,
+      files: 1,
+      cloudPlaceholders: 0,
+      mountsSkipped: 0,
+      partial: false,
+    };
+    const response = (names: string[]) => ({
+      analysis: {
+        artifacts: names.map((name) => ({
+          ...analyzedArtifact,
+          path: `/workspace/${name}/target`,
+          sizeBytes: gib,
+          footprint,
+        })),
+        totalSizeBytes: gib,
+      },
+      cleanupPlan: {
+        analysisId: `analysis-${names.length}`,
+        candidates: names.map((name) => ({
+          path: `/workspace/${name}/target`,
+          ecosystem: analyzedArtifact.ecosystem,
+          project: { ...analyzedArtifact.project, displayName: name },
+          sizeBytes: gib,
+          ageDays: 100,
+          recommendation: 'SafeToClean' as const,
+          selectedByDefault: name === 'a',
+        })),
+        reclaimableSizeBytes: gib,
+      },
+      storageSummary: {
+        status: 'available' as const,
+        totalBytes: 100 * gib,
+        usedBytes: 50 * gib,
+        availableBytes: 50 * gib,
+        detectedDevelopmentBytes: gib,
+        detectedSharePercent: 2,
+        partial: false,
+        warnings: [],
+        recommendedBytes: gib,
+        scopePath: '/workspace',
+        categories: ['Rust' as const],
+      },
+    });
+    vi.mocked(analyzeWorkspace)
+      .mockResolvedValueOnce(response(['a', 'b']))
+      .mockResolvedValue(response(['b']));
+    vi.mocked(executeCleanup).mockResolvedValue({
+      deletedPaths: ['/workspace/a/target'],
+      failedPaths: [],
+      freedSizeBytes: gib,
+    });
+    vi.mocked(refreshStorageVolume).mockResolvedValue({
+      totalBytes: 100 * gib,
+      usedBytes: 50 * gib,
+      availableBytes: 50 * gib,
+    });
+
+    render(<AppShell />);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Workspace/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze Workspace' }));
+    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(2));
+    fireEvent.click(screen.getByRole('button', { name: 'Cleanup' }));
+    fireEvent.click(
+      screen.getByRole('dialog').querySelector('.button-confirm') as HTMLButtonElement,
+    );
+
+    await waitFor(() => expect(analyzeWorkspace).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(analyzeWorkspace).mock.calls[1][0]).toMatchObject({
+      recordHistory: false,
+      recordArtifactSnapshot: false,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Overview' }));
+    // The file is still there, in the artifact that was kept.
+    expect(await screen.findByText('Workspace artifacts (1.0 GB)')).toBeInTheDocument();
   });
 
   it('ignores a stale artifact history response after the workspace changes', async () => {

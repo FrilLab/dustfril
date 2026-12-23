@@ -59,7 +59,7 @@ export function CleanupDialog(props: CleanupDialogProps) {
 
         <p className="dialog-copy">
           {isTrash
-            ? 'The selected artifacts will be moved to the system Trash, where they can still be recovered.'
+            ? 'The selected artifacts will be moved to the system Trash, where they can still be recovered. Disk space is released only after you empty the Trash.'
             : 'This permanently deletes the selected artifacts. This action cannot be undone.'}
         </p>
 

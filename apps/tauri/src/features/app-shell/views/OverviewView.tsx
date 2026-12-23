@@ -4,7 +4,12 @@ import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { formatBytes, formatCount, formatDate } from '../../../lib/format';
-import { cleanupItemCount, cleanupModeLabel, historyStatusLabel } from '../../../model/activity';
+import {
+  cleanupBytes,
+  cleanupItemCount,
+  cleanupModeLabel,
+  historyStatusLabel,
+} from '../../../model/activity';
 import { leafName, recommendationLabel } from '../../../model/presentation';
 import { sortArtifacts } from '../../../model/sorting';
 import type {
@@ -13,12 +18,15 @@ import type {
   CleanupCandidate,
   Recommendation,
   StorageSummary,
+  VolumeStorage,
 } from '../../../types/workflow';
 
 type OverviewViewProps = {
   root: string;
   analysisReady: boolean;
   storageSummary: StorageSummary | null;
+  /** Capacity of the workspace volume, read without scanning. */
+  volume?: VolumeStorage | null;
   artifacts: ArtifactAnalysis[];
   candidates: CleanupCandidate[];
   reclaimableBytes: number;
@@ -63,6 +71,9 @@ export function OverviewView(props: OverviewViewProps) {
       ? props.storageSummary.detectedDevelopmentBytes
       : props.artifacts.reduce((total, artifact) => total + artifact.sizeBytes, 0);
 
+  const volume: VolumeStorage | null =
+    props.storageSummary?.status === 'available' ? props.storageSummary : (props.volume ?? null);
+
   return (
     <div className="view-scroll overview-view">
       <section className="summary-strip" aria-label="Workspace summary">
@@ -98,19 +109,9 @@ export function OverviewView(props: OverviewViewProps) {
         />
         <SummaryCell
           label="Available storage"
-          value={
-            !props.analysisReady
-              ? null
-              : props.storageSummary?.status === 'available'
-                ? formatBytes(props.storageSummary.availableBytes)
-                : null
-          }
-          detail={
-            props.analysisReady && props.storageSummary?.status === 'available'
-              ? `${formatBytes(props.storageSummary.totalBytes)} volume`
-              : undefined
-          }
-          placeholder={props.analysisReady ? 'Unavailable' : 'Not analyzed'}
+          value={volume ? formatBytes(volume.availableBytes) : null}
+          detail={volume ? `${formatBytes(volume.totalBytes)} volume` : undefined}
+          placeholder="Unavailable"
         />
       </section>
 
@@ -126,7 +127,11 @@ export function OverviewView(props: OverviewViewProps) {
         </StatusBanner>
       ) : null}
 
-      <StorageSection analysisReady={props.analysisReady} summary={props.storageSummary} />
+      <StorageSection
+        analysisReady={props.analysisReady}
+        summary={props.storageSummary}
+        volume={volume}
+      />
 
       <section className="view-section" aria-labelledby="largest-artifacts-heading">
         <div className="view-section-header">
@@ -217,12 +222,21 @@ function SummaryCell({
 function StorageSection({
   analysisReady,
   summary,
+  volume,
 }: {
   analysisReady: boolean;
   summary: StorageSummary | null;
+  volume: VolumeStorage | null;
 }) {
   if (!analysisReady) {
-    return null;
+    return volume ? (
+      <section className="view-section" aria-labelledby="storage-heading">
+        <div className="view-section-header">
+          <h2 id="storage-heading">Volume storage</h2>
+        </div>
+        <VolumeOnlyStorage volume={volume} />
+      </section>
+    ) : null;
   }
 
   return (
@@ -243,6 +257,32 @@ function StorageSection({
         </StatusBanner>
       )}
     </section>
+  );
+}
+
+/** Capacity alone. Nothing has been measured, so used space has no breakdown. */
+function VolumeOnlyStorage({ volume }: { volume: VolumeStorage }) {
+  const usedPercent = volume.totalBytes ? (volume.usedBytes / volume.totalBytes) * 100 : 0;
+
+  return (
+    <div className="storage-block">
+      <div className="storage-bar-header">
+        <strong>
+          {formatBytes(volume.usedBytes)} used of {formatBytes(volume.totalBytes)}
+        </strong>
+        <span>Contents not scanned</span>
+      </div>
+      <div
+        className="storage-bar-track"
+        role="progressbar"
+        aria-label="Used storage"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(usedPercent)}
+      >
+        <span className="storage-bar-used" style={{ width: `${usedPercent}%` }} />
+      </div>
+    </div>
   );
 }
 
@@ -288,7 +328,7 @@ function AvailableStorage({
         </span>
         <span className="storage-legend-item">
           <span className="legend-swatch legend-swatch-used" aria-hidden="true" />
-          Other used ({formatBytes(Math.max(0, summary.usedBytes - summary.detectedDevelopmentBytes))})
+          Not scanned or not classified ({formatBytes(Math.max(0, summary.usedBytes - summary.detectedDevelopmentBytes))})
         </span>
         <span className="storage-legend-item">
           <span className="legend-swatch legend-swatch-free" aria-hidden="true" />
@@ -314,7 +354,7 @@ function LastCleanupSummary({ entry }: { entry: ActivityRecord }) {
     <div className="last-cleanup-row">
       <strong>{formatDate(entry.timestampMs)}</strong>
       <span>
-        {formatCount(itemCount)} artifact{itemCount === 1 ? '' : 's'} · {formatBytes(details.freed ?? 0)}
+        {formatCount(itemCount)} artifact{itemCount === 1 ? '' : 's'} · {formatBytes(cleanupBytes(details))}
       </span>
       <span>
         {cleanupModeLabel(details.mode)} · {status}

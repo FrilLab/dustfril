@@ -111,6 +111,7 @@ mod tests {
                         last_modified: None,
                         age_days: None,
                         recommendation,
+                        footprint: Default::default(),
                     },
                 )
                 .collect(),
@@ -144,14 +145,17 @@ mod tests {
         let workspace = root.path().join("workspace");
         std::fs::create_dir(&workspace).unwrap();
 
-        let root_stats = fs2::statvfs(root.path()).unwrap();
-        let summary = summarize(&workspace, &AnalysisResult::default()).unwrap();
+        let total = fs2::statvfs(root.path()).unwrap().total_space();
+        // Other processes and tests write to the same volume, so a single pair
+        // of samples can differ even though both read the same filesystem.
+        let agreed = (0..1_000).any(|_| {
+            let available = fs2::statvfs(root.path()).unwrap().available_space();
+            let summary = summarize(&workspace, &AnalysisResult::default()).unwrap();
+            assert_eq!(summary.volume.total_bytes, total);
+            summary.volume.available_bytes == available.min(total)
+        });
 
-        assert_eq!(summary.volume.total_bytes, root_stats.total_space());
-        assert_eq!(
-            summary.volume.available_bytes,
-            root_stats.available_space().min(root_stats.total_space())
-        );
+        assert!(agreed, "the available capacity never matched");
     }
 
     #[test]

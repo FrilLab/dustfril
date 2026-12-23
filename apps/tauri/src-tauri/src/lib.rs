@@ -12,19 +12,17 @@ use std::{
         atomic::{AtomicU64, Ordering},
         Mutex, OnceLock,
     },
-    time::UNIX_EPOCH,
 };
 
 use contract::{
-    artifact_path, artifact_snapshot_history_to_dto, artifact_snapshot_to_dto,
-    cleanup_failure_reason, dependency_inventory_to_dto, project_identity_to_dto,
-    storage_summary_to_dto, volume_storage_to_dto, AnalysisResponse, ArtifactAnalysisDto,
-    ArtifactDto, CleanupCandidateDto, CleanupFailureDto, CleanupHistoryEntryDto,
-    CleanupPlanResponse, CleanupResultResponse, DependencyBaselineAcceptOptions,
-    DependencyInventoryResponse, ExecuteCleanupRequest, ExecuteDeveloperCacheCleanupRequest,
-    IntegrityScanOptions, IntegrityScanResponse, LifecycleScriptDto, RunOptions, ScanResponse,
-    SecurityScanResponse, StorageSummaryDto, VolumeStorageDto, WorkflowScanResponse,
-    WorkspaceAnalysisResponse,
+    artifact_analysis_to_dto, artifact_path, artifact_snapshot_history_to_dto,
+    artifact_snapshot_to_dto, cleanup_result_to_dto, dependency_inventory_to_dto,
+    project_identity_to_dto, storage_summary_to_dto, volume_storage_to_dto, AnalysisResponse,
+    ArtifactDto, CleanupCandidateDto, CleanupHistoryEntryDto, CleanupPlanResponse,
+    CleanupResultResponse, DependencyBaselineAcceptOptions, DependencyInventoryResponse,
+    ExecuteCleanupRequest, ExecuteDeveloperCacheCleanupRequest, IntegrityScanOptions,
+    IntegrityScanResponse, LifecycleScriptDto, RunOptions, ScanResponse, SecurityScanResponse,
+    StorageSummaryDto, VolumeStorageDto, WorkflowScanResponse, WorkspaceAnalysisResponse,
 };
 use dustfril_core::{
     api,
@@ -173,13 +171,6 @@ fn verify_dependency_inventory_fingerprint(
     }
 
     Ok(actual)
-}
-
-fn system_time_to_ms(value: std::time::SystemTime) -> Option<u64> {
-    value
-        .duration_since(UNIX_EPOCH)
-        .ok()
-        .and_then(|duration| u64::try_from(duration.as_millis()).ok())
 }
 
 fn format_history_warning(operation: &str, error: impl Display) -> String {
@@ -343,16 +334,8 @@ async fn analyze(options: RunOptions) -> Result<AnalysisResponse, String> {
             history_warning,
             artifacts: analysis
                 .artifacts
-                .into_iter()
-                .map(|artifact| ArtifactAnalysisDto {
-                    path: artifact_path(&artifact.artifact.path),
-                    ecosystem: artifact.artifact.ecosystem.into(),
-                    project: project_identity_to_dto(&artifact.artifact.project),
-                    size_bytes: artifact.size_bytes,
-                    last_modified_ms: artifact.last_modified.and_then(system_time_to_ms),
-                    age_days: artifact.age_days,
-                    recommendation: artifact.recommendation.into(),
-                })
+                .iter()
+                .map(artifact_analysis_to_dto)
                 .collect(),
         })
     })
@@ -419,15 +402,7 @@ async fn analyze_workspace(options: RunOptions) -> Result<WorkspaceAnalysisRespo
             artifacts: analysis
                 .artifacts
                 .iter()
-                .map(|artifact| ArtifactAnalysisDto {
-                    path: artifact_path(&artifact.artifact.path),
-                    ecosystem: artifact.artifact.ecosystem.into(),
-                    project: project_identity_to_dto(&artifact.artifact.project),
-                    size_bytes: artifact.size_bytes,
-                    last_modified_ms: artifact.last_modified.and_then(system_time_to_ms),
-                    age_days: artifact.age_days,
-                    recommendation: artifact.recommendation.into(),
-                })
+                .map(artifact_analysis_to_dto)
                 .collect(),
         };
         let cleanup_plan = CleanupPlanResponse {
@@ -457,8 +432,8 @@ async fn analyze_workspace(options: RunOptions) -> Result<WorkspaceAnalysisRespo
     .map_err(|error| error.to_string())?
 }
 
-/// Refreshes only filesystem capacity after a permanent cleanup. This does
-/// not re-scan or re-analyze the workspace.
+/// Reads only filesystem capacity: on launch, on demand, and after cleanup.
+/// This does not scan or analyze the workspace.
 #[tauri::command]
 async fn refresh_storage_volume(root: String) -> Result<VolumeStorageDto, String> {
     let root = resolve_root(Some(root))?;
@@ -537,23 +512,7 @@ async fn execute_cleanup(request: ExecuteCleanupRequest) -> Result<CleanupResult
                 Err(error) => Some(format_history_warning("cleanup", error)),
             };
 
-        Ok(CleanupResultResponse {
-            deleted_paths: result
-                .deleted_paths
-                .into_iter()
-                .map(|path| artifact_path(&path))
-                .collect(),
-            failed_paths: result
-                .failed_paths
-                .into_iter()
-                .map(|failure| CleanupFailureDto {
-                    path: artifact_path(&failure.path),
-                    reason: cleanup_failure_reason(&failure.reason),
-                })
-                .collect(),
-            freed_size_bytes: result.freed_size_bytes,
-            history_warning,
-        })
+        Ok(cleanup_result_to_dto(result, history_warning))
     })
     .await
     .map_err(|error| error.to_string())?
@@ -590,23 +549,7 @@ async fn execute_developer_cache_cleanup(
             .err()
             .map(|error| format_history_warning("developer cache cleanup", error));
 
-        Ok(CleanupResultResponse {
-            deleted_paths: result
-                .deleted_paths
-                .iter()
-                .map(|path| artifact_path(path))
-                .collect(),
-            failed_paths: result
-                .failed_paths
-                .iter()
-                .map(|failure| CleanupFailureDto {
-                    path: artifact_path(&failure.path),
-                    reason: cleanup_failure_reason(&failure.reason),
-                })
-                .collect(),
-            freed_size_bytes: result.freed_size_bytes,
-            history_warning,
-        })
+        Ok(cleanup_result_to_dto(result, history_warning))
     })
     .await
     .map_err(|error| error.to_string())?
