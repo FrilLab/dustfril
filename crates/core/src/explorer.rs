@@ -168,6 +168,7 @@ pub(crate) fn search(id: &str, query: &ExplorerQuery) -> DustResult<Vec<Explorer
         let kind = match query.filter {
             ExplorerFilter::Files => node.kind == ExplorerKind::File,
             ExplorerFilter::Folders => node.kind != ExplorerKind::File,
+            ExplorerFilter::All => true,
             ExplorerFilter::Installers => matches!(
                 node.label,
                 Some(ExplorerLabel::Installer | ExplorerLabel::Archive)
@@ -587,6 +588,20 @@ mod tests {
             })),
             ["Tool-1.dmg"]
         );
+        write(&root, "tool/notes.txt", 1);
+        let id = run(&root, &[]).id;
+        let everything = search(
+            &id,
+            &ExplorerQuery {
+                filter: ExplorerFilter::All,
+                text: "tool".to_owned(),
+                ..ExplorerQuery::default()
+            },
+        )
+        .unwrap();
+        let mut everything = names(&everything);
+        everything.sort();
+        assert_eq!(everything, ["Tool-1.dmg", "Tool-2.dmg", "tool"]);
         assert!(
             find(ExplorerQuery {
                 minimum_bytes: 5_000_000,

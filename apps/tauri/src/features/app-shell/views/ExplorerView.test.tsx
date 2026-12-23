@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   exploreFolder,
@@ -128,6 +129,35 @@ describe('ExplorerView', () => {
 
     expect(screen.getByText('Project artifact')).toBeInTheDocument();
     expect(screen.getByText(/12 smaller items/)).toBeInTheDocument();
+  });
+
+  it('looks for files and folders when another page asks for a name', async () => {
+    function Asked() {
+      const explorer = useExplorer();
+      const [open, setOpen] = useState(false);
+      return open ? (
+        <ExplorerView explorer={explorer} folders={['/work']} busy={false} />
+      ) : (
+        <button
+          onClick={() => {
+            explorer.setInitialSearch('MyApp');
+            setOpen(true);
+          }}
+        >
+          ask
+        </button>
+      );
+    }
+    vi.mocked(searchExplored).mockResolvedValue([entry('/work/MyApp')]);
+    render(<Asked />);
+    fireEvent.click(screen.getByText('ask'));
+    fireEvent.click(screen.getByRole('button', { name: /work/ }));
+
+    expect(await screen.findByRole('button', { name: 'Open MyApp' })).toBeInTheDocument();
+    expect(vi.mocked(searchExplored).mock.calls[0][1]).toMatchObject({
+      filter: 'all',
+      text: 'MyApp',
+    });
   });
 
   it('builds the folder trail from the explored root', () => {

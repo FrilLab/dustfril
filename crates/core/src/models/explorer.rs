@@ -83,6 +83,8 @@ pub enum ExplorerFilter {
     #[default]
     Files,
     Folders,
+    /// Files and folders, for finding everything with a name.
+    All,
     /// Disk images, packages, and archives.
     Installers,
     Artifacts,
