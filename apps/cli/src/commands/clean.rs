@@ -3,7 +3,7 @@ use std::io::{self, Write};
 use dustfril_core::{
     api,
     error::DustError,
-    models::{CleanupItemStatus, CleanupResult, DeleteMode, ReviewPlan, UseState},
+    models::{CleanupItemStatus, CleanupResult, DeleteMode, ReviewCandidate, ReviewPlan, UseState},
     operation::CancellationToken,
 };
 
@@ -128,11 +128,25 @@ fn prepare(args: &CleanArgs, mode: DeleteMode) -> Result<Option<ReviewPlan>, Dus
             .map(|candidate| candidate.id.clone())
             .collect::<Vec<_>>()
     };
+    for candidate in &review.candidates {
+        if let Some(reason) = held_back(candidate) {
+            println!("Not selected: {} ({reason})", candidate.path.display());
+        }
+    }
     if selected.is_empty() {
         return Ok(None);
     }
 
     api::review::prepare(&review.id, &selected, mode).map(Some)
+}
+
+/// Why an item stays out of the selection for a reason other than its age.
+fn held_back(candidate: &ReviewCandidate) -> Option<&str> {
+    match &candidate.blocked {
+        Some(reason) => Some(reason),
+        None if candidate.footprint.partial => Some("some of it could not be read"),
+        None => None,
+    }
 }
 
 fn cleanup_succeeded(result: &CleanupResult) -> bool {

@@ -185,6 +185,7 @@ export const ko: Record<string, string> = {
   'Measure Models and Browsers': '모델 및 브라우저 측정',
   'Scan Workspaces': '작업 폴더 스캔',
   'Choose Folder…': '폴더 선택…',
+  'Not fully measured': '일부만 측정함',
 };
 
 export const ja: Record<string, string> = {
@@ -370,4 +371,5 @@ export const ja: Record<string, string> = {
   'Measure Models and Browsers': 'モデルとブラウザを測定',
   'Scan Workspaces': 'ワークスペースをスキャン',
   'Choose Folder…': 'フォルダを選択…',
+  'Not fully measured': '一部のみ測定',
 };

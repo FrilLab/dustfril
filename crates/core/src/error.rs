@@ -60,7 +60,15 @@ impl fmt::Display for DustError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             DustError::Io(error) => {
-                write!(f, "I/O error: {error}")
+                write!(f, "I/O error: {error}")?;
+                if error.kind() == std::io::ErrorKind::StorageFull {
+                    // A cleanup needs a few kilobytes for its own records.
+                    write!(
+                        f,
+                        ". Free a few megabytes, for example by emptying the Trash, and try again"
+                    )?;
+                }
+                Ok(())
             }
             DustError::InvalidPath(path) => {
                 write!(f, "Invalid path: {}", path.display())
@@ -166,6 +174,15 @@ mod tests {
         let error = DustError::InvalidPath(PathBuf::from("/tmp/missing"));
 
         assert_eq!(error.to_string(), "Invalid path: /tmp/missing");
+    }
+
+    #[test]
+    fn a_full_disk_comes_with_advice() {
+        let full = DustError::from(io::Error::from(io::ErrorKind::StorageFull)).to_string();
+        let other = DustError::from(io::Error::from(io::ErrorKind::NotFound)).to_string();
+
+        assert!(full.contains("emptying the Trash"), "{full}");
+        assert!(!other.contains("Trash"), "{other}");
     }
 
     #[test]
