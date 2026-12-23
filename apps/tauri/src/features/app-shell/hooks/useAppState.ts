@@ -493,6 +493,14 @@ export function useAppState() {
     });
   }
 
+  function analysisScope() {
+    return {
+      root,
+      ...(allWorkspaces ? { roots: preferences.workspaces.map(({ path }) => path) } : undefined),
+      ecosystems: [...ecosystems],
+    };
+  }
+
   async function analyzeWorkspaceWithPolicy(
     policyAgeDays: number,
     recordHistory: boolean,
@@ -510,11 +518,7 @@ export function useAppState() {
       try {
         const response = await analyzeWorkspace(
           {
-            root,
-            ...(allWorkspaces
-              ? { roots: preferences.workspaces.map(({ path }) => path) }
-              : undefined),
-            ecosystems: [...ecosystems],
+            ...analysisScope(),
             cleanupAgeDays: policyAgeDays,
             recordHistory,
             recordArtifactSnapshot,
@@ -773,19 +777,23 @@ export function useAppState() {
     }
     const requestId = ++workspaceRequestRef.current;
     try {
-      const response = await analyzeWorkspace({
-        root,
-        ecosystems: [...ecosystems],
-        cleanupAgeDays,
-        recordHistory: false,
-        recordArtifactSnapshot: false,
-      });
+      const response = await analyzeWorkspace(
+        {
+          ...analysisScope(),
+          cleanupAgeDays,
+          recordHistory: false,
+          recordArtifactSnapshot: false,
+        },
+        crypto.randomUUID(),
+        () => undefined,
+      );
       if (requestId !== workspaceRequestRef.current) {
         return;
       }
       setAnalysisResult(response.analysis);
       setCleanupPlan(response.cleanupPlan);
       setStorageSummary(response.storageSummary);
+      setCoverage(response.coverage ?? null);
       const available = new Set(response.cleanupPlan.candidates.map(({ path }) => path));
       setSelectedCleanupPaths((current) => current.filter((path) => available.has(path)));
     } catch (invokeError) {

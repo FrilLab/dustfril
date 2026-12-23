@@ -12,7 +12,7 @@ use std::{
 use crate::{
     analyzer::Analyzer,
     error::{DustError, DustResult},
-    fs::{DirectoryMeasurement, WalkOptions},
+    fs::{DirectoryMeasurement, WalkOptions, file_id},
     models::{
         Artifact, ArtifactAnalysis, ScanAccessSummary, ScanPhase, ScanProgress, ScanResult,
         ScannedRoot, SkippedRoot, WorkspaceScan, WorkspaceScanRequest, normalize_artifacts,
@@ -33,7 +33,7 @@ pub(crate) fn scan(
     on_progress: &(dyn Fn(ScanProgress) + Sync),
 ) -> DustResult<WorkspaceScan> {
     let reporter = Reporter::new(on_progress);
-    let (roots, mut skipped) = distinct_roots(&request.roots);
+    let (roots, mut skipped) = distinct_roots(&request.roots, &request.exclusions);
     let measured = Mutex::new(HashMap::<PathBuf, Measured>::new());
     let mut scanned = Vec::new();
     let mut first_error = None;
@@ -161,13 +161,34 @@ fn measure(
     (!outcome.1.cancelled).then_some(outcome)
 }
 
-/// Drops repeated and nested roots, however they are spelled.
-fn distinct_roots(requested: &[PathBuf]) -> (Vec<PathBuf>, Vec<SkippedRoot>) {
+/// Drops excluded, repeated, and nested roots, however they are spelled.
+fn distinct_roots(
+    requested: &[PathBuf],
+    exclusions: &[PathBuf],
+) -> (Vec<PathBuf>, Vec<SkippedRoot>) {
+    distinct_roots_on(requested, exclusions, |path| {
+        let metadata = fs::symlink_metadata(path).ok()?;
+        file_id(&metadata).map(|(device, _)| device)
+    })
+}
+
+fn distinct_roots_on(
+    requested: &[PathBuf],
+    exclusions: &[PathBuf],
+    device: impl Fn(&Path) -> Option<u64>,
+) -> (Vec<PathBuf>, Vec<SkippedRoot>) {
     let mut skipped = Vec::new();
     let mut resolved = Vec::<(PathBuf, PathBuf)>::new();
     for path in requested {
         match fs::canonicalize(path) {
-            Ok(canonical) => resolved.push((canonical, path.clone())),
+            Ok(canonical) => match exclusions.iter().find(|kept| canonical.starts_with(kept)) {
+                Some(excluded) => skipped.push(SkippedRoot {
+                    path: path.clone(),
+                    reason: format!("{} is excluded from scans", excluded.display()),
+                    covered: false,
+                }),
+                None => resolved.push((canonical, path.clone())),
+            },
             Err(error) => skipped.push(SkippedRoot {
                 path: path.clone(),
                 reason: error.to_string(),
@@ -179,7 +200,16 @@ fn distinct_roots(requested: &[PathBuf]) -> (Vec<PathBuf>, Vec<SkippedRoot>) {
 
     let mut roots = Vec::<(PathBuf, PathBuf)>::new();
     for (canonical, path) in resolved {
-        if let Some((_, covering)) = roots.iter().find(|(root, _)| canonical.starts_with(root)) {
+        // A walk stays on the volume of its root, so a volume mounted inside
+        // another root is not covered by it.
+        let covers = |root: &Path| {
+            canonical.starts_with(root)
+                && canonical
+                    .ancestors()
+                    .take_while(|ancestor| *ancestor != root)
+                    .all(|ancestor| device(ancestor) == device(root))
+        };
+        if let Some((_, covering)) = roots.iter().find(|(root, _)| covers(root)) {
             skipped.push(SkippedRoot {
                 reason: format!("already included in {}", covering.display()),
                 path,
@@ -387,6 +417,67 @@ mod tests {
         assert_eq!(result.analysis.total_size_bytes, 10);
         assert_eq!(result.roots[0].scan.access_summary.excluded_skipped, 1);
         assert!(!result.is_partial(), "an exclusion is a choice");
+    }
+
+    #[test]
+    fn a_root_inside_an_excluded_folder_is_not_scanned() {
+        let temp = TempDir::new().unwrap();
+        let (kept, other) = (temp.path().join("kept"), temp.path().join("other"));
+        project(&kept.join("deep"), "a", 10);
+        project(&other, "b", 20);
+        let mut request = request(&[&kept, &kept.join("deep"), &other]);
+        request.exclusions = vec![fs::canonicalize(&kept).unwrap()];
+
+        let result = run(&request);
+
+        assert_eq!(result.analysis.total_size_bytes, 20);
+        assert_eq!(result.roots.len(), 1);
+        let skipped = result.skipped.iter().map(|root| &root.path);
+        assert_eq!(skipped.collect::<Vec<_>>(), [&kept, &kept.join("deep")]);
+        assert!(result.skipped[0].reason.contains("excluded"));
+    }
+
+    #[test]
+    fn a_volume_mounted_inside_another_root_is_its_own_root() {
+        let temp = TempDir::new().unwrap();
+        let root = fs::canonicalize(temp.path()).unwrap();
+        let mounted = root.join("mounted");
+        fs::create_dir_all(mounted.join("inner")).unwrap();
+        fs::create_dir_all(root.join("plain")).unwrap();
+        let requested = ["", "mounted", "mounted/inner", "plain"].map(|path| root.join(path));
+
+        let (roots, skipped) = distinct_roots_on(&requested, &[], |path| {
+            Some(u64::from(path.starts_with(&mounted)))
+        });
+
+        assert_eq!(roots, [root.join(""), mounted.clone()]);
+        let skipped = skipped.into_iter().map(|root| root.path);
+        assert_eq!(
+            skipped.collect::<Vec<_>>(),
+            [root.join("plain"), mounted.join("inner")]
+        );
+    }
+
+    #[test]
+    fn exclusions_apply_to_python_caches_inside_a_project() {
+        let temp = TempDir::new().unwrap();
+        fs::write(temp.path().join("pyproject.toml"), "[project]").unwrap();
+        for folder in ["src/pkg", "tests"] {
+            let cache = temp.path().join(folder).join("__pycache__");
+            fs::create_dir_all(&cache).unwrap();
+            fs::write(cache.join("a.pyc"), "x").unwrap();
+        }
+        let mut request = request(&[temp.path()]);
+        request.exclusions = vec![fs::canonicalize(temp.path().join("src")).unwrap()];
+
+        let result = run(&request);
+
+        let found = result.analysis.artifacts.iter();
+        let found = found.map(|item| item.artifact.path.clone());
+        assert_eq!(
+            found.collect::<Vec<_>>(),
+            [temp.path().join("tests/__pycache__")]
+        );
     }
 
     #[test]
