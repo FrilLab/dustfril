@@ -495,6 +495,14 @@ export function useAppState() {
     });
   }
 
+  function analysisScope() {
+    return {
+      root,
+      ...(allWorkspaces ? { roots: preferences.workspaces.map(({ path }) => path) } : undefined),
+      ecosystems: [...ecosystems],
+    };
+  }
+
   async function analyzeWorkspaceWithPolicy(
     policyAgeDays: number,
     recordHistory: boolean,
@@ -512,11 +520,7 @@ export function useAppState() {
       try {
         const response = await analyzeWorkspace(
           {
-            root,
-            ...(allWorkspaces
-              ? { roots: preferences.workspaces.map(({ path }) => path) }
-              : undefined),
-            ecosystems: [...ecosystems],
+            ...analysisScope(),
             cleanupAgeDays: policyAgeDays,
             recordHistory,
             recordArtifactSnapshot,
@@ -762,6 +766,45 @@ export function useAppState() {
     return refreshedVolume;
   }
 
+  /**
+   * Sizes of artifacts that share files cannot be subtracted from a total that
+   * counts each file once. Only a new measurement gives the right total.
+   */
+  async function refreshSharedTotals(removed: ReadonlySet<string>) {
+    const shared = analysisResult?.artifacts.some(
+      (artifact) => removed.has(artifact.path) && artifact.footprint?.externallyLinkedBytes,
+    );
+    if (!shared) {
+      return;
+    }
+    const requestId = ++workspaceRequestRef.current;
+    try {
+      const response = await analyzeWorkspace(
+        {
+          ...analysisScope(),
+          cleanupAgeDays,
+          recordHistory: false,
+          recordArtifactSnapshot: false,
+        },
+        crypto.randomUUID(),
+        () => undefined,
+      );
+      if (requestId !== workspaceRequestRef.current) {
+        return;
+      }
+      setAnalysisResult(response.analysis);
+      setCleanupPlan(response.cleanupPlan);
+      setStorageSummary(response.storageSummary);
+      setCoverage(response.coverage ?? null);
+      const available = new Set(response.cleanupPlan.candidates.map(({ path }) => path));
+      setSelectedCleanupPaths((current) => current.filter((path) => available.has(path)));
+    } catch (invokeError) {
+      if (requestId === workspaceRequestRef.current) {
+        setError(`Sizes could not be measured again: ${String(invokeError)}`);
+      }
+    }
+  }
+
   async function handleCleanupFinished(result: CleanupResultResponse) {
     const refreshedVolume = await refreshAfterCleanup();
     const removed = new Set(result.deletedPaths);
@@ -821,6 +864,7 @@ export function useAppState() {
     });
     setSelectedCleanupPaths((current) => current.filter((path) => !removed.has(path)));
     setSelectedItemId(null);
+    await refreshSharedTotals(removed);
   }
 
   return {

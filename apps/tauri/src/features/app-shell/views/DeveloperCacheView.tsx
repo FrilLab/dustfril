@@ -80,7 +80,8 @@ export function DeveloperCacheView(props: DeveloperCacheViewProps) {
         />
       ) : null}
 
-      {review?.candidates.length ? (
+      {/* Stays mounted when a cleanup empties the list, so its result can be read. */}
+      {review ? (
         <ReviewList
           label="Developer caches"
           review={review}

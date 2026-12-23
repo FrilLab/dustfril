@@ -481,6 +481,37 @@ fn a_pin_added_after_the_review_blocks_execution() {
 }
 
 #[test]
+fn an_overwritten_older_file_of_the_same_length_is_a_change() {
+    let fixture = Fixture::new();
+    let target = fixture.directory("target");
+    let (old, newest) = (target.join("old"), target.join("newest"));
+    fs::write(&old, b"generated").unwrap();
+    fs::write(&newest, b"x").unwrap();
+    let later = std::time::SystemTime::now() + Duration::from_secs(3600);
+    let newest = fs::File::options().write(true).open(&newest).unwrap();
+    newest.set_modified(later).unwrap();
+    let plan = fixture.plan(&fixture.review_paths(&[&target]), DeleteMode::Trash);
+
+    std::thread::sleep(Duration::from_millis(20));
+    fs::write(&old, b"user work").unwrap();
+
+    assert_eq!(statuses(&fixture.run(&plan)), [CleanupItemStatus::Changed]);
+    assert_eq!(fs::read(&old).unwrap(), b"user work");
+}
+
+#[test]
+fn removing_one_hard_link_does_not_change_the_other_item() {
+    let fixture = Fixture::new();
+    let (left, right) = (fixture.directory("left"), fixture.directory("right"));
+    fs::hard_link(left.join("content.bin"), right.join("linked")).unwrap();
+    let plan = fixture.plan(&fixture.review_paths(&[&left, &right]), DeleteMode::Trash);
+
+    let execution = fixture.run(&plan);
+
+    assert_eq!(statuses(&execution), [CleanupItemStatus::MovedToTrash; 2]);
+}
+
+#[test]
 fn confirmed_use_blocks_and_unknown_use_is_reported() {
     let mut fixture = Fixture::new();
     let target = fixture.directory("project/target");
@@ -495,7 +526,12 @@ fn confirmed_use_blocks_and_unknown_use_is_reported() {
     assert!(plan.items[0].refused.is_some());
     assert_eq!(plan.selected_bytes, 0);
     assert_eq!(statuses(&fixture.run(&plan)), [CleanupItemStatus::Blocked]);
+
+    // An item announced as skipped stays, even when it is idle by then.
+    let plan = fixture.plan(&review, DeleteMode::Trash);
     fs2::FileExt::unlock(&lock).unwrap();
+    assert_eq!(statuses(&fixture.run(&plan)), [CleanupItemStatus::Blocked]);
+    assert!(target.exists());
 
     fixture.engine.processes = || ProcessSnapshot::failed("denied");
     let plan = fixture.plan(&review, DeleteMode::Trash);

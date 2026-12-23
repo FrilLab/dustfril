@@ -1,6 +1,7 @@
 use std::{
     collections::{HashMap, HashSet},
     fs::{self, Metadata},
+    hash::{DefaultHasher, Hash, Hasher},
     path::Path,
     time::SystemTime,
 };
@@ -48,6 +49,8 @@ pub struct DirectoryMeasurement {
     pub failures: u64,
     pub failure_samples: Vec<String>,
     pub cancelled: bool,
+    /// Sum of one hash per entry, so that the visiting order does not matter.
+    fingerprint: u64,
     linked: HashMap<FileId, LinkedFile>,
 }
 
@@ -70,6 +73,7 @@ impl DirectoryMeasurement {
             cloud_placeholders: self.cloud_placeholders,
             mounts_skipped: self.mounts_skipped,
             partial: self.is_partial(),
+            fingerprint: self.fingerprint,
         }
     }
 }
@@ -186,8 +190,12 @@ pub fn measure_directory_with(
             continue;
         }
 
+        measurement.fingerprint =
+            measurement
+                .fingerprint
+                .wrapping_add(entry_fingerprint(root, entry.path(), &metadata));
         if metadata.is_file() {
-            record_file(&mut measurement, entry.path(), &metadata);
+            record_file(&mut measurement, root, entry.path(), &metadata);
         }
 
         match metadata.modified() {
@@ -202,7 +210,37 @@ pub fn measure_directory_with(
     measurement
 }
 
-fn record_file(measurement: &mut DirectoryMeasurement, path: &Path, metadata: &Metadata) {
+/// Identifies one entry's place, file, size, and modification time.
+///
+/// The change time is left out on purpose: removing another hard link to the
+/// same file updates it, although this tree did not change.
+fn entry_fingerprint(root: &Path, path: &Path, metadata: &Metadata) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    path.strip_prefix(root).unwrap_or(path).hash(&mut hasher);
+    platform::file_id(metadata).hash(&mut hasher);
+    metadata.len().hash(&mut hasher);
+    metadata.modified().ok().hash(&mut hasher);
+    hasher.finish()
+}
+
+/// Private bytes of one file. A failed query is recorded like any other
+/// unreadable content, so that the tree does not look measured at zero bytes.
+fn exclusive_bytes(measurement: &mut DirectoryMeasurement, root: &Path, path: &Path) -> u64 {
+    if measurement.exclusive_bytes.is_none() {
+        return 0;
+    }
+    platform::exclusive_bytes(path).unwrap_or_else(|| {
+        record_failure(measurement, root, path);
+        0
+    })
+}
+
+fn record_file(
+    measurement: &mut DirectoryMeasurement,
+    root: &Path,
+    path: &Path,
+    metadata: &Metadata,
+) {
     measurement.files = measurement.files.saturating_add(1);
     let logical = metadata.len();
     let allocated = platform::allocated_bytes(metadata).unwrap_or(0);
@@ -215,10 +253,7 @@ fn record_file(measurement: &mut DirectoryMeasurement, path: &Path, metadata: &M
             known.observed = known.observed.saturating_add(1);
             return;
         }
-        let exclusive = match measurement.exclusive_bytes {
-            Some(_) => platform::exclusive_bytes(path).unwrap_or(0),
-            None => 0,
-        };
+        let exclusive = exclusive_bytes(measurement, root, path);
         measurement.linked.insert(
             id,
             LinkedFile {
@@ -229,8 +264,11 @@ fn record_file(measurement: &mut DirectoryMeasurement, path: &Path, metadata: &M
                 exclusive,
             },
         );
-    } else if let Some(total) = measurement.exclusive_bytes.as_mut() {
-        *total = total.saturating_add(platform::exclusive_bytes(path).unwrap_or(0));
+    } else {
+        let exclusive = exclusive_bytes(measurement, root, path);
+        if let Some(total) = measurement.exclusive_bytes.as_mut() {
+            *total = total.saturating_add(exclusive);
+        }
     }
 
     measurement.size_bytes = measurement.size_bytes.saturating_add(logical);
@@ -440,6 +478,26 @@ mod platform {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_failed_private_size_query_leaves_the_estimate_unknown() {
+        let temp = tempfile::tempdir().unwrap();
+        let file = temp.path().join("file");
+        fs::write(&file, vec![1; 8192]).unwrap();
+        let metadata = fs::symlink_metadata(&file).unwrap();
+        let mut measurement = DirectoryMeasurement {
+            allocated_bytes: Some(0),
+            exclusive_bytes: Some(0),
+            ..DirectoryMeasurement::default()
+        };
+
+        // The query fails because the file is gone by then.
+        fs::remove_file(&file).unwrap();
+        record_file(&mut measurement, temp.path(), &file, &metadata);
+
+        assert_eq!(measurement.failure_samples, ["file"]);
+        assert_eq!(measurement.footprint().reclaimable_estimate(), None);
+    }
 
     #[test]
     fn retained_read_failure_samples_are_bounded() {

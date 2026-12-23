@@ -42,70 +42,74 @@ export function ReviewList({ label, review, busy, onRunningChange, onFinished }:
 
   return (
     <>
-      <div className="cache-list" aria-label={label} role="group">
-        {candidates.map((candidate) => (
-          <CandidateRow
-            key={candidate.id}
-            candidate={candidate}
-            selected={selectedIds.includes(candidate.id)}
-            disabled={busy}
-            onToggle={() =>
-              setSelectedIds((current) =>
-                current.includes(candidate.id)
-                  ? current.filter((id) => id !== candidate.id)
-                  : [...current, candidate.id],
-              )
-            }
-          />
-        ))}
-      </div>
-
-      <div className="workspace-controls review-list-controls">
-        <div className="cleanup-mode-control">
-          <span className="control-label">Mode</span>
-          <div className="mode-toggle" role="group" aria-label="Cleanup mode">
-            {(['Trash', 'Permanent'] as const).map((deleteMode) => {
-              const active = mode === deleteMode;
-              const activeClass = active
-                ? deleteMode === 'Permanent'
-                  ? 'mode-active mode-active-danger'
-                  : 'mode-active'
-                : '';
-              return (
-                <button
-                  key={deleteMode}
-                  type="button"
-                  className={activeClass}
-                  aria-pressed={active}
-                  disabled={busy}
-                  onClick={() => setMode(deleteMode)}
-                >
-                  {deleteMode === 'Trash' ? 'Move to Trash' : 'Delete permanently'}
-                </button>
-              );
-            })}
+      {candidates.length ? (
+        <>
+          <div className="cache-list" aria-label={label} role="group">
+            {candidates.map((candidate) => (
+              <CandidateRow
+                key={candidate.id}
+                candidate={candidate}
+                selected={selectedIds.includes(candidate.id)}
+                disabled={busy}
+                onToggle={() =>
+                  setSelectedIds((current) =>
+                    current.includes(candidate.id)
+                      ? current.filter((id) => id !== candidate.id)
+                      : [...current, candidate.id],
+                  )
+                }
+              />
+            ))}
           </div>
-        </div>
-        <div className="cleanup-selection-summary">
-          <span>
-            {selected.length} selected · {formatBytes(selectedBytes)}
-          </span>
-          <Button
-            variant={mode === 'Permanent' ? 'danger' : 'primary'}
-            size="sm"
-            disabled={selected.length === 0 || busy}
-            onClick={() =>
-              setRequest({
-                reviewId: review.id,
-                candidateIds: selected.map((candidate) => candidate.id),
-                mode,
-              })
-            }
-          >
-            Review cleanup
-          </Button>
-        </div>
-      </div>
+
+          <div className="workspace-controls review-list-controls">
+            <div className="cleanup-mode-control">
+              <span className="control-label">Mode</span>
+              <div className="mode-toggle" role="group" aria-label="Cleanup mode">
+                {(['Trash', 'Permanent'] as const).map((deleteMode) => {
+                  const active = mode === deleteMode;
+                  const activeClass = active
+                    ? deleteMode === 'Permanent'
+                      ? 'mode-active mode-active-danger'
+                      : 'mode-active'
+                    : '';
+                  return (
+                    <button
+                      key={deleteMode}
+                      type="button"
+                      className={activeClass}
+                      aria-pressed={active}
+                      disabled={busy}
+                      onClick={() => setMode(deleteMode)}
+                    >
+                      {deleteMode === 'Trash' ? 'Move to Trash' : 'Delete permanently'}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="cleanup-selection-summary">
+              <span>
+                {selected.length} selected · {formatBytes(selectedBytes)}
+              </span>
+              <Button
+                variant={mode === 'Permanent' ? 'danger' : 'primary'}
+                size="sm"
+                disabled={selected.length === 0 || busy}
+                onClick={() =>
+                  setRequest({
+                    reviewId: review.id,
+                    candidateIds: selected.map((candidate) => candidate.id),
+                    mode,
+                  })
+                }
+              >
+                Review cleanup
+              </Button>
+            </div>
+          </div>
+        </>
+      ) : null}
 
       {request ? (
         <ReviewCleanupDialog
