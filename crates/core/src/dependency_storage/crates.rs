@@ -3,7 +3,7 @@
 use std::{
     collections::{BTreeMap, HashSet},
     fs,
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 use rayon::prelude::*;
@@ -32,34 +32,42 @@ pub(super) fn sources(
         return CrateSources::default();
     }
 
-    let mut recorded = HashSet::new();
-    let mut lockfiles_read = 0;
+    let mut lockfiles = BTreeMap::<PathBuf, Option<HashSet<(String, String)>>>::new();
     // Without any lockfile, "not observed" would describe every crate.
     let mut decidable = complete && !projects.is_empty();
     for project in projects {
-        let lockfile = project.root.join("Cargo.lock");
-        if lockfile.is_file() {
-            match dependency::cargo_lock_packages(&lockfile) {
-                Ok(packages) => {
-                    lockfiles_read += 1;
-                    recorded.extend(packages);
-                }
-                Err(error) => {
-                    decidable = false;
-                    warnings.push(format!("{} was not read: {error}", lockfile.display()));
-                }
-            }
-        } else if !project
+        // Workspace members share the lockfile of their workspace.
+        let Some(lockfile) = project
             .root
             .ancestors()
-            .skip(1)
-            .any(|parent| parent.join("Cargo.lock").is_file())
-        {
+            .map(|folder| folder.join("Cargo.lock"))
+            .find(|lockfile| lockfile.is_file())
+        else {
             // Its dependencies are not recorded anywhere.
             decidable = false;
-        }
+            continue;
+        };
+        let own = lockfile.parent() == Some(project.root.as_path());
+        let packages = lockfiles.entry(lockfile).or_insert_with_key(|lockfile| {
+            dependency::cargo_lock_packages(lockfile)
+                .map(HashSet::from_iter)
+                .map_err(|error| {
+                    warnings.push(format!("{} was not read: {error}", lockfile.display()));
+                })
+                .ok()
+        });
+        // A lockfile further up that does not list the project belongs to
+        // something else.
+        decidable &= packages.as_ref().is_some_and(|packages| {
+            own || package_name(&project.root)
+                .is_some_and(|name| packages.iter().any(|(package, _)| *package == name))
+        });
     }
+    let recorded = lockfiles.values().flatten().collect::<Vec<_>>();
+    let lockfiles_read = recorded.len();
 
+    // One index can have several folders, for example `github.com-…` and
+    // `index.crates.io-…` for crates.io. Each holds its own copies.
     let mut crates = BTreeMap::<(String, String, String), (u64, u64)>::new();
     for (index, path) in indexes(&registry.join("cache")) {
         for entry in fs::read_dir(&path).into_iter().flatten().flatten() {
@@ -68,7 +76,8 @@ pub(super) fn sources(
                 && let Ok(metadata) = entry.metadata()
                 && metadata.is_file()
             {
-                crates.entry((name, version, index.clone())).or_default().0 = metadata.len();
+                let archived = &mut crates.entry((name, version, index.clone())).or_default().0;
+                *archived = archived.saturating_add(metadata.len());
             }
         }
     }
@@ -93,7 +102,8 @@ pub(super) fn sources(
         })
         .collect::<Vec<_>>();
     for (key, bytes) in unpacked {
-        crates.entry(key).or_default().1 = bytes;
+        let unpacked = &mut crates.entry(key).or_default().1;
+        *unpacked = unpacked.saturating_add(bytes);
     }
     decidable &= !cancellation.is_cancelled();
 
@@ -101,7 +111,8 @@ pub(super) fn sources(
         .into_iter()
         .map(
             |((name, version, source), (archive_bytes, unpacked_bytes))| {
-                let reference = if recorded.contains(&(name.clone(), version.clone())) {
+                let package = (name.clone(), version.clone());
+                let reference = if recorded.iter().any(|known| known.contains(&package)) {
                     CrateReference::Referenced
                 } else if decidable {
                     CrateReference::NotObserved
@@ -144,8 +155,15 @@ pub(super) fn sources(
     }
 }
 
+fn package_name(root: &Path) -> Option<String> {
+    let manifest = fs::read_to_string(root.join("Cargo.toml")).ok()?;
+    let manifest = manifest.parse::<toml::Table>().ok()?;
+    let name = manifest.get("package")?.get("name")?.as_str()?;
+    Some(name.to_owned())
+}
+
 /// Registry folders are named `<host>-<16 hexadecimal digits>`.
-fn indexes(path: &Path) -> Vec<(String, std::path::PathBuf)> {
+fn indexes(path: &Path) -> Vec<(String, PathBuf)> {
     fs::read_dir(path)
         .into_iter()
         .flatten()

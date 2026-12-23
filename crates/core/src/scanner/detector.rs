@@ -3,8 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use walkdir::WalkDir;
-
+use crate::fs::{WalkOptions, visit_dirs};
 use crate::models::{
     Artifact, Ecosystem, ProjectIdentity, ProjectTechnology, ScanAccessSummary, TechnologyEvidence,
 };
@@ -206,7 +205,7 @@ pub trait Detector: Sync {
             return Vec::new();
         };
 
-        self.artifacts_for_project_with_summary(root, &project, summary)
+        self.artifacts_for_project_with_summary(root, &project, &WalkOptions::default(), summary)
     }
 
     /// Returns whether an artifact directory is owned by a project at root.
@@ -234,6 +233,7 @@ pub trait Detector: Sync {
         &self,
         root: &Path,
         project: &ProjectIdentity,
+        _options: &WalkOptions,
         mut summary: Option<&mut ScanAccessSummary>,
     ) -> Vec<Artifact> {
         let mut artifacts = Vec::new();
@@ -809,6 +809,7 @@ impl Detector for PythonDetector {
         &self,
         root: &Path,
         project: &ProjectIdentity,
+        options: &WalkOptions,
         mut summary: Option<&mut ScanAccessSummary>,
     ) -> Vec<Artifact> {
         let is_nested_cache = root != project.root
@@ -828,7 +829,7 @@ impl Detector for PythonDetector {
             .into_iter()
             .map(|name| root.join(name))
             .collect::<Vec<_>>();
-        candidate_paths.extend(python_nested_cache_paths(root));
+        candidate_paths.extend(python_nested_cache_paths(root, options));
         candidate_paths.sort_unstable();
         candidate_paths.dedup();
 
@@ -919,26 +920,25 @@ fn nearest_python_project_root(
         .map(Path::to_path_buf)
 }
 
-fn python_nested_cache_paths(root: &Path) -> Vec<PathBuf> {
+fn python_nested_cache_paths(root: &Path, options: &WalkOptions) -> Vec<PathBuf> {
     let mut paths = Vec::new();
-    let mut entries = WalkDir::new(root).min_depth(1).into_iter();
-
-    while let Some(entry) = entries.next() {
-        let Ok(entry) = entry else {
-            continue;
-        };
-        if !entry.file_type().is_dir() {
-            continue;
+    let options = WalkOptions {
+        tolerant: true,
+        ..options.clone()
+    };
+    // The scan that found this project visits and counts the same folders, and
+    // it reports a cancellation or an unreadable folder itself.
+    let mut counted_elsewhere = ScanAccessSummary::default();
+    let _ = visit_dirs(root, &options, &mut counted_elsewhere, |path, _| {
+        if path == root {
+            return true;
         }
-
-        let path = entry.path();
         let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
-            continue;
+            return true;
         };
         if is_python_cache_name(name) {
             paths.push(path.to_path_buf());
-            entries.skip_current_dir();
-            continue;
+            return false;
         }
 
         let is_known_artifact = DETECTORS
@@ -946,10 +946,8 @@ fn python_nested_cache_paths(root: &Path) -> Vec<PathBuf> {
             .any(|detector| detector.artifact_paths().contains(&name))
             || (name.starts_with("cmake-build-") && name.len() > "cmake-build-".len());
         let is_nested_project = DETECTORS.iter().any(|detector| detector.matches(path));
-        if is_known_artifact || is_nested_project {
-            entries.skip_current_dir();
-        }
-    }
+        !(is_known_artifact || is_nested_project)
+    });
 
     paths
 }

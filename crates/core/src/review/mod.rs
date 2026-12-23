@@ -41,6 +41,7 @@ use remove::RemovalError;
 /// Reviews kept in memory. Older ones must be resolved again.
 const MAX_REVIEWS: usize = 32;
 const REVIEW_LIFETIME: Duration = Duration::from_secs(12 * 60 * 60);
+const COMMITTED: &str = "it contains files committed to Git";
 const PLAN_LIFETIME: Duration = Duration::from_secs(10 * 60);
 
 /// Confirms that a provider still owns a path. Runs again at execution.
@@ -538,7 +539,16 @@ impl Engine {
                 continue;
             }
 
-            match entry.process(&policy, &processes, mode, self.trash) {
+            // What the plan said would be skipped stays skipped, even if the
+            // reason is gone by now: nobody confirmed removing it.
+            let outcome = match &item.refused {
+                Some(reason) => Err(entry
+                    .revalidate(&policy, &processes, mode)
+                    .err()
+                    .unwrap_or_else(|| Failure::blocked(reason.clone()))),
+                None => entry.process(&policy, &processes, mode, self.trash),
+            };
+            match outcome {
                 Ok((status, trash_path)) => {
                     result.push(entry, status, None, trash_path);
                     processed.push(entry.path().to_path_buf());
@@ -638,7 +648,7 @@ impl Entry {
         if draft.category == CandidateCategory::GeneratedArtifact {
             match git::view(&draft.path) {
                 git::GitView::Tracked => {
-                    blocked.get_or_insert("it contains files committed to Git".to_owned());
+                    blocked.get_or_insert(COMMITTED.to_owned());
                 }
                 git::GitView::Untracked => {
                     recommended = false;
@@ -662,7 +672,7 @@ impl Entry {
             && draft.action == ActionPolicy::TrashOrPermanent
             && draft.confidence == Confidence::High
             && !draft.category.needs_acknowledgement();
-        let content = ContentSummary::new(&draft.footprint, draft.last_modified);
+        let content = ContentSummary::new(&draft.footprint);
         let candidate = ReviewCandidate {
             id: format!("item-{index}"),
             provider: draft.provider.to_owned(),
@@ -753,6 +763,12 @@ impl Entry {
         }
         if let Err(mismatch) = identity.verify() {
             return Some(mismatch.into());
+        }
+        // Adding files to Git changes nothing in the folder itself.
+        if self.candidate.category == CandidateCategory::GeneratedArtifact
+            && git::view(&identity.path) == git::GitView::Tracked
+        {
+            return Some(Failure::blocked(COMMITTED));
         }
         if let Err(reason) = (self.ownership)(&identity.path) {
             return Some(Failure {
