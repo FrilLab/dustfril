@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import wordmark from '../../assets/dustfril.svg';
 import {
   CachesIcon,
   DependenciesIcon,
@@ -48,10 +49,7 @@ export function Sidebar(props: SidebarProps) {
   return (
     <aside className="app-sidebar">
       <div className="sidebar-brand" aria-label="DustFril">
-        <span className="brand-wordmark" aria-hidden="true">
-          <span className="brand-dust">Dust</span>
-          <span className="brand-fril">Fril</span>
-        </span>
+        <img className="brand-wordmark" src={wordmark} alt="" aria-hidden="true" />
         <span className="brand-wordmark-compact" aria-hidden="true">
           <span className="brand-dust">D</span>
           <span className="brand-fril">F</span>

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 337 100" role="img" aria-label="DustFril by FrilLab">
+  <defs>
+    <clipPath id="dustfril-window">
+      <rect x="0" y="0" width="337" height="100"/>
+    </clipPath>
+  </defs>
+  <style>
+    .wordmark {
+      font-family: "Arial Black", Arial, sans-serif;
+      font-size: 86px;
+      font-weight: 900;
+      letter-spacing: -5px;
+      stroke: #141414;
+      stroke-width: 3.5px;
+      stroke-linejoin: round;
+      paint-order: stroke fill;
+    }
+    .fril { fill: #1186ce; }
+    .dust, .lab { fill: #ffcd49; }
+    .track { animation: slide-track 8.8s ease-in-out both; }
+    .dust-first { animation: dust-out 8.8s ease-in-out both; }
+    .lab { opacity: 0; animation: lab-in 8.8s ease-in-out both; }
+
+    @keyframes slide-track {
+      0%, 13% { transform: translateX(0); }
+      38%, 63% { transform: translateX(-185px); }
+      88%, 100% { transform: translateX(-522px); }
+    }
+    @keyframes dust-out {
+      0%, 32% { opacity: 1; }
+      38%, 100% { opacity: 0; }
+    }
+    @keyframes lab-in {
+      0%, 13% { opacity: 0; }
+      19%, 100% { opacity: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .track, .dust-first, .lab { animation: none; }
+      .lab { opacity: 0; }
+    }
+  </style>
+  <g class="wordmark" clip-path="url(#dustfril-window)">
+    <g class="track">
+      <text class="dust dust-first" x="4" y="80" textLength="184" lengthAdjust="spacingAndGlyphs">Dust</text>
+      <text class="fril" x="189" y="80" textLength="140" lengthAdjust="spacingAndGlyphs">Fril</text>
+      <text class="lab" x="330" y="80" textLength="146" lengthAdjust="spacingAndGlyphs">Lab</text>
+      <text class="dust" x="526" y="80" textLength="184" lengthAdjust="spacingAndGlyphs">Dust</text>
+      <text class="fril" x="711" y="80" textLength="140" lengthAdjust="spacingAndGlyphs">Fril</text>
+    </g>
+  </g>
+</svg>
