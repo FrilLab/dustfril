@@ -588,6 +588,14 @@ mod tests {
             })),
             ["Tool-1.dmg"]
         );
+        assert!(
+            find(ExplorerQuery {
+                minimum_bytes: 5_000_000,
+                ..ExplorerQuery::default()
+            })
+            .is_empty()
+        );
+
         write(&root, "tool/notes.txt", 1);
         let id = run(&root, &[]).id;
         let everything = search(
@@ -602,13 +610,6 @@ mod tests {
         let mut everything = names(&everything);
         everything.sort();
         assert_eq!(everything, ["Tool-1.dmg", "Tool-2.dmg", "tool"]);
-        assert!(
-            find(ExplorerQuery {
-                minimum_bytes: 5_000_000,
-                ..ExplorerQuery::default()
-            })
-            .is_empty()
-        );
     }
 
     #[test]
