@@ -613,6 +613,36 @@ export function useAppState() {
     setConfirmDialogOpen(true);
   }
 
+  /**
+   * Sizes of artifacts that share files cannot be subtracted from a total that
+   * counts each file once. Only a new measurement gives the right total.
+   */
+  async function refreshSharedTotals(removedPaths: string[]) {
+    const shared = analysisResult?.artifacts.some(
+      (artifact) =>
+        removedPaths.includes(artifact.path) && artifact.footprint?.externallyLinkedBytes,
+    );
+    if (!shared) {
+      return;
+    }
+    const requestId = ++workspaceRequestRef.current;
+    const response = await analyzeWorkspace({
+      root,
+      ecosystems: [...ecosystems],
+      cleanupAgeDays,
+      recordHistory: false,
+      recordArtifactSnapshot: false,
+    });
+    if (requestId !== workspaceRequestRef.current) {
+      return;
+    }
+    setAnalysisResult(response.analysis);
+    setCleanupPlan(response.cleanupPlan);
+    setStorageSummary(response.storageSummary);
+    const available = new Set(response.cleanupPlan.candidates.map(({ path }) => path));
+    setSelectedCleanupPaths((current) => current.filter((path) => available.has(path)));
+  }
+
   async function handleConfirmCleanup() {
     if (!cleanupPlan) {
       return;
@@ -724,6 +754,7 @@ export function useAppState() {
       setSelectedItemId(null);
       setConfirmDialogOpen(false);
       setHistoryEntries(await loadActivityHistory());
+      await refreshSharedTotals(result.deletedPaths);
     });
   }
 
