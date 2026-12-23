@@ -142,9 +142,17 @@ pub fn execute(args: PathArgs) -> bool {
         );
         println!("  Path:           {}", artifact.artifact.path.display());
         println!(
-            "  Size:           {}",
-            format::format_size(artifact.size_bytes)
+            "  Size:           {}{}",
+            format::format_size(artifact.size_bytes),
+            if artifact.footprint.partial {
+                " or more (some of it could not be read)"
+            } else {
+                ""
+            }
         );
+        if let Some(allocated) = artifact.footprint.allocated_bytes {
+            println!("  On disk:        {}", format::format_size(allocated));
+        }
         println!(
             "  Modified:       {}",
             format::format_modified(artifact.last_modified)
