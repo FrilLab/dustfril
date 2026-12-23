@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { formatBytes } from '../../lib/format';
+import { useTranslate, type Translate } from '../../i18n/language';
+import { differentDiskSize, formatBytes } from '../../lib/format';
 import { cancelOperation, executeCleanup, prepareCleanup } from '../../lib/tauri';
 import {
   categoryLabel,
@@ -25,6 +26,7 @@ type ReviewCleanupDialogProps = {
  * and can execute nothing except that plan, once.
  */
 export function ReviewCleanupDialog(props: ReviewCleanupDialogProps) {
+  const t = useTranslate();
   const { request, onClose } = props;
   const [plan, setPlan] = useState<ReviewPlan | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -112,10 +114,16 @@ export function ReviewCleanupDialog(props: ReviewCleanupDialogProps) {
       >
         <div className="dialog-header">
           <h2 id="cleanup-dialog-title">
-            {result ? (result.cancelled ? 'Cleanup cancelled' : 'Cleanup finished') : `${actionLabel}?`}
+            {t(
+              result
+                ? result.cancelled
+                  ? 'Cleanup cancelled'
+                  : 'Cleanup finished'
+                : `${actionLabel}?`,
+            )}
           </h2>
           <Badge tone={permanent ? 'danger' : 'info'}>
-            {permanent ? 'Irreversible' : 'Recoverable'}
+            {t(permanent ? 'Irreversible' : 'Recoverable')}
           </Badge>
         </div>
 
@@ -130,17 +138,19 @@ export function ReviewCleanupDialog(props: ReviewCleanupDialogProps) {
         ) : plan ? (
           <>
             <p className="dialog-copy">
-              {permanent
-                ? 'This permanently deletes the selected items. This action cannot be undone.'
-                : 'The selected items will be moved to the system Trash, where they can still be recovered. Disk space is released only after you empty the Trash.'}
+              {t(
+                permanent
+                  ? 'This permanently deletes the selected items. This action cannot be undone.'
+                  : 'The selected items will be moved to the system Trash, where they can still be recovered. Disk space is released only after you empty the Trash.',
+              )}
             </p>
             <div className="dialog-summary">
               <span>
-                {actionable.length} selected · {formatBytes(plan.selectedBytes)}
+                {t('{count} selected', { count: actionable.length })} · {formatBytes(plan.selectedBytes)}
               </span>
               <span>
-                Expected to free{permanent ? '' : ' after emptying the Trash'}:{' '}
-                <strong>{reclaimLabel(plan.reclaimableBytes)}</strong>
+                {t(permanent ? 'Expected to free' : 'Expected to free after emptying the Trash')}:{' '}
+                <strong>{reclaimLabel(plan.reclaimableBytes, t)}</strong>
               </span>
             </div>
             {plan.warnings.map((warning) => (
@@ -162,34 +172,37 @@ export function ReviewCleanupDialog(props: ReviewCleanupDialogProps) {
                   onChange={(event) => setAcknowledged(event.currentTarget.checked)}
                 />
                 <span>
-                  I reviewed the items that DustFril cannot recreate (
-                  {plan.acknowledge.map(categoryLabel).join(', ')}).
+                  {t('I reviewed the items that DustFril cannot recreate ({items}).', {
+                    items: plan.acknowledge
+                      .map((category) => t(categoryLabel(category)))
+                      .join(', '),
+                  })}
                 </span>
               </label>
             ) : null}
           </>
         ) : error ? null : (
           <p className="dialog-copy" role="status">
-            Checking the selected items…
+            {t('Checking the selected items…')}
           </p>
         )}
 
         {running && progress ? (
           <p className="dialog-copy" role="status">
             {cancelling
-              ? 'Stopping after the current item…'
-              : `Processed ${progress.completed} of ${progress.total}`}
+              ? t('Stopping after the current item…')
+              : t('Processed {completed} of {total}', progress)}
           </p>
         ) : null}
 
         <div className="dialog-actions">
           {running ? (
             <Button variant="secondary" size="sm" onClick={cancelRunning} disabled={cancelling}>
-              Stop
+              {t('Stop')}
             </Button>
           ) : (
             <Button variant="secondary" size="sm" onClick={onClose}>
-              {result || error ? 'Close' : 'Cancel'}
+              {t(result || error ? 'Close' : 'Cancel')}
             </Button>
           )}
           {result || error ? null : (
@@ -202,7 +215,7 @@ export function ReviewCleanupDialog(props: ReviewCleanupDialogProps) {
               }
               className={`button-confirm${permanent ? ' button-confirm-danger' : ''}`}
             >
-              {running ? 'Cleaning…' : actionLabel}
+              {t(running ? 'Cleaning…' : actionLabel)}
             </Button>
           )}
         </div>
@@ -211,23 +224,31 @@ export function ReviewCleanupDialog(props: ReviewCleanupDialogProps) {
   );
 }
 
+function diskNote({ footprint }: PlanItem['candidate'], t: Translate) {
+  const size = differentDiskSize(footprint.logicalBytes, footprint);
+  return size ? ` (${t('{size} on disk', { size })})` : '';
+}
+
 function PlanGroup({ title, items }: { title: string; items: PlanItem[] }) {
+  const t = useTranslate();
   if (!items.length) {
     return null;
   }
   return (
     <div className="dialog-review-group">
       <span className="control-label">
-        {title} ({items.length})
+        {t(title)} ({items.length})
       </span>
       <ul>
         {items.map(({ candidate, refused, useState: use }) => (
           <li key={candidate.id}>
             <span title={candidate.path}>{candidate.path}</span>
             <small>
-              {categoryLabel(candidate.category)} · {formatBytes(candidate.footprint.logicalBytes)}
-              {refused ? ` · Skipped: ${refused}` : ` · ${candidate.impact}`}
-              {!refused && use.state === 'unknown' ? ' · Use could not be checked' : ''}
+              {t(categoryLabel(candidate.category))} ·{' '}
+              {formatBytes(candidate.footprint.logicalBytes)}
+              {diskNote(candidate, t)}
+              {` · ${refused ? t('Skipped: {reason}', { reason: refused }) : candidate.impact}`}
+              {!refused && use.state === 'unknown' ? ` · ${t('Use could not be checked')}` : ''}
             </small>
           </li>
         ))}
@@ -237,14 +258,18 @@ function PlanGroup({ title, items }: { title: string; items: PlanItem[] }) {
 }
 
 function CleanupOutcome({ result, mode }: { result: CleanupResultResponse; mode: DeleteMode }) {
+  const t = useTranslate();
   const items = result.items ?? [];
   const observed = mode === 'Permanent' ? observedChangeLabel(result) : null;
   return (
     <>
       <p className="dialog-copy" role="status">
         {mode === 'Trash'
-          ? `Moved ${formatBytes(result.trashedSizeBytes ?? 0)} to the Trash. To release the space, open the Trash in Finder, check its contents, and empty it.`
-          : `Deleted ${formatBytes(result.freedSizeBytes)}.`}
+          ? t(
+              'Moved {size} to the Trash. To release the space, open the Trash in Finder, check its contents, and empty it.',
+              { size: formatBytes(result.trashedSizeBytes ?? 0) },
+            )
+          : t('Deleted files with {size} of content.', { size: formatBytes(result.freedSizeBytes) })}
         {observed ? ` ${observed}` : ''}
       </p>
       {result.historyWarning ? <StatusBanner>{result.historyWarning}</StatusBanner> : null}
@@ -255,7 +280,7 @@ function CleanupOutcome({ result, mode }: { result: CleanupResultResponse; mode:
               <li key={item.path}>
                 <span title={item.path}>{item.path}</span>
                 <small>
-                  {outcomeLabel(item.status)}
+                  {t(outcomeLabel(item.status))}
                   {item.reason ? `: ${item.reason}` : ''}
                 </small>
               </li>

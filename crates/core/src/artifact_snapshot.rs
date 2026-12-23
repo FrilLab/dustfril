@@ -77,6 +77,27 @@ impl ArtifactSnapshotStore {
         Ok(state.workspaces.into_values().flatten().collect())
     }
 
+    /// Forgets the snapshots of one workspace if they are still `expected`.
+    pub(crate) fn forget(
+        &self,
+        workspace_id: &str,
+        expected: &[ArtifactSnapshot],
+    ) -> DustResult<bool> {
+        let _guard = snapshot_lock()
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let mut state = load_state(&self.path)?;
+        if state.workspaces.get(workspace_id).map(Vec::as_slice) != Some(expected) {
+            return Ok(false);
+        }
+        state.workspaces.remove(workspace_id);
+        if let Some(metadata) = &mut state.retention_metadata {
+            metadata.remove(workspace_id);
+        }
+        save_state(&self.path, &state)?;
+        Ok(true)
+    }
+
     /// Loads retained snapshots for one canonical workspace.
     pub fn load_workspace(&self, workspace_path: &Path) -> DustResult<Vec<ArtifactSnapshot>> {
         self.load_workspace_with_metadata(workspace_path)

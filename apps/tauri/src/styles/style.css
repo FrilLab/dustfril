@@ -1496,6 +1496,13 @@
   white-space: nowrap;
 }
 
+.disk-size {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 400;
+}
+
 .result-modified {
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
@@ -1505,6 +1512,8 @@
 }
 
 .result-status-cell {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -1862,6 +1871,163 @@
   align-items: center;
   gap: 10px;
   cursor: pointer;
+}
+
+.goal-select {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.goal-select input {
+  width: 72px;
+}
+
+.language-select {
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.inventory-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inventory-row {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 56px;
+}
+
+.inventory-row:last-child {
+  border-bottom: 0;
+}
+
+.inventory-row-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.inventory-row-main strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+
+.inventory-size {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.inventory-command {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.inventory-command p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.command-line {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.related-target {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.review-group-title {
+  margin: 12px 0 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.path-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.explorer-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.explorer-trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.explorer-trail button:hover {
+  text-decoration: underline;
+}
+
+.explorer-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.explorer-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.explorer-share {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+}
+
+.explorer-share > span {
+  display: block;
+  height: 100%;
+  background: var(--accent-progress);
+  opacity: 0.5;
+}
+
+.cache-row-details > summary {
+  color: var(--text-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.cache-row-details > dl {
+  margin-top: 8px;
+}
+
+.review-list-controls {
+  position: sticky;
+  bottom: 0;
 }
 
 .cache-row-title {

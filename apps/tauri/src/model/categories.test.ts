@@ -7,12 +7,13 @@ import {
 } from './categories';
 
 describe('desktop module navigation', () => {
-  it('declares the six primary desktop destinations without duplicates', () => {
+  it('declares the seven primary desktop destinations without duplicates', () => {
     expect(categoryConfigs.map((config) => config.title)).toEqual([
       'Overview',
       'Workspace',
+      'Explorer',
       'Dependencies',
-      'Caches',
+      'Cleanup',
       'Security',
       'History',
     ]);
@@ -32,6 +33,6 @@ describe('desktop module navigation', () => {
       'Artifact History',
     ]);
     expect(categoryConfig('workspace')?.title).toBe('Workspace');
-    expect(categoryConfig('caches')?.title).toBe('Caches');
+    expect(categoryConfig('caches')?.title).toBe('Cleanup');
   });
 });

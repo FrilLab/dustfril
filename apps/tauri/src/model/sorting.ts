@@ -1,3 +1,4 @@
+import { diskBytes } from '../lib/format';
 import type { ActivityRecord, ArtifactAnalysis, Recommendation } from '../types/workflow';
 import {
   historyActionSortKey,
@@ -84,7 +85,10 @@ function compareArtifacts(
       );
     case 'size':
       return (
-        compareNumber(left.sizeBytes, right.sizeBytes) ||
+        compareNumber(
+          diskBytes(left.sizeBytes, left.footprint),
+          diskBytes(right.sizeBytes, right.footprint),
+        ) ||
         compareText(left.project.displayName, right.project.displayName) ||
         compareText(left.path, right.path)
       );

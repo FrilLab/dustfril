@@ -53,6 +53,20 @@ impl DependencyBaselineStore {
         load_unlocked(&self.path)
     }
 
+    /// Forgets the baseline of one workspace if it is still `expected`.
+    pub(crate) fn forget(&self, expected: &DependencyBaseline) -> DustResult<bool> {
+        let _guard = baseline_lock()
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let mut state = load_unlocked(&self.path)?;
+        if state.projects.get(&expected.workspace_id) != Some(expected) {
+            return Ok(false);
+        }
+        state.projects.remove(&expected.workspace_id);
+        save_unlocked(&self.path, &state)?;
+        Ok(true)
+    }
+
     /// Atomically replaces the versioned baseline collection.
     pub fn save(&self, state: &DependencyBaselineState) -> DustResult<()> {
         let _guard = baseline_lock()

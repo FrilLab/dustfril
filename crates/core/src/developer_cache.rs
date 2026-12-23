@@ -12,7 +12,7 @@ use crate::{
     models::{
         CleanupFailureReason, DeleteMode, DeveloperCache, DeveloperCacheDiscovery,
         DeveloperCacheKind, DeveloperCacheScope, DeveloperCacheSelection,
-        DeveloperCacheSupportState, Review,
+        DeveloperCacheSupportState,
     },
     review::{self, CandidateDraft, Policy},
 };
@@ -138,20 +138,6 @@ fn cleanup_at(
         .map(|selection| draft(&cache_at(cargo_home, selection.kind, ""), cargo_home))
         .collect();
     engine.clean_directly(cargo_home, drafts, mode)
-}
-
-/// Offers discovered caches for review.
-pub(crate) fn review(discovery: &DeveloperCacheDiscovery) -> DustResult<Review> {
-    let mut resolution = DeveloperCacheDiscovery::default();
-    let Some((cargo_home, _)) = resolve_cargo_home(&mut resolution) else {
-        return review::engine().register(Path::new("/"), Vec::new(), resolution.warnings);
-    };
-    let drafts = discovery
-        .caches
-        .iter()
-        .map(|cache| draft(cache, &cargo_home))
-        .collect();
-    review::engine().register(&cargo_home, drafts, discovery.warnings.clone())
 }
 
 fn draft(cache: &DeveloperCache, cargo_home: &Path) -> CandidateDraft {

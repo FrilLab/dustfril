@@ -61,13 +61,14 @@ DustFril uses a compact two-column desktop shell:
 
 - **Sidebar** (`200px` desktop, `54px` icon rail below `880px`):
   - `DustFril` text wordmark (`DF` when collapsed).
-  - Six non-duplicated primary destinations:
+  - Seven non-duplicated primary destinations:
     1. **Overview** — Storage summary, top artifacts, and recent cleanup.
     2. **Workspace** — Primary artifact table, ecosystem filters, search, age policy, cleanup bar, and on-demand inspector.
-    3. **Dependencies** — Read-only manifest/lockfile inventory and baseline comparison.
-    4. **Caches** — Supported global developer caches.
-    5. **Security** — Tabbed sub-navigation for **Supply Chain**, **GitHub Actions**, and **Executable Integrity**.
-    6. **History** — Tabbed sub-navigation for **Activity** and **Artifact History**.
+    3. **Explorer** — Largest folders and files of a folder the user chooses. Read-only.
+    4. **Dependencies** — Three views. **Inventory**: lockfile inventory and explicit baseline. **Installed Size**: packages, crates, and global packages on disk. **Possibly Unused**: opt-in analyzers.
+    5. **Cleanup** — Five views. **Caches**: tool and project caches, scanned only on request. **Related Files**: what provably belongs to one project, file, tool cache, or application. Docker, Models & Browsers, and Old Files are reports without selection or removal.
+    6. **Security** — Tabbed sub-navigation for **Supply Chain**, **GitHub Actions**, and **Executable Integrity**.
+    7. **History** — Tabbed sub-navigation for **Activity** and **Artifact History**.
   - Footer theme switcher (`Light` / `Dark` / `Auto`).
 - **Top bar** (`44px`):
   - Saved-workspace selector (with **All saved workspaces** on `Overview` and `Workspace`), `Add Workspace`, and live busy indicator.

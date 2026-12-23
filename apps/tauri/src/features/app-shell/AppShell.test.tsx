@@ -39,6 +39,14 @@ vi.mock('../../lib/tauri', () => ({
     .mockResolvedValue({ workspaces: [], exclusions: [], kept: [], thresholds: [] }),
   changePreferences: vi.fn(),
   loadVolumes: vi.fn().mockResolvedValue([]),
+  reviewRelated: vi.fn(),
+  scanDependencyStorage: vi.fn(),
+  suggestForGoal: vi.fn(),
+  exportReport: vi.fn(),
+  inspectDocker: vi.fn(),
+  listToolStores: vi.fn(),
+  listOldFiles: vi.fn(),
+  listAnalyzers: vi.fn().mockResolvedValue([]),
   reviewDeveloperCaches: vi
     .fn()
     .mockResolvedValue({ id: 'caches', scope: '/', candidates: [], warnings: [] }),
@@ -150,8 +158,9 @@ describe('AppShell navigation and workflows', () => {
   it.each([
     'Overview',
     'Workspace',
+    'Explorer',
     'Dependencies',
-    'Caches',
+    'Cleanup',
     'Security',
     'History',
   ])('navigates to %s without starting workspace analysis', async (title) => {
@@ -164,8 +173,8 @@ describe('AppShell navigation and workflows', () => {
     fireEvent.click(navButton);
 
     expect(navButton).toHaveAttribute('aria-current', 'page');
-    if (title === 'Caches') {
-      await waitFor(() => expect(reviewDeveloperCaches).toHaveBeenCalledOnce());
+    if (title === 'Cleanup') {
+      expect(reviewDeveloperCaches).not.toHaveBeenCalled();
       expect(screen.getByRole('heading', { name: 'Developer caches' })).toBeInTheDocument();
     }
     expect(analyzeWorkspace).not.toHaveBeenCalled();

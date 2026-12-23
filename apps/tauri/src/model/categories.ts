@@ -1,6 +1,7 @@
 export type SidebarCategory =
   | 'overview'
   | 'workspace'
+  | 'explorer'
   | 'dependencies'
   | 'caches'
   | 'security'
@@ -27,14 +28,19 @@ export const categoryConfigs: CategoryConfig[] = [
     description: 'Analyzed project artifacts, ecosystem filters, and cleanup controls',
   },
   {
+    key: 'explorer',
+    title: 'Explorer',
+    description: 'Largest folders and files in a folder you choose',
+  },
+  {
     key: 'dependencies',
     title: 'Dependencies',
-    description: 'Manifest and lockfile inventory with explicit baseline comparison',
+    description: 'Lockfile inventory, installed size, and possibly unused dependencies',
   },
   {
     key: 'caches',
-    title: 'Caches',
-    description: 'Review and clean supported global developer caches',
+    title: 'Cleanup',
+    description: 'Developer caches and what belongs to a project, file, or application',
   },
   {
     key: 'security',
@@ -52,6 +58,24 @@ export const securitySubViews: ReadonlyArray<{ id: SecuritySubView; label: strin
   { id: 'supply-chain', label: 'Supply Chain' },
   { id: 'github-actions', label: 'GitHub Actions' },
   { id: 'executable-integrity', label: 'Executable Integrity' },
+];
+
+export type DependencySubView = 'inventory' | 'storage' | 'unused';
+
+export const dependencySubViews: ReadonlyArray<{ id: DependencySubView; label: string }> = [
+  { id: 'inventory', label: 'Inventory' },
+  { id: 'storage', label: 'Installed Size' },
+  { id: 'unused', label: 'Possibly Unused' },
+];
+
+export type CleanupSubView = 'caches' | 'related-files' | 'docker' | 'models' | 'old-files';
+
+export const cleanupSubViews: ReadonlyArray<{ id: CleanupSubView; label: string }> = [
+  { id: 'caches', label: 'Caches' },
+  { id: 'related-files', label: 'Related Files' },
+  { id: 'docker', label: 'Docker' },
+  { id: 'models', label: 'Models & Browsers' },
+  { id: 'old-files', label: 'Old Files' },
 ];
 
 export const historySubViews: ReadonlyArray<{ id: HistorySubView; label: string }> = [

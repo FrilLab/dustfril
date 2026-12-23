@@ -1,5 +1,6 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
+import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener';
 import type {
   AnalysisResponse,
   ArtifactSnapshotHistory,
@@ -24,7 +25,27 @@ import type {
   Preferences,
   ScanProgress,
 } from '../types/workspaces';
-import type { CleanupProgress, CleanupRequest, Review, ReviewPlan } from '../types/review';
+import type {
+  AnalyzerOption,
+  AnalyzerReport,
+  DependencyStorage,
+} from '../types/dependencyStorage';
+import type { DockerReport, OldFiles, ToolStores } from '../types/inventory';
+import type {
+  Exploration,
+  ExplorerEntry,
+  ExplorerListing,
+  ExplorerProgress,
+  ExplorerQuery,
+} from '../types/explorer';
+import type {
+  CacheScanRequest,
+  CleanupProgress,
+  CleanupRequest,
+  Review,
+  ReviewPlan,
+  ReviewScanProgress,
+} from '../types/review';
 
 const commands = {
   defaultRoot: 'default_root',
@@ -36,6 +57,7 @@ const commands = {
   securityScan: 'security_scan',
   integrityScan: 'integrity_scan',
   workflowScan: 'workflow_scan',
+  suggestForGoal: 'suggest_for_goal',
   prepareCleanup: 'prepare_cleanup',
   executeCleanup: 'execute_cleanup',
   cancelOperation: 'cancel_operation',
@@ -43,6 +65,17 @@ const commands = {
   loadPreferences: 'load_preferences',
   changePreferences: 'change_preferences',
   loadVolumes: 'load_volumes',
+  scanDependencyStorage: 'scan_dependency_storage',
+  listAnalyzers: 'list_analyzers',
+  inspectDocker: 'inspect_docker',
+  listToolStores: 'list_tool_stores',
+  listOldFiles: 'list_old_files',
+  runAnalyzer: 'run_analyzer',
+  exportReport: 'export_report',
+  reviewRelated: 'review_related',
+  exploreFolder: 'explore_folder',
+  listExploredFolder: 'list_explored_folder',
+  searchExplored: 'search_explored',
   loadActivityHistory: 'load_activity_history',
   clearActivityHistory: 'clear_activity_history',
   loadCleanupHistory: 'load_cleanup_history',
@@ -106,6 +139,77 @@ export async function chooseWorkspaceFolder(defaultPath?: string, title = 'Choos
   });
 
   return typeof selected === 'string' ? selected : null;
+}
+
+/** Chooses one file. On macOS an application counts as a file. */
+export async function chooseFile(title: string) {
+  const selected = await open({ directory: false, multiple: false, title });
+  return typeof selected === 'string' ? selected : null;
+}
+
+/** Resolves what belongs to the item the user picked. Nothing is changed. */
+export function reviewRelated(path: string, operationId: string) {
+  return invoke<Review>(commands.reviewRelated, { path, operationId });
+}
+
+/** Opens a public page in the default browser. */
+export function openWebPage(url: string) {
+  return openUrl(url);
+}
+
+/** Measures dependencies on disk. No package manager is started. */
+export function scanDependencyStorage(
+  { workspaces }: CacheScanRequest,
+  operationId: string,
+  onProgress: (progress: ReviewScanProgress) => void,
+) {
+  const channel = new Channel<ReviewScanProgress>();
+  channel.onmessage = onProgress;
+  return invoke<DependencyStorage>(commands.scanDependencyStorage, {
+    workspaces,
+    operationId,
+    onProgress: channel,
+  });
+}
+
+/** Asks a local Docker context, or the current one, for its disk usage. */
+export function inspectDocker(context: string | null, operationId: string) {
+  return invoke<DockerReport>(commands.inspectDocker, { context, operationId });
+}
+
+export function listToolStores(_request: undefined, operationId: string) {
+  return invoke<ToolStores>(commands.listToolStores, { operationId });
+}
+
+export function listOldFiles(
+  folders: string[],
+  operationId: string,
+  onProgress: (progress: ReviewScanProgress) => void,
+) {
+  const channel = new Channel<ReviewScanProgress>();
+  channel.onmessage = onProgress;
+  return invoke<OldFiles>(commands.listOldFiles, { folders, operationId, onProgress: channel });
+}
+
+/** Suggests recommended items that together free the wanted amount. */
+export function suggestForGoal(reviewId: string, goalBytes: number) {
+  return invoke<{ candidateIds: string[]; expectedBytes: number; missingBytes: number }>(
+    commands.suggestForGoal,
+    { reviewId, goalBytes },
+  );
+}
+
+export function listAnalyzers(path: string) {
+  return invoke<AnalyzerOption[]>(commands.listAnalyzers, { path });
+}
+
+export function runAnalyzer(token: string, trusted: boolean, operationId: string) {
+  return invoke<AnalyzerReport>(commands.runAnalyzer, { token, trusted, operationId });
+}
+
+/** Asks where to save a report. Resolves to false when the user cancels. */
+export function exportReport(fileName: string, report: unknown, includeLocations: boolean) {
+  return invoke<boolean>(commands.exportReport, { fileName, report, includeLocations });
 }
 
 export function auditScripts(options: RunOptions) {
@@ -179,6 +283,41 @@ export function acceptDependencyBaseline(options: DependencyBaselineAcceptOption
   return invoke<DependencyInventoryResponse>(commands.acceptDependencyBaseline, { options });
 }
 
-export function reviewDeveloperCaches() {
-  return invoke<Review>(commands.reviewDeveloperCaches);
+/** Measures tool caches on request. `cancelOperation` stops it early. */
+export function reviewDeveloperCaches(
+  { workspaces }: CacheScanRequest,
+  operationId: string,
+  onProgress: (progress: ReviewScanProgress) => void,
+) {
+  const channel = new Channel<ReviewScanProgress>();
+  channel.onmessage = onProgress;
+  return invoke<Review>(commands.reviewDeveloperCaches, {
+    workspaces,
+    operationId,
+    onProgress: channel,
+  });
+}
+
+/** Measures a folder the user chose. The size tree stays in Core. */
+export function exploreFolder(
+  path: string,
+  operationId: string,
+  onProgress: (progress: ExplorerProgress) => void,
+) {
+  const channel = new Channel<ExplorerProgress>();
+  channel.onmessage = onProgress;
+  return invoke<Exploration>(commands.exploreFolder, { path, operationId, onProgress: channel });
+}
+
+export function listExploredFolder(id: string, path: string) {
+  return invoke<ExplorerListing>(commands.listExploredFolder, { id, path });
+}
+
+export function searchExplored(id: string, query: ExplorerQuery) {
+  return invoke<ExplorerEntry[]>(commands.searchExplored, { id, query });
+}
+
+/** Shows an item in Finder or the platform's file manager. */
+export function revealInFileManager(path: string) {
+  return revealItemInDir(path);
 }

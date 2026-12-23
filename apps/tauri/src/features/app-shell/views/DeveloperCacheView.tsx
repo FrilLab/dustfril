@@ -1,239 +1,125 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
+import { ReviewList } from '../../../components/ReviewList/ReviewList';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
-import { formatBytes } from '../../../lib/format';
-import { reviewDeveloperCaches } from '../../../lib/tauri';
-import { isSelectable, reclaimLabel } from '../../../model/review';
-import type { CleanupRequest, Review, ReviewCandidate } from '../../../types/review';
-import type { DeleteMode } from '../../../types/workflow';
-import { ReviewCleanupDialog } from '../../../components/ReviewCleanupDialog/ReviewCleanupDialog';
+import { useTranslate } from '../../../i18n/language';
+import { formatDate } from '../../../lib/format';
+import type { CacheProvider, CacheScanRequest } from '../../../types/review';
+import type { ReviewScan } from '../hooks/useReviewScan';
 
 type DeveloperCacheViewProps = {
+  scan: ReviewScan<CacheScanRequest>;
+  /** Folders whose projects are checked for their own caches. */
+  workspaces: string[];
   busy: boolean;
   onRunningChange: (running: boolean) => void;
   onCleanupFinished: () => unknown;
 };
 
+const stateLabels: Record<CacheProvider['state'], string> = {
+  found: 'Found',
+  notFound: 'Not found',
+  unsupported: 'Not supported',
+};
+
 export function DeveloperCacheView(props: DeveloperCacheViewProps) {
-  const [review, setReview] = useState<Review | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [mode, setMode] = useState<DeleteMode>('Trash');
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [request, setRequest] = useState<CleanupRequest | null>(null);
-
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      setReview(await reviewDeveloperCaches());
-      setSelectedIds([]);
-    } catch (invokeError) {
-      setError(String(invokeError));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  const caches = review?.candidates ?? [];
-  const selectedCaches = useMemo(
-    () => caches.filter((cache) => selectedIds.includes(cache.id)),
-    [caches, selectedIds],
-  );
-  const selectedBytes = selectedCaches.reduce((total, cache) => total + cache.footprint.logicalBytes, 0);
-  const disabled = props.busy;
-
-  function toggleCache(id: string) {
-    setSelectedIds((current) =>
-      current.includes(id) ? current.filter((selected) => selected !== id) : [...current, id],
-    );
-  }
+  const t = useTranslate();
+  const { scan } = props;
+  const { review } = scan;
+  const start = () => scan.scan({ workspaces: props.workspaces });
+  const absent = review?.providers?.filter((provider) => provider.state !== 'found') ?? [];
 
   return (
-    <section className="workspace-view" aria-labelledby="developer-cache-title">
-      <div className="view-scroll">
-        <header className="view-header">
-          <div className="view-header-copy">
-            <h1 id="developer-cache-title">Developer caches</h1>
-            <p className="view-subtitle">
-              Global Cargo caches resolved from <code>CARGO_HOME</code> or Cargo&apos;s default home.
-              Unresolved package-manager caches are omitted.
-            </p>
-          </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => void refresh()}
-            disabled={loading || disabled}
-          >
-            {loading ? 'Refreshing…' : 'Refresh'}
-          </Button>
-        </header>
-
-        {error ? (
-          <StatusBanner tone="danger" role="alert">
-            {error}
-          </StatusBanner>
-        ) : null}
-        {review?.warnings.map((warning) => (
-          <StatusBanner tone="warning" role="status" key={warning}>
-            {warning}
-          </StatusBanner>
-        ))}
-
-        {loading && !review ? (
-          <AsyncStatePanel
-            status="loading"
-            title="Resolving supported cache roots"
-            description="Measuring supported global developer cache directories."
-          />
-        ) : null}
-
-        {!loading && caches.length === 0 ? (
-          <AsyncStatePanel
-            status="empty"
-            title="No supported Cargo cache roots were found"
-            description="Missing cache directories are a normal empty state. Other package managers are not currently resolved."
-          />
-        ) : null}
-
-        {caches.length ? (
-          <div className="cache-list" aria-label="Supported developer caches">
-            {caches.map((cache) => (
-              <CacheRow
-                key={cache.id}
-                cache={cache}
-                selected={selectedIds.includes(cache.id)}
-                disabled={disabled}
-                onToggle={() => toggleCache(cache.id)}
-              />
-            ))}
-          </div>
-        ) : null}
-      </div>
-
-      <div className="workspace-controls">
-        <div className="cleanup-mode-control">
-          <span className="control-label">Mode</span>
-          <div className="mode-toggle" role="group" aria-label="Cache cleanup mode">
-            {(['Trash', 'Permanent'] as const).map((deleteMode) => {
-              const active = mode === deleteMode;
-              const activeClass = active
-                ? deleteMode === 'Permanent'
-                  ? 'mode-active mode-active-danger'
-                  : 'mode-active'
-                : '';
-              return (
-                <button
-                  key={deleteMode}
-                  type="button"
-                  className={activeClass}
-                  aria-pressed={active}
-                  disabled={disabled}
-                  onClick={() => setMode(deleteMode)}
-                >
-                  {deleteMode === 'Trash' ? 'Move to Trash' : 'Delete permanently'}
-                </button>
-              );
-            })}
-          </div>
+    <section className="view-scroll" aria-labelledby="developer-cache-title">
+      <header className="view-header">
+        <div className="view-header-copy">
+          <h1 id="developer-cache-title">{t('Developer caches')}</h1>
+          <p className="view-subtitle">
+            Caches and stores of Cargo, npm, pnpm, Yarn, Bun, Gradle, Maven, pip, uv, Xcode, and
+            Homebrew, and caches inside the projects of your workspaces.
+            {scan.scannedAt ? ` Scanned ${formatDate(scan.scannedAt)}.` : ''}
+          </p>
         </div>
-        <div className="cleanup-selection-summary">
-          <span>
-            {selectedCaches.length} selected · {formatBytes(selectedBytes)}
-          </span>
-          <Button
-            variant={mode === 'Permanent' ? 'danger' : 'primary'}
-            size="sm"
-            disabled={!review || selectedCaches.length === 0 || disabled}
-            onClick={() =>
-              review &&
-              setRequest({
-                reviewId: review.id,
-                candidateIds: selectedCaches.map((cache) => cache.id),
-                mode,
-              })
-            }
-          >
-            Review cleanup
+        {scan.running ? (
+          <Button variant="secondary" size="sm" onClick={scan.stop} disabled={scan.stopping}>
+            {t(scan.stopping ? 'Stopping…' : 'Stop')}
           </Button>
-        </div>
-      </div>
+        ) : (
+          <Button
+            variant={review ? 'secondary' : 'primary'}
+            size="sm"
+            onClick={() => void start()}
+            disabled={props.busy}
+          >
+            {t(review ? 'Scan again' : 'Scan Caches')}
+          </Button>
+        )}
+      </header>
 
-      {request ? (
-        <ReviewCleanupDialog
-          request={request}
-          onClose={() => setRequest(null)}
+      {scan.error ? (
+        <StatusBanner tone="danger" role="alert">
+          {scan.error}
+        </StatusBanner>
+      ) : null}
+      {scan.running ? (
+        <StatusBanner tone="neutral" role="status">
+          {scan.progress?.total
+            ? `Measured ${scan.progress.measured} of ${scan.progress.total} caches…`
+            : 'Looking for caches…'}
+        </StatusBanner>
+      ) : null}
+      {review?.warnings.map((warning) => (
+        <StatusBanner tone="warning" role="status" key={warning}>
+          {warning}
+        </StatusBanner>
+      ))}
+
+      {!review && !scan.running ? (
+        <AsyncStatePanel
+          status="empty"
+          title="Caches are measured only when you ask"
+          description="Scanning reads folder sizes. Nothing is changed or sent anywhere."
+        />
+      ) : null}
+
+      {/* Stays mounted when a cleanup empties the list, so its result can be read. */}
+      {review ? (
+        <ReviewList
+          label="Developer caches"
+          review={review}
+          busy={props.busy || scan.running}
           onRunningChange={props.onRunningChange}
           onFinished={async () => {
-            await Promise.all([refresh(), props.onCleanupFinished()]);
+            await Promise.all([start(), props.onCleanupFinished()]);
           }}
         />
       ) : null}
-    </section>
-  );
-}
-
-function CacheRow({
-  cache,
-  selected,
-  disabled,
-  onToggle,
-}: {
-  cache: ReviewCandidate;
-  selected: boolean;
-  disabled: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <article className="cache-row">
-      <label className="cache-row-head">
-        <input
-          type="checkbox"
-          checked={selected}
-          disabled={disabled || !isSelectable(cache)}
-          onChange={onToggle}
-          aria-label={`Select ${cache.owner} ${cache.name}`}
+      {review && !review.candidates.length ? (
+        <AsyncStatePanel
+          status="empty"
+          title="No caches were found"
+          description="The list below shows what was checked."
         />
-        <span className="cache-row-title">
-          <strong>
-            {cache.owner} · {cache.name}
-          </strong>
-          <small>{cache.shared ? 'Shared by every project' : 'Single project'}</small>
-        </span>
-        <strong className="cache-row-size">{formatBytes(cache.footprint.logicalBytes)}</strong>
-      </label>
-
-      <dl className="kv-grid">
-        <div className="kv-item">
-          <dt>Path</dt>
-          <dd className="mono" title={cache.path}>
-            {cache.path}
-          </dd>
-        </div>
-        <div className="kv-item">
-          <dt>Resolved by</dt>
-          <dd>{cache.evidence.map((item) => item.detail).join(' ')}</dd>
-        </div>
-        <div className="kv-item">
-          <dt>Expected to free</dt>
-          <dd>{reclaimLabel(cache.reclaimableBytes)}</dd>
-        </div>
-        <div className="kv-item">
-          <dt>Impact</dt>
-          <dd>{cache.impact}</dd>
-        </div>
-      </dl>
-
-      {cache.blocked ? <StatusBanner>Protected: {cache.blocked}</StatusBanner> : null}
-      {cache.footprint.partial ? (
-        <StatusBanner>Some content could not be measured, so the size is a minimum.</StatusBanner>
       ) : null}
-    </article>
+
+      {absent.length ? (
+        <section className="view-section" aria-labelledby="cache-providers-heading">
+          <div className="view-section-header">
+            <h2 id="cache-providers-heading">Not measured</h2>
+          </div>
+          <ul className="scope-list" aria-label="Tools without a measured cache">
+            {absent.map((provider) => (
+              <li key={provider.tool}>
+                <span className="scope-open">
+                  <strong>{provider.tool}</strong>
+                  <small title={provider.detail}>{provider.detail}</small>
+                </span>
+                <span className="scope-meta">{stateLabels[provider.state]}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </section>
   );
 }

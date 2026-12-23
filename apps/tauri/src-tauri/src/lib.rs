@@ -1,6 +1,9 @@
 mod cleanup;
 mod contract;
+mod dependency_storage;
+mod explorer;
 mod history;
+mod inventory;
 mod operations;
 mod workspaces;
 
@@ -524,14 +527,26 @@ pub fn run() {
             default_root,
             scan,
             analyze,
+            dependency_storage::scan_dependency_storage,
+            dependency_storage::list_analyzers,
+            dependency_storage::run_analyzer,
+            dependency_storage::export_report,
+            inventory::inspect_docker,
+            inventory::list_tool_stores,
+            inventory::list_old_files,
+            explorer::explore_folder,
+            explorer::list_explored_folder,
+            explorer::search_explored,
             workspaces::analyze_workspace,
             workspaces::load_preferences,
             workspaces::change_preferences,
             workspaces::load_volumes,
             build_cleanup_plan,
+            cleanup::suggest_for_goal,
             cleanup::prepare_cleanup,
             cleanup::execute_cleanup,
             cleanup::review_developer_caches,
+            cleanup::review_related,
             operations::cancel_operation,
             refresh_storage_volume,
             load_activity_history,

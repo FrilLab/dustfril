@@ -69,6 +69,8 @@ import {
 
 type WorkspaceAnalysisResponse = Awaited<ReturnType<typeof analyzeWorkspace>>;
 
+const CAPACITY_INTERVAL_MS = 60_000;
+
 export type EcosystemFilter = Ecosystem | 'All';
 
 export function useAppState() {
@@ -160,9 +162,11 @@ export function useAppState() {
     };
   }, [root]);
 
-  const volumeScope = JSON.stringify([
+  /** The open folder and every saved workspace. */
+  const scopePaths = [
     ...new Set([root, ...preferences.workspaces.map(({ path }) => path)].filter(Boolean)),
-  ]);
+  ];
+  const volumeScope = JSON.stringify(scopePaths);
 
   useEffect(() => {
     let current = true;
@@ -173,6 +177,23 @@ export function useAppState() {
       current = false;
     };
   }, [volumeScope]);
+
+  // Capacity is a cheap system call. It is watched only while the window is
+  // visible and the user asked for a warning. Nothing is scanned.
+  const watchesCapacity = preferences.thresholds.length > 0;
+  useEffect(() => {
+    if (!watchesCapacity) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadVolumes(JSON.parse(volumeScope))
+          .then(setVolumes)
+          .catch(() => undefined);
+      }
+    }, CAPACITY_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [volumeScope, watchesCapacity]);
 
   const showingArtifactHistory =
     activeCategory === 'history' && historySubView === 'artifact-history';
@@ -717,6 +738,17 @@ export function useAppState() {
     );
   }
 
+  /** Replaces the selection. Filters are cleared so that all of it is visible. */
+  function selectCandidates(candidateIds: string[]) {
+    setSearch('');
+    setEcosystemFilter('All');
+    setSelectedCleanupPaths(
+      (protectedPlan?.candidates ?? [])
+        .filter(({ id }) => candidateIds.includes(id))
+        .map(({ path }) => path),
+    );
+  }
+
   function openWorkspaceArtifact(path: string) {
     setSearch('');
     setEcosystemFilter('All');
@@ -882,6 +914,7 @@ export function useAppState() {
     volume,
     volumes,
     preferences,
+    scopePaths,
     allWorkspaces,
     coverage,
     scanning: busyAction === 'analyze-workspace',
@@ -919,6 +952,7 @@ export function useAppState() {
     setDeleteMode,
     closeCleanupReview: () => setCleanupRequest(null),
     toggleCleanupPath,
+    selectCandidates,
     openWorkspaceArtifact,
     openActivityHistory,
     handleRootChange,

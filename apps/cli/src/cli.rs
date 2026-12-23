@@ -30,6 +30,20 @@ pub enum Commands {
     /// Clean detected artifacts
     Clean(CleanArgs),
 
+    /// List what belongs to a file, project, tool cache, or application
+    Related(RelatedArgs),
+
+    /// Show the largest folders and files of a folder without changing it
+    Explore(ExploreArgs),
+
+    /// Measure and clean caches of development tools
+    #[command(visible_alias = "cache")]
+    Caches(CachesArgs),
+
+    /// List Docker data, models, test browsers, old repositories, and archives
+    #[command(subcommand)]
+    Inventory(InventoryCommands),
+
     /// Save workspaces, protect folders, and scan several folders together
     #[command(visible_alias = "workspace")]
     Workspaces(WorkspacesArgs),
@@ -44,11 +58,126 @@ pub enum Commands {
     #[command(name = "dependencies", visible_alias = "dependency")]
     Dependencies(DependencyArgs),
 
+    /// List or run installed analyzers that look for unused dependencies
+    Unused(UnusedArgs),
+
     /// Scan lifecycle scripts for suspicious commands
     Security(SecurityArgs),
 
     /// Compare selected development-tool executables with local baselines
     Integrity(IntegrityArgs),
+}
+
+#[derive(Subcommand)]
+pub enum InventoryCommands {
+    /// Ask a running local Docker for its disk usage
+    Docker {
+        /// Use this Docker context instead of the current one
+        #[arg(long, value_name = "NAME")]
+        context: Option<String>,
+        #[command(flatten)]
+        export: ExportArgs,
+    },
+
+    /// List models and test browsers of Hugging Face, Ollama, and Playwright
+    Models {
+        #[command(flatten)]
+        export: ExportArgs,
+    },
+
+    /// List repositories, worktrees, large archives, and installers
+    Files {
+        /// Folders to look in. Saved workspaces are used without one
+        paths: Vec<PathBuf>,
+        #[command(flatten)]
+        export: ExportArgs,
+    },
+}
+
+#[derive(Args)]
+pub struct ExportArgs {
+    /// Also write the report to this file.
+    #[arg(long, value_name = "FILE")]
+    pub json: Option<PathBuf>,
+
+    /// Write full paths to the report file.
+    #[arg(long, requires = "json")]
+    pub include_paths: bool,
+}
+
+#[derive(Args)]
+pub struct RelatedArgs {
+    pub target: PathBuf,
+
+    /// Clean the items with these numbers from the list
+    #[arg(long, value_name = "NUMBER", value_delimiter = ',')]
+    pub clean: Vec<usize>,
+
+    /// Show the cleanup plan without changing anything
+    #[arg(long, requires = "clean")]
+    pub dry_run: bool,
+
+    /// Delete permanently instead of moving to the Trash
+    #[arg(long, requires = "clean")]
+    pub permanent: bool,
+}
+
+#[derive(Args)]
+pub struct ExploreArgs {
+    pub path: Option<PathBuf>,
+
+    /// Number of entries in each list
+    #[arg(long, default_value_t = 20)]
+    pub top: usize,
+
+    /// List installers and archives instead of all files
+    #[arg(long, conflicts_with = "artifacts")]
+    pub installers: bool,
+
+    /// List recognised project artifacts instead of files
+    #[arg(long)]
+    pub artifacts: bool,
+
+    /// Only names that contain this text
+    #[arg(long)]
+    pub search: Option<String>,
+
+    /// Only items of at least this size
+    #[arg(long, value_name = "MB")]
+    pub min_mb: Option<u64>,
+
+    /// Only items that did not change for this long
+    #[arg(long, value_name = "DAYS")]
+    pub older_than_days: Option<u64>,
+}
+
+#[derive(Args)]
+pub struct CachesArgs {
+    #[command(subcommand)]
+    pub command: CacheCommands,
+}
+
+#[derive(Subcommand)]
+pub enum CacheCommands {
+    /// Measure known caches and the caches of projects in saved workspaces
+    List,
+    /// Clean listed caches after a preview and confirmation
+    Clean(CacheCleanArgs),
+}
+
+#[derive(Args)]
+pub struct CacheCleanArgs {
+    /// Paths exactly as shown by `dfr caches list`
+    #[arg(required = true)]
+    pub paths: Vec<PathBuf>,
+
+    /// Delete permanently instead of moving to the Trash
+    #[arg(long)]
+    pub permanent: bool,
+
+    /// Preview without changing anything
+    #[arg(long)]
+    pub dry_run: bool,
 }
 
 #[derive(Args)]
@@ -157,6 +286,27 @@ pub struct DependencyArgs {
     /// Explicitly accept the current inventory after displaying its diff.
     #[arg(long)]
     pub accept_baseline: bool,
+
+    /// Measure installed packages, downloaded crates, and global packages.
+    #[arg(long, conflicts_with_all = ["compare", "accept_baseline"])]
+    pub storage: bool,
+
+    /// Also write the storage report to this file.
+    #[arg(long, value_name = "FILE", requires = "storage")]
+    pub json: Option<PathBuf>,
+
+    /// Write full paths to the report file.
+    #[arg(long, requires = "json")]
+    pub include_paths: bool,
+}
+
+#[derive(Args)]
+pub struct UnusedArgs {
+    pub path: Option<PathBuf>,
+
+    /// Run this analyzer after confirmation: knip or cargo-machete
+    #[arg(long, value_name = "ANALYZER")]
+    pub run: Option<String>,
 }
 
 impl DependencyArgs {
@@ -199,6 +349,29 @@ pub struct CleanArgs {
     // Preview cleanup operations without deleting files.
     #[arg(long)]
     pub dry_run: bool,
+
+    /// Select only as many recommended items as needed to free this much, such as 10GB
+    #[arg(long, value_name = "SIZE", value_parser = parse_size)]
+    pub free: Option<u64>,
+}
+
+/// Reads sizes in the units DustFril prints, where 1 KB is 1024 bytes.
+fn parse_size(text: &str) -> Result<u64, String> {
+    let text = text.trim().to_ascii_uppercase();
+    let digits = text
+        .find(|character: char| !character.is_ascii_digit() && character != '.')
+        .unwrap_or(text.len());
+    let (number, unit) = text.split_at(digits);
+    let power = match unit.trim() {
+        "MB" | "M" => 2,
+        "GB" | "G" => 3,
+        "TB" | "T" => 4,
+        _ => return Err("use a size such as 500MB or 10GB".to_owned()),
+    };
+    match number.parse::<f64>() {
+        Ok(number) if number > 0.0 => Ok((number * 1024_f64.powi(power)) as u64),
+        _ => Err("use a size such as 500MB or 10GB".to_owned()),
+    }
 }
 
 impl CleanArgs {
@@ -242,6 +415,7 @@ mod tests {
     #[test]
     fn clean_args_ecosystems_delegates_to_path_args() {
         let args = CleanArgs {
+            free: None,
             path_args: PathArgs {
                 path: None,
                 rust: false,
@@ -253,6 +427,17 @@ mod tests {
         };
 
         assert_eq!(args.ecosystems(), vec![Ecosystem::Node, Ecosystem::Java]);
+    }
+
+    #[test]
+    fn cache_cleanup_needs_explicit_paths() {
+        assert!(Cli::try_parse_from(["dfr", "caches", "clean"]).is_err());
+        let cli = Cli::try_parse_from(["dfr", "caches", "clean", "/a", "--dry-run"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Commands::Caches(CachesArgs { command: CacheCommands::Clean(args) })
+                if args.dry_run && !args.permanent && args.paths.len() == 1
+        ));
     }
 
     #[test]
@@ -300,8 +485,50 @@ mod tests {
                 path_args: PathArgs { rust: true, .. },
                 compare: false,
                 accept_baseline: false,
+                ..
             })
         ));
+    }
+
+    #[test]
+    fn a_goal_needs_a_size_with_a_unit() {
+        assert_eq!(parse_size("1.5GB"), Ok(1536 * 1024 * 1024));
+        assert_eq!(parse_size("500 mb"), Ok(500 * 1024 * 1024));
+        for invalid in ["10", "0GB", "-1GB", "GB", "ten GB", "5 XB"] {
+            assert!(parse_size(invalid).is_err(), "{invalid}");
+        }
+    }
+
+    #[test]
+    fn inventories_have_no_removal_options() {
+        for arguments in [
+            ["dfr", "inventory", "docker", "--context", "colima"].as_slice(),
+            &[
+                "dfr",
+                "inventory",
+                "models",
+                "--json",
+                "a",
+                "--include-paths",
+            ],
+            &["dfr", "inventory", "files", "a", "b"],
+        ] {
+            assert!(Cli::try_parse_from(arguments).is_ok());
+        }
+        for option in ["--clean", "--permanent"] {
+            assert!(Cli::try_parse_from(["dfr", "inventory", "docker", option]).is_err());
+        }
+    }
+
+    #[test]
+    fn dependency_storage_is_separate_from_the_baseline() {
+        assert!(Cli::try_parse_from(["dfr", "dependencies", "--storage", "--json", "a"]).is_ok());
+        for conflicting in ["--compare", "--accept-baseline"] {
+            assert!(
+                Cli::try_parse_from(["dfr", "dependencies", "--storage", conflicting]).is_err()
+            );
+        }
+        assert!(Cli::try_parse_from(["dfr", "dependencies", "--json", "a"]).is_err());
     }
 
     #[test]

@@ -20,29 +20,64 @@ The repository is split into a reusable Rust core crate, a CLI app, and a Tauri 
 
 ## Current Capabilities
 
-- Scan removable artifacts for Rust, Node.js, Java, CMake, .NET, Python, Swift,
-  Dart/Flutter, Kotlin, PHP, Elixir, and Zig projects
-- Detect Go and Ruby project identity without inventing unsafe cleanup candidates
-- Identify each artifact with its discovered project root and structured language,
-  runtime, build-system, canonical type label, and metadata evidence
-- Analyze artifact size, age, and cleanup recommendation
-- Track generated-artifact sizes across explicit snapshots with exact byte deltas
-- Build a cleanup plan before deleting anything
-- Clean artifacts with Trash or permanent deletion mode
-- Audit Node lifecycle scripts such as `preinstall` and `postinstall`
-- Persist versioned local activity history for scans, cleanup, and explicit security scans (including legacy cleanup history migration)
-- Record a bounded access summary for each explicit artifact scan
-- Run an offline supply-chain security scan for Node and Rust projects
-- Report deterministic Node and Rust dependency inventory from manifests and lockfiles
-- Compare dependency inventories with explicit local baselines and report added, removed, version, and supported source changes
-- Check supported lockfile presence and Git status
-- Compare selected development-tool executables with local SHA-256 baselines without launching them
-- Persist CLI cleanup history to the OS app data directory
-- Run a local, read-only GitHub Actions workflow security scan
+These describe the code in this repository. The published `v0.1.0` release does
+not contain most of them; see the [v0.2 notes](docs/releases/v0.2.0.md).
 
-The supply-chain scanner is post-v0.0.1 work. The v0.1.0 release includes the
-desktop artifact-cleaner workflow and the supporting analysis and history
-features described below.
+**Find and free disk space**
+
+- Show used and available space of the volume before any scan
+- Save several workspaces and scan them together, with progress and a working stop
+- Find build output of Rust, Node.js, Java, CMake, .NET, Python, Swift,
+  Dart/Flutter, Kotlin, PHP, Elixir, and Zig projects
+- Measure and clean caches of Cargo, npm, pnpm, Yarn, Bun, Gradle, pip, Xcode,
+  and build tools inside projects
+- List what provably belongs to one project, file, or macOS application
+- Explore the largest folders and files of a folder you choose
+- Select only as much as is needed to free a given amount
+- Mark folders as Keep (never cleaned) or excluded (never scanned)
+
+**Reports only, nothing is removed**
+
+- Installed size of Node.js packages, downloaded crates, and global packages
+- Docker data, Hugging Face and Ollama models, Playwright browsers, old
+  repositories and worktrees, large archives and installers
+- Possibly unused dependencies, using Knip or cargo-machete if you installed them
+
+**Safety**
+
+- Every cleanup is reviewed first, works once, and checks each item again
+- The Trash is the default, and a failed move never becomes a permanent deletion
+- Shared, uncertain, recent, and incompletely measured items are not preselected
+- Sizes that cannot be proven are shown as unknown
+
+**Checks and records**
+
+- Offline supply-chain and GitHub Actions scans, dependency baselines, and
+  SHA-256 baselines of development tools
+- Local activity history and artifact size snapshots
+
+What works on which platform, and the tests behind it, is listed in
+[Storage support](docs/storage-support.md) and [v0.2 validation](docs/v0.2-validation.md).
+Development and validation happen on macOS with Apple Silicon. On Linux only
+Cargo caches and project output can be cleaned. Windows is not validated.
+
+## Install from source
+
+There is no signed download yet. To use DustFril today, build it on your own Mac.
+You need [Rust](https://rustup.rs), Node.js 24, and the Xcode Command Line Tools.
+
+```bash
+git clone https://github.com/FrilLab/dustfril.git
+cd dustfril
+cargo install --path apps/cli --locked   # the dfr command
+cd apps/tauri
+npm ci
+npm run tauri build -- --bundles app     # the desktop app
+```
+
+The app is created at `target/release/bundle/macos/DustFril.app`. Copy it to
+Applications if you like. It has no Developer ID signature and is meant for the
+Mac that built it. Do not pass it on.
 
 ## macOS v0.1.0 release
 
@@ -116,44 +151,36 @@ Run the CLI from the workspace root:
 cargo run -p dustfril-cli -- <command>
 ```
 
-Examples:
+Examples, with `dfr` standing for the command above:
 
 ```bash
-cargo run -p dustfril-cli -- scan
-cargo run -p dustfril-cli -- analyze
-cargo run -p dustfril-cli -- snapshot
-cargo run -p dustfril-cli -- clean --dry-run
-cargo run -p dustfril-cli -- clean
-cargo run -p dustfril-cli -- clean --permanent
-cargo run -p dustfril-cli -- audit --node
-cargo run -p dustfril-cli -- dependencies --node
-cargo run -p dustfril-cli -- dependencies --compare --node
-cargo run -p dustfril-cli -- dependencies --compare --accept-baseline --node
-cargo run -p dustfril-cli -- security scan --node
-cargo run -p dustfril-cli -- security workflows
-cargo run -p dustfril-cli -- integrity scan --tool node --tool git
-cargo run -p dustfril-cli -- history
+dfr workspaces add ~/projects          # save a folder
+dfr workspaces scan                    # scan all saved folders
+dfr workspaces keep ~/projects/thesis  # never clean this one
+dfr clean ~/projects --dry-run         # show the plan only
+dfr clean ~/projects --free 10GB       # select just enough
+dfr caches list
+dfr caches clean <path> --dry-run
+dfr related ~/projects/old-app
+dfr explore ~/Downloads --installers
+dfr inventory docker
+dfr dependencies ~/projects/web --storage
 ```
 
-Filter by ecosystem or pass a target path:
+Commands:
 
-```bash
-cargo run -p dustfril-cli -- scan . --rust
-cargo run -p dustfril-cli -- analyze /path/to/workspace --node
-```
-
-Available commands:
-
-- `scan [path] [--rust] [--node] [--java]`
-- `analyze [path] [--rust] [--node] [--java]`
-- `snapshot [path] [--rust] [--node] [--java]`
-- `clean [path] [--dry-run] [--permanent] [--rust] [--node] [--java]`
-- `audit [path] [--node]`
-- `dependencies [path] [--compare] [--accept-baseline] [--rust] [--node] [--java]`
-- `security scan [path] [--node]`
+- `scan [path]`, `analyze [path]`, `snapshot [path]`, each with `--rust`, `--node`, `--java`
+- `clean [path] [--dry-run] [--permanent] [--free <size>] [--rust] [--node] [--java]`
+- `workspaces list|add|remove|exclude|include|keep|unkeep|scan`
+- `caches list|clean`
+- `related <target> [--clean <number>] [--dry-run] [--permanent]`
+- `explore [path] [--top <n>] [--installers] [--artifacts] [--search <text>] [--min-mb <n>] [--older-than-days <n>]`
+- `inventory docker|models|files [--json <file>] [--include-paths]`
+- `dependencies [path] [--compare] [--accept-baseline] [--storage] [--json <file>]`
+- `unused [path] [--run knip|cargo-machete]`
+- `audit [path] [--node]`, `security scan [path]`, `security workflows [path]`
 - `integrity scan [--tool <name>]...`
 - `history`
-- `security workflows [path]`
 
 `security scan` is a read-only, offline check of `package.json`, `Cargo.toml`,
 `package-lock.json`, `pnpm-lock.yaml`, `bun.lock`, and `Cargo.lock`. It reports
@@ -180,8 +207,8 @@ JSONC `bun.lock` (versions 1–2), and reads `Cargo.toml` with `Cargo.lock`
 (versions 1–4). Cargo workspace roots are explicitly unsupported until
 workspace member manifests have a dedicated aggregation design. Missing
 lockfiles and unsupported Yarn, legacy `bun.lockb`, Java, or package-manager
-formats are explicit report states. It does not measure installed dependency
-size or claim vulnerability risk.
+formats are explicit report states. It does not claim vulnerability risk.
+`dependencies --storage` measures what is installed.
 
 `dependencies --compare` compares the current normalized inventory with the
 explicit local baseline in `dependency-baseline.json` under the OS app data
@@ -224,15 +251,18 @@ comparison as unavailable instead of presenting a misleading new baseline.
 
 ## Desktop App
 
-The desktop app currently exposes the same core workflows in a workspace browser UI:
+| Page | What it does |
+| --- | --- |
+| Overview | Volume capacity, last results, saved workspaces, kept and excluded folders, low-space warnings |
+| Workspace | Build output of your projects, reasons, goal selection, and cleanup |
+| Explorer | Largest folders and files of a folder you choose |
+| Dependencies | Inventory, installed size, and possibly unused dependencies |
+| Cleanup | Caches, related files, Docker, models and browsers, old files |
+| Security | Supply chain, GitHub Actions, and executable integrity |
+| History | Past scans and cleanups, and artifact sizes over time |
 
-- scan
-- analyze
-- cleanup plan
-- cleanup execution
-- lifecycle script audit
-- unified activity history
-- bounded scan access summaries and generated-artifact snapshot history
+Navigation, actions, and everything that confirms a cleanup are available in
+English, Korean, and Japanese. Longer explanations are in English.
 
 Cleanup results are project-aware: each artifact carries the project identity
 returned by discovery, including its root directory, structured technology,
@@ -256,15 +286,10 @@ npm run tauri dev
 Run Rust tests from the workspace root:
 
 ```bash
-cargo test
+cargo test --workspace
 ```
 
-## Roadmap
-
-- More ecosystem-specific caches and artifact detectors
-- Richer audit output and remediation guidance
-- Additional desktop workflows
-- Configuration and advanced filtering
+Run the desktop tests from `apps/tauri` with `npm test -- --run`.
 
 ## License
 

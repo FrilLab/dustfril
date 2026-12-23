@@ -41,6 +41,27 @@ describe('artifact sorting', () => {
     artifact('target', 'beta', 102 * 1024 ** 2, 300, 'SafeToClean'),
   ];
 
+  it('sorts by disk use when it is known', () => {
+    const manySmallFiles: ArtifactAnalysis = {
+      ...artifact('node_modules', 'small-files', 1024, 100, 'SafeToClean'),
+      footprint: {
+        logicalBytes: 1024,
+        allocatedBytes: 20 * 1024 ** 3,
+        exclusiveBytes: null,
+        externallyLinkedBytes: 0,
+        files: 1,
+        cloudPlaceholders: 0,
+        mountsSkipped: 0,
+        partial: false,
+      },
+    };
+    const [first] = sortArtifacts([...artifacts, manySmallFiles], {
+      column: 'size',
+      direction: 'desc',
+    });
+    expect(first.project.displayName).toBe('small-files');
+  });
+
   it('sorts projects and artifacts case-insensitively in both directions', () => {
     expect(sortArtifacts(artifacts, { column: 'project', direction: 'asc' }).map((item) => item.project.displayName)).toEqual([
       'alpha',

@@ -1,8 +1,10 @@
 //! Reviewed cleanup commands. The frontend sends opaque identities only.
 
+use std::path::PathBuf;
+
 use dustfril_core::{
     api,
-    models::{Review, ReviewPlan},
+    models::{CacheScanProgress, CacheScanRequest, GoalSelection, Review, ReviewPlan},
 };
 use serde::Serialize;
 use tauri::ipc::Channel;
@@ -19,7 +21,7 @@ pub(crate) struct CleanupProgressDto {
     total: usize,
 }
 
-async fn blocking<T: Send + 'static>(
+pub(crate) async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
     tokio::task::spawn_blocking(work)
@@ -29,10 +31,49 @@ async fn blocking<T: Send + 'static>(
 
 /// Finds developer caches and offers them for review.
 #[tauri::command]
-pub(crate) async fn review_developer_caches() -> Result<Review, String> {
-    blocking(|| {
-        let discovery = api::developer_cache::discover().map_err(|error| error.to_string())?;
-        api::review::review_developer_caches(&discovery).map_err(|error| error.to_string())
+pub(crate) async fn review_developer_caches(
+    workspaces: Vec<PathBuf>,
+    operation_id: String,
+    on_progress: Channel<CacheScanProgress>,
+) -> Result<Review, String> {
+    blocking(move || {
+        let operation = Operation::start(operation_id);
+        let request = CacheScanRequest {
+            workspaces,
+            exclusions: api::workspaces::load()
+                .map_err(|error| error.to_string())?
+                .exclusions,
+        };
+        api::review::review_developer_caches(&request, &operation.cancellation, &|progress| {
+            let _ = on_progress.send(progress);
+        })
+        .map_err(|error| error.to_string())
+    })
+    .await
+}
+
+/// Resolves what belongs to the item the user picked.
+#[tauri::command]
+pub(crate) async fn review_related(path: PathBuf, operation_id: String) -> Result<Review, String> {
+    blocking(move || {
+        let operation = Operation::start(operation_id);
+        let exclusions = api::workspaces::load()
+            .map_err(|error| error.to_string())?
+            .exclusions;
+        api::review::review_related(&path, &exclusions, &operation.cancellation)
+            .map_err(|error| error.to_string())
+    })
+    .await
+}
+
+/// Suggests items that together free the requested space.
+#[tauri::command]
+pub(crate) async fn suggest_for_goal(
+    review_id: String,
+    goal_bytes: u64,
+) -> Result<GoalSelection, String> {
+    blocking(move || {
+        api::review::suggest_for_goal(&review_id, goal_bytes).map_err(|error| error.to_string())
     })
     .await
 }

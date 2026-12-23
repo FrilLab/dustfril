@@ -1,0 +1,181 @@
+# Storage support matrix
+
+What DustFril can find, and what it can remove. Everything removable goes through
+the same review: nothing is preselected that is shared or uncertain, the exact
+items are checked again before each removal, and the default is the Trash.
+
+- **Removable**: DustFril can move the folder to the Trash or delete it permanently.
+- **Review only**: DustFril shows the size and names the tool's own command.
+- **Not measured**: the location was missing, or could not be resolved. The Caches
+  page and `dfr caches list` say which. It is never shown as zero.
+
+Except for Cargo, caches are removable only on macOS. On Linux they are review
+only. On Windows only Cargo is supported.
+
+## Tool caches
+
+Locations come from environment variables, then the one setting that names the
+location, then the documented default. No tool is started and no configuration is
+executed. An app opened from Finder does not see variables set only in a shell
+profile, so a location set there is found from the `dfr` command but not from the
+app.
+
+| Tool | Content | Location settings that are read | Support |
+| --- | --- | --- | --- |
+| Cargo | `registry/cache`, `registry/src`, `registry/index`, `git/db`, `git/checkouts` | `CARGO_HOME` | Removable |
+| Cargo | Profiles in a shared target folder | `CARGO_TARGET_DIR`, `CARGO_BUILD_TARGET_DIR`, `build.target-dir` in the Cargo home | Removable per recognised profile |
+| rustup | Toolchains | `RUSTUP_HOME` | Review only |
+| npm | `_cacache` (only as a whole), `_npx` | `npm_config_cache`, `~/.npmrc` | Removable |
+| pnpm | Store | `npm_config_store_dir`, `pnpm_config_store_dir`, `PNPM_HOME`, pnpm `config.yaml` and `rc`, `~/.npmrc` | Review only |
+| pnpm | Metadata and `dlx` cache | matching `cache-dir` settings | Removable |
+| Yarn Classic | Package cache | `YARN_CACHE_FOLDER`, `~/.yarnrc` | Removable |
+| Yarn 2 and later | Global cache | `YARN_GLOBAL_FOLDER`, `~/.yarnrc.yml` | Removable |
+| Bun | Package cache | `BUN_INSTALL_CACHE_DIR`, `BUN_INSTALL`, `~/.bunfig.toml` | Removable |
+| Gradle | `caches`, `wrapper/dists` | `GRADLE_USER_HOME` | Removable while no Java process runs |
+| Maven | Local repository | A moved repository is reported as not supported | Review only |
+| pip | Package cache | `PIP_CACHE_DIR`, `pip.conf` | Removable |
+| uv | Package cache | `UV_CACHE_DIR`, `uv.toml` | Review only |
+| Xcode | Derived data per project, shared module caches | Custom derived data location | Removable |
+| Xcode | Archives, device support, simulators | Default location | Review only |
+| Homebrew | Downloads | `HOMEBREW_CACHE` | Review only |
+
+## Caches inside projects
+
+Checked in the projects of saved workspaces. Folders with files committed to Git
+are never removable.
+
+| Cache | Required evidence | Support |
+| --- | --- | --- |
+| `.next/cache`, `.turbo/cache`, `node_modules/.vite`, `.parcel-cache`, `.angular/cache` | `package.json` declares the tool | Removable |
+| `node_modules/.cache` | `package.json` | Removable |
+| `.yarn/cache` | `package.json` | Review only, because projects can commit it |
+| Gradle `.gradle` | Gradle project, build state inside, and no settings inside | Removable |
+| Cargo profiles in a custom `target-dir` | The project's `.cargo/config.toml` and a recognised profile | Removable |
+| Project artifacts such as `target`, `node_modules`, `.venv`, `build` | Project metadata next to them | Removable on the Workspace page; `.venv` is never preselected |
+
+## Related files
+
+`Cleanup > Related Files` and `dfr related <target>` list what belongs to one
+item. Every rule checks fixed locations. DustFril never searches the home
+folder or a disk for similar names. A manual search by name is available in the
+Explorer, and its results cannot be selected.
+
+| Target | Recognised by | Related items | Selected by default |
+| --- | --- | --- | --- |
+| Project | Project metadata, or a Git repository | Generated files with metadata next to them | Only when recommended by the scan |
+| | | Build tool caches inside the project | No |
+| | | Dependency baseline and artifact snapshots saved for this exact path | No |
+| File | A regular file | `<file>.map` when the last line of a script or style sheet names it | No |
+| | | `<file>.dSYM` when it contains symbols for this exact name | No |
+| Tool cache | One of the tool locations above | None. The cache itself is the target | No |
+| Application (macOS) | `Contents/Info.plist` with a valid bundle identifier | `~/Library/Caches/<id>` | Yes |
+| | | `~/Library/Preferences/<id>.plist` | No |
+| | | `~/Library/Saved Application State/<id>.savedState` | No |
+| | | `~/Library/Application Support/<id>` | No |
+| | | `~/Library/Containers/<id>` | Review only, not measured |
+
+- The item you choose is never selected for you, and removing it needs an extra
+  confirmation. For a project, the confirmation also lists uncommitted files,
+  commits without a remote copy, stashes, and linked worktrees.
+- Everything outside generated files, caches, and the chosen item can only be
+  moved to the Trash. Saved DustFril state is the exception: it is an entry in
+  a state file, so it is deleted at once.
+- A moved project is a different path. State saved for the old path is not
+  offered for the new one.
+- Activity History is a record of past cleanups and is never listed.
+- Applications from Apple are not reviewed. Applications that belong to another
+  user or to the system are review only.
+- Not looked at: group containers, login items, helpers, Keychain, HTTP
+  storage and cookies.
+- On Windows and Linux, applications are reported as not supported.
+
+## Reports without cleanup
+
+These storage areas are only listed, under `Cleanup` or with `dfr inventory`.
+DustFril has no button for removing them. It shows the owning tool's command,
+which you can copy and run yourself.
+
+| Area | Read from | Shown | Limits |
+| --- | --- | --- | --- |
+| Docker (`dfr inventory docker`) | `docker context ls` and `docker system df` | Images, containers, volumes, and build cache as rounded by Docker, and the size of the Docker Desktop or Colima disk on this Mac | Only contexts whose endpoint is a local Unix socket. Docker is never started. Podman is not supported |
+| Hugging Face (`dfr inventory models`) | `HF_HUB_CACHE`, `HF_HOME`, or the default cache | Models, datasets, and spaces with their revisions | Files in a store shared between repositories are not counted per repository |
+| Ollama | `OLLAMA_MODELS` or the default folder | Models with the bytes they share with other models | Sharing is unknown when one manifest cannot be read |
+| Playwright | `PLAYWRIGHT_BROWSERS_PATH` or the default cache | Browsers and how many known installations use them | Browser profiles in the same folder are user data and not listed |
+| Repositories and worktrees (`dfr inventory files`) | Git metadata of the folders you choose | Size, last Git activity, uncommitted and unpushed work | Worktrees that Git has registered in other folders are included |
+| Archives and installers | File names and sizes in the folders you choose | Files over 20 MB | Not looked for in `node_modules` and folders marked as a cache |
+
+- Space freed inside Docker is not always given back to macOS, because Docker
+  keeps its data in a virtual disk. Never delete the disk itself.
+- What Docker calls reclaimable includes volumes that no container uses now.
+  They can hold a database.
+
+## Dependencies
+
+`Dependencies > Installed Size` and `dfr dependencies --storage` report sizes.
+They never offer anything for removal and never start a package manager.
+
+| What | Read from | Compared with | Limits |
+| --- | --- | --- | --- |
+| Installed Node.js packages (npm, pnpm, Yarn, Bun) | `node_modules`, including `.pnpm`, `.bun`, and `.store` | `package-lock.json`, `pnpm-lock.yaml`, or `bun.lock` of the project or its closest parent project | Yarn lockfiles are not supported, so those packages are measured but not compared |
+| Downloaded crates | `registry/cache` and `registry/src` in the Cargo home | Every `Cargo.lock` in the scanned folders | One unreadable or missing lockfile makes the use of all other crates unknown |
+| Global packages | npm next to the `npm` program, and Bun | Nothing. Use is not known | The removal command is shown, not run |
+
+- Files that are hard-linked from outside, such as from the pnpm store, are
+  reported as shared. Removing the package would not free that space.
+- A package source is reduced to its host name. Tokens and private paths in a
+  lockfile are never shown or exported.
+- Build sizes per crate are not shown, because Cargo does not record them.
+
+### Possibly unused dependencies
+
+`Dependencies > Possibly Unused` and `dfr unused` can run
+[Knip](https://knip.dev/) or
+[cargo-machete](https://github.com/bnjbvr/cargo-machete) when you already
+installed them. DustFril never installs them and never passes an option that
+changes files.
+
+- The exact command and folder are shown first. A command runs once, only after
+  you confirm that you trust the project, and for 120 seconds at most.
+- On macOS the system stops the command from using the network and from changing
+  files outside a temporary folder. On other systems this is not enforced, and
+  DustFril says so.
+- The command does not receive your environment variables or home folder.
+- cargo-machete needs a version that supports `--json`. Other output is
+  reported as an error, not as an empty result.
+- Findings are advice. They miss dynamic imports, plugins, scripts, macros,
+  features, and other platforms.
+
+### Export
+
+Reports can be saved as local JSON. Locations are shortened to their last part
+unless you choose to include full paths.
+
+## Support by platform
+
+| Capability | macOS (Apple Silicon) | Linux | Windows |
+| --- | --- | --- | --- |
+| Volume capacity, sizes, hard links | Validated | Automated tests | Not validated |
+| Project output | Removable, validated | Removable, automated tests | Not validated |
+| Cargo caches | Removable, validated | Removable, automated tests | Not validated |
+| Other tool caches | Removable, validated with fixtures | Review only | Not supported |
+| Related files of projects and files | Validated | Automated tests | Not validated |
+| Applications | Validated with fixtures | Not supported | Not supported |
+| Trash | Validated, including the Trash of another volume | Not validated on a desktop | Not validated |
+| Docker, models, browsers, old files | Report only | Report only, automated tests | Not validated |
+| Restricting an analyzer | Enforced by the system | Not enforced, and said so | Not enforced, and said so |
+
+"Validated" means exercised in the real application or program on macOS 27.2.1.
+Results and gaps are in [v0.2 validation](v0.2-validation.md).
+
+## Tests behind each area
+
+| Area | Measured from | Default selection | Tests in `crates/core/src` |
+| --- | --- | --- | --- |
+| Project output | Project metadata | Old, complete, and not shared | `scanner/tests.rs`, `review/tests.rs`, `review/git.rs` |
+| Sizes | File system metadata | Not applicable | `fs/measure.rs`, `workspace_scan.rs`, `storage.rs` |
+| Tool caches | Documented location and its layout | Never when shared | `caches/tests.rs` |
+| Related files | Exact names and identifiers | Generated output and own caches only | `related/tests.rs` |
+| Review and removal | The reviewed identity and content | Not applicable | `review/tests.rs`, `review/policy.rs`, `active_use.rs` |
+| Dependencies | Lockfiles and installed manifests | No removal | `dependency_storage/tests.rs` |
+| Docker, models, browsers, old files | Own metadata of each tool | No removal | `inventory/` |
+| Saved folders and protections | DustFril preferences | Not applicable | `workspaces.rs` |
