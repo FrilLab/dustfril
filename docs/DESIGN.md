@@ -63,7 +63,7 @@ DustFril uses a compact two-column desktop shell:
   - `DustFril` text wordmark (`DF` when collapsed).
   - Seven non-duplicated primary destinations:
     1. **Overview** — Storage summary, top artifacts, and recent cleanup.
-    2. **Workspace** — Primary artifact table, ecosystem filters, search, age policy, cleanup bar, and on-demand inspector.
+    2. **Workspace** — Primary artifact table, ecosystem filters, search, age policy, cleanup bar, and on-demand inspector. A read-only **Folder view** lists what is directly in the open folder.
     3. **Explorer** — Largest folders and files of a folder the user chooses. Read-only.
     4. **Dependencies** — Three views. **Inventory**: lockfile inventory and explicit baseline. **Installed Size**: packages, crates, and global packages on disk. **Possibly Unused**: opt-in analyzers.
     5. **Cleanup** — Five views. **Caches**: tool and project caches, scanned only on request. **Related Files**: what provably belongs to one project, file, tool cache, or application. Docker, Models & Browsers, and Old Files are reports without selection or removal.
@@ -73,7 +73,7 @@ DustFril uses a compact two-column desktop shell:
 - **Top bar** (`44px`):
   - Editable path field for the open folder. It accepts `~`, suggests folders while typing, and lists the saved workspaces (with **All saved workspaces** on `Overview` and `Workspace`) and the home folder. An invalid path keeps the open folder and is explained below the field.
   - `Open Folder…` opens the system dialog without saving. `Add Workspace` saves the open folder and appears only while it is not saved.
-  - Without a saved workspace the app opens on the home folder. Opening a folder never starts a scan.
+  - Without a saved workspace the app opens on the home folder. Opening a folder never starts an analysis. The Workspace folder view measures the folder on screen.
   - Live busy indicator.
   - Contextual primary action (`Analyze Workspace` or `Analyze All`) shown only on `Overview` and `Workspace`.
 - **Status bar** (`28px`):
@@ -107,6 +107,13 @@ DustFril uses a compact two-column desktop shell:
   totals, and the `Cleanup` trigger anchored directly beneath the artifact table.
 - Show full paths, technology evidence, and metadata in the contextual right-hand
   inspector only when a row is selected; dismiss via close button or `Escape`.
+- Without an analysis, and whenever the user picks **Folder view**, list the direct
+  children of the open folder, hidden ones included, or every saved workspace for
+  **All saved workspaces**. An analysis switches to **Artifacts**.
+- The folder view lists first and then measures one row after another. A size that is
+  not known yet reads `Measuring…`, never `0 B`. Measuring stops with the Stop button
+  and when the folder or the page changes.
+- The folder view opens, reveals, and copies paths. It never selects or removes.
 
 ### Dependencies and Caches
 
@@ -120,6 +127,12 @@ DustFril uses a compact two-column desktop shell:
 
 - Require explicit user triggers for every security scan; navigating between views
   never starts a scan.
+- Order findings, lockfiles, workflows, and hooks from the highest risk to the lowest,
+  and show the findings before the inspected inputs.
+- Explain each supply-chain finding from Core's offline guidance: threat type, when it
+  applies, what to do, and for a known incident the affected versions.
+- Label a package with its version (`name@version`) when Core reports one. While there
+  are reported lifecycle scripts, show only those until the user turns the filter off.
 - Use structured summary strips and expandable `<details>` evidence rows rather than
   stacked decorative cards.
 - Communicate every risk, lockfile, workflow, integrity, and signature state with

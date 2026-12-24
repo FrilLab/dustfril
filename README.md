@@ -254,7 +254,7 @@ comparison as unavailable instead of presenting a misleading new baseline.
 | Page | What it does |
 | --- | --- |
 | Overview | Volume capacity, last results, saved workspaces, kept and excluded folders, low-space warnings |
-| Workspace | Build output of your projects, reasons, goal selection, and cleanup |
+| Workspace | Contents of the open folder with sizes, build output of your projects, reasons, goal selection, and cleanup |
 | Explorer | Largest folders and files of a folder you choose |
 | Dependencies | Inventory, installed size, and possibly unused dependencies |
 | Cleanup | Caches, related files, Docker, models and browsers, old files |
@@ -262,7 +262,9 @@ comparison as unavailable instead of presenting a misleading new baseline.
 | History | Past scans and cleanups, and artifact sizes over time |
 
 Navigation, actions, and everything that confirms a cleanup are available in
-English, Korean, and Japanese. Longer explanations are in English.
+English, Korean, and Japanese. So are the Workspace,
+Explorer, Dependencies, Security, and History pages. Some explanations on other
+pages are in English.
 
 Cleanup results are project-aware: each artifact carries the project identity
 returned by discovery, including its root directory, structured technology,

@@ -1,9 +1,11 @@
+import { useTranslate } from '../../i18n/language';
 import type { AsyncOperationStatus } from '../../model/async';
 import { Badge, type BadgeTone } from '../ui/Badge';
 import { Button } from '../ui/Button';
 
 type AsyncStatePanelProps = {
   status: AsyncOperationStatus;
+  /** The title and the description are dictionary keys. */
   title: string;
   description: string;
   warnings?: string[];
@@ -33,13 +35,14 @@ const statusTones: Record<AsyncOperationStatus, BadgeTone> = {
 };
 
 export function AsyncStatePanel(props: AsyncStatePanelProps) {
-  const message = props.error ?? props.description;
+  const t = useTranslate();
+  const message = props.error ?? t(props.description);
 
   return (
     <section className={`async-state-panel async-state-${props.status}`} role="status">
       <div className="async-state-header">
-        <Badge tone={statusTones[props.status]}>{statusLabels[props.status]}</Badge>
-        <h2>{props.title}</h2>
+        <Badge tone={statusTones[props.status]}>{t(statusLabels[props.status])}</Badge>
+        <h2>{t(props.title)}</h2>
       </div>
       <p>{message}</p>
       {props.warnings?.length ? (

@@ -2,6 +2,8 @@ import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStateP
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
+import { countLabel, useTranslate } from '../../../i18n/language';
+import { translateMessage } from '../../../i18n/messages';
 import { formatCount } from '../../../lib/format';
 import type { AsyncOperationStatus } from '../../../model/async';
 import type {
@@ -25,6 +27,7 @@ type DependenciesViewProps = {
 };
 
 export function DependenciesView(props: DependenciesViewProps) {
+  const t = useTranslate();
   const completeReportAvailable = Boolean(
     props.result?.inventoryFingerprint &&
       props.result.reports.some((report) => report.status === 'complete'),
@@ -34,9 +37,9 @@ export function DependenciesView(props: DependenciesViewProps) {
     <div className="view-scroll dependencies-view">
       <header className="view-header">
         <div className="view-header-copy">
-          <h1>Dependencies</h1>
+          <h1>{t('Dependencies')}</h1>
           <p className="view-subtitle">
-            Read-only manifest and lockfile inventory with explicit baseline comparison.
+            {t('Read-only manifest and lockfile inventory with explicit baseline comparison.')}
           </p>
         </div>
         <div className="view-header-actions">
@@ -46,7 +49,7 @@ export function DependenciesView(props: DependenciesViewProps) {
             onClick={() => void props.onLoad()}
             disabled={props.busy || !props.root}
           >
-            Load Inventory
+            {t('Load Inventory')}
           </Button>
           <Button
             variant="secondary"
@@ -54,7 +57,7 @@ export function DependenciesView(props: DependenciesViewProps) {
             onClick={() => void props.onCompare()}
             disabled={props.busy || !props.root}
           >
-            Compare Baseline
+            {t('Compare Baseline')}
           </Button>
           <Button
             variant="primary"
@@ -62,14 +65,14 @@ export function DependenciesView(props: DependenciesViewProps) {
             onClick={() => void props.onAccept()}
             disabled={props.busy || !completeReportAvailable}
           >
-            Accept Baseline
+            {t('Accept Baseline')}
           </Button>
         </div>
       </header>
 
       {props.error && props.operationStatus === 'error' ? (
         <StatusBanner tone="danger" role="alert">
-          {props.error}
+          {translateMessage(t, props.error)}
         </StatusBanner>
       ) : null}
 
@@ -82,9 +85,7 @@ export function DependenciesView(props: DependenciesViewProps) {
       ) : props.result ? (
         <>
           {props.operationStatus === 'loading' ? (
-            <StatusBanner tone="info" role="status">
-              Refreshing the inventory…
-            </StatusBanner>
+            <StatusBanner tone="info" role="status">{t('Refreshing the inventory…')}</StatusBanner>
           ) : null}
           <InventorySection reports={props.result.reports} />
           {props.result.diff ? <BaselineSection diff={props.result.diff} /> : null}
@@ -108,12 +109,13 @@ export function DependenciesView(props: DependenciesViewProps) {
 }
 
 function InventorySection({ reports }: { reports: DependencyReport[] }) {
+  const t = useTranslate();
   return (
     <section className="view-section view-section-first" aria-labelledby="dependency-inventory-heading">
       <div className="view-section-header">
-        <h2 id="dependency-inventory-heading">Current inventory</h2>
+        <h2 id="dependency-inventory-heading">{t('Current inventory')}</h2>
         <span className="view-section-meta">
-          {formatCount(reports.length)} report{reports.length === 1 ? '' : 's'}
+          {countLabel(t, reports.length, '{count} report', '{count} reports')}
         </span>
       </div>
       <div className="dependency-report-list">
@@ -126,32 +128,33 @@ function InventorySection({ reports }: { reports: DependencyReport[] }) {
 }
 
 function DependencyReportSection({ report }: { report: DependencyReport }) {
+  const t = useTranslate();
   const statusLabel = reportStatusLabel(report.status);
 
   return (
     <article className="dependency-report">
       <div className="dependency-report-header">
         <h2>{report.ecosystem}</h2>
-        <Badge tone={reportStatusTone(report.status)}>{statusLabel}</Badge>
+        <Badge tone={reportStatusTone(report.status)}>{t(statusLabel)}</Badge>
       </div>
 
       <dl className="kv-grid">
         <div className="kv-item">
-          <dt>Manifest</dt>
+          <dt>{t('Manifest')}</dt>
           <dd className="mono" title={report.manifest}>
             {report.manifest}
           </dd>
         </div>
         <div className="kv-item">
-          <dt>Format</dt>
-          <dd>{report.manifestFormat ?? 'Not reported'}</dd>
+          <dt>{t('Format')}</dt>
+          <dd>{report.manifestFormat ?? t('Not reported')}</dd>
         </div>
         {report.lockfile ? (
           <div className="kv-item">
-            <dt>Lockfile</dt>
+            <dt>{t('Lockfile')}</dt>
             <dd title={report.lockfile.path}>
-              {report.lockfile.kind ?? 'Unrecognized format'} ·{' '}
-              {lockfileStatusLabel(report.lockfile.status)}
+              {report.lockfile.kind ?? t('Unrecognized format')} ·{' '}
+              {t(lockfileStatusLabel(report.lockfile.status))}
             </dd>
           </div>
         ) : null}
@@ -164,7 +167,7 @@ function DependencyReportSection({ report }: { report: DependencyReport }) {
       </div>
 
       {Object.keys(report.directDependencyCounts).length ? (
-        <div className="dependency-inline-list" aria-label={`${report.ecosystem} direct categories`}>
+        <div className="dependency-inline-list" aria-label={t('{ecosystem} direct categories', { ecosystem: report.ecosystem })}>
           {Object.entries(report.directDependencyCounts).map(([category, count]) => (
             <span className="dependency-category-chip" key={category}>
               <span>{category}</span>
@@ -178,11 +181,11 @@ function DependencyReportSection({ report }: { report: DependencyReport }) {
         <details className="disclosure-item" open={report.duplicateVersions.length > 0}>
           <summary className="disclosure-summary">
             <span className="disclosure-summary-main">
-              <strong>Duplicate resolved versions</strong>
+              <strong>{t('Duplicate resolved versions')}</strong>
             </span>
             <span className="disclosure-summary-meta">
               <span className="view-section-meta">
-                {formatCount(report.duplicateVersions.length)} package(s)
+                {countLabel(t, report.duplicateVersions.length, '{count} package', '{count} packages')}
               </span>
               <span className="disclosure-chevron" aria-hidden="true">
                 ›
@@ -200,7 +203,7 @@ function DependencyReportSection({ report }: { report: DependencyReport }) {
                 ))}
               </div>
             ) : (
-              <p className="muted-copy">No duplicate resolved versions reported.</p>
+              <p className="muted-copy">{t('No duplicate resolved versions reported.')}</p>
             )}
           </div>
         </details>
@@ -208,11 +211,11 @@ function DependencyReportSection({ report }: { report: DependencyReport }) {
         <details className="disclosure-item" open={report.resolvedDependencies.length > 0}>
           <summary className="disclosure-summary">
             <span className="disclosure-summary-main">
-              <strong>Resolved packages</strong>
+              <strong>{t('Resolved packages')}</strong>
             </span>
             <span className="disclosure-summary-meta">
               <span className="view-section-meta">
-                {formatCount(report.resolvedDependencies.length)} entries
+                {t('{count} entries', { count: formatCount(report.resolvedDependencies.length) })}
               </span>
               <span className="disclosure-chevron" aria-hidden="true">
                 ›
@@ -224,20 +227,20 @@ function DependencyReportSection({ report }: { report: DependencyReport }) {
               <div
                 className="dependency-entry-list"
                 role="table"
-                aria-label={`${report.ecosystem} resolved packages`}
+                aria-label={t('{ecosystem} resolved packages', { ecosystem: report.ecosystem })}
               >
                 <div className="dependency-entry-row dependency-entry-header" role="row">
-                  <span role="columnheader">Package</span>
-                  <span role="columnheader">Version</span>
-                  <span role="columnheader">Scope</span>
-                  <span role="columnheader">Source</span>
+                  <span role="columnheader">{t('Package')}</span>
+                  <span role="columnheader">{t('Version')}</span>
+                  <span role="columnheader">{t('Scope')}</span>
+                  <span role="columnheader">{t('Source')}</span>
                 </div>
                 {report.resolvedDependencies.map((entry) => (
                   <DependencyEntryRow entry={entry} key={entryKey(entry)} />
                 ))}
               </div>
             ) : (
-              <p className="muted-copy">No resolved package entries are available.</p>
+              <p className="muted-copy">{t('No resolved package entries are available.')}</p>
             )}
           </div>
         </details>
@@ -257,24 +260,25 @@ function MetricCell({
   metric?: DependencyMetric;
   value?: string;
 }) {
+  const t = useTranslate();
   const available = metric?.status === 'available' && metric.value !== null;
   const displayValue = metric
     ? available
       ? formatCount(metric.value ?? 0)
-      : metricStatusLabel(metric.status)
-    : (value ?? 'Unknown');
+      : t(metricStatusLabel(metric.status))
+    : (value ?? t('Unknown'));
 
   return (
     <div className="summary-cell">
-      <span className="summary-cell-label">{label}</span>
+      <span className="summary-cell-label">{t(label)}</span>
       <strong
         className={`summary-cell-value${metric && !available ? ' summary-cell-value-muted' : ''}`}
       >
         {displayValue}
       </strong>
       {metric && !available && metric.reason ? (
-        <span className="summary-cell-detail" title={metric.reason}>
-          {metric.reason}
+        <span className="summary-cell-detail" title={translateMessage(t, metric.reason)}>
+          {translateMessage(t, metric.reason)}
         </span>
       ) : null}
     </div>
@@ -282,6 +286,7 @@ function MetricCell({
 }
 
 function DependencyEntryRow({ entry }: { entry: DependencyEntry }) {
+  const t = useTranslate();
   return (
     <div className="dependency-entry-row" role="row">
       <strong className="mono" title={entry.name}>
@@ -289,16 +294,17 @@ function DependencyEntryRow({ entry }: { entry: DependencyEntry }) {
       </strong>
       <span className="mono">{entry.version}</span>
       <span>
-        <Badge tone={scopeTone(entry.scope)}>{scopeLabel(entry.scope)}</Badge>
+        <Badge tone={scopeTone(entry.scope)}>{t(scopeLabel(entry.scope))}</Badge>
       </span>
       <span className="mono" title={entry.source ?? undefined}>
-        {entry.source ?? 'Not reported'}
+        {entry.source ?? t('Not reported')}
       </span>
     </div>
   );
 }
 
 function BaselineSection({ diff }: { diff: DependencyDiff }) {
+  const t = useTranslate();
   const groups: Array<{ label: string; changes: DependencyChange[] }> = [
     { label: 'Added', changes: diff.added },
     { label: 'Removed', changes: diff.removed },
@@ -309,31 +315,33 @@ function BaselineSection({ diff }: { diff: DependencyDiff }) {
   return (
     <section className="view-section" aria-labelledby="dependency-baseline-heading">
       <div className="view-section-header">
-        <h2 id="dependency-baseline-heading">Baseline comparison</h2>
+        <h2 id="dependency-baseline-heading">{t('Baseline comparison')}</h2>
         <Badge tone={baselineStatusTone(diff.baselineStatus)}>
-          {baselineStatusLabel(diff.baselineStatus)}
+          {t(baselineStatusLabel(diff.baselineStatus))}
         </Badge>
       </div>
       <p className="section-caption">
-        {baselineSummary(diff)} Identity: <code title={diff.workspaceId}>{diff.workspaceId}</code>
+        {t(baselineSummary(diff))} {t('Identity:')}{' '}
+        <code title={diff.workspaceId}>{diff.workspaceId}</code>
       </p>
 
       {diff.warnings.length ? <WarningList warnings={diff.warnings} /> : null}
       {diff.baselineStatus === 'unavailable' ? (
         <StatusBanner tone="warning" role="status">
-          Comparison is unavailable because no complete inventory was returned. The stored baseline
-          was not changed.
+          {t(
+            'Comparison is unavailable because no complete inventory was returned. The stored baseline was not changed.',
+          )}
         </StatusBanner>
       ) : null}
       {!hasDependencyChanges(diff) ? (
-        <p className="muted-copy">No logical dependency changes detected.</p>
+        <p className="muted-copy">{t('No logical dependency changes detected.')}</p>
       ) : (
         <div className="dependency-report-list">
           {groups.map((group) =>
             group.changes.length ? (
               <section key={group.label}>
                 <div className="view-section-header">
-                  <h3>{group.label}</h3>
+                  <h3>{t(group.label)}</h3>
                   <span className="view-section-meta">{formatCount(group.changes.length)}</span>
                 </div>
                 <div className="dependency-change-list">
@@ -354,6 +362,7 @@ function BaselineSection({ diff }: { diff: DependencyDiff }) {
 }
 
 function DependencyChangeRow({ change }: { change: DependencyChange }) {
+  const t = useTranslate();
   const previous = change.previous;
   const current = change.current;
   const entry = current ?? previous;
@@ -361,9 +370,9 @@ function DependencyChangeRow({ change }: { change: DependencyChange }) {
   return (
     <div className="dependency-change-row">
       <div className="min-width-zero">
-        <strong className="mono">{entry?.name ?? 'Unknown package'}</strong>{' '}
+        <strong className="mono">{entry?.name ?? t('Unknown package')}</strong>{' '}
         <span>
-          {entry ? `${entry.ecosystem} · ${scopeLabel(entry.scope)}` : 'No package context reported'}
+          {entry ? `${entry.ecosystem} · ${t(scopeLabel(entry.scope))}` : t('No package context reported')}
         </span>
       </div>
       <span className="mono">
@@ -371,17 +380,18 @@ function DependencyChangeRow({ change }: { change: DependencyChange }) {
           ? `${dependencyLabel(previous)} → ${dependencyLabel(current)}`
           : entry
             ? dependencyLabel(entry)
-            : 'No version reported'}
+            : t('No version reported')}
       </span>
     </div>
   );
 }
 
 function WarningList({ warnings }: { warnings: string[] }) {
+  const t = useTranslate();
   return (
     <ul className="warning-list">
       {warnings.map((warning) => (
-        <li key={warning}>{warning}</li>
+        <li key={warning}>{translateMessage(t, warning)}</li>
       ))}
     </ul>
   );

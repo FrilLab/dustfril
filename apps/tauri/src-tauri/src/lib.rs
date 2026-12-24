@@ -2,6 +2,7 @@ mod cleanup;
 mod contract;
 mod dependency_storage;
 mod explorer;
+mod folder;
 mod history;
 mod inventory;
 mod operations;
@@ -484,6 +485,8 @@ pub fn run() {
             inventory::inspect_docker,
             inventory::list_tool_stores,
             inventory::list_old_files,
+            folder::list_folder,
+            folder::measure_folder,
             explorer::explore_folder,
             explorer::list_explored_folder,
             explorer::search_explored,

@@ -3,7 +3,8 @@ import { ClearHistoryDialog } from '../../../components/ClearHistoryDialog/Clear
 import { HistoryList } from '../../../components/HistoryList/HistoryList';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
-import { formatCount } from '../../../lib/format';
+import { countLabel, useTranslate } from '../../../i18n/language';
+import { translateMessage } from '../../../i18n/messages';
 import type { ActivityRecord } from '../../../types/workflow';
 
 type HistoryViewProps = {
@@ -14,6 +15,7 @@ type HistoryViewProps = {
 };
 
 export function HistoryView(props: HistoryViewProps) {
+  const t = useTranslate();
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   async function handleConfirmClear() {
@@ -30,7 +32,7 @@ export function HistoryView(props: HistoryViewProps) {
     <div className="history-view">
       <div className="history-toolbar">
         <span className="history-toolbar-count" aria-live="polite">
-          {formatCount(props.entries.length)} activit{props.entries.length === 1 ? 'y' : 'ies'}
+          {countLabel(t, props.entries.length, '{count} activity', '{count} activities')}
         </span>
         <Button
           variant="secondary"
@@ -38,13 +40,13 @@ export function HistoryView(props: HistoryViewProps) {
           onClick={() => setConfirmOpen(true)}
           disabled={props.busy || props.entries.length === 0}
         >
-          Clear History
+          {t('Clear History')}
         </Button>
       </div>
       {props.error ? (
         <div className="workspace-banner-wrap">
           <StatusBanner tone="warning" role="status">
-            {props.error}
+            {translateMessage(t, props.error)}
           </StatusBanner>
         </div>
       ) : null}

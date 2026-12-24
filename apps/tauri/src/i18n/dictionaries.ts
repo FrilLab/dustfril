@@ -1,6 +1,6 @@
 /**
- * Essential labels: navigation, actions, results, and everything that explains
- * a cleanup. The English text is the key, so a missing entry shows English.
+ * Labels, and the messages Core reports. The English text is the key, so a
+ * missing entry shows English.
  */
 export const ko: Record<string, string> = {
   Overview: '개요',
@@ -198,6 +198,829 @@ export const ko: Record<string, string> = {
   'Scan Workspaces': '작업 폴더 스캔',
   'Choose Folder…': '폴더 선택…',
   Incomplete: '일부만 측정',
+
+  // Folder view of a workspace
+  Artifacts: '산출물',
+  'Folder view': '폴더 보기',
+  'Workspace views': '작업 폴더 보기 방식',
+  'Parent folder': '상위 폴더',
+  'Show hidden items': '숨김 항목 표시',
+  'Filter by name': '이름으로 필터',
+  '{count} items': '{count}개 항목',
+  '{count} item': '{count}개 항목',
+  'Reading the folder…': '폴더를 읽는 중…',
+  '{count} items could not be read.': '{count}개 항목을 읽지 못했습니다.',
+  'No items match the filter.': '필터와 일치하는 항목이 없습니다.',
+  'This folder is empty.': '빈 폴더입니다.',
+  'Folder contents': '폴더 내용',
+  Name: '이름',
+  // Names a date column and the state of a lockfile.
+  Modified: '수정됨',
+  'Show {count} more': '{count}개 더 보기',
+  'Measuring…': '측정 중…',
+  'Not measured': '측정하지 않음',
+  Excluded: '제외됨',
+  'In the cloud': '클라우드에 있음',
+  'Other volume': '다른 볼륨',
+  '{size} or more': '{size} 이상',
+  'Total size not measured': '전체 크기를 측정하지 않음',
+  '{size} or more in total': '전체 {size} 이상',
+  '{size} in total': '전체 {size}',
+  'Open {name}': '{name} 열기',
+  Hidden: '숨김',
+  Link: '링크',
+
+  // Workspace artifacts
+  All: '전체',
+  Age: '경과 기간',
+  AGE: '경과 기간',
+  MODE: '방식',
+  '{count} days': '{count}일',
+  '{days} day(s)': '{days}일',
+  '{size} total': '총 {size}',
+  'Ecosystem filters': '생태계 필터',
+  'Filter artifacts': '산출물 필터',
+  'Filter workspace artifacts': '작업 폴더 산출물 필터',
+  'Clear filter': '필터 지우기',
+  'Select {artifact} in {project} for cleanup': '{project}의 {artifact} 정리 대상으로 선택',
+  'Artifact inspector': '산출물 상세 정보',
+  Inspector: '상세 정보',
+  'Close inspector': '상세 정보 닫기',
+  'Keep this project': '이 프로젝트 보호',
+  'Analyzing workspace': '작업 폴더 분석 중',
+  'DustFril is scanning the selected workspace for supported development artifacts.':
+    '선택한 작업 폴더에서 지원하는 개발 산출물을 찾고 있습니다.',
+  'Workspace analysis failed': '작업 폴더 분석 실패',
+  'The workspace could not be analyzed. Choose another workspace or try again.':
+    '작업 폴더를 분석하지 못했습니다. 다른 작업 폴더를 고르거나 다시 시도하세요.',
+  'Choose a workspace folder and click Analyze Workspace to find supported development artifacts.':
+    '작업 폴더를 고르고 작업 폴더 분석을 누르면 지원하는 개발 산출물을 찾습니다.',
+  'No supported development artifacts match the current filter.': '현재 필터와 일치하는 개발 산출물이 없습니다.',
+  Type: '유형',
+  'Sort by {column}': '{column} 기준으로 정렬',
+  'This artifact is relatively recent. DustFril did not recommend cleaning it automatically.':
+    '비교적 최근에 만든 산출물이라 자동으로 정리를 권장하지 않았습니다.',
+  'This artifact was recently modified. DustFril recommends keeping it.':
+    '최근에 수정한 산출물입니다. 유지하는 것이 좋습니다.',
+  'Needs Review': '검토 필요',
+  'Project root': '프로젝트 위치',
+  Languages: '언어',
+  Runtime: '런타임',
+  'Build system': '빌드 시스템',
+  Evidence: '근거',
+  Path: '경로',
+  Kind: '종류',
+  '{technology} artifact': '{technology} 산출물',
+  'Size on disk': '디스크 사용량',
+  Recommendation: '권장 사항',
+  'Cleanup selection': '정리 선택',
+  'Selected for review': '검토 대상으로 선택함',
+  'Not selected': '선택하지 않음',
+  'Unknown: files are shared with another location': '알 수 없음: 다른 위치와 공유하는 파일이 있음',
+  'Unknown: some content could not be measured': '알 수 없음: 일부 내용을 측정하지 못함',
+  'No workspace selected': '선택한 작업 폴더 없음',
+  '{path} was not scanned: {reason}': '{path}을(를) 스캔하지 않았습니다: {reason}',
+  'The scan was stopped. Only the items measured until then are shown.':
+    '스캔을 중지했습니다. 그때까지 측정한 항목만 표시합니다.',
+  'Some folders could not be read, so sizes are minimums.': '일부 폴더를 읽지 못해 크기는 최솟값입니다.',
+
+  // Operation states and progress
+  Ready: '준비됨',
+  Loading: '불러오는 중',
+  Complete: '완료',
+  Partial: '일부 완료',
+  Planned: '예정',
+  'No results': '결과 없음',
+  Error: '오류',
+  'Scan progress': '스캔 진행 상황',
+  'Scanning…': '스캔 중…',
+  'Looking for projects in {folder}…': '{folder}에서 프로젝트를 찾는 중…',
+  'Looking for projects…': '프로젝트를 찾는 중…',
+  'Measuring artifacts…': '산출물을 측정하는 중…',
+  '{folders} folders · {measured} of {found} artifacts · {size} · {seconds} s':
+    '폴더 {folders}개 · 산출물 {found}개 중 {measured}개 · {size} · {seconds}초',
+  'Inspecting executable integrity…': '실행 파일 무결성을 검사하는 중…',
+  'Analyzing workspace…': '작업 폴더를 분석하는 중…',
+  'Cleaning selected items…': '선택한 항목을 정리하는 중…',
+  'Running supply-chain scan…': '공급망을 스캔하는 중…',
+  'Scanning GitHub Actions workflows…': 'GitHub Actions 워크플로를 스캔하는 중…',
+  'Loading dependency inventory…': '의존성 목록을 불러오는 중…',
+  'Comparing dependency baseline…': '의존성을 기준과 비교하는 중…',
+  'Accepting dependency baseline…': '의존성 기준을 저장하는 중…',
+  'Clearing history…': '기록을 지우는 중…',
+  'Dependency views': '의존성 화면',
+  'Cleanup views': '정리 화면',
+  'Security tools': '보안 도구',
+  'History views': '기록 화면',
+
+  // Risk levels and findings
+  Critical: '심각',
+  High: '높음',
+  Medium: '중간',
+  Low: '낮음',
+  None: '없음',
+  'No finding': '발견 없음',
+  'No findings': '발견 없음',
+  Findings: '발견 항목',
+  '{count} finding': '발견 {count}건',
+  '{count} findings': '발견 {count}건',
+  'Highest risk': '최고 위험도',
+  '{risk} risk': '위험도 {risk}',
+  Source: '출처',
+  'Package manager': '패키지 관리자',
+  'The latest scan failed: {error}. Showing the previous result until another scan completes.':
+    '최근 스캔이 실패했습니다: {error}. 다시 스캔할 때까지 이전 결과를 표시합니다.',
+  'Ready for an explicit scan': '스캔 준비 완료',
+
+  // Supply chain
+  'Offline inspection of lifecycle scripts, dependency sources, and supported lockfiles. Scripts are never executed and no external service is contacted.':
+    '수명 주기 스크립트, 의존성 출처, 지원하는 잠금 파일을 오프라인으로 검사합니다. 스크립트를 실행하거나 외부 서비스에 연결하지 않습니다.',
+  'Scan Supply Chain': '공급망 스캔',
+  'The supply-chain scan failed.': '공급망 스캔에 실패했습니다.',
+  'No supported lockfile format was inspected for this package manager; the result is partial.':
+    '이 패키지 관리자에서 지원하는 잠금 파일을 검사하지 못해 결과가 일부만 나왔습니다.',
+  'Supply-chain scan summary': '공급망 스캔 요약',
+  'Scan result': '스캔 결과',
+  'No input': '검사 대상 없음',
+  'Ecosystem / manager': '생태계 / 관리자',
+  'Nothing was inspected.': '검사한 항목이 없습니다.',
+  'Lockfile status': '잠금 파일 상태',
+  Lockfile: '잠금 파일',
+  Format: '형식',
+  '{count} checked': '{count}개 확인함',
+  Clean: '변경 없음',
+  Untracked: 'Git에서 추적하지 않음',
+  'No supported lockfile was checked. Unsupported or not-applicable package managers are not reported as a missing npm lockfile.':
+    '지원하는 잠금 파일을 확인하지 않았습니다. 지원하지 않거나 해당하지 않는 패키지 관리자는 npm 잠금 파일 누락으로 표시하지 않습니다.',
+  'Lifecycle scripts': '수명 주기 스크립트',
+  '{shown} of {count} hooks': '훅 {count}개 중 {shown}개',
+  'Install and lifecycle hooks found in the workspace. A listed script is not itself a malicious finding.':
+    '작업 폴더에서 찾은 설치 및 수명 주기 훅입니다. 목록에 있다고 해서 악성은 아닙니다.',
+  'Findings only': '발견 항목만',
+  'Filter lifecycle scripts': '수명 주기 스크립트 검색',
+  'No lifecycle scripts match the filter.': '필터와 일치하는 수명 주기 스크립트가 없습니다.',
+  'No supported lifecycle hooks were found.': '지원하는 수명 주기 훅을 찾지 못했습니다.',
+  'Core risk classification': '위험도 분류',
+  'When it runs': '실행 조건',
+  'No security finding was reported for this lifecycle hook.': '이 수명 주기 훅에서는 보안 문제가 발견되지 않았습니다.',
+  'Threat type': '위협 유형',
+  'When it applies': '적용 조건',
+  'Affected versions': '영향받는 버전',
+  'All versions': '모든 버전',
+  'Known incident': '알려진 사고',
+  'What to do': '권장 조치',
+  'Suspicious script': '의심스러운 스크립트',
+  'Untrusted dependency': '신뢰할 수 없는 의존성',
+  'Known malicious package': '알려진 악성 패키지',
+  'Missing lockfile': '잠금 파일 없음',
+  'Modified lockfile': '변경된 잠금 파일',
+  'Untracked lockfile': '추적하지 않는 잠금 파일',
+  'Choose Scan Supply Chain to inspect the selected workspace. Navigating here does not start a scan.':
+    '공급망 스캔을 누르면 선택한 작업 폴더를 검사합니다. 이 화면을 여는 것만으로는 스캔하지 않습니다.',
+  'Inspecting supply chain inputs': '공급망 검사 중',
+  'DustFril is reading supported manifests and lockfiles and applying offline rules.':
+    '지원하는 매니페스트와 잠금 파일을 읽어 오프라인 규칙으로 검사하고 있습니다.',
+  'Supply-chain inspection failed': '공급망 검사 실패',
+  'The required project input could not be inspected. Malformed or unreadable input is not treated as clean.':
+    '필요한 프로젝트 파일을 검사하지 못했습니다. 형식이 잘못되었거나 읽을 수 없는 파일은 안전한 것으로 처리하지 않습니다.',
+  'Scan completed with a warning': '스캔을 마쳤지만 경고가 있음',
+  'The security result is available, but part of the requested scope needs review.':
+    '보안 결과는 나왔지만 일부 범위는 직접 확인해야 합니다.',
+  'No supported project input found': '지원하는 프로젝트 파일 없음',
+  'No supported package manifest, lifecycle script, or lockfile was returned. This is not a clean security verdict.':
+    '지원하는 패키지 매니페스트, 수명 주기 스크립트, 잠금 파일이 없습니다. 안전하다는 뜻은 아닙니다.',
+  'No findings in the analyzed inputs': '검사한 파일에서 발견된 문제 없음',
+  'Scan completed with zero findings': '스캔 완료, 발견된 문제 없음',
+  'The analyzed inputs produced no findings, but the warning above still needs review.':
+    '검사한 파일에서는 문제가 없었지만 위의 경고를 확인해야 합니다.',
+  'The inspected inputs produced no findings from the supported offline rules.':
+    '지원하는 오프라인 규칙으로 검사한 결과 문제가 없었습니다.',
+
+  // Threat explanations
+  'Remote code execution (RCE)': '원격 코드 실행(RCE)',
+  'File deletion': '파일 삭제',
+  'Permission change': '권한 변경',
+  'Past supply-chain compromise': '과거 공급망 침해',
+  'Unverified source': '검증되지 않은 출처',
+  'Unreviewed dependency change': '검토하지 않은 의존성 변경',
+  'Runs automatically when this package is installed': '이 패키지를 설치하면 자동으로 실행됨',
+  'Runs automatically when this project is installed or packed': '이 프로젝트를 설치하거나 패키징하면 자동으로 실행됨',
+  'Runs only when this package is installed from Git': '이 패키지를 Git에서 설치할 때만 실행됨',
+  'Runs only when the package is published, not when it is installed':
+    '패키지를 배포할 때만 실행되고, 설치할 때는 실행되지 않음',
+  'Applies when an affected version is installed or loaded': '영향받는 버전을 설치하거나 불러올 때 해당함',
+  'Applies when dependencies are installed or updated': '의존성을 설치하거나 업데이트할 때 해당함',
+  'Install with --ignore-scripts until you have checked the script.':
+    '스크립트를 확인할 때까지 --ignore-scripts로 설치하세요.',
+  'Read the command and every file it runs.': '명령과 명령이 실행하는 모든 파일을 확인하세요.',
+  'Review the lockfile diff for unexpected packages, versions, and sources.':
+    '잠금 파일의 변경 내용에 예상하지 못한 패키지, 버전, 출처가 있는지 확인하세요.',
+  'Confirm that the installed version is a safe one, and replace it if not.':
+    '설치된 버전이 안전한지 확인하고, 아니라면 교체하세요.',
+  'If an affected version was installed, replace the tokens and passwords used on this computer.':
+    '영향받는 버전을 설치한 적이 있다면 이 컴퓨터에서 쓴 토큰과 비밀번호를 교체하세요.',
+  'Pin the source to an exact revision, or use a registry release.':
+    '출처를 정확한 리비전으로 고정하거나 레지스트리 릴리스를 사용하세요.',
+  'Create the lockfile and commit it to Git.': '잠금 파일을 만들어 Git에 커밋하세요.',
+  'A download command is chained to local executable code.': '다운로드한 파일을 바로 로컬에서 실행합니다.',
+  'Remote content is piped directly to a shell without verification.':
+    '원격 콘텐츠를 검증하지 않고 바로 셸로 실행합니다.',
+  'PowerShell or a dynamic PowerShell expression can execute untrusted code.':
+    'PowerShell 또는 동적 PowerShell 표현식이 신뢰할 수 없는 코드를 실행할 수 있습니다.',
+  'The script changes file ownership or executable permissions.': '파일 소유자나 실행 권한을 변경합니다.',
+  'The script recursively and forcibly deletes files.': '파일을 하위 폴더까지 강제로 삭제합니다.',
+  "Package name matches DustFril's built-in list of historically compromised packages; verify the exact version and replace it if affected.":
+    'DustFril에 내장된 침해 이력 목록에 있는 패키지입니다. 정확한 버전을 확인하고, 영향받는 버전이면 교체하세요.',
+  'A malicious package with a name similar to babel-cli that sent environment variables to an attacker (2017).':
+    'babel-cli와 비슷한 이름으로 환경 변수를 공격자에게 보낸 악성 패키지입니다(2017년).',
+  'A malicious package with a name similar to cross-env that sent environment variables to an attacker (2017).':
+    'cross-env와 비슷한 이름으로 환경 변수를 공격자에게 보낸 악성 패키지입니다(2017년).',
+  'A hijacked maintainer account published versions that installed password-stealing malware (November 2021).':
+    '탈취된 관리자 계정으로 비밀번호를 훔치는 악성 코드가 든 버전이 배포되었습니다(2021년 11월).',
+  'A hijacked maintainer account published a version that stole npm access tokens (July 2018).':
+    '탈취된 관리자 계정으로 npm 접근 토큰을 훔치는 버전이 배포되었습니다(2018년 7월).',
+  'A new maintainer added the malicious dependency flatmap-stream to steal cryptocurrency wallets (2018).':
+    '새 관리자가 암호화폐 지갑을 훔치려고 악성 의존성 flatmap-stream을 추가했습니다(2018년).',
+  'Carried the hidden code that stole cryptocurrency wallets through event-stream (2018).':
+    'event-stream을 통해 암호화폐 지갑을 훔치는 코드를 숨기고 있었습니다(2018년).',
+  'The maintainer added code that overwrote files by location or wrote protest messages (2022). A hijacked account later published versions that stole credentials (May 2026).':
+    '관리자가 접속 지역에 따라 파일을 덮어쓰거나 항의 메시지를 남기는 코드를 추가했습니다(2022년). 이후 탈취된 계정으로 인증 정보를 훔치는 버전이 배포되었습니다(2026년 5월).',
+  'A hijacked maintainer account published versions that installed a cryptocurrency miner and stole passwords (October 2021).':
+    '탈취된 관리자 계정으로 암호화폐를 채굴하고 비밀번호를 훔치는 버전이 배포되었습니다(2021년 10월).',
+  'Expected lockfile is missing; dependency resolution is not reproducible.':
+    '필요한 잠금 파일이 없어 의존성을 똑같이 다시 설치할 수 없습니다.',
+  'Lockfile differs from the committed Git state; review the dependency changes before installation.':
+    '잠금 파일이 Git에 커밋된 내용과 다릅니다. 설치하기 전에 의존성 변경을 검토하세요.',
+  'Lockfile is not tracked by Git; dependency resolution can change without review.':
+    'Git이 잠금 파일을 추적하지 않아 의존성이 검토 없이 바뀔 수 있습니다.',
+  'Dependency lock entry resolves outside the supported public npm registries; review the artifact source.':
+    '잠금 파일의 의존성이 지원하는 공개 npm 레지스트리가 아닌 곳을 가리킵니다. 출처를 확인하세요.',
+  'Bun lock entry resolves outside the supported public npm registries; review the artifact source.':
+    'Bun 잠금 파일의 의존성이 지원하는 공개 npm 레지스트리가 아닌 곳을 가리킵니다. 출처를 확인하세요.',
+  'Cargo lock entry resolves outside crates.io; review the source and pinned revision.':
+    'Cargo 잠금 파일의 의존성이 crates.io가 아닌 곳을 가리킵니다. 출처와 고정된 리비전을 확인하세요.',
+  'Git or GitHub source': 'Git 또는 GitHub',
+  'HTTP URL': 'HTTP 주소',
+  'HTTPS URL': 'HTTPS 주소',
+  'local or workspace source': '로컬 또는 작업 폴더',
+  'repository shorthand': '저장소 축약 표기',
+  'Git source': 'Git',
+  'local path': '로컬 경로',
+  'URL source': 'URL',
+  'alternate registry': '다른 레지스트리',
+
+  // GitHub Actions
+  'GitHub Actions': 'GitHub Actions',
+  'Static offline inspection of local workflow files. Nothing is executed, uploaded, or resolved from GitHub.':
+    '로컬 워크플로 파일을 오프라인으로 정적 검사합니다. 실행하거나 업로드하거나 GitHub에서 가져오지 않습니다.',
+  'Scan Workflows': '워크플로 스캔',
+  'The workflow scan failed.': '워크플로 스캔에 실패했습니다.',
+  'Workflow scan summary': '워크플로 스캔 요약',
+  'Workflows inspected': '검사한 워크플로',
+  'Jobs parsed': '분석한 작업',
+  'Supported findings': '발견 항목',
+  'Workflow overview': '워크플로 개요',
+  '{count} parsed': '{count}개 분석함',
+  '{count} job': '작업 {count}개',
+  '{count} jobs': '작업 {count}개',
+  '{count} step': '단계 {count}개',
+  '{count} steps': '단계 {count}개',
+  '{count} notice': '알림 {count}건',
+  '{count} notices': '알림 {count}건',
+  Analyzed: '분석함',
+  'No findings in this category.': '이 분류에서 발견된 문제가 없습니다.',
+  Workflow: '워크플로',
+  Job: '작업',
+  Step: '단계',
+  'job: {job}': '작업: {job}',
+  'Workflow scope': '워크플로 전체',
+  'Secret reference': '비밀 값 참조',
+  'Reference name unavailable': '참조 이름을 알 수 없음',
+  'Known sink': '노출 경로',
+  'Supported sink': '지원하는 출력 경로',
+  'Choose Scan Workflows to inspect only .github/workflows/*.yml and *.yaml files in the selected workspace.':
+    '워크플로 스캔을 누르면 선택한 작업 폴더의 .github/workflows/*.yml, *.yaml 파일만 검사합니다.',
+  'Inspecting workflows': '워크플로 검사 중',
+  'DustFril is parsing local workflow structure and applying supported static rules.':
+    '로컬 워크플로 구조를 분석하고 지원하는 정적 규칙으로 검사하고 있습니다.',
+  'Workflow inspection failed': '워크플로 검사 실패',
+  'The workflow files could not be inspected. Malformed or unreadable input is not treated as clean.':
+    '워크플로 파일을 검사하지 못했습니다. 형식이 잘못되었거나 읽을 수 없는 파일은 안전한 것으로 처리하지 않습니다.',
+  'Command findings': '명령에서 발견된 문제',
+  'Suspicious run commands that match a supported rule.': '지원하는 규칙과 일치하는 의심스러운 실행 명령입니다.',
+  'Permission findings': '권한에서 발견된 문제',
+  'Effective workflow/job token permissions, including exact write scopes.':
+    '워크플로와 작업에 적용되는 토큰 권한과 정확한 쓰기 범위입니다.',
+  'Secret-exposure findings': '비밀 값 노출',
+  'Only direct references reaching supported stdout or network sinks are reported as findings.':
+    '표준 출력이나 네트워크로 직접 전달되는 참조만 문제로 표시합니다.',
+  'No workflow files found': '워크플로 파일 없음',
+  'This workspace has no direct .github/workflows/*.yml or *.yaml files. That is an empty inspection result, not a clean security verdict.':
+    '이 작업 폴더에는 .github/workflows/*.yml, *.yaml 파일이 없습니다. 검사할 파일이 없다는 뜻이며, 안전하다는 뜻은 아닙니다.',
+  'Analysis is partial': '일부만 분석함',
+  'Some workflow semantics are outside the supported offline rules. The notices below do not claim those paths are safe or leaked.':
+    '일부 워크플로 동작은 오프라인 규칙으로 판단할 수 없습니다. 아래 알림은 안전하거나 유출되었다는 뜻이 아닙니다.',
+  'No supported findings in the analyzed paths': '분석한 범위에서 발견된 문제 없음',
+  'No supported findings': '발견된 문제 없음',
+  'The analyzed portions produced no findings; review the partial-analysis notices before treating the result as complete.':
+    '분석한 부분에서는 문제가 없었습니다. 전체 결과로 판단하기 전에 일부 분석 알림을 확인하세요.',
+  'The inspected workflows produced no findings from the supported local rules.':
+    '지원하는 로컬 규칙으로 검사한 결과 문제가 없었습니다.',
+  'Suspicious command': '의심스러운 명령',
+  'Token permissions': '토큰 권한',
+  'Secret exposure': '비밀 값 노출',
+  "Effective token permissions are not declared; repository and event defaults are outside this offline analyzer's scope.":
+    '토큰 권한을 선언하지 않았습니다. 저장소와 이벤트의 기본값은 오프라인 검사로 확인할 수 없습니다.',
+  'The workflow grants write access to every available GitHub token permission, so a compromised step can act broadly with the token.':
+    '워크플로가 GitHub 토큰의 모든 권한에 쓰기를 허용합니다. 한 단계만 침해되어도 토큰을 폭넓게 악용할 수 있습니다.',
+
+  // Dependencies
+  'Read-only manifest and lockfile inventory with explicit baseline comparison.':
+    '매니페스트와 잠금 파일의 의존성을 읽기 전용으로 보여 주고, 요청할 때 기준과 비교합니다.',
+  'Load Inventory': '목록 불러오기',
+  'Compare Baseline': '기준과 비교',
+  'Accept Baseline': '기준으로 저장',
+  'Refreshing the inventory…': '목록을 새로 고치는 중…',
+  'Current inventory': '현재 목록',
+  '{count} report': '보고서 {count}개',
+  '{count} reports': '보고서 {count}개',
+  Manifest: '매니페스트',
+  'Not reported': '정보 없음',
+  'Unrecognized format': '알 수 없는 형식',
+  '{ecosystem} direct categories': '{ecosystem} 직접 의존성 분류',
+  '{ecosystem} resolved packages': '{ecosystem} 확정된 패키지',
+  'Unique direct': '직접 의존성',
+  'Resolved packages': '확정된 패키지',
+  Transitive: '간접',
+  Direct: '직접',
+  'Duplicate resolved versions': '중복된 버전',
+  '{count} package': '패키지 {count}개',
+  '{count} packages': '패키지 {count}개',
+  '{count} entries': '{count}개',
+  'No duplicate resolved versions reported.': '중복된 버전이 없습니다.',
+  Package: '패키지',
+  Version: '버전',
+  Scope: '범위',
+  'No resolved package entries are available.': '확정된 패키지 정보가 없습니다.',
+  'Baseline comparison': '기준과 비교한 결과',
+  'Identity:': '식별자:',
+  'Comparison is unavailable because no complete inventory was returned. The stored baseline was not changed.':
+    '전체 목록이 없어 비교할 수 없습니다. 저장된 기준은 바뀌지 않았습니다.',
+  'No logical dependency changes detected.': '바뀐 의존성이 없습니다.',
+  'Unknown package': '알 수 없는 패키지',
+  'No package context reported': '패키지 정보 없음',
+  'No version reported': '버전 정보 없음',
+  'Loading dependency inventory': '의존성 목록 불러오는 중',
+  'DustFril is reading supported manifests and lockfiles.': '지원하는 매니페스트와 잠금 파일을 읽고 있습니다.',
+  'Dependency inventory failed': '의존성 목록을 불러오지 못함',
+  'The inventory could not be read. A parse failure is not treated as zero dependencies.':
+    '목록을 읽지 못했습니다. 읽기에 실패한 것을 의존성이 없는 것으로 처리하지 않습니다.',
+  'Inspect this workspace': '작업 폴더 검사',
+  'Load the current dependency inventory, or compare it with the stored accepted baseline.':
+    '현재 의존성 목록을 불러오거나 저장된 기준과 비교하세요.',
+  Added: '추가됨',
+  Removed: '제거됨',
+  'Version changed': '버전 변경',
+  'Source changed': '출처 변경',
+  Unsupported: '지원하지 않음',
+  Parsed: '분석함',
+  Missing: '없음',
+  'Baseline created': '기준 생성됨',
+  Compared: '비교함',
+  'The first complete observation established the baseline. No dependencies are treated as newly added.':
+    '처음으로 전체 목록을 읽어 기준으로 저장했습니다. 새로 추가된 것으로 처리한 의존성은 없습니다.',
+  'Changes are shown below. Compare does not update the accepted baseline.':
+    '변경 내용은 아래와 같습니다. 비교해도 저장된 기준은 바뀌지 않습니다.',
+  'The current logical inventory matches the accepted baseline.': '현재 목록이 저장된 기준과 같습니다.',
+  'A complete inventory is required before the current state can be compared.':
+    '비교하려면 먼저 전체 목록이 필요합니다.',
+  'Java dependency analysis is not supported; Maven and Gradle formats require a separate design.':
+    'Java 의존성 분석은 지원하지 않습니다(Maven, Gradle).',
+  'Dependency analysis is not supported for this ecosystem.': '이 생태계의 의존성 분석은 지원하지 않습니다.',
+  'Node dependency reporting requires a package.json manifest.':
+    'Node 의존성을 보려면 package.json이 필요합니다.',
+  'Rust dependency reporting requires a Cargo.toml manifest.': 'Rust 의존성을 보려면 Cargo.toml이 필요합니다.',
+  'Cargo workspace dependency reporting is not supported yet; member manifests require a separate workspace-aware design.':
+    'Cargo 워크스페이스의 의존성 보고는 아직 지원하지 않습니다.',
+  'This lockfile records resolved packages but does not preserve enough graph context for a trustworthy direct/transitive split.':
+    '이 잠금 파일의 정보만으로는 직접 의존성과 간접 의존성을 정확히 구분할 수 없습니다.',
+  'Legacy binary bun.lockb is not supported by the dependency report.':
+    '이전 바이너리 형식인 bun.lockb는 지원하지 않습니다.',
+  'Yarn lockfiles are not supported by the dependency report.': 'Yarn 잠금 파일은 지원하지 않습니다.',
+  'The package.json packageManager declares an unsupported package manager.':
+    'package.json의 packageManager에 지원하지 않는 패키지 관리자가 지정되어 있습니다.',
+  'the inventory is not complete': '목록이 완전하지 않음',
+
+  // Installed size
+  'Installed size': '설치 용량',
+  'Packages in your workspaces, crates Cargo downloaded, and global packages. This page only reports. To free space, use Workspace or Cleanup.':
+    '작업 폴더의 패키지, Cargo가 받은 크레이트, 전역 패키지입니다. 이 화면은 정보만 보여 줍니다. 공간을 확보하려면 작업 폴더나 정리를 이용하세요.',
+  'Scanned {date}.': '{date}에 스캔했습니다.',
+  'Measure Dependencies': '의존성 측정',
+  'Measured {measured} of {total} packages…': '패키지 {total}개 중 {measured}개 측정함…',
+  'Looking for installed packages…': '설치된 패키지를 찾는 중…',
+  'Measured only when you ask': '요청할 때만 측정합니다',
+  'Add a workspace first': '먼저 작업 폴더를 추가하세요',
+  'Package metadata and file sizes are read. No package manager is started.':
+    '패키지 메타데이터와 파일 크기만 읽습니다. 패키지 관리자를 실행하지 않습니다.',
+  'The scan was stopped, so sizes are minimums.': '스캔을 중지해서 크기는 최솟값입니다.',
+  'No installed Node.js packages were found.': '설치된 Node.js 패키지를 찾지 못했습니다.',
+  'Global {manager} packages': '{manager} 전역 패키지',
+  'DustFril cannot tell whether you still use these and never removes them. To remove one yourself:':
+    '아직 쓰는지 알 수 없으므로 DustFril은 제거하지 않습니다. 직접 제거하려면 다음 명령을 사용하세요:',
+  'Packages of {project}': '{project}의 패키지',
+  'Largest packages of {project}': '{project}에서 가장 큰 패키지',
+  '{size} in {count} packages': '패키지 {count}개, {size}',
+  '{size} or more in {count} packages': '패키지 {count}개, {size} 이상',
+  'Compared with {lockfile}: {extra} installed but not recorded, {absent} recorded but not installed (normal for other platforms).':
+    '{lockfile}과(와) 비교: 설치되었지만 기록에 없음 {extra}개, 기록에 있지만 설치되지 않음 {absent}개(다른 플랫폼용이면 정상).',
+  'the lockfile': '잠금 파일',
+  'Not compared with a lockfile. {reason}': '잠금 파일과 비교하지 않았습니다. {reason}',
+  '{size} is shared with files outside this folder, such as a package store.':
+    '{size}는 패키지 저장소처럼 이 폴더 밖에 있는 파일과 공유합니다.',
+  '{count} links to other folders are not measured.': '다른 폴더로 연결된 링크 {count}개는 측정하지 않았습니다.',
+  '{count} folders have no readable package metadata.': '폴더 {count}개에는 읽을 수 있는 패키지 메타데이터가 없습니다.',
+  '{count} smaller packages take up {size}.': '더 작은 패키지 {count}개가 {size}를 차지합니다.',
+  'Packages installed more than once': '두 번 이상 설치된 패키지',
+  '{count} copies': '{count}개 사본',
+  'installed as {name}': '{name}(으)로 설치됨',
+  'not in the lockfile': '잠금 파일에 없음',
+  Notes: '비고',
+  'Downloaded crates': '다운로드한 크레이트',
+  '{size} in {count} crates': '크레이트 {count}개, {size}',
+  'Shared by every project.': '모든 프로젝트가 공유합니다.',
+  'Use is unknown, because not every scanned project has a readable lockfile.':
+    '스캔한 프로젝트 중 읽을 수 있는 잠금 파일이 없는 것이 있어 사용 여부를 알 수 없습니다.',
+  '{size} is not recorded in the {count} lockfiles of your workspaces. Projects elsewhere, installed tools, and offline builds may still need it.':
+    '{size}는 작업 폴더의 잠금 파일 {count}개에 기록되어 있지 않습니다. 다른 위치의 프로젝트, 설치된 도구, 오프라인 빌드에 필요할 수 있습니다.',
+  'Largest downloaded crates': '가장 큰 다운로드 크레이트',
+  '{count} smaller crates take up {size}.': '더 작은 크레이트 {count}개가 {size}를 차지합니다.',
+  Crate: '크레이트',
+  Lockfiles: '잠금 파일',
+  'In a lockfile': '잠금 파일에 있음',
+  'Not observed': '확인되지 않음',
+
+  // Executable integrity
+  'Compare PATH-resolved developer tools against the local baseline. Reads metadata and bytes only; never launches a tool.':
+    'PATH에서 찾은 개발 도구를 로컬 기준과 비교합니다. 메타데이터와 파일 내용만 읽고 도구를 실행하지 않습니다.',
+  'Restore defaults': '기본값 복원',
+  'Run integrity scan': '무결성 스캔 실행',
+  'Executable integrity scan controls': '실행 파일 무결성 스캔 설정',
+  'Tools to inspect': '검사할 도구',
+  '{count} tool selected': '도구 {count}개 선택',
+  '{count} tools selected': '도구 {count}개 선택',
+  'Additional tool name or path': '추가할 도구 이름 또는 경로',
+  '/path/to/tool or tool-name': '/path/to/tool 또는 도구 이름',
+  Add: '추가',
+  'Executable integrity results': '실행 파일 무결성 결과',
+  'Comparing a new scan with the previous result…': '새 스캔을 이전 결과와 비교하는 중…',
+  'The latest scan failed: {error}. The result below is from the previous completed scan.':
+    '최근 스캔이 실패했습니다: {error}. 아래는 이전에 완료한 스캔 결과입니다.',
+  'A changed path or hash is integrity evidence for review, not proof of malware or compromise. Unsigned, invalid, and unsupported signature states are reported as evidence only. Core persists each successful observation as the next baseline.':
+    '경로나 해시가 바뀌었다고 해서 악성 코드나 침해가 확인된 것은 아니며, 검토에 참고할 근거입니다. 서명 없음, 잘못된 서명, 지원하지 않는 서명도 참고용으로만 표시합니다. 검사에 성공하면 그 결과가 다음 기준이 됩니다.',
+  Checked: '확인함',
+  '{count} tool checked': '도구 {count}개 확인함',
+  '{count} tools checked': '도구 {count}개 확인함',
+  'Path / content changes': '경로 / 내용 변경',
+  'Signature review': '서명 확인 필요',
+  'Not resolved': '찾지 못함',
+  'Not available': '정보 없음',
+  '{count} bytes': '{count}바이트',
+  'Current SHA-256': '현재 SHA-256',
+  'Previous SHA-256': '이전 SHA-256',
+  'No signature result is available because the target could not be inspected.':
+    '대상을 검사하지 못해 서명 결과가 없습니다.',
+  'Signature evidence': '서명 정보',
+  'Ready to inspect': '검사 준비 완료',
+  'Run an explicit scan to establish or compare the local executable-integrity baseline.':
+    '스캔을 실행하면 로컬 무결성 기준을 만들거나 비교합니다.',
+  'Inspecting developer tools': '개발 도구 검사 중',
+  'DustFril is resolving paths, reading metadata, hashing bytes, and collecting supported signature evidence.':
+    '경로를 찾고 메타데이터를 읽어 해시를 계산하고, 지원하는 서명 정보를 수집하고 있습니다.',
+  'Integrity scan failed': '무결성 스캔 실패',
+  'The executable-integrity scan could not be completed.': '실행 파일 무결성 스캔을 마치지 못했습니다.',
+  'No tools inspected': '검사한 도구 없음',
+  'Select at least one supported developer tool and run the scan again.':
+    '지원하는 개발 도구를 하나 이상 선택하고 다시 스캔하세요.',
+  'Resolved path': '찾은 경로',
+  'Canonical target': '실제 대상',
+  'Symlink target': '심볼릭 링크 대상',
+  'Previous resolved path': '이전 경로',
+  'Observed at': '확인 시각',
+  'Signer / publisher': '서명자 / 게시자',
+  'Team identifier': '팀 식별자',
+  'Verification code': '검증 코드',
+  'Verifier message': '검증 메시지',
+  'New baseline': '새 기준',
+  Unchanged: '변경 없음',
+  'Content changed': '내용 변경됨',
+  'Resolved path changed': '경로 변경됨',
+  'Inspection failed': '검사 실패',
+  Valid: '유효함',
+  Unsigned: '서명 없음',
+  Invalid: '유효하지 않음',
+  macOS: 'macOS',
+  Windows: 'Windows',
+  Linux: 'Linux',
+  Other: '기타',
+  'codesign accepted the executable signature': 'codesign이 실행 파일 서명을 확인했습니다',
+  'codesign accepted the executable signature; signer metadata is unavailable':
+    'codesign이 실행 파일 서명을 확인했지만 서명자 정보는 없습니다',
+  'codesign found no supported signature': 'codesign이 지원하는 서명을 찾지 못했습니다',
+  'codesign rejected the executable signature': 'codesign이 실행 파일 서명을 거부했습니다',
+  'codesign could not classify the verification result': 'codesign의 검증 결과를 분류하지 못했습니다',
+  'codesign returned an unexpected verification result': 'codesign이 예상하지 못한 검증 결과를 반환했습니다',
+  'macOS signature verifier could not be started': 'macOS 서명 검증 도구를 실행하지 못했습니다',
+  'The executable could not be inspected': '실행 파일을 검사하지 못했습니다',
+  'The executable changed while signature verification was in progress':
+    '서명을 검증하는 동안 실행 파일이 바뀌었습니다',
+  'Linux does not provide a universal executable code-signature verifier':
+    'Linux에는 공통 실행 파일 서명 검증 도구가 없습니다',
+  'Windows Authenticode verification is not implemented in this build':
+    '이 빌드는 Windows Authenticode 검증을 지원하지 않습니다',
+  'No executable code-signature verifier is implemented for this platform':
+    '이 플랫폼의 실행 파일 서명 검증은 지원하지 않습니다',
+  'no DustFril signature verifier is configured for this platform': '이 플랫폼에서 쓸 수 있는 서명 검증 도구가 없습니다',
+
+  // Labels built from identifiers and file dialogs
+  'Suspicious Script': '의심스러운 스크립트',
+  'Untrusted Dependency': '신뢰할 수 없는 의존성',
+  'Known Malicious Package': '알려진 악성 패키지',
+  'Missing Lockfile': '잠금 파일 없음',
+  'Modified Lockfile': '변경된 잠금 파일',
+  'Untracked Lockfile': '추적하지 않는 잠금 파일',
+  'stdout / logging': '표준 출력 / 로그',
+  'network request': '네트워크 요청',
+
+  // Storage explorer
+  'Storage explorer': '저장 공간 탐색기',
+  'Shows what takes up space in a folder you choose. It never selects or removes anything.':
+    '선택한 폴더에서 무엇이 공간을 차지하는지 보여 줍니다. 항목을 선택하거나 삭제하지 않습니다.',
+  'Choose Folder': '폴더 선택',
+  '{count} files': '파일 {count}개',
+  'reading {path}': '{path} 읽는 중',
+  'Choose a folder to explore': '탐색할 폴더를 선택하세요',
+  'Then its contents are searched for “{text}”.': '선택하면 그 안에서 “{text}”을(를) 검색합니다.',
+  'Only file names and sizes are read. macOS may ask for access to protected folders.':
+    '파일 이름과 크기만 읽습니다. 보호된 폴더는 macOS가 접근 권한을 물어볼 수 있습니다.',
+  'Saved folders': '저장된 폴더',
+  Show: '표시',
+  'Files and folders': '파일과 폴더',
+  'Largest files': '가장 큰 파일',
+  'Installers and archives': '설치 파일과 압축 파일',
+  'Project artifacts': '프로젝트 산출물',
+  'Search names': '이름 검색',
+  'Minimum size': '최소 크기',
+  Any: '제한 없음',
+  'Unchanged for': '변경하지 않은 기간',
+  'Any time': '제한 없음',
+  '1 year': '1년',
+  Folder: '폴더',
+  '{size} in {count} files': '파일 {count}개, {size}',
+  'Up to {count} of the largest matches. Age and size are hints for your review, not reasons to delete.':
+    '일치하는 항목 중 큰 것부터 최대 {count}개를 표시합니다. 기간과 크기는 참고 정보이며 삭제해야 할 이유가 아닙니다.',
+  Matches: '검색 결과',
+  'Nothing to show.': '표시할 항목이 없습니다.',
+  '{count} smaller items take up {size}.': '더 작은 항목 {count}개가 {size}를 차지합니다.',
+  'changed {date}': '{date} 변경',
+  'Project artifact': '프로젝트 산출물',
+  'Cargo profile': 'Cargo 프로필',
+  'Incremental build data': '증분 빌드 데이터',
+  'Git data': 'Git 데이터',
+  Installer: '설치 파일',
+  Archive: '압축 파일',
+  '{count} other volumes were not entered.': '다른 볼륨 {count}개는 확인하지 않았습니다.',
+  '{count} items are stored in the cloud.': '항목 {count}개는 클라우드에 있습니다.',
+  '{count} folders are excluded.': '폴더 {count}개를 제외했습니다.',
+
+  // Related files and reviews
+  'Related files': '관련 파일',
+  'Choose a project, file, tool cache, or application to see what provably belongs to it. The item you choose is never selected for you.':
+    '프로젝트, 파일, 도구 캐시, 앱을 고르면 확실히 관련된 항목을 보여 줍니다. 고른 항목을 자동으로 선택하지는 않습니다.',
+  'Choose a Project or Folder': '프로젝트 또는 폴더 선택',
+  'Choose a File or Application': '파일 또는 앱 선택',
+  'Choose File or App': '파일 또는 앱 선택',
+  'Looking for related files…': '관련 파일을 찾는 중…',
+  'Choose an item to inspect': '확인할 항목을 선택하세요',
+  'DustFril looks only at documented locations. It never searches your disk for similar names.':
+    '문서에 나온 위치만 확인합니다. 디스크에서 비슷한 이름을 검색하지 않습니다.',
+  'version {version}': '버전 {version}',
+  'Searches a folder you choose. Results are never selected.':
+    '선택한 폴더에서 검색합니다. 결과를 자동으로 선택하지 않습니다.',
+  'Search by name…': '이름으로 검색…',
+  'Nothing else provably belongs to this item.': '확실히 관련된 다른 항목이 없습니다.',
+  File: '파일',
+  'Developer cache': '개발 도구 캐시',
+  Application: '앱',
+  'Not supported': '지원하지 않음',
+  'Cleanup mode': '정리 방식',
+  '{count} not fully measured': '{count}개는 일부만 측정함',
+  'Last changed': '마지막 변경',
+  'DustFril does not remove this. Use:': 'DustFril은 이 항목을 제거하지 않습니다. 다음을 사용하세요:',
+  'Official documentation': '공식 문서',
+  'Opens your browser and searches only for “{query}”': '브라우저를 열어 “{query}”만 검색합니다',
+  'Search online for “{query}”': '온라인에서 “{query}” 검색',
+  'The application creates its cache again. It may start more slowly once.':
+    '앱이 캐시를 다시 만듭니다. 처음 한 번은 느리게 시작할 수 있습니다.',
+  "Resets the application's settings.": '앱 설정이 초기화됩니다.',
+  'The application no longer reopens its last windows.': '앱이 마지막에 열었던 창을 다시 열지 않습니다.',
+  'May contain content you created in the application.': '앱에서 만든 콘텐츠가 있을 수 있습니다.',
+  "Holds the application's documents, settings, and caches together.": '앱의 문서, 설정, 캐시가 함께 들어 있습니다.',
+  'Applications can only be reviewed on macOS. This does not mean that nothing is left behind.':
+    '앱 검토는 macOS에서만 가능합니다. 남은 파일이 없다는 뜻은 아닙니다.',
+  'Applications from Apple are not reviewed.': 'Apple 앱은 검토하지 않습니다.',
+  'Removes the application. Its settings and data stay unless you select them too.':
+    '앱을 제거합니다. 설정과 데이터는 함께 선택하지 않으면 남습니다.',
+  'Finder, which asks for an administrator when one is needed': 'Finder(필요하면 관리자 권한을 요청함)',
+  'Finder, after you checked its contents': '내용을 확인한 뒤 Finder',
+  'Only items named after the exact bundle identifier are listed. Shared group containers, login items, and Keychain entries are not looked at.':
+    '번들 식별자와 이름이 정확히 일치하는 항목만 표시합니다. 공유 그룹 컨테이너, 로그인 항목, 키체인은 확인하지 않습니다.',
+  'It has no application metadata (Contents/Info.plist).': '앱 메타데이터(Contents/Info.plist)가 없습니다.',
+  'Its application metadata is not a regular file.': '앱 메타데이터가 일반 파일이 아닙니다.',
+  'Its application metadata cannot be read.': '앱 메타데이터를 읽을 수 없습니다.',
+  'Its metadata does not describe an application.': '앱을 나타내는 메타데이터가 아닙니다.',
+  'Its metadata has no bundle identifier.': '메타데이터에 번들 식별자가 없습니다.',
+  'Its bundle identifier is not valid.': '번들 식별자가 올바르지 않습니다.',
+  'It is a symbolic link. Choose the item it points to.': '심볼릭 링크입니다. 링크가 가리키는 항목을 선택하세요.',
+  'It is neither a file nor a folder.': '파일도 폴더도 아닙니다.',
+  'It contains your home folder.': '홈 폴더가 들어 있습니다.',
+  'Only this cache is listed. It is shared by every project.': '이 캐시만 표시합니다. 모든 프로젝트가 공유합니다.',
+  'It is not a project, a known tool cache, or an application. The Explorer can show what is inside.':
+    '프로젝트, 알려진 도구 캐시, 앱이 아닙니다. 탐색기에서 내용을 볼 수 있습니다.',
+  'Some folders could not be read, so this list may be incomplete.':
+    '일부 폴더를 읽지 못해 목록이 완전하지 않을 수 있습니다.',
+  'Removes the whole project, including source files that may exist nowhere else.':
+    '다른 곳에 없을 수도 있는 소스 파일을 포함해 프로젝트 전체를 제거합니다.',
+  'Caches that other projects share are not listed. They are on the Caches tab.':
+    '다른 프로젝트와 공유하는 캐시는 표시하지 않습니다. 캐시 탭에서 볼 수 있습니다.',
+  'You picked this item': '직접 선택한 항목',
+  'The file names this source map in its last line': '파일의 마지막 줄에 이 소스 맵 이름이 있음',
+  'Debuggers show the generated code instead of the original source.':
+    '디버거가 원본 소스 대신 생성된 코드를 표시합니다.',
+  'The bundle holds debug symbols for a binary with this exact name':
+    '이 이름과 정확히 일치하는 바이너리의 디버그 심볼이 들어 있음',
+  'Crash reports and debuggers lose function names until the next build.':
+    '다시 빌드할 때까지 충돌 보고서와 디버거에 함수 이름이 나오지 않습니다.',
+  'Removes this file. DustFril does not know whether another copy exists.':
+    '이 파일을 제거합니다. 다른 사본이 있는지는 알 수 없습니다.',
+  'Only source maps and debug symbols that name this exact file are looked for.':
+    '이 파일을 정확히 가리키는 소스 맵과 디버그 심볼만 찾습니다.',
+  'The next dependency comparison starts from a new baseline. This is deleted at once and does not go to the Trash.':
+    '다음 의존성 비교는 새 기준으로 시작합니다. 휴지통으로 가지 않고 바로 삭제됩니다.',
+  'The artifact history of this project starts again. This is deleted at once and does not go to the Trash.':
+    '이 프로젝트의 산출물 기록이 처음부터 다시 시작됩니다. 휴지통으로 가지 않고 바로 삭제됩니다.',
+  'it contains files committed to Git': 'Git에 커밋된 파일이 들어 있음',
+  'it is a symbolic link': '심볼릭 링크임',
+  'it no longer exists': '더 이상 존재하지 않음',
+  'some of its content is stored in the cloud': '일부 내용이 클라우드에 있음',
+  'another volume is mounted inside it': '안에 다른 볼륨이 마운트되어 있음',
+  'Git does not ignore this location, so it may hold work you created':
+    'Git이 무시하지 않는 위치라 직접 만든 작업물이 있을 수 있음',
+  'Ignored by the repository': '저장소에서 무시하는 항목',
+  'You marked this folder as Keep.': '보호하도록 지정한 폴더입니다.',
+
+  // History
+  '{count} activity': '활동 {count}건',
+  '{count} activities': '활동 {count}건',
+  'Clear History': '기록 지우기',
+  'Clearing…': '지우는 중…',
+  'Clear Activity History?': '활동 기록을 지울까요?',
+  "This removes DustFril's local scan, cleanup, and activity history. It does not delete project files or cleanup artifacts.":
+    'DustFril의 로컬 스캔, 정리, 활동 기록을 지웁니다. 프로젝트 파일이나 산출물은 삭제하지 않습니다.',
+  'No activity yet': '아직 활동이 없습니다',
+  'Scans and cleanup operations will appear here.': '스캔하거나 정리하면 여기에 표시됩니다.',
+  'Activity history': '활동 기록',
+  Scan: '스캔',
+  'Inspect {kind} activity for {target}': '{target}의 {kind} 활동 자세히 보기',
+  '{kind} details': '{kind} 상세 정보',
+  'History details': '기록 상세 정보',
+  'Close history details': '기록 상세 정보 닫기',
+  Time: '시간',
+  Action: '작업',
+  Target: '대상',
+  Result: '결과',
+  'Target / workspace': '대상 / 작업 폴더',
+  'Total size': '전체 크기',
+  Items: '항목',
+  'Deleted size': '삭제한 크기',
+  'Observed free space change': '사용 가능한 용량 변화',
+  'Affected targets': '처리한 항목',
+  '{count} succeeded': '{count}개 성공',
+  '{count} failed': '{count}개 실패',
+  '{count} failure': '실패 {count}건',
+  '{count} failures': '실패 {count}건',
+  '{size} moved to Trash': '{size}를 휴지통으로 이동',
+  '{size} deleted': '{size} 삭제',
+  'Deleted permanently': '영구 삭제함',
+  'Failed: {reason}': '실패: {reason}',
+  Success: '성공',
+  'Partial failure': '일부 실패',
+  Ecosystems: '생태계',
+  'Scan access': '스캔 접근 정보',
+  Directories: '폴더',
+  'Files inspected': '검사한 파일',
+  'Metadata files': '메타데이터 파일',
+  'Artifact candidates': '산출물 후보',
+  'Symlinks skipped': '건너뛴 심볼릭 링크',
+  Failures: '실패',
+  'Representative failures': '대표 실패 항목',
+
+  // Artifact history
+  'Bounded scan access summaries and generated-artifact snapshot comparisons.':
+    '스캔 접근 요약과 산출물 스냅샷 비교입니다.',
+  'Scan access summary': '스캔 접근 요약',
+  'Scan summary unavailable.': '스캔 요약이 없습니다.',
+  'This scan record does not contain bounded access metrics.': '이 스캔 기록에는 접근 정보가 없습니다.',
+  'Operation reference:': '작업 번호:',
+  'Representative failure samples': '대표 실패 사례',
+  'Total failures remain authoritative; displayed paths are bounded representative samples.':
+    '전체 실패 수가 정확한 값이며, 표시한 경로는 일부 예시입니다.',
+  'Generated artifact snapshots': '산출물 스냅샷',
+  '{count} of {limit} retained': '최대 {limit}개 중 {count}개 보관',
+  'DustFril retains at most {limit} snapshots per workspace. Opening this view is read-only and does not create a snapshot.':
+    '작업 폴더마다 스냅샷을 최대 {limit}개 보관합니다. 이 화면을 여는 것만으로는 스냅샷을 만들지 않습니다.',
+  'First retained baseline for this workspace identity. There is no earlier snapshot for a size comparison. If this directory was moved, Core treats it as a new identity and does not match the previous location.':
+    '이 작업 폴더의 첫 기준입니다. 크기를 비교할 이전 스냅샷이 없습니다. 폴더를 옮겼다면 새 작업 폴더로 처리하며 이전 위치와 연결하지 않습니다.',
+  'The earlier snapshot for this retained entry is no longer available because the history retention limit was reached. No comparison is inferred.':
+    '보관 한도를 넘어 이전 스냅샷이 남아 있지 않습니다. 비교 결과를 추정하지 않습니다.',
+  'No generated-artifact changes were reported for this snapshot.': '이 스냅샷에서는 산출물이 바뀌지 않았습니다.',
+  'Artifact snapshot changes': '산출물 스냅샷 변경 내용',
+  State: '상태',
+  Previous: '이전',
+  Current: '현재',
+  Delta: '변화',
+  'Loading artifact history': '산출물 기록 불러오는 중',
+  'Reading retained scan summaries and generated-artifact snapshots.':
+    '보관된 스캔 요약과 산출물 스냅샷을 읽고 있습니다.',
+  'Artifact history unavailable': '산출물 기록을 볼 수 없음',
+  'DustFril could not read the retained artifact snapshot state.': '보관된 산출물 스냅샷을 읽지 못했습니다.',
+  'Choose a workspace to view its scan summary and artifact snapshots.':
+    '작업 폴더를 고르면 스캔 요약과 산출물 스냅샷을 볼 수 있습니다.',
+  'Scan time': '스캔 시각',
+  Operation: '작업 번호',
+  'Directories visited': '확인한 폴더',
+  'No retained scan activity is available for this workspace. The artifact snapshots below remain available from Core.':
+    '이 작업 폴더의 스캔 활동 기록이 없습니다. 아래 산출물 스냅샷은 계속 볼 수 있습니다.',
+  'No scan has been run for this workspace identity yet. If this directory was moved, Core treats it as a new identity rather than matching history from its previous location.':
+    '이 작업 폴더는 아직 스캔하지 않았습니다. 폴더를 옮겼다면 새 작업 폴더로 처리하며 이전 위치의 기록과 연결하지 않습니다.',
+  'No artifact snapshot is available for the latest scan. A snapshot persistence warning may explain why.':
+    '최근 스캔의 산출물 스냅샷이 없습니다. 스냅샷 저장 경고에서 이유를 확인할 수 있습니다.',
+  'No generated-artifact baseline exists for this workspace identity yet.':
+    '이 작업 폴더의 산출물 기준이 아직 없습니다.',
+  Completed: '완료',
+  'Completed with warnings': '경고와 함께 완료',
+  New: '신규',
+  'Size increased': '크기 증가',
+  'Size decreased': '크기 감소',
+  'Comparison unavailable': '비교할 수 없음',
+
+  // Panels that other pages show with the shared components
+  'Caches are measured only when you ask': '캐시는 요청할 때만 측정합니다',
+  'Scanning reads folder sizes. Nothing is changed or sent anywhere.':
+    '스캔은 폴더 크기만 읽습니다. 아무것도 바꾸거나 전송하지 않습니다.',
+  'No caches were found': '캐시를 찾지 못했습니다',
+  'The list below shows what was checked.': '아래 목록에서 확인한 항목을 볼 수 있습니다.',
+
+  // Sentences Core composes, see `messageTemplates`
+  '{reason} Lifecycle hook: {hook}.': '{reason} 수명 주기 훅: {hook}.',
+  'Dependency uses a non-registry source ({source}); review and pin the source before installation.':
+    '레지스트리가 아닌 출처({source})를 쓰는 의존성입니다. 설치하기 전에 출처를 확인하고 고정하세요.',
+  'Cargo dependency uses a non-crates.io source ({source}); review the source and pin the revision.':
+    'crates.io가 아닌 출처({source})를 쓰는 Cargo 의존성입니다. 출처를 확인하고 리비전을 고정하세요.',
+  'Bun lock entry uses a non-registry source ({source}); review the resolved package.':
+    'Bun 잠금 파일의 의존성이 레지스트리가 아닌 출처({source})를 씁니다. 설치되는 패키지를 확인하세요.',
+  'Permission mapping contains an unsupported level or scope; effective write scope is unresolved ({detail})':
+    '권한 설정에 지원하지 않는 수준이나 범위가 있어 쓰기 범위를 확인할 수 없습니다({detail})',
+  'The workflow grants write access to multiple token scopes ({scopes}), broadening what a compromised step can modify.':
+    '워크플로가 여러 토큰 범위({scopes})에 쓰기를 허용합니다. 한 단계가 침해되면 바꿀 수 있는 대상이 넓어집니다.',
+  'The workflow grants write access to the narrow token scope {scope}; review whether that write capability is required.':
+    '워크플로가 토큰 범위 {scope}에 쓰기를 허용합니다. 쓰기 권한이 꼭 필요한지 확인하세요.',
+  'Permission declaration {value} is unsupported; effective token scope is unresolved.':
+    '권한 선언 {value}은(는) 지원하지 않아 토큰 범위를 확인할 수 없습니다.',
+  'Secret reference {reference} is used in step {step} outside the supported direct stdout/network sink forms; its flow is unresolved.':
+    '비밀 값 참조 {reference}이(가) {step}단계에서 쓰이지만, 표준 출력이나 네트워크로 직접 전달되는 형태가 아니어서 어디로 가는지 확인할 수 없습니다.',
+  'Secret reference {reference} is available as environment variable {name} in step {step}, but no supported direct sink was proven; indirect script flow is unresolved.':
+    '비밀 값 참조 {reference}을(를) {step}단계에서 환경 변수 {name}(으)로 쓸 수 있습니다. 직접 노출되는 경로는 없었지만 스크립트를 통한 간접 노출은 확인할 수 없습니다.',
+  'GitHub secret reference {reference} is passed directly to a supported {sink} sink.':
+    'GitHub 비밀 값 참조 {reference}이(가) {sink}(으)로 직접 전달됩니다.',
+  'Expected {lockfile} is missing; resolved and transitive dependency counts are unknown.':
+    '{lockfile} 파일이 없어 확정된 패키지와 간접 의존성 수를 알 수 없습니다.',
+  '{ecosystem} dependency baseline comparison skipped: {reason}':
+    '{ecosystem} 의존성을 기준과 비교하지 않았습니다: {reason}',
+  'codesign returned an unclassified verification failure (exit code {code})':
+    'codesign이 분류할 수 없는 검증 오류를 반환했습니다(종료 코드 {code})',
+  'no PATH candidate found for {tool}': 'PATH에서 {tool}을(를) 찾지 못했습니다',
+  'resolved target for {tool} is not a regular file: {path}': '{tool}의 실제 대상이 일반 파일이 아닙니다: {path}',
+  'resolved target for {tool} is not executable: {path}': '{tool}의 실제 대상을 실행할 수 없습니다: {path}',
+  'Its metadata names it {identifier}': '메타데이터의 식별자가 {identifier}임',
+  'Named exactly {identifier}': '이름이 {identifier}과(와) 정확히 일치함',
+  'Saved for exactly {path}': '정확히 {path}에 대해 저장됨',
+  'Dependency baselines were not read: {error}': '의존성 기준을 읽지 못했습니다: {error}',
+  'Artifact snapshots were not read: {error}': '산출물 스냅샷을 읽지 못했습니다: {error}',
+  'it is in use: {detail}': '사용 중임: {detail}',
+  '{path} is excluded from scans': '{path}은(는) 스캔에서 제외되어 있음',
+  'already included in {path}': '이미 {path}에 포함되어 있음',
+  '{reason} ({kind})': '{reason} ({kind})',
 };
 
 export const ja: Record<string, string> = {
@@ -396,4 +1219,860 @@ export const ja: Record<string, string> = {
   'Scan Workspaces': 'ワークスペースをスキャン',
   'Choose Folder…': 'フォルダを選択…',
   Incomplete: '一部のみ',
+
+  // Folder view of a workspace
+  Artifacts: '生成物',
+  'Folder view': 'フォルダ表示',
+  'Workspace views': 'ワークスペースの表示方法',
+  'Parent folder': '親フォルダ',
+  'Show hidden items': '隠し項目を表示',
+  'Filter by name': '名前で絞り込む',
+  '{count} items': '{count}項目',
+  '{count} item': '{count}項目',
+  'Reading the folder…': 'フォルダを読み込んでいます…',
+  '{count} items could not be read.': '{count}項目を読み取れませんでした。',
+  'No items match the filter.': '条件に一致する項目はありません。',
+  'This folder is empty.': 'このフォルダは空です。',
+  'Folder contents': 'フォルダの内容',
+  Name: '名前',
+  // Names a date column and the state of a lockfile.
+  Modified: '変更',
+  'Show {count} more': 'さらに{count}件を表示',
+  'Measuring…': '測定中…',
+  'Not measured': '未測定',
+  Excluded: '除外',
+  'In the cloud': 'クラウド上',
+  'Other volume': '別のボリューム',
+  '{size} or more': '{size}以上',
+  'Total size not measured': '合計サイズは未測定',
+  '{size} or more in total': '合計{size}以上',
+  '{size} in total': '合計{size}',
+  'Open {name}': '{name}を開く',
+  Hidden: '隠し',
+  Link: 'リンク',
+
+  // Workspace artifacts
+  All: 'すべて',
+  Age: '経過日数',
+  AGE: '経過日数',
+  MODE: '方法',
+  '{count} days': '{count}日',
+  '{days} day(s)': '{days}日',
+  '{size} total': '合計{size}',
+  'Ecosystem filters': 'エコシステムの絞り込み',
+  'Filter artifacts': '生成物を絞り込む',
+  'Filter workspace artifacts': 'ワークスペースの生成物を絞り込む',
+  'Clear filter': '絞り込みを解除',
+  'Select {artifact} in {project} for cleanup': '{project}の{artifact}をクリーンアップ対象に選択',
+  'Artifact inspector': '生成物の詳細',
+  Inspector: '詳細',
+  'Close inspector': '詳細を閉じる',
+  'Keep this project': 'このプロジェクトを保護',
+  'Analyzing workspace': 'ワークスペースを分析中',
+  'DustFril is scanning the selected workspace for supported development artifacts.':
+    '選択したワークスペースで、対応する開発生成物を探しています。',
+  'Workspace analysis failed': 'ワークスペースの分析に失敗しました',
+  'The workspace could not be analyzed. Choose another workspace or try again.':
+    'ワークスペースを分析できませんでした。別のワークスペースを選ぶか、もう一度お試しください。',
+  'Choose a workspace folder and click Analyze Workspace to find supported development artifacts.':
+    'ワークスペースのフォルダを選び、「ワークスペースを分析」を押すと、対応する開発生成物を探します。',
+  'No supported development artifacts match the current filter.': '現在の条件に一致する開発生成物はありません。',
+  Type: '種類',
+  'Sort by {column}': '{column}で並べ替え',
+  'This artifact is relatively recent. DustFril did not recommend cleaning it automatically.':
+    '比較的新しい生成物のため、自動ではクリーンアップを推奨していません。',
+  'This artifact was recently modified. DustFril recommends keeping it.':
+    '最近変更された生成物です。保持をおすすめします。',
+  'Needs Review': '要確認',
+  'Project root': 'プロジェクトの場所',
+  Languages: '言語',
+  Runtime: 'ランタイム',
+  'Build system': 'ビルドシステム',
+  Evidence: '根拠',
+  Path: 'パス',
+  Kind: '分類',
+  '{technology} artifact': '{technology}の生成物',
+  'Size on disk': 'ディスク使用量',
+  Recommendation: '推奨',
+  'Cleanup selection': 'クリーンアップの選択',
+  'Selected for review': '確認対象に選択済み',
+  'Not selected': '未選択',
+  'Unknown: files are shared with another location': '不明: 別の場所と共有しているファイルがあります',
+  'Unknown: some content could not be measured': '不明: 一部の内容を測定できませんでした',
+  'No workspace selected': 'ワークスペースが選択されていません',
+  '{path} was not scanned: {reason}': '{path}はスキャンしていません: {reason}',
+  'The scan was stopped. Only the items measured until then are shown.':
+    'スキャンを停止しました。それまでに測定した項目だけを表示しています。',
+  'Some folders could not be read, so sizes are minimums.': '読み取れないフォルダがあるため、サイズは最小値です。',
+
+  // Operation states and progress
+  Ready: '準備完了',
+  Loading: '読み込み中',
+  Complete: '完了',
+  Partial: '一部完了',
+  Planned: '予定',
+  'No results': '結果なし',
+  Error: 'エラー',
+  'Scan progress': 'スキャンの進行状況',
+  'Scanning…': 'スキャン中…',
+  'Looking for projects in {folder}…': '{folder}でプロジェクトを探しています…',
+  'Looking for projects…': 'プロジェクトを探しています…',
+  'Measuring artifacts…': '生成物を測定しています…',
+  '{folders} folders · {measured} of {found} artifacts · {size} · {seconds} s':
+    'フォルダ{folders}件 · 生成物{found}件中{measured}件 · {size} · {seconds}秒',
+  'Inspecting executable integrity…': '実行ファイルの整合性を検査中…',
+  'Analyzing workspace…': 'ワークスペースを分析中…',
+  'Cleaning selected items…': '選択した項目をクリーンアップ中…',
+  'Running supply-chain scan…': 'サプライチェーンをスキャン中…',
+  'Scanning GitHub Actions workflows…': 'GitHub Actionsのワークフローをスキャン中…',
+  'Loading dependency inventory…': '依存関係の一覧を読み込み中…',
+  'Comparing dependency baseline…': '依存関係を基準と比較中…',
+  'Accepting dependency baseline…': '依存関係の基準を保存中…',
+  'Clearing history…': '履歴を消去中…',
+  'Dependency views': '依存関係の画面',
+  'Cleanup views': 'クリーンアップの画面',
+  'Security tools': 'セキュリティツール',
+  'History views': '履歴の画面',
+
+  // Risk levels and findings
+  Critical: '重大',
+  High: '高',
+  Medium: '中',
+  Low: '低',
+  None: 'なし',
+  'No finding': '検出なし',
+  'No findings': '検出なし',
+  Findings: '検出項目',
+  '{count} finding': '検出{count}件',
+  '{count} findings': '検出{count}件',
+  'Highest risk': '最も高いリスク',
+  '{risk} risk': 'リスク: {risk}',
+  Source: '出所',
+  'Package manager': 'パッケージマネージャー',
+  'The latest scan failed: {error}. Showing the previous result until another scan completes.':
+    '最新のスキャンに失敗しました: {error}。次のスキャンが完了するまで、前回の結果を表示します。',
+  'Ready for an explicit scan': 'スキャンの準備ができました',
+
+  // Supply chain
+  'Offline inspection of lifecycle scripts, dependency sources, and supported lockfiles. Scripts are never executed and no external service is contacted.':
+    'ライフサイクルスクリプト、依存関係の取得元、対応するロックファイルをオフラインで検査します。スクリプトの実行や外部サービスへの接続は行いません。',
+  'Scan Supply Chain': 'サプライチェーンをスキャン',
+  'The supply-chain scan failed.': 'サプライチェーンのスキャンに失敗しました。',
+  'No supported lockfile format was inspected for this package manager; the result is partial.':
+    'このパッケージマネージャーでは対応するロックファイルを検査できなかったため、結果は一部だけです。',
+  'Supply-chain scan summary': 'サプライチェーンスキャンの概要',
+  'Scan result': 'スキャン結果',
+  'No input': '検査対象なし',
+  'Ecosystem / manager': 'エコシステム / マネージャー',
+  'Nothing was inspected.': '検査した項目はありません。',
+  'Lockfile status': 'ロックファイルの状態',
+  Lockfile: 'ロックファイル',
+  Format: '形式',
+  '{count} checked': '{count}件を確認',
+  Clean: '変更なし',
+  Untracked: 'Gitの追跡対象外',
+  'No supported lockfile was checked. Unsupported or not-applicable package managers are not reported as a missing npm lockfile.':
+    '対応するロックファイルは確認していません。未対応または該当しないパッケージマネージャーを、npmロックファイルの欠落として報告することはありません。',
+  'Lifecycle scripts': 'ライフサイクルスクリプト',
+  '{shown} of {count} hooks': 'フック{count}件中{shown}件',
+  'Install and lifecycle hooks found in the workspace. A listed script is not itself a malicious finding.':
+    'ワークスペースで見つかったインストールとライフサイクルのフックです。一覧にあるだけでは悪意があるとは限りません。',
+  'Findings only': '検出項目のみ',
+  'Filter lifecycle scripts': 'ライフサイクルスクリプトを検索',
+  'No lifecycle scripts match the filter.': '条件に一致するライフサイクルスクリプトはありません。',
+  'No supported lifecycle hooks were found.': '対応するライフサイクルフックは見つかりませんでした。',
+  'Core risk classification': 'リスクの分類',
+  'When it runs': '実行される条件',
+  'No security finding was reported for this lifecycle hook.':
+    'このライフサイクルフックでは、セキュリティ上の問題は検出されませんでした。',
+  'Threat type': '脅威の種類',
+  'When it applies': '該当する条件',
+  'Affected versions': '影響を受けるバージョン',
+  'All versions': 'すべてのバージョン',
+  'Known incident': '既知のインシデント',
+  'What to do': '推奨される対応',
+  'Suspicious script': '不審なスクリプト',
+  'Untrusted dependency': '信頼できない依存関係',
+  'Known malicious package': '既知の悪意あるパッケージ',
+  'Missing lockfile': 'ロックファイルなし',
+  'Modified lockfile': '変更されたロックファイル',
+  'Untracked lockfile': '追跡されていないロックファイル',
+  'Choose Scan Supply Chain to inspect the selected workspace. Navigating here does not start a scan.':
+    '「サプライチェーンをスキャン」を押すと、選択したワークスペースを検査します。この画面を開くだけではスキャンは始まりません。',
+  'Inspecting supply chain inputs': 'サプライチェーンを検査中',
+  'DustFril is reading supported manifests and lockfiles and applying offline rules.':
+    '対応するマニフェストとロックファイルを読み込み、オフラインのルールで検査しています。',
+  'Supply-chain inspection failed': 'サプライチェーンの検査に失敗しました',
+  'The required project input could not be inspected. Malformed or unreadable input is not treated as clean.':
+    '必要なプロジェクトファイルを検査できませんでした。形式が正しくないファイルや読み取れないファイルを、安全とは見なしません。',
+  'Scan completed with a warning': 'スキャンは完了しましたが、警告があります',
+  'The security result is available, but part of the requested scope needs review.':
+    '結果は表示できますが、一部の範囲は確認が必要です。',
+  'No supported project input found': '対応するプロジェクトファイルがありません',
+  'No supported package manifest, lifecycle script, or lockfile was returned. This is not a clean security verdict.':
+    '対応するパッケージマニフェスト、ライフサイクルスクリプト、ロックファイルがありません。安全という意味ではありません。',
+  'No findings in the analyzed inputs': '検査したファイルでは検出なし',
+  'Scan completed with zero findings': 'スキャン完了、検出なし',
+  'The analyzed inputs produced no findings, but the warning above still needs review.':
+    '検査したファイルに問題はありませんでしたが、上の警告を確認してください。',
+  'The inspected inputs produced no findings from the supported offline rules.':
+    '対応するオフラインルールでは問題は検出されませんでした。',
+
+  // Threat explanations
+  'Remote code execution (RCE)': 'リモートコード実行（RCE）',
+  'File deletion': 'ファイルの削除',
+  'Permission change': '権限の変更',
+  'Past supply-chain compromise': '過去のサプライチェーン侵害',
+  'Unverified source': '未検証の取得元',
+  'Unreviewed dependency change': '未確認の依存関係の変更',
+  'Runs automatically when this package is installed': 'このパッケージをインストールすると自動で実行されます',
+  'Runs automatically when this project is installed or packed':
+    'このプロジェクトのインストール時やパッケージ作成時に自動で実行されます',
+  'Runs only when this package is installed from Git': 'このパッケージをGitからインストールするときだけ実行されます',
+  'Runs only when the package is published, not when it is installed':
+    'パッケージの公開時だけ実行され、インストール時には実行されません',
+  'Applies when an affected version is installed or loaded': '影響を受けるバージョンをインストールまたは読み込むと該当します',
+  'Applies when dependencies are installed or updated': '依存関係のインストール時や更新時に該当します',
+  'Install with --ignore-scripts until you have checked the script.':
+    'スクリプトを確認するまでは --ignore-scripts を付けてインストールしてください。',
+  'Read the command and every file it runs.': 'コマンドと、そこから実行されるすべてのファイルを確認してください。',
+  'Review the lockfile diff for unexpected packages, versions, and sources.':
+    'ロックファイルの差分に、想定外のパッケージ、バージョン、取得元がないか確認してください。',
+  'Confirm that the installed version is a safe one, and replace it if not.':
+    'インストール済みのバージョンが安全か確認し、安全でなければ置き換えてください。',
+  'If an affected version was installed, replace the tokens and passwords used on this computer.':
+    '影響を受けるバージョンをインストールしたことがある場合は、このコンピュータで使ったトークンとパスワードを変更してください。',
+  'Pin the source to an exact revision, or use a registry release.':
+    '取得元を正確なリビジョンに固定するか、レジストリのリリースを使ってください。',
+  'Create the lockfile and commit it to Git.': 'ロックファイルを作成し、Gitにコミットしてください。',
+  'A download command is chained to local executable code.': 'ダウンロードしたファイルをそのままローカルで実行します。',
+  'Remote content is piped directly to a shell without verification.': 'リモートの内容を検証せずに、直接シェルで実行します。',
+  'PowerShell or a dynamic PowerShell expression can execute untrusted code.':
+    'PowerShellまたは動的なPowerShell式が、信頼できないコードを実行する可能性があります。',
+  'The script changes file ownership or executable permissions.': 'ファイルの所有者や実行権限を変更します。',
+  'The script recursively and forcibly deletes files.': 'ファイルを下位フォルダまで強制的に削除します。',
+  "Package name matches DustFril's built-in list of historically compromised packages; verify the exact version and replace it if affected.":
+    'DustFrilに内蔵された侵害履歴の一覧にあるパッケージです。正確なバージョンを確認し、影響を受ける場合は置き換えてください。',
+  'A malicious package with a name similar to babel-cli that sent environment variables to an attacker (2017).':
+    'babel-cliに似た名前で、環境変数を攻撃者に送信した悪意あるパッケージです（2017年）。',
+  'A malicious package with a name similar to cross-env that sent environment variables to an attacker (2017).':
+    'cross-envに似た名前で、環境変数を攻撃者に送信した悪意あるパッケージです（2017年）。',
+  'A hijacked maintainer account published versions that installed password-stealing malware (November 2021).':
+    '乗っ取られたメンテナーのアカウントから、パスワードを盗むマルウェア入りのバージョンが公開されました（2021年11月）。',
+  'A hijacked maintainer account published a version that stole npm access tokens (July 2018).':
+    '乗っ取られたメンテナーのアカウントから、npmのアクセストークンを盗むバージョンが公開されました（2018年7月）。',
+  'A new maintainer added the malicious dependency flatmap-stream to steal cryptocurrency wallets (2018).':
+    '新しいメンテナーが、暗号資産のウォレットを盗むために悪意ある依存関係flatmap-streamを追加しました（2018年）。',
+  'Carried the hidden code that stole cryptocurrency wallets through event-stream (2018).':
+    'event-streamを通じて暗号資産のウォレットを盗むコードが隠されていました（2018年）。',
+  'The maintainer added code that overwrote files by location or wrote protest messages (2022). A hijacked account later published versions that stole credentials (May 2026).':
+    'メンテナーが、地域に応じてファイルを上書きしたり抗議文を残したりするコードを追加しました（2022年）。その後、乗っ取られたアカウントから認証情報を盗むバージョンが公開されました（2026年5月）。',
+  'A hijacked maintainer account published versions that installed a cryptocurrency miner and stole passwords (October 2021).':
+    '乗っ取られたメンテナーのアカウントから、暗号資産を採掘しパスワードを盗むバージョンが公開されました（2021年10月）。',
+  'Expected lockfile is missing; dependency resolution is not reproducible.':
+    '必要なロックファイルがないため、依存関係を同じ状態で再現できません。',
+  'Lockfile differs from the committed Git state; review the dependency changes before installation.':
+    'ロックファイルがGitにコミットされた内容と異なります。インストールする前に依存関係の変更を確認してください。',
+  'Lockfile is not tracked by Git; dependency resolution can change without review.':
+    'ロックファイルがGitで追跡されていないため、依存関係が確認なしに変わる可能性があります。',
+  'Dependency lock entry resolves outside the supported public npm registries; review the artifact source.':
+    'ロックファイルの依存関係が、対応する公開npmレジストリ以外を参照しています。取得元を確認してください。',
+  'Bun lock entry resolves outside the supported public npm registries; review the artifact source.':
+    'Bunのロックファイルの依存関係が、対応する公開npmレジストリ以外を参照しています。取得元を確認してください。',
+  'Cargo lock entry resolves outside crates.io; review the source and pinned revision.':
+    'Cargoのロックファイルの依存関係がcrates.io以外を参照しています。取得元と固定されたリビジョンを確認してください。',
+  'Git or GitHub source': 'GitまたはGitHub',
+  'HTTP URL': 'HTTPのURL',
+  'HTTPS URL': 'HTTPSのURL',
+  'local or workspace source': 'ローカルまたはワークスペース',
+  'repository shorthand': 'リポジトリの省略表記',
+  'Git source': 'Git',
+  'local path': 'ローカルパス',
+  'URL source': 'URL',
+  'alternate registry': '別のレジストリ',
+
+  // GitHub Actions
+  'GitHub Actions': 'GitHub Actions',
+  'Static offline inspection of local workflow files. Nothing is executed, uploaded, or resolved from GitHub.':
+    'ローカルのワークフローファイルをオフラインで静的に検査します。実行、アップロード、GitHubからの取得は行いません。',
+  'Scan Workflows': 'ワークフローをスキャン',
+  'The workflow scan failed.': 'ワークフローのスキャンに失敗しました。',
+  'Workflow scan summary': 'ワークフロースキャンの概要',
+  'Workflows inspected': '検査したワークフロー',
+  'Jobs parsed': '解析したジョブ',
+  'Supported findings': '検出項目',
+  'Workflow overview': 'ワークフローの概要',
+  '{count} parsed': '{count}件を解析',
+  '{count} job': 'ジョブ{count}件',
+  '{count} jobs': 'ジョブ{count}件',
+  '{count} step': 'ステップ{count}件',
+  '{count} steps': 'ステップ{count}件',
+  '{count} notice': '通知{count}件',
+  '{count} notices': '通知{count}件',
+  Analyzed: '解析済み',
+  'No findings in this category.': 'この分類での検出はありません。',
+  Workflow: 'ワークフロー',
+  Job: 'ジョブ',
+  Step: 'ステップ',
+  'job: {job}': 'ジョブ: {job}',
+  'Workflow scope': 'ワークフロー全体',
+  'Secret reference': 'シークレットの参照',
+  'Reference name unavailable': '参照名は不明',
+  'Known sink': '出力先',
+  'Supported sink': '対応する出力先',
+  'Choose Scan Workflows to inspect only .github/workflows/*.yml and *.yaml files in the selected workspace.':
+    '「ワークフローをスキャン」を押すと、選択したワークスペースの .github/workflows/*.yml と *.yaml だけを検査します。',
+  'Inspecting workflows': 'ワークフローを検査中',
+  'DustFril is parsing local workflow structure and applying supported static rules.':
+    'ローカルのワークフロー構造を解析し、対応する静的ルールで検査しています。',
+  'Workflow inspection failed': 'ワークフローの検査に失敗しました',
+  'The workflow files could not be inspected. Malformed or unreadable input is not treated as clean.':
+    'ワークフローファイルを検査できませんでした。形式が正しくないファイルや読み取れないファイルを、安全とは見なしません。',
+  'Command findings': 'コマンドの検出項目',
+  'Suspicious run commands that match a supported rule.': '対応するルールに一致した不審な実行コマンドです。',
+  'Permission findings': '権限の検出項目',
+  'Effective workflow/job token permissions, including exact write scopes.':
+    'ワークフローとジョブに適用されるトークンの権限と、正確な書き込み範囲です。',
+  'Secret-exposure findings': 'シークレットの露出',
+  'Only direct references reaching supported stdout or network sinks are reported as findings.':
+    '標準出力またはネットワークに直接渡される参照だけを報告します。',
+  'No workflow files found': 'ワークフローファイルがありません',
+  'This workspace has no direct .github/workflows/*.yml or *.yaml files. That is an empty inspection result, not a clean security verdict.':
+    'このワークスペースには .github/workflows/*.yml または *.yaml がありません。検査対象がないだけで、安全という意味ではありません。',
+  'Analysis is partial': '解析は一部のみです',
+  'Some workflow semantics are outside the supported offline rules. The notices below do not claim those paths are safe or leaked.':
+    '一部の動作はオフラインルールでは判断できません。以下の通知は、安全または漏えいを示すものではありません。',
+  'No supported findings in the analyzed paths': '解析した範囲では検出なし',
+  'No supported findings': '検出なし',
+  'The analyzed portions produced no findings; review the partial-analysis notices before treating the result as complete.':
+    '解析した部分では問題は検出されませんでした。完全な結果と見なす前に、部分解析の通知を確認してください。',
+  'The inspected workflows produced no findings from the supported local rules.':
+    '対応するローカルルールでは問題は検出されませんでした。',
+  'Suspicious command': '不審なコマンド',
+  'Token permissions': 'トークンの権限',
+  'Secret exposure': 'シークレットの露出',
+  "Effective token permissions are not declared; repository and event defaults are outside this offline analyzer's scope.":
+    'トークンの権限が宣言されていません。リポジトリとイベントの既定値は、オフライン検査では確認できません。',
+  'The workflow grants write access to every available GitHub token permission, so a compromised step can act broadly with the token.':
+    'ワークフローがGitHubトークンのすべての権限に書き込みを許可しています。1つのステップが侵害されるだけで、トークンを広く悪用される可能性があります。',
+
+  // Dependencies
+  'Read-only manifest and lockfile inventory with explicit baseline comparison.':
+    'マニフェストとロックファイルの依存関係を読み取り専用で表示し、指示したときに基準と比較します。',
+  'Load Inventory': '一覧を読み込む',
+  'Compare Baseline': '基準と比較',
+  'Accept Baseline': '基準として保存',
+  'Refreshing the inventory…': '一覧を更新中…',
+  'Current inventory': '現在の一覧',
+  '{count} report': 'レポート{count}件',
+  '{count} reports': 'レポート{count}件',
+  Manifest: 'マニフェスト',
+  'Not reported': '情報なし',
+  'Unrecognized format': '不明な形式',
+  '{ecosystem} direct categories': '{ecosystem}の直接依存の分類',
+  '{ecosystem} resolved packages': '{ecosystem}の解決済みパッケージ',
+  'Unique direct': '直接依存',
+  'Resolved packages': '解決済みパッケージ',
+  Transitive: '間接',
+  Direct: '直接',
+  'Duplicate resolved versions': '重複するバージョン',
+  '{count} package': 'パッケージ{count}件',
+  '{count} packages': 'パッケージ{count}件',
+  '{count} entries': '{count}件',
+  'No duplicate resolved versions reported.': '重複するバージョンはありません。',
+  Package: 'パッケージ',
+  Version: 'バージョン',
+  Scope: '範囲',
+  'No resolved package entries are available.': '解決済みパッケージの情報がありません。',
+  'Baseline comparison': '基準との比較',
+  'Identity:': '識別子:',
+  'Comparison is unavailable because no complete inventory was returned. The stored baseline was not changed.':
+    '完全な一覧がないため比較できません。保存済みの基準は変更していません。',
+  'No logical dependency changes detected.': '依存関係の変更はありません。',
+  'Unknown package': '不明なパッケージ',
+  'No package context reported': 'パッケージ情報なし',
+  'No version reported': 'バージョン情報なし',
+  'Loading dependency inventory': '依存関係の一覧を読み込み中',
+  'DustFril is reading supported manifests and lockfiles.': '対応するマニフェストとロックファイルを読み込んでいます。',
+  'Dependency inventory failed': '依存関係の一覧を読み込めませんでした',
+  'The inventory could not be read. A parse failure is not treated as zero dependencies.':
+    '一覧を読み取れませんでした。解析の失敗を、依存関係がないものとは見なしません。',
+  'Inspect this workspace': 'ワークスペースを検査',
+  'Load the current dependency inventory, or compare it with the stored accepted baseline.':
+    '現在の依存関係の一覧を読み込むか、保存済みの基準と比較してください。',
+  Added: '追加',
+  Removed: '削除',
+  'Version changed': 'バージョンの変更',
+  'Source changed': '取得元の変更',
+  Unsupported: '未対応',
+  Parsed: '解析済み',
+  Missing: 'なし',
+  'Baseline created': '基準を作成しました',
+  Compared: '比較済み',
+  'The first complete observation established the baseline. No dependencies are treated as newly added.':
+    '最初の完全な一覧を基準として保存しました。新しく追加されたと見なす依存関係はありません。',
+  'Changes are shown below. Compare does not update the accepted baseline.':
+    '変更は以下のとおりです。比較しても保存済みの基準は変わりません。',
+  'The current logical inventory matches the accepted baseline.': '現在の一覧は保存済みの基準と一致しています。',
+  'A complete inventory is required before the current state can be compared.':
+    '比較するには、完全な一覧が必要です。',
+  'Java dependency analysis is not supported; Maven and Gradle formats require a separate design.':
+    'Javaの依存関係の解析には対応していません（Maven、Gradle）。',
+  'Dependency analysis is not supported for this ecosystem.': 'このエコシステムの依存関係の解析には対応していません。',
+  'Node dependency reporting requires a package.json manifest.': 'Nodeの依存関係の表示にはpackage.jsonが必要です。',
+  'Rust dependency reporting requires a Cargo.toml manifest.': 'Rustの依存関係の表示にはCargo.tomlが必要です。',
+  'Cargo workspace dependency reporting is not supported yet; member manifests require a separate workspace-aware design.':
+    'Cargoワークスペースの依存関係の表示にはまだ対応していません。',
+  'This lockfile records resolved packages but does not preserve enough graph context for a trustworthy direct/transitive split.':
+    'このロックファイルの情報だけでは、直接依存と間接依存を正確に区別できません。',
+  'Legacy binary bun.lockb is not supported by the dependency report.':
+    '旧バイナリ形式のbun.lockbには対応していません。',
+  'Yarn lockfiles are not supported by the dependency report.': 'Yarnのロックファイルには対応していません。',
+  'The package.json packageManager declares an unsupported package manager.':
+    'package.jsonのpackageManagerに、未対応のパッケージマネージャーが指定されています。',
+  'the inventory is not complete': '一覧が完全ではありません',
+
+  // Installed size
+  'Installed size': 'インストール容量',
+  'Packages in your workspaces, crates Cargo downloaded, and global packages. This page only reports. To free space, use Workspace or Cleanup.':
+    'ワークスペースのパッケージ、Cargoがダウンロードしたクレート、グローバルパッケージです。この画面は表示だけを行います。容量を空けるには、ワークスペースまたはクリーンアップを使ってください。',
+  'Scanned {date}.': '{date}にスキャンしました。',
+  'Measure Dependencies': '依存関係を測定',
+  'Measured {measured} of {total} packages…': 'パッケージ{total}件中{measured}件を測定しました…',
+  'Looking for installed packages…': 'インストール済みのパッケージを探しています…',
+  'Measured only when you ask': '指示したときだけ測定します',
+  'Add a workspace first': '先にワークスペースを追加してください',
+  'Package metadata and file sizes are read. No package manager is started.':
+    'パッケージのメタデータとファイルサイズだけを読み取ります。パッケージマネージャーは起動しません。',
+  'The scan was stopped, so sizes are minimums.': 'スキャンを停止したため、サイズは最小値です。',
+  'No installed Node.js packages were found.': 'インストール済みのNode.jsパッケージは見つかりませんでした。',
+  'Global {manager} packages': '{manager}のグローバルパッケージ',
+  'DustFril cannot tell whether you still use these and never removes them. To remove one yourself:':
+    'まだ使っているか判断できないため、DustFrilは削除しません。自分で削除する場合:',
+  'Packages of {project}': '{project}のパッケージ',
+  'Largest packages of {project}': '{project}で最も大きいパッケージ',
+  '{size} in {count} packages': 'パッケージ{count}件、{size}',
+  '{size} or more in {count} packages': 'パッケージ{count}件、{size}以上',
+  'Compared with {lockfile}: {extra} installed but not recorded, {absent} recorded but not installed (normal for other platforms).':
+    '{lockfile}と比較: インストール済みで記録なし{extra}件、記録ありで未インストール{absent}件（別のプラットフォーム用なら正常）。',
+  'the lockfile': 'ロックファイル',
+  'Not compared with a lockfile. {reason}': 'ロックファイルと比較していません。{reason}',
+  '{size} is shared with files outside this folder, such as a package store.':
+    '{size}は、パッケージストアなどこのフォルダの外のファイルと共有しています。',
+  '{count} links to other folders are not measured.': '別のフォルダへのリンク{count}件は測定していません。',
+  '{count} folders have no readable package metadata.': 'フォルダ{count}件には、読み取れるパッケージのメタデータがありません。',
+  '{count} smaller packages take up {size}.': 'より小さいパッケージ{count}件が{size}を使用しています。',
+  'Packages installed more than once': '複数回インストールされたパッケージ',
+  '{count} copies': '{count}個のコピー',
+  'installed as {name}': '{name}としてインストール',
+  'not in the lockfile': 'ロックファイルに記録なし',
+  Notes: '備考',
+  'Downloaded crates': 'ダウンロード済みのクレート',
+  '{size} in {count} crates': 'クレート{count}件、{size}',
+  'Shared by every project.': 'すべてのプロジェクトで共有しています。',
+  'Use is unknown, because not every scanned project has a readable lockfile.':
+    '読み取れるロックファイルがないプロジェクトがあるため、使用中かどうかは不明です。',
+  '{size} is not recorded in the {count} lockfiles of your workspaces. Projects elsewhere, installed tools, and offline builds may still need it.':
+    '{size}は、ワークスペースのロックファイル{count}件に記録がありません。別の場所のプロジェクト、インストール済みのツール、オフラインビルドで必要な場合があります。',
+  'Largest downloaded crates': '最も大きいダウンロード済みクレート',
+  '{count} smaller crates take up {size}.': 'より小さいクレート{count}件が{size}を使用しています。',
+  Crate: 'クレート',
+  Lockfiles: 'ロックファイル',
+  'In a lockfile': 'ロックファイルに記録あり',
+  'Not observed': '確認されていません',
+
+  // Executable integrity
+  'Compare PATH-resolved developer tools against the local baseline. Reads metadata and bytes only; never launches a tool.':
+    'PATHで見つかった開発ツールをローカルの基準と比較します。メタデータとファイルの内容だけを読み取り、ツールは起動しません。',
+  'Restore defaults': '初期設定に戻す',
+  'Run integrity scan': '整合性スキャンを実行',
+  'Executable integrity scan controls': '実行ファイルの整合性スキャンの設定',
+  'Tools to inspect': '検査するツール',
+  '{count} tool selected': 'ツール{count}件を選択',
+  '{count} tools selected': 'ツール{count}件を選択',
+  'Additional tool name or path': '追加するツールの名前またはパス',
+  '/path/to/tool or tool-name': '/path/to/tool またはツール名',
+  Add: '追加',
+  'Executable integrity results': '実行ファイルの整合性の結果',
+  'Comparing a new scan with the previous result…': '新しいスキャンを前回の結果と比較中…',
+  'The latest scan failed: {error}. The result below is from the previous completed scan.':
+    '最新のスキャンに失敗しました: {error}。以下は前回完了したスキャンの結果です。',
+  'A changed path or hash is integrity evidence for review, not proof of malware or compromise. Unsigned, invalid, and unsupported signature states are reported as evidence only. Core persists each successful observation as the next baseline.':
+    'パスやハッシュの変更は確認のための手がかりであり、マルウェアや侵害の証拠ではありません。未署名、無効、未対応の署名も参考情報として表示します。検査に成功すると、その結果が次の基準になります。',
+  Checked: '確認済み',
+  '{count} tool checked': 'ツール{count}件を確認',
+  '{count} tools checked': 'ツール{count}件を確認',
+  'Path / content changes': 'パス / 内容の変更',
+  'Signature review': '署名の確認が必要',
+  'Not resolved': '見つかりません',
+  'Not available': '情報なし',
+  '{count} bytes': '{count}バイト',
+  'Current SHA-256': '現在のSHA-256',
+  'Previous SHA-256': '以前のSHA-256',
+  'No signature result is available because the target could not be inspected.':
+    '対象を検査できなかったため、署名の結果はありません。',
+  'Signature evidence': '署名の情報',
+  'Ready to inspect': '検査の準備ができました',
+  'Run an explicit scan to establish or compare the local executable-integrity baseline.':
+    'スキャンを実行すると、ローカルの整合性の基準を作成または比較します。',
+  'Inspecting developer tools': '開発ツールを検査中',
+  'DustFril is resolving paths, reading metadata, hashing bytes, and collecting supported signature evidence.':
+    'パスの解決、メタデータの読み取り、ハッシュの計算、対応する署名情報の収集を行っています。',
+  'Integrity scan failed': '整合性スキャンに失敗しました',
+  'The executable-integrity scan could not be completed.': '実行ファイルの整合性スキャンを完了できませんでした。',
+  'No tools inspected': '検査したツールなし',
+  'Select at least one supported developer tool and run the scan again.':
+    '対応する開発ツールを1つ以上選び、もう一度スキャンしてください。',
+  'Resolved path': '解決されたパス',
+  'Canonical target': '実際の対象',
+  'Symlink target': 'シンボリックリンクの対象',
+  'Previous resolved path': '以前のパス',
+  'Observed at': '確認日時',
+  'Signer / publisher': '署名者 / 発行元',
+  'Team identifier': 'チーム識別子',
+  'Verification code': '検証コード',
+  'Verifier message': '検証メッセージ',
+  'New baseline': '新しい基準',
+  Unchanged: '変更なし',
+  'Content changed': '内容が変更されました',
+  'Resolved path changed': 'パスが変更されました',
+  'Inspection failed': '検査に失敗しました',
+  Valid: '有効',
+  Unsigned: '未署名',
+  Invalid: '無効',
+  macOS: 'macOS',
+  Windows: 'Windows',
+  Linux: 'Linux',
+  Other: 'その他',
+  'codesign accepted the executable signature': 'codesignが実行ファイルの署名を確認しました',
+  'codesign accepted the executable signature; signer metadata is unavailable':
+    'codesignが実行ファイルの署名を確認しましたが、署名者の情報はありません',
+  'codesign found no supported signature': 'codesignは対応する署名を見つけられませんでした',
+  'codesign rejected the executable signature': 'codesignが実行ファイルの署名を拒否しました',
+  'codesign could not classify the verification result': 'codesignの検証結果を分類できませんでした',
+  'codesign returned an unexpected verification result': 'codesignが予期しない検証結果を返しました',
+  'macOS signature verifier could not be started': 'macOSの署名検証ツールを起動できませんでした',
+  'The executable could not be inspected': '実行ファイルを検査できませんでした',
+  'The executable changed while signature verification was in progress': '署名の検証中に実行ファイルが変更されました',
+  'Linux does not provide a universal executable code-signature verifier':
+    'Linuxには共通の実行ファイル署名検証ツールがありません',
+  'Windows Authenticode verification is not implemented in this build':
+    'このビルドはWindows Authenticodeの検証に対応していません',
+  'No executable code-signature verifier is implemented for this platform':
+    'このプラットフォームの実行ファイル署名の検証には対応していません',
+  'no DustFril signature verifier is configured for this platform': 'このプラットフォームで使える署名検証ツールがありません',
+
+  // Labels built from identifiers and file dialogs
+  'Suspicious Script': '不審なスクリプト',
+  'Untrusted Dependency': '信頼できない依存関係',
+  'Known Malicious Package': '既知の悪意あるパッケージ',
+  'Missing Lockfile': 'ロックファイルなし',
+  'Modified Lockfile': '変更されたロックファイル',
+  'Untracked Lockfile': '追跡されていないロックファイル',
+  'stdout / logging': '標準出力 / ログ',
+  'network request': 'ネットワークリクエスト',
+
+  // Storage explorer
+  'Storage explorer': 'ストレージエクスプローラー',
+  'Shows what takes up space in a folder you choose. It never selects or removes anything.':
+    '選んだフォルダで何が容量を使っているかを表示します。項目の選択や削除は行いません。',
+  'Choose Folder': 'フォルダを選択',
+  '{count} files': 'ファイル{count}件',
+  'reading {path}': '{path}を読み込み中',
+  'Choose a folder to explore': '調べるフォルダを選んでください',
+  'Then its contents are searched for “{text}”.': '選ぶと、その中から「{text}」を検索します。',
+  'Only file names and sizes are read. macOS may ask for access to protected folders.':
+    'ファイル名とサイズだけを読み取ります。保護されたフォルダでは、macOSがアクセスの許可を求めることがあります。',
+  'Saved folders': '保存したフォルダ',
+  Show: '表示',
+  'Files and folders': 'ファイルとフォルダ',
+  'Largest files': '最も大きいファイル',
+  'Installers and archives': 'インストーラとアーカイブ',
+  'Project artifacts': 'プロジェクトの生成物',
+  'Search names': '名前を検索',
+  'Minimum size': '最小サイズ',
+  Any: '指定なし',
+  'Unchanged for': '変更されていない期間',
+  'Any time': '指定なし',
+  '1 year': '1年',
+  Folder: 'フォルダ',
+  '{size} in {count} files': 'ファイル{count}件、{size}',
+  'Up to {count} of the largest matches. Age and size are hints for your review, not reasons to delete.':
+    '一致した項目を大きい順に最大{count}件表示します。期間とサイズは参考情報であり、削除の理由ではありません。',
+  Matches: '検索結果',
+  'Nothing to show.': '表示する項目はありません。',
+  '{count} smaller items take up {size}.': 'より小さい項目{count}件が{size}を使用しています。',
+  'changed {date}': '{date}に変更',
+  'Project artifact': 'プロジェクトの生成物',
+  'Cargo profile': 'Cargoプロファイル',
+  'Incremental build data': '増分ビルドのデータ',
+  'Git data': 'Gitのデータ',
+  Installer: 'インストーラ',
+  Archive: 'アーカイブ',
+  '{count} other volumes were not entered.': '別のボリューム{count}件は確認していません。',
+  '{count} items are stored in the cloud.': '{count}項目はクラウドに保存されています。',
+  '{count} folders are excluded.': 'フォルダ{count}件を除外しました。',
+
+  // Related files and reviews
+  'Related files': '関連ファイル',
+  'Choose a project, file, tool cache, or application to see what provably belongs to it. The item you choose is never selected for you.':
+    'プロジェクト、ファイル、ツールのキャッシュ、アプリを選ぶと、確実に関連する項目を表示します。選んだ項目が自動で選択されることはありません。',
+  'Choose a Project or Folder': 'プロジェクトまたはフォルダを選択',
+  'Choose a File or Application': 'ファイルまたはアプリを選択',
+  'Choose File or App': 'ファイルまたはアプリを選択',
+  'Looking for related files…': '関連ファイルを探しています…',
+  'Choose an item to inspect': '調べる項目を選んでください',
+  'DustFril looks only at documented locations. It never searches your disk for similar names.':
+    '文書化された場所だけを確認します。似た名前をディスクから探すことはありません。',
+  'version {version}': 'バージョン{version}',
+  'Searches a folder you choose. Results are never selected.': '選んだフォルダを検索します。結果が自動で選択されることはありません。',
+  'Search by name…': '名前で検索…',
+  'Nothing else provably belongs to this item.': '確実に関連する項目はほかにありません。',
+  File: 'ファイル',
+  'Developer cache': '開発ツールのキャッシュ',
+  Application: 'アプリ',
+  'Not supported': '未対応',
+  'Cleanup mode': 'クリーンアップの方法',
+  '{count} not fully measured': '{count}件は一部のみ測定',
+  'Last changed': '最終変更日',
+  'DustFril does not remove this. Use:': 'DustFrilはこの項目を削除しません。次を使ってください:',
+  'Official documentation': '公式ドキュメント',
+  'Opens your browser and searches only for “{query}”': 'ブラウザを開き、「{query}」だけを検索します',
+  'Search online for “{query}”': '「{query}」をオンラインで検索',
+  'The application creates its cache again. It may start more slowly once.':
+    'アプリがキャッシュを作り直します。最初の起動だけ遅くなることがあります。',
+  "Resets the application's settings.": 'アプリの設定がリセットされます。',
+  'The application no longer reopens its last windows.': 'アプリは前回のウインドウを開き直さなくなります。',
+  'May contain content you created in the application.': 'アプリで作成した内容が含まれている可能性があります。',
+  "Holds the application's documents, settings, and caches together.":
+    'アプリの書類、設定、キャッシュがまとめて入っています。',
+  'Applications can only be reviewed on macOS. This does not mean that nothing is left behind.':
+    'アプリの確認はmacOSでのみ行えます。残っているファイルがないという意味ではありません。',
+  'Applications from Apple are not reviewed.': 'Appleのアプリは確認の対象外です。',
+  'Removes the application. Its settings and data stay unless you select them too.':
+    'アプリを削除します。設定とデータは、あわせて選択しない限り残ります。',
+  'Finder, which asks for an administrator when one is needed': 'Finder（必要な場合は管理者の許可を求めます）',
+  'Finder, after you checked its contents': '内容を確認したうえでFinder',
+  'Only items named after the exact bundle identifier are listed. Shared group containers, login items, and Keychain entries are not looked at.':
+    'バンドル識別子と名前が完全に一致する項目だけを表示します。共有グループコンテナ、ログイン項目、キーチェーンは確認しません。',
+  'It has no application metadata (Contents/Info.plist).': 'アプリのメタデータ（Contents/Info.plist）がありません。',
+  'Its application metadata is not a regular file.': 'アプリのメタデータが通常のファイルではありません。',
+  'Its application metadata cannot be read.': 'アプリのメタデータを読み取れません。',
+  'Its metadata does not describe an application.': 'アプリを示すメタデータではありません。',
+  'Its metadata has no bundle identifier.': 'メタデータにバンドル識別子がありません。',
+  'Its bundle identifier is not valid.': 'バンドル識別子が正しくありません。',
+  'It is a symbolic link. Choose the item it points to.': 'シンボリックリンクです。リンク先の項目を選んでください。',
+  'It is neither a file nor a folder.': 'ファイルでもフォルダでもありません。',
+  'It contains your home folder.': 'ホームフォルダが含まれています。',
+  'Only this cache is listed. It is shared by every project.':
+    'このキャッシュだけを表示します。すべてのプロジェクトで共有しています。',
+  'It is not a project, a known tool cache, or an application. The Explorer can show what is inside.':
+    'プロジェクト、既知のツールのキャッシュ、アプリのいずれでもありません。エクスプローラーで中身を確認できます。',
+  'Some folders could not be read, so this list may be incomplete.':
+    '読み取れないフォルダがあるため、この一覧は完全ではない可能性があります。',
+  'Removes the whole project, including source files that may exist nowhere else.':
+    'ほかの場所にない可能性があるソースファイルも含め、プロジェクト全体を削除します。',
+  'Caches that other projects share are not listed. They are on the Caches tab.':
+    'ほかのプロジェクトと共有するキャッシュは表示しません。キャッシュタブで確認できます。',
+  'You picked this item': '自分で選んだ項目',
+  'The file names this source map in its last line': 'ファイルの最終行にこのソースマップの名前があります',
+  'Debuggers show the generated code instead of the original source.':
+    'デバッガが元のソースではなく生成されたコードを表示します。',
+  'The bundle holds debug symbols for a binary with this exact name':
+    'この名前と完全に一致するバイナリのデバッグシンボルが入っています',
+  'Crash reports and debuggers lose function names until the next build.':
+    '次のビルドまで、クラッシュレポートとデバッガに関数名が表示されません。',
+  'Removes this file. DustFril does not know whether another copy exists.':
+    'このファイルを削除します。別のコピーがあるかどうかは分かりません。',
+  'Only source maps and debug symbols that name this exact file are looked for.':
+    'このファイルを正確に示すソースマップとデバッグシンボルだけを探します。',
+  'The next dependency comparison starts from a new baseline. This is deleted at once and does not go to the Trash.':
+    '次の依存関係の比較は新しい基準から始まります。ゴミ箱には入らず、すぐに削除されます。',
+  'The artifact history of this project starts again. This is deleted at once and does not go to the Trash.':
+    'このプロジェクトの生成物の履歴が最初からになります。ゴミ箱には入らず、すぐに削除されます。',
+  'it contains files committed to Git': 'Gitにコミットされたファイルが含まれています',
+  'it is a symbolic link': 'シンボリックリンクです',
+  'it no longer exists': 'すでに存在しません',
+  'some of its content is stored in the cloud': '一部の内容がクラウドにあります',
+  'another volume is mounted inside it': '中に別のボリュームがマウントされています',
+  'Git does not ignore this location, so it may hold work you created':
+    'Gitの無視対象ではないため、自分で作成したものが含まれている可能性があります',
+  'Ignored by the repository': 'リポジトリで無視されています',
+  'You marked this folder as Keep.': '保護に指定したフォルダです。',
+
+  // History
+  '{count} activity': 'アクティビティ{count}件',
+  '{count} activities': 'アクティビティ{count}件',
+  'Clear History': '履歴を消去',
+  'Clearing…': '消去中…',
+  'Clear Activity History?': 'アクティビティ履歴を消去しますか？',
+  "This removes DustFril's local scan, cleanup, and activity history. It does not delete project files or cleanup artifacts.":
+    'DustFrilのローカルのスキャン、クリーンアップ、アクティビティの履歴を消去します。プロジェクトのファイルや生成物は削除しません。',
+  'No activity yet': 'アクティビティはまだありません',
+  'Scans and cleanup operations will appear here.': 'スキャンやクリーンアップを行うと、ここに表示されます。',
+  'Activity history': 'アクティビティ履歴',
+  Scan: 'スキャン',
+  'Inspect {kind} activity for {target}': '{target}の{kind}アクティビティを表示',
+  '{kind} details': '{kind}の詳細',
+  'History details': '履歴の詳細',
+  'Close history details': '履歴の詳細を閉じる',
+  Time: '日時',
+  Action: '操作',
+  Target: '対象',
+  Result: '結果',
+  'Target / workspace': '対象 / ワークスペース',
+  'Total size': '合計サイズ',
+  Items: '項目',
+  'Deleted size': '削除したサイズ',
+  'Observed free space change': '空き容量の変化',
+  'Affected targets': '処理した項目',
+  '{count} succeeded': '{count}件成功',
+  '{count} failed': '{count}件失敗',
+  '{count} failure': '失敗{count}件',
+  '{count} failures': '失敗{count}件',
+  '{size} moved to Trash': '{size}をゴミ箱に移動',
+  '{size} deleted': '{size}を削除',
+  'Deleted permanently': '完全に削除しました',
+  'Failed: {reason}': '失敗: {reason}',
+  Success: '成功',
+  'Partial failure': '一部失敗',
+  Ecosystems: 'エコシステム',
+  'Scan access': 'スキャンのアクセス情報',
+  Directories: 'フォルダ',
+  'Files inspected': '検査したファイル',
+  'Metadata files': 'メタデータファイル',
+  'Artifact candidates': '生成物の候補',
+  'Symlinks skipped': 'スキップしたシンボリックリンク',
+  Failures: '失敗',
+  'Representative failures': '主な失敗',
+
+  // Artifact history
+  'Bounded scan access summaries and generated-artifact snapshot comparisons.':
+    'スキャンのアクセス概要と、生成物のスナップショットの比較です。',
+  'Scan access summary': 'スキャンのアクセス概要',
+  'Scan summary unavailable.': 'スキャンの概要がありません。',
+  'This scan record does not contain bounded access metrics.': 'このスキャンの記録にはアクセス情報がありません。',
+  'Operation reference:': '操作番号:',
+  'Representative failure samples': '主な失敗の例',
+  'Total failures remain authoritative; displayed paths are bounded representative samples.':
+    '失敗の合計数が正確な値です。表示しているパスは一部の例です。',
+  'Generated artifact snapshots': '生成物のスナップショット',
+  '{count} of {limit} retained': '最大{limit}件中{count}件を保存',
+  'DustFril retains at most {limit} snapshots per workspace. Opening this view is read-only and does not create a snapshot.':
+    'ワークスペースごとに最大{limit}件のスナップショットを保存します。この画面を開くだけではスナップショットは作成されません。',
+  'First retained baseline for this workspace identity. There is no earlier snapshot for a size comparison. If this directory was moved, Core treats it as a new identity and does not match the previous location.':
+    'このワークスペースの最初の基準です。サイズを比較できる以前のスナップショットはありません。フォルダを移動した場合は新しいワークスペースとして扱い、以前の場所とは関連付けません。',
+  'The earlier snapshot for this retained entry is no longer available because the history retention limit was reached. No comparison is inferred.':
+    '保存数の上限に達したため、以前のスナップショットは残っていません。比較結果は推定しません。',
+  'No generated-artifact changes were reported for this snapshot.': 'このスナップショットでは生成物の変更はありません。',
+  'Artifact snapshot changes': '生成物のスナップショットの変更',
+  State: '状態',
+  Previous: '以前',
+  Current: '現在',
+  Delta: '差分',
+  'Loading artifact history': '生成物の履歴を読み込み中',
+  'Reading retained scan summaries and generated-artifact snapshots.':
+    '保存されたスキャンの概要と生成物のスナップショットを読み込んでいます。',
+  'Artifact history unavailable': '生成物の履歴を表示できません',
+  'DustFril could not read the retained artifact snapshot state.': '保存された生成物のスナップショットを読み取れませんでした。',
+  'Choose a workspace to view its scan summary and artifact snapshots.':
+    'ワークスペースを選ぶと、スキャンの概要と生成物のスナップショットを表示します。',
+  'Scan time': 'スキャン日時',
+  Operation: '操作番号',
+  'Directories visited': '確認したフォルダ',
+  'No retained scan activity is available for this workspace. The artifact snapshots below remain available from Core.':
+    'このワークスペースのスキャンの記録はありません。以下の生成物のスナップショットは引き続き表示できます。',
+  'No scan has been run for this workspace identity yet. If this directory was moved, Core treats it as a new identity rather than matching history from its previous location.':
+    'このワークスペースはまだスキャンしていません。フォルダを移動した場合は新しいワークスペースとして扱い、以前の場所の履歴とは関連付けません。',
+  'No artifact snapshot is available for the latest scan. A snapshot persistence warning may explain why.':
+    '最新のスキャンの生成物のスナップショットがありません。スナップショットの保存に関する警告で理由を確認できる場合があります。',
+  'No generated-artifact baseline exists for this workspace identity yet.':
+    'このワークスペースの生成物の基準はまだありません。',
+  Completed: '完了',
+  'Completed with warnings': '警告付きで完了',
+  New: '新規',
+  'Size increased': 'サイズ増加',
+  'Size decreased': 'サイズ減少',
+  'Comparison unavailable': '比較できません',
+
+  // Panels that other pages show with the shared components
+  'Caches are measured only when you ask': 'キャッシュは指示したときだけ測定します',
+  'Scanning reads folder sizes. Nothing is changed or sent anywhere.':
+    'スキャンではフォルダのサイズだけを読み取ります。変更や送信は行いません。',
+  'No caches were found': 'キャッシュは見つかりませんでした',
+  'The list below shows what was checked.': '以下の一覧で確認した項目を表示します。',
+
+  // Sentences Core composes, see `messageTemplates`
+  '{reason} Lifecycle hook: {hook}.': '{reason} ライフサイクルフック: {hook}。',
+  'Dependency uses a non-registry source ({source}); review and pin the source before installation.':
+    'レジストリ以外の取得元（{source}）を使う依存関係です。インストールする前に取得元を確認し、固定してください。',
+  'Cargo dependency uses a non-crates.io source ({source}); review the source and pin the revision.':
+    'crates.io以外の取得元（{source}）を使うCargoの依存関係です。取得元を確認し、リビジョンを固定してください。',
+  'Bun lock entry uses a non-registry source ({source}); review the resolved package.':
+    'Bunのロックファイルの依存関係がレジストリ以外の取得元（{source}）を使っています。解決されたパッケージを確認してください。',
+  'Permission mapping contains an unsupported level or scope; effective write scope is unresolved ({detail})':
+    '権限の設定に未対応のレベルまたは範囲があるため、書き込み範囲を確認できません（{detail}）',
+  'The workflow grants write access to multiple token scopes ({scopes}), broadening what a compromised step can modify.':
+    'ワークフローが複数のトークン範囲（{scopes}）に書き込みを許可しています。ステップが侵害された場合に変更できる対象が広がります。',
+  'The workflow grants write access to the narrow token scope {scope}; review whether that write capability is required.':
+    'ワークフローがトークン範囲{scope}に書き込みを許可しています。書き込み権限が必要か確認してください。',
+  'Permission declaration {value} is unsupported; effective token scope is unresolved.':
+    '権限の宣言{value}には未対応のため、トークンの範囲を確認できません。',
+  'Secret reference {reference} is used in step {step} outside the supported direct stdout/network sink forms; its flow is unresolved.':
+    'シークレットの参照{reference}がステップ{step}で使われていますが、標準出力やネットワークへ直接渡す形ではないため、流れを確認できません。',
+  'Secret reference {reference} is available as environment variable {name} in step {step}, but no supported direct sink was proven; indirect script flow is unresolved.':
+    'シークレットの参照{reference}は、ステップ{step}で環境変数{name}として使えます。直接の出力先は確認されませんでしたが、スクリプト経由の間接的な流れは確認できません。',
+  'GitHub secret reference {reference} is passed directly to a supported {sink} sink.':
+    'GitHubシークレットの参照{reference}が{sink}に直接渡されています。',
+  'Expected {lockfile} is missing; resolved and transitive dependency counts are unknown.':
+    '{lockfile}がないため、解決済みパッケージと間接依存の数は不明です。',
+  '{ecosystem} dependency baseline comparison skipped: {reason}':
+    '{ecosystem}の依存関係は基準と比較していません: {reason}',
+  'codesign returned an unclassified verification failure (exit code {code})':
+    'codesignが分類できない検証エラーを返しました（終了コード{code}）',
+  'no PATH candidate found for {tool}': 'PATHで{tool}が見つかりませんでした',
+  'resolved target for {tool} is not a regular file: {path}': '{tool}の実際の対象が通常のファイルではありません: {path}',
+  'resolved target for {tool} is not executable: {path}': '{tool}の実際の対象は実行できません: {path}',
+  'Its metadata names it {identifier}': 'メタデータの識別子が{identifier}です',
+  'Named exactly {identifier}': '名前が{identifier}と完全に一致します',
+  'Saved for exactly {path}': '{path}だけを対象に保存されました',
+  'Dependency baselines were not read: {error}': '依存関係の基準を読み取れませんでした: {error}',
+  'Artifact snapshots were not read: {error}': '生成物のスナップショットを読み取れませんでした: {error}',
+  'it is in use: {detail}': '使用中です: {detail}',
+  '{path} is excluded from scans': '{path}はスキャンから除外されています',
+  'already included in {path}': 'すでに{path}に含まれています',
+  '{reason} ({kind})': '{reason} ({kind})',
 };
+
+/**
+ * English sentences Core composes with values. They are matched in this order
+ * and translated with the entries above.
+ */
+export const messageTemplates: string[] = [
+  '{reason} Lifecycle hook: {hook}.',
+  'Dependency uses a non-registry source ({source}); review and pin the source before installation.',
+  'Cargo dependency uses a non-crates.io source ({source}); review the source and pin the revision.',
+  'Bun lock entry uses a non-registry source ({source}); review the resolved package.',
+  'Permission mapping contains an unsupported level or scope; effective write scope is unresolved ({detail})',
+  'The workflow grants write access to multiple token scopes ({scopes}), broadening what a compromised step can modify.',
+  'The workflow grants write access to the narrow token scope {scope}; review whether that write capability is required.',
+  'Permission declaration {value} is unsupported; effective token scope is unresolved.',
+  'Secret reference {reference} is used in step {step} outside the supported direct stdout/network sink forms; its flow is unresolved.',
+  'Secret reference {reference} is available as environment variable {name} in step {step}, but no supported direct sink was proven; indirect script flow is unresolved.',
+  'GitHub secret reference {reference} is passed directly to a supported {sink} sink.',
+  'Expected {lockfile} is missing; resolved and transitive dependency counts are unknown.',
+  '{ecosystem} dependency baseline comparison skipped: {reason}',
+  'codesign returned an unclassified verification failure (exit code {code})',
+  'no PATH candidate found for {tool}',
+  'resolved target for {tool} is not a regular file: {path}',
+  'resolved target for {tool} is not executable: {path}',
+  'Its metadata names it {identifier}',
+  'Named exactly {identifier}',
+  'Saved for exactly {path}',
+  'Dependency baselines were not read: {error}',
+  'Artifact snapshots were not read: {error}',
+  'it is in use: {detail}',
+  '{path} is excluded from scans',
+  'already included in {path}',
+  '{reason} ({kind})',
+];

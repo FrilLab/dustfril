@@ -8,15 +8,39 @@ use std::path::Path;
 
 use crate::{
     error::DustResult,
-    models::{LifecycleScript, RiskLevel, SecurityWarning},
+    models::{
+        LifecycleScript, RiskLevel, ScriptContext, SecurityFinding, SecurityFindingKind,
+        SecurityWarning,
+    },
 };
 
 pub fn audit_scan(root: &Path) -> DustResult<Vec<LifecycleScript>> {
     lifecycle::audit_scan(root)
 }
 
-pub fn classify(command: &str) -> RiskLevel {
-    risk::classify(command)
+fn rule_for(script: &LifecycleScript) -> Option<(&'static rule::SecurityRule, ScriptContext)> {
+    let context = script
+        .context
+        .unwrap_or_else(|| ScriptContext::new(script.script_type, &script.manifest_path));
+    rule::find_in_context(&script.command, context).map(|rule| (rule, context))
+}
+
+/// Reports a lifecycle hook that matches a suspicious-command rule.
+pub(crate) fn lifecycle_finding(script: &LifecycleScript) -> Option<SecurityFinding> {
+    let (rule, context) = rule_for(script)?;
+
+    Some(
+        SecurityFinding::new(
+            script.manifest_path.clone(),
+            SecurityFindingKind::SuspiciousScript,
+            Some(script.package.clone()),
+            rule.risk_level,
+            Some(script.command.clone()),
+            format!("{} Lifecycle hook: {}.", rule.reason, script.script_type),
+        )
+        .with_version(script.version.clone())
+        .with_guidance(rule.guidance(context.condition)),
+    )
 }
 
 /// Returns shared suspicious-command rule metadata without exposing the
@@ -37,7 +61,7 @@ pub fn security_warnings(scripts: &[LifecycleScript]) -> Vec<SecurityWarning> {
     scripts
         .iter()
         .filter_map(|script| {
-            let rule = rule::find(&script.command)?;
+            let (rule, _) = rule_for(script)?;
 
             Some(SecurityWarning {
                 package: script.package.clone(),

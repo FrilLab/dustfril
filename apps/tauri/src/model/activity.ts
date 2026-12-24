@@ -1,3 +1,4 @@
+import { countLabel, english, type Translate } from '../i18n/language';
 import { formatBytes } from '../lib/format';
 import type {
   ActivityDetails,
@@ -102,30 +103,40 @@ export function historyTargetLabel(entry: ActivityRecord) {
   return conciseTargetName(details.target ?? details.path ?? firstCleanupPath(details));
 }
 
-export function historyResultLabel(entry: ActivityRecord) {
+export function historyResultLabel(entry: ActivityRecord, t: Translate = english) {
   const details = entry.result.details;
 
   switch (entry.kind) {
     case 'Scan': {
       const count = details.artifacts ?? 0;
       const failures = details.accessSummary?.failures ?? 0;
-      return `${count} artifact${count === 1 ? '' : 's'} · ${formatBytes(details.size ?? 0)}${
-        failures ? ` · ${failures} failure${failures === 1 ? '' : 's'}` : ''
-      }`;
+      return [
+        countLabel(t, count, '{count} artifact', '{count} artifacts'),
+        formatBytes(details.size ?? 0),
+        failures ? countLabel(t, failures, '{count} failure', '{count} failures') : null,
+      ]
+        .filter(Boolean)
+        .join(' · ');
     }
     case 'Cleanup': {
       const items = cleanupItems(details);
       const succeeded = items.filter((item) => item.status === 'succeeded').length;
       const failed = items.filter((item) => item.status === 'failed').length;
-      const verb = details.mode === 'trash' ? 'moved to Trash' : 'deleted';
-      const result = `${succeeded} item${succeeded === 1 ? '' : 's'} · ${formatBytes(
-        cleanupBytes(details),
-      )} ${verb}`;
-      return failed ? `${result} · ${failed} failed` : result;
+      const size = formatBytes(cleanupBytes(details));
+      return [
+        countLabel(t, succeeded, '{count} item', '{count} items'),
+        t(details.mode === 'trash' ? '{size} moved to Trash' : '{size} deleted', { size }),
+        failed ? t('{count} failed', { count: failed }) : null,
+      ]
+        .filter(Boolean)
+        .join(' · ');
     }
     case 'Security': {
       const count = details.findingCount ?? details.findings?.length ?? 0;
-      return `${count} finding${count === 1 ? '' : 's'} · ${details.highestRisk ?? 'None'} risk`;
+      return [
+        countLabel(t, count, '{count} finding', '{count} findings'),
+        t('{risk} risk', { risk: t(details.highestRisk ?? 'None') }),
+      ].join(' · ');
     }
   }
 }

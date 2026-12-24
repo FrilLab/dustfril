@@ -1,5 +1,8 @@
 use serde::{Deserialize, Serialize};
-use std::{fmt, path::PathBuf};
+use std::{
+    fmt,
+    path::{Path, PathBuf},
+};
 
 use super::LockfileCheck;
 
@@ -11,6 +14,116 @@ pub struct LifecycleScript {
     pub script_type: ScriptType,
     pub command: String,
     pub risk_level: RiskLevel,
+    /// Version declared next to the package name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    /// When the hook runs, or `None` in data recorded before it was known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context: Option<ScriptContext>,
+}
+
+/// What has to happen before the reported behavior can take effect.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum ExecutionCondition {
+    /// Installing the package as a dependency runs the hook.
+    DependencyInstall,
+    /// Installing or packing the project itself runs the hook.
+    ProjectInstall,
+    /// Only a dependency that is installed from Git runs the hook.
+    GitInstall,
+    /// Only publishing the package runs the hook. Installing never does.
+    Publish,
+    /// An affected package version is installed or loaded.
+    PackageUse,
+    /// Dependencies are resolved or downloaded again.
+    DependencyResolution,
+}
+
+/// Where a lifecycle hook was found and when it runs.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ScriptContext {
+    pub condition: ExecutionCondition,
+    /// Whether the manifest belongs to an installed dependency.
+    pub in_node_modules: bool,
+}
+
+impl ScriptContext {
+    pub fn new(script_type: ScriptType, manifest_path: &Path) -> Self {
+        let in_node_modules = manifest_path
+            .components()
+            .any(|part| part.as_os_str() == "node_modules");
+        let condition = match (script_type, in_node_modules) {
+            (ScriptType::Preinstall | ScriptType::Install | ScriptType::Postinstall, true) => {
+                ExecutionCondition::DependencyInstall
+            }
+            (ScriptType::Prepare, true) => ExecutionCondition::GitInstall,
+            // npm runs the deprecated `prepublish` for the project itself, but
+            // never for an installed dependency.
+            (ScriptType::Prepublish, true) | (ScriptType::PrepublishOnly, _) => {
+                ExecutionCondition::Publish
+            }
+            (_, false) => ExecutionCondition::ProjectInstall,
+        };
+        Self {
+            condition,
+            in_node_modules,
+        }
+    }
+
+    /// Whether nothing the user does with this installed package runs the hook.
+    pub fn is_dormant(self) -> bool {
+        self.in_node_modules && self.condition == ExecutionCondition::Publish
+    }
+}
+
+/// What a finding could lead to.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum ThreatImpact {
+    RemoteCodeExecution,
+    FileDeletion,
+    PermissionChange,
+    /// The package was used in a supply-chain attack before.
+    SupplyChainCompromise,
+    /// The content comes from a place without registry safeguards.
+    UnverifiedSource,
+    /// Dependencies can change without a review.
+    UnreviewedDependencyChange,
+}
+
+/// A step the user can take. DustFril performs none of them.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum RecommendedAction {
+    IgnoreScripts,
+    InspectScript,
+    ReviewLockfileDiff,
+    VerifySafeVersion,
+    RotateCredentials,
+    PinSource,
+    CommitLockfile,
+}
+
+/// A publicly documented attack that used the package.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PackageIncident {
+    /// Affected versions. Empty means every version.
+    pub affected_versions: Vec<String>,
+    pub summary: String,
+}
+
+/// Offline explanation of a finding: what it means and what to do about it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SecurityGuidance {
+    pub impact: ThreatImpact,
+    pub condition: ExecutionCondition,
+    pub actions: Vec<RecommendedAction>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub incident: Option<PackageIncident>,
 }
 
 /// A lifecycle script finding produced by the security rule engine.
@@ -78,6 +191,11 @@ pub struct SecurityFinding {
     pub evidence: Option<String>,
     /// Human-readable explanation and remediation context.
     pub reason: String,
+    /// Version of `package`, when the inspected file states it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guidance: Option<SecurityGuidance>,
 }
 
 impl SecurityFinding {
@@ -97,7 +215,19 @@ impl SecurityFinding {
             risk_level,
             evidence,
             reason: reason.into(),
+            version: None,
+            guidance: None,
         }
+    }
+
+    pub fn with_version(mut self, version: Option<String>) -> Self {
+        self.version = version;
+        self
+    }
+
+    pub fn with_guidance(mut self, guidance: SecurityGuidance) -> Self {
+        self.guidance = Some(guidance);
+        self
     }
 }
 

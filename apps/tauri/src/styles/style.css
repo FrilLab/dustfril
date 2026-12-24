@@ -1568,6 +1568,34 @@
   min-width: 0;
 }
 
+/* Two classes, so the artifact columns in the media queries do not apply. */
+.result-row.folder-row {
+  grid-template-columns: minmax(180px, 1fr) 110px 150px 200px;
+  min-width: 670px;
+  cursor: default;
+}
+
+.folder-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.folder-name .scope-open {
+  flex: 0 1 auto;
+}
+
+.folder-name strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-row-hidden .folder-name strong {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
 .result-selection {
   display: flex;
   align-items: center;
@@ -1946,6 +1974,15 @@
 .dependency-change-row span {
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
+}
+
+.guidance-list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+  list-style: disc;
 }
 
 .warning-list {

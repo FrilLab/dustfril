@@ -121,4 +121,46 @@ describe('GithubActionsView', () => {
     expect(screen.getByRole('heading', { name: 'Workflow inspection failed' })).toBeInTheDocument();
     expect(screen.getByText('security.yml: malformed YAML')).toBeInTheDocument();
   });
+
+  it('orders sections, findings, and workflows by risk', () => {
+    const [command, permission, secret] = report.findings;
+    const other = '/workspace/.github/workflows/other.yml';
+    render(
+      <GithubActionsView
+        root="/workspace"
+        operation={{
+          status: 'success',
+          requestId: 1,
+          data: {
+            workflows: [
+              ...report.workflows,
+              { path: other, name: 'Other', analysisStatus: 'analyzed', jobs: [] },
+            ],
+            findings: [
+              { ...command, riskLevel: 'Medium' },
+              { ...permission, riskLevel: 'Low' },
+              { ...secret, riskLevel: 'High' },
+              { ...secret, riskLevel: 'Critical', workflowPath: other },
+            ],
+            notices: [],
+          },
+        }}
+        canScan
+        onScan={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByRole('heading', { level: 2 }).map((item) => item.textContent)).toEqual([
+      'Secret-exposure findings',
+      'Command findings',
+      'Permission findings',
+      'Workflow overview',
+    ]);
+    const badges = [...document.querySelectorAll('.disclosure-summary-meta .ui-badge')];
+    expect(
+      badges.map((item) => item.textContent).filter((text) => text !== 'Analyzed'),
+    ).toEqual(['Critical', 'High', 'Medium', 'Low']);
+    const overview = screen.getByRole('region', { name: 'Workflow overview' }).textContent!;
+    expect(overview.indexOf('Other')).toBeLessThan(overview.indexOf('Secure build'));
+  });
 });

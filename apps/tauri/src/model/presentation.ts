@@ -3,6 +3,7 @@ import type {
   CleanupCandidate,
   Recommendation,
 } from '../types/workflow';
+import { english, type Translate } from '../i18n/language';
 import { formatAge, formatBytes, formatDate } from '../lib/format';
 
 export type WorkspaceSummary = {
@@ -48,17 +49,17 @@ export function selectedCandidateBytes(
 }
 
 /** Explains why a reclaim estimate is missing instead of showing zero. */
-export function reclaimEstimateLabel(artifact: ArtifactAnalysis) {
+export function reclaimEstimateLabel(artifact: ArtifactAnalysis, t: Translate = english) {
   if (typeof artifact.reclaimableBytes === 'number') {
-    return `About ${formatBytes(artifact.reclaimableBytes)}`;
+    return t('About {size}', { size: formatBytes(artifact.reclaimableBytes) });
   }
   if (artifact.footprint?.externallyLinkedBytes) {
-    return 'Unknown: files are shared with another location';
+    return t('Unknown: files are shared with another location');
   }
   if (artifact.footprint?.partial) {
-    return 'Unknown: some content could not be measured';
+    return t('Unknown: some content could not be measured');
   }
-  return 'Unknown';
+  return t('Unknown');
 }
 
 export function filterArtifacts(artifacts: ArtifactAnalysis[], search: string) {
@@ -134,8 +135,9 @@ export function artifactDetailLines(
   artifact: ArtifactAnalysis,
   candidate: CleanupCandidate | undefined,
   selected: boolean,
+  t: Translate = english,
 ) {
-  return [
+  const lines = [
     ['Project', artifact.project.displayName],
     ['Project root', artifact.project.root],
     ['Type', technologyLabel(artifact)],
@@ -151,21 +153,25 @@ export function artifactDetailLines(
       : []),
     ['Artifact', leafName(artifact.path)],
     ['Path', artifact.path],
-    ['Kind', kindForArtifact(artifact.ecosystem)],
+    [
+      'Kind',
+      t('{technology} artifact', { technology: canonicalEcosystemLabel(artifact.ecosystem) }),
+    ],
     ['Size', formatBytes(artifact.sizeBytes)],
     ...(typeof artifact.footprint?.allocatedBytes === 'number'
       ? [['Size on disk', formatBytes(artifact.footprint.allocatedBytes)]]
       : []),
     ...(artifact.footprint
-      ? [['Expected to free', reclaimEstimateLabel(artifact)]]
+      ? [['Expected to free', reclaimEstimateLabel(artifact, t)]]
       : []),
-    ['Modified', formatDate(artifact.lastModifiedMs)],
-    ['Age', formatAge(artifact.ageDays)],
-    ['Recommendation', recommendationLabel(artifact.recommendation)],
+    ['Modified', formatDate(artifact.lastModifiedMs, t)],
+    ['Age', formatAge(artifact.ageDays, t)],
+    ['Recommendation', t(recommendationLabel(artifact.recommendation))],
     ...(candidate
-      ? [['Cleanup selection', selected ? 'Selected for review' : 'Not selected']]
+      ? [['Cleanup selection', t(selected ? 'Selected for review' : 'Not selected')]]
       : []),
   ] as Array<[string, string]>;
+  return lines.map(([label, value]): [string, string] => [t(label), value]);
 }
 
 export function leafName(path: string) {

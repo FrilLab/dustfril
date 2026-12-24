@@ -3,6 +3,8 @@ import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStateP
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
+import { countLabel, useTranslate } from '../../../i18n/language';
+import { translateMessage } from '../../../i18n/messages';
 import type { AsyncOperationState } from '../../../model/async';
 import type {
   IntegrityCheck,
@@ -45,6 +47,7 @@ export function ExecutableIntegrityView({
 }: {
   integrity: ExecutableIntegrityState;
 }) {
+  const t = useTranslate();
   const [selectedTools, setSelectedTools] = useState(defaultIntegrityTools);
   const [customTool, setCustomTool] = useState('');
   const result = integrity.result;
@@ -77,10 +80,11 @@ export function ExecutableIntegrityView({
     <div className="view-scroll integrity-view">
       <header className="view-header">
         <div className="view-header-copy">
-          <h1>Executable Integrity</h1>
+          <h1>{t('Executable Integrity')}</h1>
           <p className="view-subtitle">
-            Compare PATH-resolved developer tools against the local baseline. Reads metadata and
-            bytes only; never launches a tool.
+            {t(
+              'Compare PATH-resolved developer tools against the local baseline. Reads metadata and bytes only; never launches a tool.',
+            )}
           </p>
         </div>
         <div className="view-header-actions">
@@ -90,7 +94,7 @@ export function ExecutableIntegrityView({
             onClick={() => setSelectedTools(defaultIntegrityTools)}
             disabled={integrity.busy}
           >
-            Restore defaults
+            {t('Restore defaults')}
           </Button>
           <Button
             variant="primary"
@@ -98,16 +102,16 @@ export function ExecutableIntegrityView({
             onClick={() => void integrity.scan(selectedTools)}
             disabled={integrity.busy || selectedTools.length === 0}
           >
-            {integrity.busy ? 'Scanning…' : 'Run integrity scan'}
+            {t(integrity.busy ? 'Scanning…' : 'Run integrity scan')}
           </Button>
         </div>
       </header>
 
-      <section className="integrity-tool-bar" aria-label="Executable integrity scan controls">
+      <section className="integrity-tool-bar" aria-label={t('Executable integrity scan controls')}>
         <div className="view-section-header">
-          <span className="control-label">Tools to inspect</span>
+          <span className="control-label">{t('Tools to inspect')}</span>
           <span className="view-section-meta">
-            {selectedTools.length} tool{selectedTools.length === 1 ? '' : 's'} selected
+            {countLabel(t, selectedTools.length, '{count} tool selected', '{count} tools selected')}
           </span>
         </div>
 
@@ -127,7 +131,7 @@ export function ExecutableIntegrityView({
 
         <div className="integrity-custom-row">
           <label htmlFor="integrity-custom-tool" className="control-label">
-            Additional tool name or path
+            {t('Additional tool name or path')}
           </label>
           <input
             id="integrity-custom-tool"
@@ -139,7 +143,7 @@ export function ExecutableIntegrityView({
                 addCustomTool();
               }
             }}
-            placeholder="/path/to/tool or tool-name"
+            placeholder={t('/path/to/tool or tool-name')}
             disabled={integrity.busy}
             spellCheck={false}
           />
@@ -149,7 +153,7 @@ export function ExecutableIntegrityView({
             onClick={addCustomTool}
             disabled={integrity.busy || !customTool.trim()}
           >
-            Add
+            {t('Add')}
           </Button>
         </div>
       </section>
@@ -166,6 +170,7 @@ function IntegrityScanContent({
   operation: AsyncOperationState<IntegrityScanResponse>;
   result: IntegrityScanResponse | undefined;
 }) {
+  const t = useTranslate();
   if (!result && operation.status === 'idle') {
     return (
       <AsyncStatePanel
@@ -208,25 +213,27 @@ function IntegrityScanContent({
   }
 
   return (
-    <section className="view-section view-section-first" aria-label="Executable integrity results">
+    <section className="view-section view-section-first" aria-label={t('Executable integrity results')}>
       {operation.status === 'loading' ? (
         <StatusBanner tone="info" role="status">
-          Comparing a new scan with the previous result…
+          {t('Comparing a new scan with the previous result…')}
         </StatusBanner>
       ) : null}
       {operation.status === 'error' ? (
         <StatusBanner tone="danger" role="status">
-          The latest scan failed: {operation.error}. The result below is from the previous completed
-          scan.
+          {t(
+            'The latest scan failed: {error}. The result below is from the previous completed scan.',
+            { error: operation.error },
+          )}
         </StatusBanner>
       ) : null}
 
       <IntegritySummary checks={result.checks} />
 
       <StatusBanner tone="neutral" role="status">
-        A changed path or hash is integrity evidence for review, not proof of malware or compromise.
-        Unsigned, invalid, and unsupported signature states are reported as evidence only. Core
-        persists each successful observation as the next baseline.
+        {t(
+          'A changed path or hash is integrity evidence for review, not proof of malware or compromise. Unsigned, invalid, and unsupported signature states are reported as evidence only. Core persists each successful observation as the next baseline.',
+        )}
       </StatusBanner>
 
       <div className="disclosure-list">
@@ -242,6 +249,7 @@ function IntegrityScanContent({
 }
 
 function IntegritySummary({ checks }: { checks: IntegrityCheck[] }) {
+  const t = useTranslate();
   const changed = checks.filter(
     (check) => check.status === 'contentChanged' || check.status === 'resolvedPathChanged',
   ).length;
@@ -257,21 +265,21 @@ function IntegritySummary({ checks }: { checks: IntegrityCheck[] }) {
   return (
     <div className="summary-strip" aria-live="polite">
       <div className="summary-cell">
-        <span className="summary-cell-label">Checked</span>
+        <span className="summary-cell-label">{t('Checked')}</span>
         <strong className="summary-cell-value">
-          {checks.length} tool{checks.length === 1 ? '' : 's'} checked
+          {countLabel(t, checks.length, '{count} tool checked', '{count} tools checked')}
         </strong>
       </div>
       <div className="summary-cell">
-        <span className="summary-cell-label">Path / content changes</span>
+        <span className="summary-cell-label">{t('Path / content changes')}</span>
         <strong className="summary-cell-value">{changed}</strong>
       </div>
       <div className="summary-cell">
-        <span className="summary-cell-label">Unavailable</span>
+        <span className="summary-cell-label">{t('Unavailable')}</span>
         <strong className="summary-cell-value">{unavailable}</strong>
       </div>
       <div className="summary-cell">
-        <span className="summary-cell-label">Signature review</span>
+        <span className="summary-cell-label">{t('Signature review')}</span>
         <strong className="summary-cell-value">{signatureReview}</strong>
       </div>
     </div>
@@ -279,6 +287,7 @@ function IntegritySummary({ checks }: { checks: IntegrityCheck[] }) {
 }
 
 function IntegrityCheckRow({ check }: { check: IntegrityCheck }) {
+  const t = useTranslate();
   const current = check.observation;
   const previous = check.previousObservation;
   const needsAttention =
@@ -295,14 +304,14 @@ function IntegrityCheckRow({ check }: { check: IntegrityCheck }) {
             {check.requestedTool}
           </h2>
           <span className="disclosure-summary-sub mono">
-            {current?.resolvedPath ?? 'Not resolved'}
+            {current?.resolvedPath ?? t('Not resolved')}
           </span>
         </span>
         <span className="disclosure-summary-meta">
-          <Badge tone={integrityTone(check.status)}>{integrityStatusLabels[check.status]}</Badge>
+          <Badge tone={integrityTone(check.status)}>{t(integrityStatusLabels[check.status])}</Badge>
           {check.signature ? (
             <Badge tone={signatureTone(check.signature.status)}>
-              {signatureStatusLabels[check.signature.status]}
+              {t(signatureStatusLabels[check.signature.status])}
             </Badge>
           ) : null}
           <span className="disclosure-chevron" aria-hidden="true">
@@ -313,8 +322,8 @@ function IntegrityCheckRow({ check }: { check: IntegrityCheck }) {
 
       <div className="disclosure-body">
         <dl className="kv-grid">
-          <Evidence label="Resolved path" value={current?.resolvedPath ?? 'Not resolved'} mono />
-          <Evidence label="Canonical target" value={current?.canonicalPath ?? 'Not available'} mono />
+          <Evidence label="Resolved path" value={current?.resolvedPath ?? t('Not resolved')} mono />
+          <Evidence label="Canonical target" value={current?.canonicalPath ?? t('Not available')} mono />
           {current?.symlinkTarget ? (
             <Evidence label="Symlink target" value={current.symlinkTarget} mono />
           ) : null}
@@ -322,12 +331,12 @@ function IntegrityCheckRow({ check }: { check: IntegrityCheck }) {
             <Evidence label="Previous resolved path" value={previous.resolvedPath} mono />
           ) : null}
           {current ? <Evidence label="Observed at" value={current.observedAt} /> : null}
-          {current ? <Evidence label="Size" value={`${current.sizeBytes} bytes`} /> : null}
+          {current ? <Evidence label="Size" value={t('{count} bytes', { count: current.sizeBytes })} /> : null}
         </dl>
 
         {current ? (
           <div>
-            <span className="control-label">Current SHA-256</span>
+            <span className="control-label">{t('Current SHA-256')}</span>
             <code className="evidence-code" title={current.sha256}>
               {current.sha256}
             </code>
@@ -336,7 +345,7 @@ function IntegrityCheckRow({ check }: { check: IntegrityCheck }) {
 
         {previous ? (
           <div>
-            <span className="control-label">Previous SHA-256</span>
+            <span className="control-label">{t('Previous SHA-256')}</span>
             <code className="evidence-code" title={previous.sha256}>
               {previous.sha256}
             </code>
@@ -345,7 +354,7 @@ function IntegrityCheckRow({ check }: { check: IntegrityCheck }) {
 
         {check.failure ? (
           <StatusBanner tone="warning" role="status">
-            <strong>{check.failure.kind}:</strong> {check.failure.message}
+            <strong>{check.failure.kind}:</strong> {translateMessage(t, check.failure.message)}
           </StatusBanner>
         ) : null}
 
@@ -356,10 +365,11 @@ function IntegrityCheckRow({ check }: { check: IntegrityCheck }) {
 }
 
 function SignatureEvidence({ report }: { report?: SignatureReport }) {
+  const t = useTranslate();
   if (!report) {
     return (
       <p className="muted-copy">
-        No signature result is available because the target could not be inspected.
+        {t('No signature result is available because the target could not be inspected.')}
       </p>
     );
   }
@@ -368,9 +378,9 @@ function SignatureEvidence({ report }: { report?: SignatureReport }) {
     <div className="view-section">
       <div className="view-section-header">
         <span className="control-label">
-          Signature evidence · {signaturePlatformLabels[report.platform]}
+          {t('Signature evidence')} · {t(signaturePlatformLabels[report.platform])}
         </span>
-        <Badge tone={signatureTone(report.status)}>{signatureStatusLabels[report.status]}</Badge>
+        <Badge tone={signatureTone(report.status)}>{t(signatureStatusLabels[report.status])}</Badge>
       </div>
       <dl className="kv-grid">
         {report.signer ? <Evidence label="Signer / publisher" value={report.signer} /> : null}
@@ -381,12 +391,12 @@ function SignatureEvidence({ report }: { report?: SignatureReport }) {
           <Evidence label="Verification code" value={String(report.verificationCode)} mono />
         ) : null}
         {report.verificationMessage ? (
-          <Evidence label="Verifier message" value={report.verificationMessage} />
+          <Evidence label="Verifier message" value={translateMessage(t, report.verificationMessage)} />
         ) : null}
       </dl>
       {report.failure ? (
         <p className="muted-copy">
-          {report.failure.kind}: {report.failure.message}
+          {report.failure.kind}: {translateMessage(t, report.failure.message)}
         </p>
       ) : null}
     </div>
@@ -402,9 +412,10 @@ function Evidence({
   value: string;
   mono?: boolean;
 }) {
+  const t = useTranslate();
   return (
     <div className="kv-item">
-      <dt>{label}</dt>
+      <dt>{t(label)}</dt>
       <dd className={mono ? 'mono' : undefined}>{value}</dd>
     </div>
   );

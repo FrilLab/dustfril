@@ -33,8 +33,12 @@ const nodeArtifact: ArtifactAnalysis = {
 };
 
 function renderWorkspace(overrides: Partial<ComponentProps<typeof WorkspaceView>> = {}) {
+  return render(renderElement(overrides));
+}
+
+function renderElement(overrides: Partial<ComponentProps<typeof WorkspaceView>>) {
   const artifacts = overrides.artifacts ?? [rustArtifact];
-  return render(
+  return (
     <WorkspaceView
       allArtifacts={overrides.allArtifacts ?? artifacts}
       artifacts={artifacts}
@@ -68,7 +72,7 @@ function renderWorkspace(overrides: Partial<ComponentProps<typeof WorkspaceView>
       onCleanupAgeChange={vi.fn()}
       onRequestCleanup={vi.fn()}
       {...overrides}
-    />,
+    />
   );
 }
 
@@ -171,5 +175,28 @@ describe('WorkspaceView information hierarchy', () => {
       'aria-sort',
       'descending',
     );
+  });
+
+  it('shows folders until the analysis starts and lets the user switch afterwards', () => {
+    const folders = <p>Folder contents here</p>;
+    const props = { folders, scope: '/workspace', selectedItemId: null, onSelectItem: vi.fn() };
+    const view = (overrides: Partial<ComponentProps<typeof WorkspaceView>>) =>
+      renderElement({ ...props, ...overrides });
+    const { rerender } = render(view({ analysisReady: false, artifacts: [] }));
+
+    expect(screen.getByText('Folder contents here')).toBeInTheDocument();
+    // Folders are read-only: nothing here selects or cleans.
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Review Cleanup' })).not.toBeInTheDocument();
+
+    rerender(view({ analysisReady: false, artifacts: [], operationStatus: 'loading' }));
+    expect(screen.queryByText('Folder contents here')).not.toBeInTheDocument();
+    rerender(view({ operationStatus: 'success' }));
+    expect(screen.getByRole('tab', { name: 'Artifacts' })).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Folder view' }));
+    expect(screen.getByText('Folder contents here')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Artifacts' }));
+    expect(screen.getByRole('button', { name: 'Review Cleanup' })).toBeInTheDocument();
   });
 });

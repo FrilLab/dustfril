@@ -38,6 +38,7 @@ import { DependencyStorageView } from './views/DependencyStorageView';
 import { DeveloperCacheView } from './views/DeveloperCacheView';
 import { ExecutableIntegrityView } from './views/ExecutableIntegrityView';
 import { ExplorerView } from './views/ExplorerView';
+import { FolderBrowser } from './views/FolderBrowser';
 import { GithubActionsView } from './views/GithubActionsView';
 import { HistoryView } from './views/HistoryView';
 import { OverviewView } from './views/OverviewView';
@@ -64,7 +65,7 @@ export function AppShell() {
   const showAnalyzeAction =
     app.activeCategory === 'overview' || app.activeCategory === 'workspace';
   const busyLabel = busyActionLabel(app.busyAction, executableIntegrity.busy);
-  const notice = showAnalyzeAction ? coverageNotice(app.coverage) : null;
+  const notice = showAnalyzeAction ? coverageNotice(app.coverage, t) : null;
   const statusSummary = app.analysisResult
     ? `${t(app.workspaceArtifacts.length === 1 ? '{count} artifact' : '{count} artifacts', { count: formatCount(app.workspaceArtifacts.length) })} · ${formatBytes(app.analysisResult.totalSizeBytes)}`
     : null;
@@ -82,7 +83,7 @@ export function AppShell() {
           root={app.root}
           home={app.home}
           busy={app.busyAction !== null}
-          busyLabel={busyLabel}
+          busyLabel={busyLabel && t(busyLabel)}
           showAnalyzeAction={showAnalyzeAction}
           canAnalyze={app.canAnalyze}
           workspaces={app.preferences.workspaces.map(({ path }) => path)}
@@ -169,6 +170,16 @@ export function AppShell() {
               analysisReady={app.analysisResult !== null || app.workspaceArtifacts.length > 0}
               onKeep={(path) => void app.handlePreferenceChange({ type: 'keep', path })}
               error={app.error}
+              scope={app.allWorkspaces ? '' : app.root}
+              folders={
+                app.allWorkspaces || app.root ? (
+                  <FolderBrowser
+                    path={app.allWorkspaces ? null : app.root}
+                    busy={app.busyAction !== null}
+                    onOpen={app.handleOpenPath}
+                  />
+                ) : null
+              }
               onSelectItem={app.setSelectedItemId}
               onCloseInspector={() => app.setSelectedItemId(null)}
               onTogglePath={app.toggleCleanupPath}
@@ -349,7 +360,7 @@ export function AppShell() {
                 </span>
               ))
             ) : (
-              <span>No workspace selected</span>
+              <span>{t('No workspace selected')}</span>
             )}
           </div>
           {statusSummary ? <span className="statusbar-meta">{statusSummary}</span> : null}

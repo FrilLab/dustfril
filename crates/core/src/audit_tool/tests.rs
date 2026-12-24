@@ -1,5 +1,5 @@
 use crate::{
-    audit_tool::classify,
+    audit_tool::risk::classify,
     models::{RiskLevel, ScriptType},
 };
 

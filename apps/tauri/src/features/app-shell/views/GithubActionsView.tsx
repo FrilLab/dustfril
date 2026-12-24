@@ -1,10 +1,12 @@
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
-import { Badge, type BadgeTone } from '../../../components/ui/Badge';
+import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
+import { countLabel, useTranslate, type Translate } from '../../../i18n/language';
+import { translateMessage } from '../../../i18n/messages';
 import type { AsyncOperationState } from '../../../model/async';
+import { highestRiskLevel, riskBadgeTone, riskRank, sortByRisk } from '../../../model/security';
 import type {
-  RiskLevel,
   WorkflowFinding,
   WorkflowFindingCategory,
   WorkflowScanResponse,
@@ -18,6 +20,7 @@ type GithubActionsViewProps = {
 };
 
 export function GithubActionsView(props: GithubActionsViewProps) {
+  const t = useTranslate();
   const report = reportFromOperation(props.operation);
   const error = props.operation.status === 'error' ? props.operation.error : null;
 
@@ -27,8 +30,9 @@ export function GithubActionsView(props: GithubActionsViewProps) {
         <div className="view-header-copy">
           <h1>GitHub Actions</h1>
           <p className="view-subtitle">
-            Static offline inspection of local workflow files. Nothing is executed, uploaded, or
-            resolved from GitHub.
+            {t(
+              'Static offline inspection of local workflow files. Nothing is executed, uploaded, or resolved from GitHub.',
+            )}
           </p>
         </div>
         <div className="view-header-actions">
@@ -38,7 +42,7 @@ export function GithubActionsView(props: GithubActionsViewProps) {
             onClick={() => void props.onScan()}
             disabled={!props.canScan}
           >
-            Scan Workflows
+            {t('Scan Workflows')}
           </Button>
         </div>
       </header>
@@ -64,7 +68,7 @@ export function GithubActionsView(props: GithubActionsViewProps) {
           status="error"
           title="Workflow inspection failed"
           description="The workflow files could not be inspected. Malformed or unreadable input is not treated as clean."
-          error={error ?? 'The workflow scan failed.'}
+          error={error ?? t('The workflow scan failed.')}
         />
       ) : null}
 
@@ -79,6 +83,29 @@ export function GithubActionsView(props: GithubActionsViewProps) {
   );
 }
 
+const findingSections: Array<{
+  title: string;
+  description: string;
+  category: WorkflowFindingCategory;
+}> = [
+  {
+    title: 'Command findings',
+    description: 'Suspicious run commands that match a supported rule.',
+    category: 'suspiciousCommand',
+  },
+  {
+    title: 'Permission findings',
+    description: 'Effective workflow/job token permissions, including exact write scopes.',
+    category: 'tokenPermissions',
+  },
+  {
+    title: 'Secret-exposure findings',
+    description:
+      'Only direct references reaching supported stdout or network sinks are reported as findings.',
+    category: 'secretExposure',
+  },
+];
+
 function WorkflowResults({
   report,
   staleError,
@@ -88,6 +115,9 @@ function WorkflowResults({
   staleError: string | null;
   operationStatus: AsyncOperationState<WorkflowScanResponse>['status'];
 }) {
+  const t = useTranslate();
+  const notices = report.notices.map((notice) => formatNotice(notice, t));
+
   if (!report.workflows.length) {
     return (
       <>
@@ -96,7 +126,7 @@ function WorkflowResults({
           status={report.notices.length ? 'partial' : 'empty'}
           title="No workflow files found"
           description="This workspace has no direct .github/workflows/*.yml or *.yaml files. That is an empty inspection result, not a clean security verdict."
-          warnings={report.notices.map(formatNotice)}
+          warnings={notices}
         />
       </>
     );
@@ -104,7 +134,18 @@ function WorkflowResults({
 
   const findingsByCategory = groupFindings(report.findings);
   const jobCount = report.workflows.reduce((total, workflow) => total + workflow.jobs.length, 0);
-  const highestRisk = highestRiskLevel(report.findings);
+  const highestRisk = highestRiskLevel(report.findings.map(({ riskLevel }) => riskLevel));
+  const riskOf = (path: string) =>
+    highestRiskLevel(
+      report.findings
+        .filter((finding) => finding.workflowPath === path)
+        .map(({ riskLevel }) => riskLevel),
+    );
+  const workflows = sortByRisk(report.workflows, (workflow) => riskOf(workflow.path));
+  const sections = sortByRisk(
+    findingSections,
+    ({ category }) => findingsByCategory[category][0]?.riskLevel ?? null,
+  );
   const partial = report.notices.length > 0 || operationStatus === 'partial';
 
   return (
@@ -115,36 +156,44 @@ function WorkflowResults({
           status="partial"
           title="Analysis is partial"
           description="Some workflow semantics are outside the supported offline rules. The notices below do not claim those paths are safe or leaked."
-          warnings={report.notices.map(formatNotice)}
+          warnings={notices}
         />
       ) : null}
 
-      <section className="summary-strip" aria-label="Workflow scan summary">
+      <section className="summary-strip" aria-label={t('Workflow scan summary')}>
         <div className="summary-cell">
-          <span className="summary-cell-label">Workflows inspected</span>
+          <span className="summary-cell-label">{t('Workflows inspected')}</span>
           <strong className="summary-cell-value">{report.workflows.length}</strong>
         </div>
         <div className="summary-cell">
-          <span className="summary-cell-label">Jobs parsed</span>
+          <span className="summary-cell-label">{t('Jobs parsed')}</span>
           <strong className="summary-cell-value">{jobCount}</strong>
         </div>
         <div className="summary-cell">
-          <span className="summary-cell-label">Supported findings</span>
+          <span className="summary-cell-label">{t('Supported findings')}</span>
           <strong className="summary-cell-value">{report.findings.length}</strong>
         </div>
         <div className="summary-cell">
-          <span className="summary-cell-label">Highest risk</span>
-          <strong className="summary-cell-value">{highestRisk ?? 'None'}</strong>
+          <span className="summary-cell-label">{t('Highest risk')}</span>
+          <strong className="summary-cell-value">{t(highestRisk ?? 'None')}</strong>
         </div>
       </section>
 
+      {sections.map((section) => (
+        <FindingSection
+          key={section.category}
+          {...section}
+          findings={findingsByCategory[section.category]}
+        />
+      ))}
+
       <section className="view-section" aria-labelledby="workflow-overview-heading">
         <div className="view-section-header">
-          <h2 id="workflow-overview-heading">Workflow overview</h2>
-          <span className="view-section-meta">{report.workflows.length} parsed</span>
+          <h2 id="workflow-overview-heading">{t('Workflow overview')}</h2>
+          <span className="view-section-meta">{t('{count} parsed', { count: report.workflows.length })}</span>
         </div>
         <div className="dependency-change-list">
-          {report.workflows.map((workflow) => {
+          {workflows.map((workflow) => {
             const findingCount = report.findings.filter(
               (finding) => finding.workflowPath === workflow.path,
             ).length;
@@ -162,37 +211,29 @@ function WorkflowResults({
                 </div>
                 <div className="disclosure-summary-meta">
                   <span>
-                    {workflow.jobs.length} job{workflow.jobs.length === 1 ? '' : 's'} ·{' '}
-                    {workflow.jobs.reduce((total, job) => total + job.stepCount, 0)} steps ·{' '}
-                    {findingCount} finding{findingCount === 1 ? '' : 's'}
-                    {noticeCount ? ` · ${noticeCount} notice${noticeCount === 1 ? '' : 's'}` : ''}
+                    {[
+                      countLabel(t, workflow.jobs.length, '{count} job', '{count} jobs'),
+                      countLabel(
+                        t,
+                        workflow.jobs.reduce((total, job) => total + job.stepCount, 0),
+                        '{count} step',
+                        '{count} steps',
+                      ),
+                      countLabel(t, findingCount, '{count} finding', '{count} findings'),
+                      noticeCount
+                        ? countLabel(t, noticeCount, '{count} notice', '{count} notices')
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </span>
-                  <Badge tone={findingCount ? 'warning' : 'neutral'}>Analyzed</Badge>
+                  <Badge tone={findingCount ? 'warning' : 'neutral'}>{t('Analyzed')}</Badge>
                 </div>
               </div>
             );
           })}
         </div>
       </section>
-
-      <FindingSection
-        title="Command findings"
-        description="Supported suspicious run commands reported by Core."
-        category="suspiciousCommand"
-        findings={findingsByCategory.suspiciousCommand}
-      />
-      <FindingSection
-        title="Permission findings"
-        description="Effective workflow/job token permissions, including exact write scopes."
-        category="tokenPermissions"
-        findings={findingsByCategory.tokenPermissions}
-      />
-      <FindingSection
-        title="Secret-exposure findings"
-        description="Only direct references reaching supported stdout or network sinks are reported as findings."
-        category="secretExposure"
-        findings={findingsByCategory.secretExposure}
-      />
 
       {!report.findings.length ? (
         <AsyncStatePanel
@@ -220,13 +261,14 @@ function FindingSection({
   category: WorkflowFindingCategory;
   findings: WorkflowFinding[];
 }) {
+  const t = useTranslate();
   return (
     <section className="view-section" aria-labelledby={`${category}-heading`}>
       <div className="view-section-header">
-        <h2 id={`${category}-heading`}>{title}</h2>
+        <h2 id={`${category}-heading`}>{t(title)}</h2>
         <span className="view-section-meta">{findings.length}</span>
       </div>
-      <p className="section-caption">{description}</p>
+      <p className="section-caption">{t(description)}</p>
       {findings.length ? (
         <div className="disclosure-list">
           {findings.map((finding, index) => (
@@ -237,29 +279,32 @@ function FindingSection({
           ))}
         </div>
       ) : (
-        <p className="muted-copy">No findings in this category.</p>
+        <p className="muted-copy">{t('No findings in this category.')}</p>
       )}
     </section>
   );
 }
 
 function FindingRow({ finding }: { finding: WorkflowFinding }) {
+  const t = useTranslate();
   const secretFinding = finding.category === 'secretExposure';
   const step =
     finding.stepIndex === undefined
       ? null
-      : `${finding.stepName || 'Step'} (${finding.stepIndex + 1})`;
+      : `${finding.stepName || t('Step')} (${finding.stepIndex + 1})`;
 
   return (
-    <details className="disclosure-item" open>
+    <details className="disclosure-item" open={riskRank(finding.riskLevel) >= riskRank('High')}>
       <summary className="disclosure-summary">
         <span className="disclosure-summary-main">
           <strong className="mono">{finding.ruleId}</strong>
-          <span className="disclosure-summary-sub">{categoryLabel(finding.category)}</span>
-          {finding.jobId ? <span className="disclosure-summary-sub">job: {finding.jobId}</span> : null}
+          <span className="disclosure-summary-sub">{t(categoryLabel(finding.category))}</span>
+          {finding.jobId ? <span className="disclosure-summary-sub">
+              {t('job: {job}', { job: finding.jobId })}
+            </span> : null}
         </span>
         <span className="disclosure-summary-meta">
-          <Badge tone={riskBadgeTone(finding.riskLevel)}>{finding.riskLevel}</Badge>
+          <Badge tone={riskBadgeTone(finding.riskLevel)}>{t(finding.riskLevel)}</Badge>
           <span className="disclosure-chevron" aria-hidden="true">
             ›
           </span>
@@ -268,61 +313,51 @@ function FindingRow({ finding }: { finding: WorkflowFinding }) {
       <div className="disclosure-body">
         <dl className="kv-grid">
           <div className="kv-item">
-            <dt>Workflow</dt>
+            <dt>{t('Workflow')}</dt>
             <dd className="mono" title={finding.workflowPath}>
               {finding.workflowPath}
             </dd>
           </div>
           <div className="kv-item">
-            <dt>Job</dt>
-            <dd>{finding.jobId || 'Workflow scope'}</dd>
+            <dt>{t('Job')}</dt>
+            <dd>{finding.jobId || t('Workflow scope')}</dd>
           </div>
           {step ? (
             <div className="kv-item">
-              <dt>Step</dt>
+              <dt>{t('Step')}</dt>
               <dd>{step}</dd>
             </div>
           ) : null}
           {secretFinding ? (
             <>
               <div className="kv-item">
-                <dt>Secret reference</dt>
-                <dd className="mono">{finding.secretReference || 'Reference name unavailable'}</dd>
+                <dt>{t('Secret reference')}</dt>
+                <dd className="mono">{finding.secretReference || t('Reference name unavailable')}</dd>
               </div>
               <div className="kv-item">
-                <dt>Known sink</dt>
-                <dd>{sinkLabel(finding.exposureSink)}</dd>
+                <dt>{t('Known sink')}</dt>
+                <dd>{t(sinkLabel(finding.exposureSink))}</dd>
               </div>
             </>
           ) : null}
         </dl>
         {finding.evidence ? <code className="evidence-code">{finding.evidence}</code> : null}
-        <p className="muted-copy">{finding.reason}</p>
+        <p className="muted-copy">{translateMessage(t, finding.reason)}</p>
       </div>
     </details>
   );
 }
 
 function ScanErrorNotice({ error }: { error: string }) {
+  const t = useTranslate();
   return (
     <StatusBanner tone="danger" role="status">
-      The latest scan failed: {error}. Showing the previous result until another scan completes.
+      {t(
+        'The latest scan failed: {error}. Showing the previous result until another scan completes.',
+        { error },
+      )}
     </StatusBanner>
   );
-}
-
-function riskBadgeTone(risk: RiskLevel): BadgeTone {
-  switch (risk) {
-    case 'Critical':
-    case 'High':
-      return 'danger';
-    case 'Medium':
-      return 'warning';
-    case 'Low':
-      return 'info';
-    case 'None':
-      return 'neutral';
-  }
 }
 
 function reportFromOperation(
@@ -338,7 +373,7 @@ function reportFromOperation(
 }
 
 function groupFindings(findings: WorkflowFinding[]) {
-  return findings.reduce(
+  return sortByRisk(findings, (finding) => finding.riskLevel).reduce(
     (groups, finding) => {
       groups[finding.category].push(finding);
       return groups;
@@ -349,16 +384,6 @@ function groupFindings(findings: WorkflowFinding[]) {
       secretExposure: [],
     } as Record<WorkflowFindingCategory, WorkflowFinding[]>,
   );
-}
-
-function highestRiskLevel(findings: WorkflowFinding[]): RiskLevel | null {
-  const order: RiskLevel[] = ['None', 'Low', 'Medium', 'High', 'Critical'];
-  return findings.reduce<RiskLevel | null>((highest, finding) => {
-    if (!highest || order.indexOf(finding.riskLevel) > order.indexOf(highest)) {
-      return finding.riskLevel;
-    }
-    return highest;
-  }, null);
 }
 
 function categoryLabel(category: WorkflowFindingCategory) {
@@ -383,6 +408,7 @@ function sinkLabel(sink: WorkflowFinding['exposureSink']) {
   }
 }
 
-function formatNotice(notice: WorkflowScanResponse['notices'][number]) {
-  return `${notice.workflowPath}${notice.jobId ? ` · job ${notice.jobId}` : ''}: ${notice.reason}`;
+function formatNotice(notice: WorkflowScanResponse['notices'][number], t: Translate) {
+  const job = notice.jobId ? ` · ${t('job: {job}', { job: notice.jobId })}` : '';
+  return `${notice.workflowPath}${job}: ${translateMessage(t, notice.reason)}`;
 }

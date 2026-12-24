@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslate } from '../../i18n/language';
+import { translateMessage } from '../../i18n/messages';
 import { diskBytes, formatBytes, formatDate } from '../../lib/format';
 import { openWebPage } from '../../lib/tauri';
 import { documentationFor, searchUrl } from '../../model/documentation';
@@ -73,7 +74,7 @@ export function ReviewList({
           {groups.map((group) => (
             <div key={group.title ?? label}>
               {group.title ? <h2 className="review-group-title">{t(group.title)}</h2> : null}
-              <div className="cache-list" aria-label={group.title ?? label} role="group">
+              <div className="cache-list" aria-label={group.title ? t(group.title) : label} role="group">
                 {group.candidates.map((candidate) => (
                   <CandidateRow
                     key={candidate.id}
@@ -96,7 +97,7 @@ export function ReviewList({
           <div className="workspace-controls review-list-controls">
             <div className="cleanup-mode-control">
               <span className="control-label">{t('Mode')}</span>
-              <div className="mode-toggle" role="group" aria-label="Cleanup mode">
+              <div className="mode-toggle" role="group" aria-label={t('Cleanup mode')}>
                 {(['Trash', 'Permanent'] as const).map((deleteMode) => {
                   const active = mode === deleteMode;
                   const activeClass = active
@@ -138,7 +139,7 @@ export function ReviewList({
               </Button>
               <span>
                 {t('{count} selected', { count: selected.length })} · {formatBytes(total.bytes)}
-                {total.incomplete ? ` · ${total.incomplete} not fully measured` : ''}
+                {total.incomplete ? ` · ${t('{count} not fully measured', { count: total.incomplete })}` : ''}
               </span>
               <Button
                 variant={mode === 'Permanent' ? 'danger' : 'primary'}
@@ -221,7 +222,7 @@ function CandidateRow({
           checked={selected}
           disabled={disabled || !isSelectable(candidate)}
           onChange={onToggle}
-          aria-label={`Select ${candidate.owner} ${candidate.name}`}
+          aria-label={`${t('Select')} ${candidate.owner} ${candidate.name}`}
         />
         <span className="cache-row-title">
           <strong>{title}</strong>
@@ -234,7 +235,7 @@ function CandidateRow({
           </small>
         </span>
         <strong className="cache-row-size">
-          {sizeLabel(candidate)}
+          {sizeLabel(candidate, t)}
           <DiskSize bytes={candidate.footprint.logicalBytes} footprint={candidate.footprint} />
         </strong>
       </label>
@@ -242,27 +243,32 @@ function CandidateRow({
       <details className="cache-row-details">
         <summary>{t('Details')}</summary>
         <dl className="kv-grid">
-          <Detail label="Path" value={candidate.path} mono />
+          <Detail label={t('Path')} value={candidate.path} mono />
           <div className="kv-item">
-            <dt>Evidence ({confidenceLabels[candidate.confidence].toLowerCase()})</dt>
+            <dt>
+              {t('Evidence')} ({t(confidenceLabels[candidate.confidence]).toLowerCase()})
+            </dt>
             {candidate.evidence.map((item) => (
-              <dd key={item.detail}>{item.detail}</dd>
+              <dd key={item.detail}>{translateMessage(t, item.detail)}</dd>
             ))}
           </div>
           <Detail label={t('Expected to free')} value={reclaimLabel(candidate.reclaimableBytes, t)} />
-          <Detail label="Last changed" value={formatDate(candidate.lastModifiedMs)} />
+          <Detail label={t('Last changed')} value={formatDate(candidate.lastModifiedMs, t)} />
         </dl>
         {candidate.category === 'dustFrilState' ? null : <PathActions path={candidate.path} />}
         <DocumentationLinks candidate={candidate} />
       </details>
-      <p className="muted-copy">{candidate.impact}</p>
+      <p className="muted-copy">{translateMessage(t, candidate.impact)}</p>
       {candidate.manualAction ? (
         <p className="muted-copy">
-          DustFril does not remove this. Use: <code>{candidate.manualAction}</code>
+          {t('DustFril does not remove this. Use:')}{' '}
+          <code>{translateMessage(t, candidate.manualAction)}</code>
         </p>
       ) : null}
       {candidate.blocked && !reviewOnly ? (
-        <StatusBanner>{t('Protected: {reason}', { reason: candidate.blocked })}</StatusBanner>
+        <StatusBanner>
+          {t('Protected: {reason}', { reason: translateMessage(t, candidate.blocked) })}
+        </StatusBanner>
       ) : null}
     </article>
   );
@@ -270,6 +276,7 @@ function CandidateRow({
 
 /** Links from a fixed list. Neither one contains anything about this item. */
 function DocumentationLinks({ candidate }: { candidate: ReviewCandidate }) {
+  const t = useTranslate();
   const documentation = documentationFor(candidate);
   if (!documentation) {
     return null;
@@ -282,15 +289,17 @@ function DocumentationLinks({ candidate }: { candidate: ReviewCandidate }) {
         title={documentation.url}
         onClick={() => void openWebPage(documentation.url)}
       >
-        Official documentation
+        {t('Official documentation')}
       </Button>
       <Button
         variant="ghost"
         size="xs"
-        title={`Opens your browser and searches only for “${documentation.query}”`}
+        title={t('Opens your browser and searches only for “{query}”', {
+          query: documentation.query,
+        })}
         onClick={() => void openWebPage(searchUrl(documentation))}
       >
-        Search online for “{documentation.query}”
+        {t('Search online for “{query}”', { query: documentation.query })}
       </Button>
     </span>
   );

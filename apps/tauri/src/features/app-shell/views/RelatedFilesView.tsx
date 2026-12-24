@@ -4,6 +4,8 @@ import { ReviewList } from '../../../components/ReviewList/ReviewList';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
+import { useTranslate } from '../../../i18n/language';
+import { translateMessage } from '../../../i18n/messages';
 import { chooseFile, chooseWorkspaceFolder } from '../../../lib/tauri';
 import { targetKindLabels } from '../../../model/review';
 import type { CleanupResultResponse } from '../../../types/workflow';
@@ -19,6 +21,7 @@ type RelatedFilesViewProps = {
 };
 
 export function RelatedFilesView(props: RelatedFilesViewProps) {
+  const t = useTranslate();
   const { scan } = props;
   const { review } = scan;
   const target = review?.target;
@@ -54,16 +57,17 @@ export function RelatedFilesView(props: RelatedFilesViewProps) {
     <section className="view-scroll" aria-labelledby="related-files-title">
       <header className="view-header">
         <div className="view-header-copy">
-          <h1 id="related-files-title">Related files</h1>
+          <h1 id="related-files-title">{t('Related files')}</h1>
           <p className="view-subtitle">
-            Choose a project, file, tool cache, or application to see what provably belongs to it.
-            The item you choose is never selected for you.
+            {t(
+              'Choose a project, file, tool cache, or application to see what provably belongs to it. The item you choose is never selected for you.',
+            )}
           </p>
         </div>
         <div className="view-header-actions">
           {scan.running ? (
             <Button variant="secondary" size="sm" onClick={scan.stop} disabled={scan.stopping}>
-              {scan.stopping ? 'Stopping…' : 'Stop'}
+              {t(scan.stopping ? 'Stopping…' : 'Stop')}
             </Button>
           ) : (
             <>
@@ -72,18 +76,20 @@ export function RelatedFilesView(props: RelatedFilesViewProps) {
                 size="sm"
                 disabled={props.busy}
                 onClick={() =>
-                  void choose(() => chooseWorkspaceFolder(undefined, 'Choose a Project or Folder'))
+                  void choose(() =>
+                    chooseWorkspaceFolder(undefined, t('Choose a Project or Folder')),
+                  )
                 }
               >
-                Choose Folder
+                {t('Choose Folder')}
               </Button>
               <Button
                 variant="secondary"
                 size="sm"
                 disabled={props.busy}
-                onClick={() => void choose(() => chooseFile('Choose a File or Application'))}
+                onClick={() => void choose(() => chooseFile(t('Choose a File or Application')))}
               >
-                Choose File or App
+                {t('Choose File or App')}
               </Button>
             </>
           )}
@@ -92,17 +98,15 @@ export function RelatedFilesView(props: RelatedFilesViewProps) {
 
       {error ? (
         <StatusBanner tone="danger" role="alert">
-          {error}
+          {translateMessage(t, error)}
         </StatusBanner>
       ) : null}
       {scan.running ? (
-        <StatusBanner tone="neutral" role="status">
-          Looking for related files…
-        </StatusBanner>
+        <StatusBanner tone="neutral" role="status">{t('Looking for related files…')}</StatusBanner>
       ) : null}
       {review?.warnings.map((warning) => (
         <StatusBanner tone="warning" role="status" key={warning}>
-          {warning}
+          {translateMessage(t, warning)}
         </StatusBanner>
       ))}
 
@@ -119,33 +123,33 @@ export function RelatedFilesView(props: RelatedFilesViewProps) {
           <div className="related-target">
             <div className="scope-open">
               <strong>
-                {target.name} <Badge tone="neutral">{targetKindLabels[target.kind]}</Badge>
+                {target.name} <Badge tone="neutral">{t(targetKindLabels[target.kind])}</Badge>
               </strong>
               <small title={target.path}>{target.path}</small>
               {target.bundleIdentifier ? (
                 <small>
                   {target.bundleIdentifier}
-                  {target.version ? ` · version ${target.version}` : ''}
+                  {target.version ? ` · ${t('version {version}', { version: target.version })}` : ''}
                 </small>
               ) : null}
-              <small>{target.detail}</small>
+              <small>{translateMessage(t, target.detail)}</small>
             </div>
             <Button
               variant="ghost"
               size="sm"
               disabled={props.busy}
-              title="Searches a folder you choose. Results are never selected."
+              title={t('Searches a folder you choose. Results are never selected.')}
               onClick={() => props.onSearch(target.name)}
             >
-              Search by name…
+              {t('Search by name…')}
             </Button>
           </div>
           {review.candidates.length === 1 && target.candidateId ? (
-            <p className="muted-copy">Nothing else provably belongs to this item.</p>
+            <p className="muted-copy">{t('Nothing else provably belongs to this item.')}</p>
           ) : null}
           {/* Stays mounted when a cleanup empties the list, so its result can be read. */}
           <ReviewList
-            label="Related files"
+            label={t('Related files')}
             review={review}
             busy={props.busy || scan.running}
             onRunningChange={props.onRunningChange}

@@ -239,6 +239,46 @@ export type LifecycleScript = {
   scriptType: ScriptType;
   command: string;
   riskLevel: RiskLevel;
+  version?: string;
+  context?: ScriptContext;
+};
+
+export type ExecutionCondition =
+  | 'dependencyInstall'
+  | 'projectInstall'
+  | 'gitInstall'
+  | 'publish'
+  | 'packageUse'
+  | 'dependencyResolution';
+
+export type ScriptContext = {
+  condition: ExecutionCondition;
+  inNodeModules: boolean;
+};
+
+export type ThreatImpact =
+  | 'remoteCodeExecution'
+  | 'fileDeletion'
+  | 'permissionChange'
+  | 'supplyChainCompromise'
+  | 'unverifiedSource'
+  | 'unreviewedDependencyChange';
+
+export type RecommendedAction =
+  | 'ignoreScripts'
+  | 'inspectScript'
+  | 'reviewLockfileDiff'
+  | 'verifySafeVersion'
+  | 'rotateCredentials'
+  | 'pinSource'
+  | 'commitLockfile';
+
+export type SecurityGuidance = {
+  impact: ThreatImpact;
+  condition: ExecutionCondition;
+  actions: RecommendedAction[];
+  /** No affected versions means that every version is affected. */
+  incident?: { affectedVersions: string[]; summary: string };
 };
 
 export type SecurityFinding = {
@@ -248,6 +288,8 @@ export type SecurityFinding = {
   riskLevel: RiskLevel;
   evidence: string | null;
   reason: string;
+  version?: string;
+  guidance?: SecurityGuidance;
 };
 
 export type SecurityWarning = {

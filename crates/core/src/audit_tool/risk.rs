@@ -1,6 +1,6 @@
 use crate::{
     audit_tool::{command, rule},
-    models::RiskLevel,
+    models::{RiskLevel, ScriptContext},
 };
 
 /// Estimates the risk level of a lifecycle script command.
@@ -14,6 +14,14 @@ pub fn classify(command: &str) -> RiskLevel {
     }
 
     RiskLevel::Low
+}
+
+/// Estimates the risk level of a lifecycle hook that was found in `context`.
+pub fn classify_in_context(command: &str, context: ScriptContext) -> RiskLevel {
+    if !context.is_dormant() {
+        return classify(command);
+    }
+    rule::find_in_context(command, context).map_or(RiskLevel::Low, |rule| rule.risk_level)
 }
 
 fn is_known_runtime_command(segment: &command::Segment) -> bool {
