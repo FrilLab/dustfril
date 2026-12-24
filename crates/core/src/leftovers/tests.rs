@@ -1,9 +1,17 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, time::Duration};
 
 use tempfile::TempDir;
 
 use super::*;
-use crate::models::InstallRecord;
+use crate::{
+    models::{
+        ActionPolicy, CandidateCategory, CleanupItemStatus, Consequence, DeleteMode,
+        ReviewCandidate, ReviewExecution,
+    },
+    review::test_engine_in,
+};
+
+const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
 struct Fixture {
     _root: TempDir,
@@ -67,19 +75,39 @@ impl Fixture {
     fn sources(&self) -> Sources {
         Sources {
             shared_library: self.path("shared"),
-            application_folders: vec![self.path("Applications")],
-            indexed: Ok(Vec::new()),
+            installed: self.installed(Ok(Vec::new())),
             receipts: Ok(Vec::new()),
             maker: |_, _| None,
+            processes: ProcessSnapshot::empty(),
+            // Everything in the fixture was left alone for a while.
+            now: SystemTime::now() + 60 * DAY,
         }
     }
 
-    fn find(&self) -> LeftoverReport {
+    fn installed(&self, indexed: Result<Vec<PathBuf>, String>) -> Installed {
+        Installed::read(vec![self.path("Applications")], move || indexed.clone()).always_read()
+    }
+
+    fn find(&self) -> Report {
         self.find_with(self.sources())
     }
 
-    fn find_with(&self, sources: Sources) -> LeftoverReport {
-        find_in(&self.environment, sources, &CancellationToken::default()).unwrap()
+    fn find_with(&self, sources: Sources) -> Report {
+        find(&self.environment, sources, &CancellationToken::default()).unwrap()
+    }
+
+    fn engine(&self) -> Engine {
+        test_engine_in(&self.environment.home, ProcessSnapshot::empty)
+    }
+
+    fn review(&self, engine: &Engine) -> LeftoverReview {
+        review_in(
+            engine,
+            &self.environment,
+            self.sources(),
+            &CancellationToken::default(),
+        )
+        .unwrap()
     }
 }
 
@@ -89,7 +117,7 @@ fn plist(content: &str) -> String {
     )
 }
 
-fn found(report: &LeftoverReport) -> Vec<(LeftoverKind, PathBuf)> {
+fn found(report: &Report) -> Vec<(LeftoverKind, PathBuf)> {
     report
         .items
         .iter()
@@ -97,7 +125,7 @@ fn found(report: &LeftoverReport) -> Vec<(LeftoverKind, PathBuf)> {
         .collect()
 }
 
-fn at<'a>(report: &'a LeftoverReport, path: &Path) -> &'a Leftover {
+fn at<'a>(report: &'a Report, path: &Path) -> &'a Leftover {
     report.items.iter().find(|item| item.path == path).unwrap()
 }
 
@@ -157,7 +185,7 @@ fn items_named_after_a_missing_application_are_found_in_every_location() {
 
     let report = fixture.find();
 
-    assert!(report.supported && report.unreadable.is_empty());
+    assert!(report.unreadable.is_empty());
     assert_eq!(found(&report), expected);
     for item in &report.items {
         assert_eq!(item.identifier.as_deref(), Some("com.example.gone"));
@@ -186,7 +214,7 @@ fn whatever_an_installed_application_may_use_is_left_out() {
     let stranger = fixture.file("home/Library/Application Support/Demonstration/data", "x");
 
     let report = fixture.find_with(Sources {
-        indexed: Ok(vec![elsewhere]),
+        installed: fixture.installed(Ok(vec![elsewhere])),
         ..fixture.sources()
     });
 
@@ -215,7 +243,7 @@ fn a_program_inside_a_folder_does_not_claim_the_folder() {
     let old = fixture.file("home/Library/Caches/com.example.old/data", "x");
 
     let report = fixture.find_with(Sources {
-        indexed: Ok(vec![agent.clone(), trashed]),
+        installed: fixture.installed(Ok(vec![agent.clone(), trashed])),
         ..fixture.sources()
     });
 
@@ -235,7 +263,7 @@ fn an_owner_is_unknown_without_the_index() {
     let cache = fixture.file("home/Library/Caches/com.example.gone/data", "x");
 
     let report = fixture.find_with(Sources {
-        indexed: Err("off".to_owned()),
+        installed: fixture.installed(Err("off".to_owned())),
         receipts: Err("off".to_owned()),
         ..fixture.sources()
     });
@@ -391,13 +419,13 @@ fn other_systems_are_unsupported_and_cancellation_gives_no_result() {
     let cancelled = CancellationToken::default();
     cancelled.cancel();
     assert!(matches!(
-        find_in(&fixture.environment, fixture.sources(), &cancelled),
+        find(&fixture.environment, fixture.sources(), &cancelled),
         Err(DustError::Cancelled)
     ));
 
     fixture.environment.system = System::Linux;
-    let report = fixture.find();
-    assert!(!report.supported && report.items.is_empty());
+    let review = fixture.review(&fixture.engine());
+    assert!(!review.supported && review.review.candidates.is_empty());
 }
 
 #[test]
@@ -416,4 +444,334 @@ fn identifiers_are_told_apart_from_names() {
     ] {
         assert!(!is_identifier(name), "{name}");
     }
+}
+
+/// One item of every kind that can be safe, for an application that is gone.
+fn removable(fixture: &Fixture) -> Vec<PathBuf> {
+    let library = "home/Library";
+    fixture.folder(&format!("{library}/Application Support/Gone/tmp"));
+    fixture.agent(
+        &format!("{library}/LaunchAgents/com.example.gone.plist"),
+        &fixture.path("opt/gone"),
+    );
+    for file in [
+        "Caches/com.example.gone/data",
+        "Logs/com.example.gone/log",
+        "Saved Application State/com.example.gone.savedState/data",
+    ] {
+        fixture.file(&format!("{library}/{file}"), "x");
+    }
+    [
+        "Application Support/Gone",
+        "Caches/com.example.gone",
+        "LaunchAgents/com.example.gone.plist",
+        "Logs/com.example.gone",
+        "Saved Application State/com.example.gone.savedState",
+    ]
+    .map(|path| fixture.path(&format!("{library}/{path}")))
+    .to_vec()
+}
+
+fn verdicts(report: &Report) -> Vec<Verdict> {
+    report
+        .items
+        .iter()
+        .map(|item| item.judgement.verdict)
+        .collect()
+}
+
+fn candidate<'a>(review: &'a LeftoverReview, path: &Path) -> &'a ReviewCandidate {
+    review
+        .review
+        .candidates
+        .iter()
+        .find(|candidate| candidate.path == path)
+        .unwrap()
+}
+
+#[test]
+fn what_is_worthless_without_its_application_is_safe() {
+    let fixture = Fixture::new();
+    let removable = removable(&fixture);
+
+    let report = fixture.find();
+
+    assert_eq!(
+        report
+            .items
+            .iter()
+            .map(|item| item.path.clone())
+            .collect::<Vec<_>>(),
+        removable
+    );
+    assert_eq!(verdicts(&report), [Verdict::Safe; 5]);
+}
+
+#[test]
+fn what_may_be_of_value_is_checked_first() {
+    let fixture = Fixture::new();
+    let review = |path: &str| {
+        let path = fixture.path(&format!("home/Library/{path}"));
+        let review = fixture.review(&fixture.engine());
+        let candidate = candidate(&review, &path);
+        assert!(!candidate.selected_by_default);
+        assert_eq!(candidate.action, ActionPolicy::TrashOrPermanent);
+        (
+            candidate.judgement.as_ref().unwrap().verdict,
+            candidate.consequences.clone(),
+        )
+    };
+    for (path, file, consequences) in [
+        (
+            "HTTPStorages/com.example.gone.binarycookies",
+            "",
+            vec![Consequence::SignsOut],
+        ),
+        (
+            "Preferences/com.example.gone.plist",
+            "",
+            vec![Consequence::ResetsSettings],
+        ),
+        (
+            "WebKit/com.example.gone",
+            "/data",
+            vec![Consequence::SignsOut, Consequence::LosesContent],
+        ),
+        (
+            "Application Support/com.example.gone",
+            "/data",
+            vec![Consequence::LosesContent],
+        ),
+        (
+            "Application Support/com.example.browser",
+            "/Default/Cookies",
+            vec![Consequence::SignsOut, Consequence::LosesContent],
+        ),
+        // Settings of the same name show that it was an application, but
+        // sign-ins are never lost without a question.
+        (
+            "Caches/com.example.gone",
+            "/Cookies",
+            vec![Consequence::SignsOut],
+        ),
+    ] {
+        fixture.file(&format!("home/Library/{path}{file}"), "x");
+        assert_eq!(review(path), (Verdict::CheckFirst, consequences), "{path}");
+    }
+}
+
+#[test]
+fn a_cache_is_safe_only_with_a_trace_of_an_application() {
+    let fixture = Fixture::new();
+    let data = fixture.file("home/Library/Caches/org.example.tool/data", "x");
+    fixture.file("home/Library/Logs/org.example.tool/log", "x");
+    assert_eq!(verdicts(&fixture.find()), [Verdict::CheckFirst; 2]);
+
+    let report = fixture.find_with(Sources {
+        receipts: Ok(vec![Receipt {
+            package: "org.example.tool.pkg".to_owned(),
+            installed_ms: None,
+            files: vec![data.clone()],
+        }]),
+        ..fixture.sources()
+    });
+    let cache = data.parent().unwrap();
+    assert_eq!(at(&report, cache).judgement.verdict, Verdict::Safe);
+
+    fixture.file("home/Library/Preferences/org.example.tool.plist", "x");
+    let report = fixture.find();
+    assert_eq!(at(&report, cache).judgement.verdict, Verdict::Safe);
+}
+
+#[test]
+fn nothing_is_safe_while_the_evidence_is_incomplete() {
+    let fixture = Fixture::new();
+    let removable = removable(&fixture);
+    let without_index = Sources {
+        installed: fixture.installed(Err("off".to_owned())),
+        ..fixture.sources()
+    };
+    let without_processes = Sources {
+        processes: ProcessSnapshot::failed("off"),
+        ..fixture.sources()
+    };
+    let recent = Sources {
+        now: SystemTime::now() + 29 * DAY,
+        ..fixture.sources()
+    };
+    let before = Sources {
+        now: SystemTime::now() - DAY,
+        ..fixture.sources()
+    };
+    for sources in [without_index, without_processes, recent, before] {
+        assert_eq!(
+            verdicts(&fixture.find_with(sources)),
+            vec![Verdict::Unknown; removable.len()]
+        );
+    }
+
+    // The maker of an installed application may use what looks like a leftover.
+    fixture.app("Applications/Other.app", "com.example.other", "Other");
+    let report = fixture.find();
+    for path in &removable[1..] {
+        assert_eq!(
+            at(&report, path).judgement.verdict,
+            Verdict::CheckFirst,
+            "{path:?}"
+        );
+    }
+}
+
+#[test]
+fn what_runs_or_is_started_in_the_background_is_kept() {
+    let fixture = Fixture::new();
+    let folder = fixture.path("home/Library/Application Support/Product");
+    let program = fixture.file("home/Library/Application Support/Product/run.sh", "x");
+    let similar = fixture.file("home/Library/Application Support/Product 2/file", "x");
+    let shell = fixture.file("bin/sh", "x");
+    let running = fixture.find_with(Sources {
+        processes: ProcessSnapshot::running(&program),
+        ..fixture.sources()
+    });
+    fixture.file(
+        "home/Library/LaunchAgents/com.example.agent.plist",
+        &plist(&format!(
+            "<key>ProgramArguments</key><array><string>{}</string><string>-c</string><string>exec '{}'</string></array>",
+            shell.display(),
+            program.display()
+        )),
+    );
+    let started = fixture.find();
+
+    for report in [&running, &started] {
+        assert_eq!(at(report, &folder).judgement.verdict, Verdict::Keep);
+        assert_ne!(
+            at(report, similar.parent().unwrap()).judgement.verdict,
+            Verdict::Keep
+        );
+    }
+    let review = fixture.review(&fixture.engine());
+    assert_eq!(candidate(&review, &folder).action, ActionPolicy::ReviewOnly);
+}
+
+#[test]
+fn a_name_alone_decides_nothing() {
+    let fixture = Fixture::new();
+    fixture.file("home/Library/Application Support/Something/file", "x");
+    assert_eq!(verdicts(&fixture.find()), [Verdict::Unknown]);
+}
+
+#[test]
+fn safe_items_are_preselected_and_go_to_the_trash() {
+    let fixture = Fixture::new();
+    let removable = removable(&fixture);
+    let engine = fixture.engine();
+    let review = fixture.review(&engine);
+
+    let selected = selected(&review);
+    assert_eq!(selected.len(), removable.len());
+    let plan = engine
+        .prepare(&review.review.id, &selected, DeleteMode::Trash)
+        .unwrap();
+    assert!(!plan.needs_acknowledgement());
+    assert!(plan.items.iter().all(|item| item.refused.is_none()));
+    let execution = execute(&engine, &plan.token);
+
+    assert!(
+        execution
+            .result
+            .items
+            .iter()
+            .all(|item| item.status == CleanupItemStatus::MovedToTrash)
+    );
+    assert!(removable.iter().all(|path| !path.exists()));
+
+    // Only a cache can be deleted at once.
+    let empty = fixture.folder("home/Library/Application Support/Gone");
+    let review = fixture.review(&engine);
+    assert_eq!(
+        candidate(&review, &empty).category,
+        CandidateCategory::Leftover
+    );
+    if let Ok(plan) = engine.prepare(
+        &review.review.id,
+        &[candidate(&review, &empty).id.clone()],
+        DeleteMode::Permanent,
+    ) {
+        assert!(plan.items[0].refused.is_some());
+    }
+}
+
+fn selected(review: &LeftoverReview) -> Vec<String> {
+    review
+        .review
+        .candidates
+        .iter()
+        .filter(|candidate| candidate.selected_by_default)
+        .map(|candidate| candidate.id.clone())
+        .collect()
+}
+
+fn execute(engine: &Engine, token: &str) -> ReviewExecution {
+    engine
+        .execute(token, false, &CancellationToken::default(), &|_| {})
+        .unwrap()
+}
+
+#[test]
+fn an_item_whose_evidence_changed_stays() {
+    let fixture = Fixture::new();
+    let removable = removable(&fixture);
+    let engine = fixture.engine();
+    let review = fixture.review(&engine);
+    let plan = engine
+        .prepare(&review.review.id, &selected(&review), DeleteMode::Trash)
+        .unwrap();
+
+    // The application is installed again, and the empty folder gets a file.
+    fixture.file("home/Library/Application Support/Gone/tmp/new", "x");
+    fixture.app("Applications/Gone.app", "com.example.gone", "Gone");
+    let execution = execute(&engine, &plan.token);
+
+    assert_eq!(execution.result.items.len(), removable.len());
+    for item in &execution.result.items {
+        assert_eq!(item.status, CleanupItemStatus::Changed, "{:?}", item.path);
+    }
+    assert!(removable.iter().all(|path| path.exists()));
+}
+
+#[cfg(unix)]
+#[test]
+fn shared_items_and_links_are_explained_but_not_selectable() {
+    let fixture = Fixture::new();
+    let shared = fixture.folder("shared/Application Support/maker");
+    let link = fixture.path("home/Library/LaunchAgents/com.example.link.plist");
+    fs::create_dir_all(link.parent().unwrap()).unwrap();
+    std::os::unix::fs::symlink(fixture.path("gone"), &link).unwrap();
+    let engine = fixture.engine();
+
+    let review = fixture.review(&engine);
+
+    for path in [&shared, &link] {
+        let candidate = candidate(&review, path);
+        assert_eq!(candidate.action, ActionPolicy::ReviewOnly);
+        assert!(candidate.manual_action.is_some() && !candidate.selected_by_default);
+        assert!(
+            engine
+                .prepare(
+                    &review.review.id,
+                    std::slice::from_ref(&candidate.id),
+                    DeleteMode::Trash
+                )
+                .is_err()
+        );
+    }
+    assert_eq!(
+        candidate(&review, &shared)
+            .judgement
+            .as_ref()
+            .unwrap()
+            .verdict,
+        Verdict::Safe
+    );
 }

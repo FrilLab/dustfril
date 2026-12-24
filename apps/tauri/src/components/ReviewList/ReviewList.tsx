@@ -15,6 +15,7 @@ import {
   reclaimLabel,
   selectedTotal,
   sizeLabel,
+  verdicts,
 } from '../../model/review';
 import type {
   CleanupRequest,
@@ -76,9 +77,7 @@ export function ReviewList({
   const selected = candidates.filter((candidate) => selectedIds.includes(candidate.id));
   const total = selectedTotal(selected);
   const targetId = review.target?.candidateId;
-  const groups = targetId
-    ? groupByCategory(candidates, targetId)
-    : [{ title: null, candidates }];
+  const groups = groupCandidates(candidates, targetId);
 
   return (
     <>
@@ -87,6 +86,7 @@ export function ReviewList({
           {groups.map((group) => (
             <div key={group.title ?? label}>
               {group.title ? <h2 className="review-group-title">{t(group.title)}</h2> : null}
+              {group.detail ? <p className="muted-copy">{t(group.detail)}</p> : null}
               <div className="cache-list" aria-label={group.title ? t(group.title) : label} role="group">
                 {group.candidates.map((candidate) => (
                   <CandidateRow
@@ -196,6 +196,24 @@ function recommendedIds(review: Review) {
     .map((candidate) => candidate.id);
 }
 
+type Group = { title: string | null; detail?: string; candidates: ReviewCandidate[] };
+
+function groupCandidates(candidates: ReviewCandidate[], targetId?: string): Group[] {
+  if (targetId) {
+    return groupByCategory(candidates, targetId);
+  }
+  if (!candidates.some(({ judgement }) => judgement)) {
+    return [{ title: null, candidates }];
+  }
+  return verdicts
+    .map(({ verdict, title, detail }) => ({
+      title,
+      detail,
+      candidates: candidates.filter(({ judgement }) => judgement?.verdict === verdict),
+    }))
+    .filter((group) => group.candidates.length);
+}
+
 function groupByCategory(candidates: ReviewCandidate[], targetId: string) {
   const groups = new Map<string, ReviewCandidate[]>();
   for (const candidate of candidates) {
@@ -242,9 +260,11 @@ function CandidateRow({
           <strong>{candidateTitle(candidate, t)}</strong>
           <span className="candidate-badges">
             <Badge tone="neutral">{t(kindLabel(candidate, target))}</Badge>
-            <Badge tone={candidate.shared ? 'warning' : confidenceTones[candidate.confidence]}>
-              {t(candidate.shared ? 'Shared by every project' : confidenceLabel(candidate))}
-            </Badge>
+            {candidate.judgement ? null : (
+              <Badge tone={candidate.shared ? 'warning' : confidenceTones[candidate.confidence]}>
+                {t(candidate.shared ? 'Shared by every project' : confidenceLabel(candidate))}
+              </Badge>
+            )}
             {consequences.map((consequence) => (
               <Badge key={consequence} tone="warning">
                 {t(consequenceTexts[consequence].label)}
@@ -268,7 +288,10 @@ function CandidateRow({
           <Detail label={t('Path')} value={candidate.path} mono />
           <div className="kv-item">
             <dt>
-              {t('Evidence')} ({t(confidenceLabels[candidate.confidence]).toLowerCase()})
+              {t('Evidence')}
+              {candidate.judgement
+                ? null
+                : ` (${t(confidenceLabels[candidate.confidence]).toLowerCase()})`}
             </dt>
             {candidate.evidence.map((item) => (
               <dd key={item.detail}>{translateMessage(t, item.detail)}</dd>
@@ -280,6 +303,7 @@ function CandidateRow({
         {candidate.category === 'dustFrilState' ? null : <PathActions path={candidate.path} />}
         <DocumentationLinks candidate={candidate} />
       </details>
+      {candidate.judgement ? <p>{translateMessage(t, candidate.judgement.reason)}</p> : null}
       <p className="muted-copy">{translateMessage(t, candidate.impact)}</p>
       {selected && consequences.length ? (
         <StatusBanner tone="warning">
@@ -290,8 +314,14 @@ function CandidateRow({
       ) : null}
       {candidate.manualAction ? (
         <p className="muted-copy">
-          {t('DustFril does not remove this. Use:')}{' '}
-          <code>{translateMessage(t, candidate.manualAction)}</code>
+          {candidate.judgement ? (
+            t(candidate.manualAction)
+          ) : (
+            <>
+              {t('DustFril does not remove this. Use:')}{' '}
+              <code>{translateMessage(t, candidate.manualAction)}</code>
+            </>
+          )}
         </p>
       ) : null}
       {candidate.blocked && !reviewOnly ? (

@@ -63,6 +63,7 @@ fn artifact(analysis: &ArtifactAnalysis) -> CandidateDraft {
         tools: &[],
         used_by: None,
         record: None,
+        judgement: None,
     }
 }
 
@@ -108,6 +109,7 @@ pub(crate) fn plan_candidates(candidates: &[CleanupCandidate]) -> Vec<CandidateD
                 tools: &[],
                 used_by: None,
                 record: None,
+                judgement: None,
             }
         })
         .collect()
@@ -155,6 +157,7 @@ pub(crate) fn developer_cache(
         tools: &["cargo", "rustc"],
         used_by: None,
         record: None,
+        judgement: None,
     }
 }
 

@@ -68,11 +68,12 @@ export const dependencySubViews: ReadonlyArray<{ id: DependencySubView; label: s
   { id: 'unused', label: 'Possibly Unused' },
 ];
 
-export type CleanupSubView = 'caches' | 'related-files' | 'docker' | 'models' | 'old-files';
+export type CleanupSubView = 'caches' | 'related-files' | 'leftovers' | 'docker' | 'models' | 'old-files';
 
 export const cleanupSubViews: ReadonlyArray<{ id: CleanupSubView; label: string }> = [
   { id: 'caches', label: 'Caches' },
   { id: 'related-files', label: 'Related Files' },
+  { id: 'leftovers', label: 'Leftovers' },
   { id: 'docker', label: 'Docker' },
   { id: 'models', label: 'Models & Browsers' },
   { id: 'old-files', label: 'Old Files' },

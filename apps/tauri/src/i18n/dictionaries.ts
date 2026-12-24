@@ -1124,6 +1124,86 @@ export const ko: Record<string, string> = {
   'No caches were found': '캐시를 찾지 못했습니다',
   'The list below shows what was checked.': '아래 목록에서 확인한 항목을 볼 수 있습니다.',
 
+  // Leftovers of applications
+  Leftovers: '남은 파일',
+  Leftover: '남은 파일',
+  'Leftovers of removed applications': '삭제한 앱이 남긴 파일',
+  'DustFril looks for files that no installed application claims and decides which of them can go.':
+    '설치된 앱 중 어느 것도 쓰지 않는 파일을 찾아, 지워도 되는지 판단합니다.',
+  'Look for leftovers': '남은 파일 찾기',
+  'Looking for leftovers…': '남은 파일을 찾는 중…',
+  'Nothing was looked for yet': '아직 찾아보지 않았습니다',
+  'Only file names and records on this Mac are read. Nothing is changed or sent anywhere.':
+    '이 Mac에 있는 파일 이름과 기록만 읽습니다. 아무것도 바꾸거나 외부로 보내지 않습니다.',
+  'No leftovers were found': '남은 파일이 없습니다',
+  'Every item in the checked folders belongs to something that is installed.':
+    '확인한 폴더의 항목은 모두 설치된 앱의 것입니다.',
+  'Leftovers can only be looked for on macOS.': '남은 파일은 macOS에서만 찾을 수 있습니다.',
+  'Not checked': '확인하지 못함',
+  'macOS did not let DustFril read these folders, so they may hold more.':
+    'macOS가 이 폴더를 읽지 못하게 해서, 여기에 남은 파일이 더 있을 수 있습니다.',
+  'Safe to remove': '지워도 됨',
+  'Nothing uses these, and nothing of value is lost.': '아무것도 쓰지 않고, 지워도 잃을 것이 없습니다.',
+  'Check first': '확인 후 삭제',
+  'These belong to something that is gone, but may hold something you want to keep.':
+    '삭제한 앱의 것이지만, 남겨 둘 내용이 있을 수 있습니다.',
+  'There is not enough evidence. Leave these alone unless you know what they are.':
+    '판단할 근거가 부족합니다. 무엇인지 모르면 그대로 두세요.',
+  'Something uses these now.': '지금 쓰이고 있습니다.',
+  'Empty folder': '빈 폴더',
+  'Broken link': '끊어진 링크',
+  'Background item without its program': '프로그램이 없는 백그라운드 항목',
+  'A part of it could not be read, so what it holds is not known.': '일부를 읽지 못해 무엇이 들어 있는지 알 수 없습니다.',
+  'Not every installed application could be looked for, so its owner may still be there.':
+    '설치된 앱을 모두 찾아보지 못해, 이 파일을 쓰는 앱이 아직 있을 수 있습니다.',
+  'It changed within the last 30 days, so something may still use it.':
+    '최근 30일 안에 바뀌어서, 아직 쓰는 프로그램이 있을 수 있습니다.',
+  'Another application of the same maker is installed and may use it.':
+    '같은 제작사의 다른 앱이 설치되어 있어, 그 앱이 쓸 수 있습니다.',
+  'It holds no files, and no installed application has its name.':
+    '파일이 하나도 없고, 이 이름을 쓰는 앱도 설치되어 있지 않습니다.',
+  'What it starts is gone, so it can no longer do anything.': '실행할 프로그램이 이미 없어서 아무 일도 하지 못합니다.',
+  'Only its name is known, and that does not tell what it belongs to.':
+    '이름만 알 수 있고, 그것만으로는 어떤 앱의 것인지 알 수 없습니다.',
+  'Its application is gone, but it holds sign-in data.': '앱은 없지만 로그인 정보가 들어 있습니다.',
+  'Its application is gone, and it holds only files that a program creates by itself.':
+    '앱이 이미 없고, 프로그램이 알아서 만드는 파일만 들어 있습니다.',
+  'No application has its identifier, but a command-line tool may still use it.':
+    '이 식별자를 쓰는 앱은 없지만, 명령줄 도구가 아직 쓸 수 있습니다.',
+  'No application has its identifier, but it holds a program that may still be used.':
+    '이 식별자를 쓰는 앱은 없지만, 아직 쓰일 수 있는 프로그램이 들어 있습니다.',
+  'Its application is gone, but it may hold something you want to keep.':
+    '앱은 이미 없지만, 남겨 둘 내용이 있을 수 있습니다.',
+  'Whether something uses it now could not be checked.': '지금 쓰이고 있는지 확인하지 못했습니다.',
+  'Removes an empty folder. Nothing is lost.': '빈 폴더를 지웁니다. 잃는 것은 없습니다.',
+  'Removes a background item that no longer works. Nothing else changes.':
+    '더 이상 작동하지 않는 백그라운드 항목을 지웁니다. 다른 것은 바뀌지 않습니다.',
+  'Removes temporary files. A program that needs them creates them again.':
+    '임시 파일을 지웁니다. 필요한 프로그램이 있으면 다시 만듭니다.',
+  'Show it in Finder and move it to the Trash there. macOS asks for an administrator. If its maker offers an uninstaller, use that instead.':
+    'DustFril은 이 항목을 지우지 않습니다. Finder에서 열어 휴지통으로 옮기세요. macOS가 관리자 암호를 묻습니다. 제작사가 제거 프로그램을 제공하면 그것을 쓰세요.',
+  'Show its folder in Finder and move it to the Trash there.':
+    'DustFril은 링크를 지우지 않습니다. Finder에서 폴더를 열어 휴지통으로 옮기세요.',
+  'No installed application has this identifier': '이 식별자를 쓰는 앱이 설치되어 있지 않음',
+  'Another application of the same maker is installed': '같은 제작사의 다른 앱이 설치되어 있음',
+  'Its owner is not known': '어떤 앱의 것인지 알 수 없음',
+  'Applications outside the Applications folders could not be looked for, so DustFril does not know whether an owner is still installed.':
+    '응용 프로그램 폴더 밖의 앱을 찾아보지 못해, 남은 파일을 쓰는 앱이 아직 설치되어 있는지 알 수 없습니다.',
+  'The records of the macOS installer could not be read, so install dates are missing.':
+    'macOS 설치 기록을 읽지 못해 설치 날짜를 표시할 수 없습니다.',
+  'it is no longer empty': '더 이상 비어 있지 않음',
+  'what it starts is there again': '실행할 프로그램이 다시 생김',
+  'an application that may use it is installed now': '이 파일을 쓸 수 있는 앱이 설치됨',
+  'It is in use now: {detail}.': '지금 사용 중입니다: {detail}.',
+  'A background item uses it: {path}.': '백그라운드 항목이 쓰고 있습니다: {path}.',
+  'Signed by {maker}': '{maker}의 서명이 있음',
+  'Contains the program {path}': '프로그램이 들어 있음: {path}',
+  'Points to {path}, which is gone': '가리키는 대상이 없음: {path}',
+  'Installed by {package} on {date}, {present} of {files} files left':
+    '{date}에 {package}(으)로 설치됨, 파일 {files}개 중 {present}개 남음',
+  'Installed by {package}, {present} of {files} files left':
+    '{package}(으)로 설치됨, 파일 {files}개 중 {present}개 남음',
+
   // Sentences Core composes, see `messageTemplates`
   '{reason} Lifecycle hook: {hook}.': '{reason} 라이프사이클 훅: {hook}.',
   'Dependency uses a non-registry source ({source}); review and pin the source before installation.':
@@ -2288,6 +2368,86 @@ export const ja: Record<string, string> = {
   'No caches were found': 'キャッシュは見つかりませんでした',
   'The list below shows what was checked.': '以下の一覧で確認した項目を表示します。',
 
+  // Leftovers of applications
+  Leftovers: '残ったファイル',
+  Leftover: '残ったファイル',
+  'Leftovers of removed applications': '削除したアプリが残したファイル',
+  'DustFril looks for files that no installed application claims and decides which of them can go.':
+    'インストール済みのどのアプリのものでもないファイルを探し、削除してよいか判断します。',
+  'Look for leftovers': '残ったファイルを探す',
+  'Looking for leftovers…': '残ったファイルを探しています…',
+  'Nothing was looked for yet': 'まだ探していません',
+  'Only file names and records on this Mac are read. Nothing is changed or sent anywhere.':
+    'このMacのファイル名と記録だけを読み取ります。何も変更せず、外部にも送信しません。',
+  'No leftovers were found': '残ったファイルはありません',
+  'Every item in the checked folders belongs to something that is installed.':
+    '確認したフォルダの項目は、すべてインストール済みのアプリのものです。',
+  'Leftovers can only be looked for on macOS.': '残ったファイルはmacOSでのみ探せます。',
+  'Not checked': '確認できなかった項目',
+  'macOS did not let DustFril read these folders, so they may hold more.':
+    'macOSがこれらのフォルダの読み取りを許可しなかったため、ほかにも残っている可能性があります。',
+  'Safe to remove': '削除してよい',
+  'Nothing uses these, and nothing of value is lost.': '何にも使われておらず、削除しても失うものはありません。',
+  'Check first': '確認してから削除',
+  'These belong to something that is gone, but may hold something you want to keep.':
+    '削除したアプリのものですが、残しておきたい内容が含まれている可能性があります。',
+  'There is not enough evidence. Leave these alone unless you know what they are.':
+    '判断する根拠が足りません。何かわからない場合は、そのままにしてください。',
+  'Something uses these now.': '現在使われています。',
+  'Empty folder': '空のフォルダ',
+  'Broken link': 'リンク切れ',
+  'Background item without its program': 'プログラムのないバックグラウンド項目',
+  'A part of it could not be read, so what it holds is not known.': '一部を読み取れなかったため、何が入っているかわかりません。',
+  'Not every installed application could be looked for, so its owner may still be there.':
+    'インストール済みのアプリをすべて探せなかったため、これを使うアプリがまだある可能性があります。',
+  'It changed within the last 30 days, so something may still use it.':
+    '30日以内に変更されているため、まだ使われている可能性があります。',
+  'Another application of the same maker is installed and may use it.':
+    '同じ開発元の別のアプリがインストールされており、使っている可能性があります。',
+  'It holds no files, and no installed application has its name.':
+    'ファイルが1つもなく、この名前のアプリもインストールされていません。',
+  'What it starts is gone, so it can no longer do anything.': '起動するプログラムがすでにないため、何も実行できません。',
+  'Only its name is known, and that does not tell what it belongs to.':
+    'わかるのは名前だけで、どのアプリのものかは判断できません。',
+  'Its application is gone, but it holds sign-in data.': 'アプリはすでにありませんが、サインイン情報が含まれています。',
+  'Its application is gone, and it holds only files that a program creates by itself.':
+    'アプリはすでになく、プログラムが自動で作成するファイルだけが入っています。',
+  'No application has its identifier, but a command-line tool may still use it.':
+    'この識別子のアプリはありませんが、コマンドラインツールが使っている可能性があります。',
+  'No application has its identifier, but it holds a program that may still be used.':
+    'この識別子のアプリはありませんが、まだ使われる可能性のあるプログラムが入っています。',
+  'Its application is gone, but it may hold something you want to keep.':
+    'アプリはすでにありませんが、残しておきたい内容が含まれている可能性があります。',
+  'Whether something uses it now could not be checked.': '現在使われているか確認できませんでした。',
+  'Removes an empty folder. Nothing is lost.': '空のフォルダを削除します。失うものはありません。',
+  'Removes a background item that no longer works. Nothing else changes.':
+    '動作しなくなったバックグラウンド項目を削除します。ほかは何も変わりません。',
+  'Removes temporary files. A program that needs them creates them again.':
+    '一時ファイルを削除します。必要なプログラムがあれば作り直します。',
+  'Show it in Finder and move it to the Trash there. macOS asks for an administrator. If its maker offers an uninstaller, use that instead.':
+    'DustFrilはこの項目を削除しません。Finderで表示し、ゴミ箱に入れてください。macOSが管理者のパスワードを求めます。開発元がアンインストーラを提供している場合は、そちらを使ってください。',
+  'Show its folder in Finder and move it to the Trash there.':
+    'DustFrilはリンクを削除しません。Finderでフォルダを表示し、ゴミ箱に入れてください。',
+  'No installed application has this identifier': 'この識別子のアプリはインストールされていません',
+  'Another application of the same maker is installed': '同じ開発元の別のアプリがインストールされています',
+  'Its owner is not known': 'どのアプリのものか不明です',
+  'Applications outside the Applications folders could not be looked for, so DustFril does not know whether an owner is still installed.':
+    'アプリケーションフォルダ以外のアプリを探せなかったため、ファイルを使うアプリがまだあるかどうかわかりません。',
+  'The records of the macOS installer could not be read, so install dates are missing.':
+    'macOSのインストール記録を読み取れなかったため、インストール日を表示できません。',
+  'it is no longer empty': '空ではなくなりました',
+  'what it starts is there again': '起動するプログラムが再び存在します',
+  'an application that may use it is installed now': '使う可能性のあるアプリがインストールされました',
+  'It is in use now: {detail}.': '現在使用中です: {detail}。',
+  'A background item uses it: {path}.': 'バックグラウンド項目が使っています: {path}。',
+  'Signed by {maker}': '{maker}の署名があります',
+  'Contains the program {path}': 'プログラムが入っています: {path}',
+  'Points to {path}, which is gone': '参照先がありません: {path}',
+  'Installed by {package} on {date}, {present} of {files} files left':
+    '{date}に{package}でインストール、{files}個のうち{present}個のファイルが残っています',
+  'Installed by {package}, {present} of {files} files left':
+    '{package}でインストール、{files}個のうち{present}個のファイルが残っています',
+
   // Sentences Core composes, see `messageTemplates`
   '{reason} Lifecycle hook: {hook}.': '{reason} ライフサイクルフック: {hook}。',
   'Dependency uses a non-registry source ({source}); review and pin the source before installation.':
@@ -2363,5 +2523,12 @@ export const messageTemplates: string[] = [
   'it is in use: {detail}',
   '{path} is excluded from scans',
   'already included in {path}',
+  'It is in use now: {detail}.',
+  'A background item uses it: {path}.',
+  'Signed by {maker}',
+  'Contains the program {path}',
+  'Points to {path}, which is gone',
+  'Installed by {package} on {date}, {present} of {files} files left',
+  'Installed by {package}, {present} of {files} files left',
   '{reason} ({kind})',
 ];

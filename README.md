@@ -273,7 +273,7 @@ comparison as unavailable instead of presenting a misleading new baseline.
 | Workspace | Contents of the open folder with sizes, build output of your projects, reasons, goal selection, and cleanup |
 | Explorer | Largest folders and files of a folder you choose |
 | Dependencies | Inventory, installed size, and possibly unused dependencies |
-| Cleanup | Caches, related files, Docker, models and browsers, old files |
+| Cleanup | Caches, related files, leftovers of removed applications (macOS), Docker, models and browsers, old files |
 | Security | Supply chain, GitHub Actions, and executable integrity |
 | History | Past scans and cleanups, and artifact sizes over time |
 

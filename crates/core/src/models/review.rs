@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use super::{CacheProvider, CleanupResult, DeleteMode, RelatedTarget, StorageFootprint};
+use super::{CacheProvider, CleanupResult, DeleteMode, Judgement, RelatedTarget, StorageFootprint};
 
 /// What a candidate is, independently of whether removing it is wise.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
@@ -18,12 +18,15 @@ pub enum CandidateCategory {
     /// Comparison state DustFril derived for one exact workspace.
     DustFrilState,
     UserData,
+    /// Something without use or content, such as an empty folder. It can only
+    /// be moved to the Trash.
+    Leftover,
 }
 
 impl CandidateCategory {
     /// Whether removing the item can lose something a tool cannot recreate.
     pub fn needs_acknowledgement(self) -> bool {
-        !matches!(self, Self::GeneratedArtifact | Self::Cache)
+        !matches!(self, Self::GeneratedArtifact | Self::Cache | Self::Leftover)
     }
 }
 
@@ -71,6 +74,8 @@ pub enum EvidenceKind {
     UserSelection,
     /// Git's view of the item.
     GitStatus,
+    /// What this Mac still knows about an item without an application.
+    LeftoverTrace,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -154,6 +159,9 @@ pub struct ReviewCandidate {
     /// Why the item cannot be selected, when it cannot.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blocked: Option<String>,
+    /// Whether it can be removed, for a leftover of an application.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub judgement: Option<Judgement>,
 }
 
 /// Candidates offered together. The identity is process-local and expires.

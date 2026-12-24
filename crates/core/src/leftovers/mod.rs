@@ -4,28 +4,93 @@
 //! Only fixed folders are looked at. An item that an installed application may
 //! use is left out, so a wrong answer is a leftover that is missed.
 
+mod judge;
 mod launch;
+mod offer;
 mod owners;
 mod receipts;
 #[cfg(test)]
 mod tests;
 
 use std::{
+    collections::HashSet,
     fs, io,
     path::{Path, PathBuf},
+    time::SystemTime,
 };
 
 use rayon::prelude::*;
 use walkdir::WalkDir;
 
-use self::{launch::Broken, owners::Owners, receipts::Receipt};
+use self::{
+    launch::{Broken, Working},
+    owners::{Installed, Owners},
+    receipts::Receipt,
+};
 use crate::{
+    active_use::ProcessSnapshot,
     caches::{Environment, System},
     error::{DustError, DustResult},
+    fs::measure_directory_with,
     integrity,
-    models::{Leftover, LeftoverKind, LeftoverReport, OwnerState},
+    models::{Judgement, LeftoverKind, LeftoverReview, StorageFootprint, Verdict},
     operation::CancellationToken,
+    review::{self, Engine},
 };
+
+/// Whether the application that an item is named after was found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum OwnerState {
+    /// No installed application has the identifier.
+    NotFound,
+    /// Not installed, but another application of the same maker is.
+    MakerInstalled,
+    /// The name is no identifier, or the applications could not be listed.
+    Unknown,
+}
+
+/// An installer's own record of a package that put files into an item.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct InstallRecord {
+    package: String,
+    installed_ms: Option<u64>,
+    /// Files of the whole package.
+    files: u64,
+    /// Files that are still where they were installed. Applications that were
+    /// moved or updated leave none, so a low number alone proves nothing.
+    present: u64,
+}
+
+/// One item that no installed application claims, with what is known of it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Leftover {
+    path: PathBuf,
+    name: String,
+    kind: LeftoverKind,
+    identifier: Option<String>,
+    owner: OwnerState,
+    /// Maker named by a signature that macOS accepts.
+    maker: Option<String>,
+    /// An application or library inside the folder, which may still be used.
+    program: Option<PathBuf>,
+    records: Vec<InstallRecord>,
+    /// The missing destination or program.
+    target: Option<PathBuf>,
+    /// Outside the home folder, where only an administrator can remove it.
+    needs_administrator: bool,
+    footprint: StorageFootprint,
+    last_modified: Option<SystemTime>,
+    judgement: Judgement,
+}
+
+/// Everything found by one read-only search.
+#[derive(Debug, Default)]
+struct Report {
+    items: Vec<Leftover>,
+    /// Folders that could not be read. They are not known to be empty.
+    unreadable: Vec<PathBuf>,
+    warnings: Vec<String>,
+}
 
 /// How a folder of the user's Library names its entries.
 struct Location {
@@ -80,6 +145,7 @@ const SYSTEM_FOLDERS: &[&str] = &[
     "apple",
     "applemediaservices",
     "applepushservice",
+    "appplaceholdersyncd",
     "assistant",
     "backgroundtaskmanagement",
     "btserver",
@@ -87,6 +153,7 @@ const SYSTEM_FOLDERS: &[&str] = &[
     "callhistorydb",
     "callhistorytransactions",
     "clouddocs",
+    "contactsd",
     "contextstoreagent",
     "controlcenter",
     "crashreporter",
@@ -99,6 +166,7 @@ const SYSTEM_FOLDERS: &[&str] = &[
     "homeenergyd",
     "icdd",
     "icloud",
+    "icloudmailagent",
     "ilifemediabrowser",
     "intelligenceflow",
     "knowledge",
@@ -123,57 +191,86 @@ const DOMAINS: &[&str] = &[
     "pl", "ru", "se", "tv", "uk", "us", "xyz",
 ];
 
+/// Identifier of DustFril's own application.
+const OWN_IDENTIFIER: &str = "com.frillab.dustfril";
+
 /// Where to look. Tests replace everything that is not the home folder.
 struct Sources {
     /// `/Library`.
     shared_library: PathBuf,
-    application_folders: Vec<PathBuf>,
-    indexed: Result<Vec<PathBuf>, String>,
+    installed: Installed,
     receipts: Result<Vec<Receipt>, String>,
     maker: fn(&Path, &CancellationToken) -> Option<String>,
+    processes: ProcessSnapshot,
+    now: SystemTime,
 }
 
-pub(crate) fn find(cancellation: &CancellationToken) -> DustResult<LeftoverReport> {
+/// Looks for leftovers, judges them, and offers them for review.
+pub(crate) fn review(cancellation: &CancellationToken) -> DustResult<LeftoverReview> {
     let environment = Environment::current().ok_or_else(|| {
         DustError::Preferences("the home directory could not be determined".to_owned())
     })?;
-    if environment.system != System::MacOs {
-        return Ok(LeftoverReport::default());
-    }
-    let (indexed, receipts) = rayon::join(
-        || owners::indexed(cancellation),
-        || receipts::read(cancellation),
+    let folders = vec![
+        PathBuf::from("/Applications"),
+        PathBuf::from("/System/Applications"),
+        environment.home.join("Applications"),
+    ];
+    let (installed, (receipts, processes)) = rayon::join(
+        || {
+            let index = cancellation.clone();
+            Installed::read(folders, move || owners::indexed(&index))
+        },
+        || rayon::join(|| receipts::read(cancellation), ProcessSnapshot::capture),
     );
-    find_in(
+    review_in(
+        review::engine(),
         &environment,
         Sources {
             shared_library: PathBuf::from("/Library"),
-            application_folders: vec![
-                PathBuf::from("/Applications"),
-                PathBuf::from("/System/Applications"),
-                environment.home.join("Applications"),
-            ],
-            indexed,
+            installed,
             receipts,
             maker: integrity::maker,
+            processes,
+            now: SystemTime::now(),
         },
         cancellation,
     )
 }
 
-fn find_in(
+fn review_in(
+    engine: &Engine,
     environment: &Environment,
     sources: Sources,
     cancellation: &CancellationToken,
-) -> DustResult<LeftoverReport> {
+) -> DustResult<LeftoverReview> {
     if environment.system != System::MacOs {
-        return Ok(LeftoverReport::default());
+        return Ok(LeftoverReview {
+            supported: false,
+            review: engine.register(&environment.home, Vec::new(), Vec::new())?,
+            unreadable: Vec::new(),
+        });
     }
-    let mut report = LeftoverReport {
+    let installed = sources.installed.clone();
+    let report = find(environment, sources, cancellation)?;
+    let drafts = report
+        .items
+        .into_iter()
+        .map(|item| offer::draft(item, &installed))
+        .collect();
+    Ok(LeftoverReview {
         supported: true,
-        ..LeftoverReport::default()
-    };
-    let owners = Owners::read(&sources.application_folders, sources.indexed);
+        review: engine.register(&environment.home, drafts, report.warnings)?,
+        unreadable: report.unreadable,
+    })
+}
+
+fn find(
+    environment: &Environment,
+    sources: Sources,
+    cancellation: &CancellationToken,
+) -> DustResult<Report> {
+    let mut report = Report::default();
+    let owners = sources.installed.owners();
     if !owners.complete {
         report.warnings.push(
             "Applications outside the Applications folders could not be looked for, so DustFril does not know whether an owner is still installed."
@@ -189,9 +286,15 @@ fn find_in(
     });
 
     let library = environment.home.join("Library");
+    let mut background = Vec::new();
     for (library, administrator) in [(&library, false), (&sources.shared_library, true)] {
         for folder in ["LaunchAgents", "LaunchDaemons"] {
-            background_items(&mut report, &library.join(folder), &owners, administrator);
+            background.extend(background_items(
+                &mut report,
+                &library.join(folder),
+                &owners,
+                administrator,
+            ));
         }
         support_folders(
             &mut report,
@@ -202,6 +305,10 @@ fn find_in(
     }
     for location in LOCATIONS {
         identified_items(&mut report, &library, location, &owners);
+    }
+    // What this copy of DustFril saved is in use, wherever it was started from.
+    if let Ok(own) = crate::persist::data_directory() {
+        report.items.retain(|item| !own.starts_with(&item.path));
     }
     if cancellation.is_cancelled() {
         return Err(DustError::Cancelled);
@@ -216,16 +323,33 @@ fn find_in(
     }
     let maker = sources.maker;
     report.items.par_iter_mut().for_each(|item| {
-        if item.kind == LeftoverKind::Support && !cancellation.is_cancelled() {
+        if cancellation.is_cancelled() {
+            return;
+        }
+        if item.kind == LeftoverKind::Support {
             item.program = program_in(&item.path);
             item.maker = item
                 .program
                 .as_deref()
                 .and_then(|program| maker(program, cancellation));
         }
+        let measurement = measure_directory_with(&item.path, cancellation, &HashSet::new());
+        item.footprint = measurement.footprint();
+        item.last_modified = measurement.latest_modified;
     });
     if cancellation.is_cancelled() {
         return Err(DustError::Cancelled);
+    }
+    let applications = judge::applications(&report.items);
+    let evidence = judge::Evidence {
+        complete: owners.complete,
+        applications: &applications,
+        background: &background,
+        processes: &sources.processes,
+        now: sources.now,
+    };
+    for item in &mut report.items {
+        item.judgement = evidence.judge(item);
     }
     report
         .items
@@ -237,7 +361,7 @@ fn find_in(
 
 /// Entries of a folder with their names. A folder that is missing is empty; one
 /// that cannot be read is reported.
-fn entries(report: &mut LeftoverReport, folder: &Path) -> Vec<(PathBuf, String)> {
+fn entries(report: &mut Report, folder: &Path) -> Vec<(PathBuf, String)> {
     match fs::read_dir(folder) {
         Ok(entries) => entries
             .flatten()
@@ -252,20 +376,27 @@ fn entries(report: &mut LeftoverReport, folder: &Path) -> Vec<(PathBuf, String)>
     }
 }
 
+/// Reports background items that cannot work, and returns the
+/// others.
 fn background_items(
-    report: &mut LeftoverReport,
+    report: &mut Report,
     folder: &Path,
     owners: &Owners,
     needs_administrator: bool,
-) {
+) -> Vec<Working> {
+    let mut working = Vec::new();
     for (path, name) in entries(report, folder) {
         let Some(label) = name.strip_suffix(".plist") else {
             continue;
         };
-        if is_from_apple(label) {
+        if is_reserved(label) {
             continue;
         }
         let Some(broken) = launch::broken(&path) else {
+            working.push(Working {
+                texts: launch::texts(&path),
+                path,
+            });
             continue;
         };
         let (kind, target) = match broken {
@@ -286,19 +417,15 @@ fn background_items(
             ..leftover(path, name, kind, needs_administrator)
         });
     }
+    working
 }
 
 /// Folders that applications and their makers name themselves.
-fn support_folders(
-    report: &mut LeftoverReport,
-    folder: &Path,
-    owners: &Owners,
-    needs_administrator: bool,
-) {
+fn support_folders(report: &mut Report, folder: &Path, owners: &Owners, needs_administrator: bool) {
     for (path, name) in entries(report, folder) {
         if name.starts_with('.')
             || !is_directory(&path)
-            || is_from_apple(&name)
+            || is_reserved(&name)
             || SYSTEM_FOLDERS.contains(&name.to_lowercase().as_str())
             || owners.may_use(&path, &name)
         {
@@ -319,18 +446,13 @@ fn support_folders(
 }
 
 /// Entries that macOS names after the identifier of their application.
-fn identified_items(
-    report: &mut LeftoverReport,
-    library: &Path,
-    location: &Location,
-    owners: &Owners,
-) {
+fn identified_items(report: &mut Report, library: &Path, location: &Location, owners: &Owners) {
     for (path, name) in entries(report, &library.join(location.folder)) {
         let Some(identifier) = name.strip_suffix(location.suffix) else {
             continue;
         };
         if !is_identifier(identifier)
-            || is_from_apple(identifier)
+            || is_reserved(identifier)
             || is_directory(&path) != location.directory
             || owners.claims(&path, identifier)
         {
@@ -369,16 +491,19 @@ fn leftover(
         records: Vec::new(),
         target: None,
         needs_administrator,
+        footprint: StorageFootprint::default(),
+        last_modified: None,
+        judgement: Judgement {
+            kind,
+            verdict: Verdict::Unknown,
+            reason: String::new(),
+        },
     }
 }
 
 /// `EmptyFolder` for a folder without files, `other` for one with files, and
 /// `None` with a note when that cannot be told.
-fn content_kind(
-    report: &mut LeftoverReport,
-    path: &Path,
-    other: LeftoverKind,
-) -> Option<LeftoverKind> {
+fn content_kind(report: &mut Report, path: &Path, other: LeftoverKind) -> Option<LeftoverKind> {
     match is_empty(path) {
         Some(true) => Some(LeftoverKind::EmptyFolder),
         Some(false) => Some(other),
@@ -427,9 +552,13 @@ fn is_directory(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_dir())
 }
 
-fn is_from_apple(name: &str) -> bool {
+/// Whether macOS or DustFril itself uses the name.
+fn is_reserved(name: &str) -> bool {
     let name = name.to_lowercase();
-    name == "com.apple" || name.starts_with("com.apple.") || name.starts_with("group.com.apple.")
+    name == OWN_IDENTIFIER
+        || name == "com.apple"
+        || name.starts_with("com.apple.")
+        || name.starts_with("group.com.apple.")
 }
 
 /// A reverse-DNS name, such as `com.example.app`.

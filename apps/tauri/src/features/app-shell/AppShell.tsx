@@ -11,6 +11,7 @@ import {
   listOldFiles,
   listToolStores,
   reviewDeveloperCaches,
+  reviewLeftovers,
   reviewRelated,
   scanDependencyStorage,
   scanVulnerabilities,
@@ -44,6 +45,7 @@ import { GithubActionsView } from './views/GithubActionsView';
 import { HistoryView } from './views/HistoryView';
 import { OverviewView } from './views/OverviewView';
 import { DockerView, OldFilesView, ToolStoresView } from './views/InventoryViews';
+import { LeftoversView } from './views/LeftoversView';
 import { RelatedFilesView } from './views/RelatedFilesView';
 import { SupplyChainView } from './views/SupplyChainView';
 import { UnusedDependenciesView } from './views/UnusedDependenciesView';
@@ -56,6 +58,7 @@ export function AppShell() {
   const explorer = useExplorer();
   const caches = useReviewScan(reviewDeveloperCaches);
   const related = useReviewScan(reviewRelated);
+  const leftovers = useReviewScan(reviewLeftovers);
   const dependencyStorage = useReviewScan(scanDependencyStorage);
   const docker = useReviewScan(inspectDocker);
   const toolStores = useReviewScan(listToolStores);
@@ -283,6 +286,14 @@ export function AppShell() {
                     explorer.setInitialSearch(name);
                     app.setActiveCategory('explorer');
                   }}
+                />
+              ) : null}
+              {cleanupSubView === 'leftovers' ? (
+                <LeftoversView
+                  scan={leftovers}
+                  busy={app.busyAction !== null}
+                  onRunningChange={app.handleCleanupRunningChange}
+                  onCleanupFinished={app.refreshAfterCleanup}
                 />
               ) : null}
               {cleanupSubView === 'docker' ? (

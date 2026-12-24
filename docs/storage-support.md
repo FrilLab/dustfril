@@ -117,8 +117,9 @@ Explorer, and its results cannot be selected.
 
 ## Leftovers of applications
 
-`dfr leftovers` lists items on macOS that no installed application claims. The
-search is offline and reads fixed folders only.
+`Cleanup > Leftovers` and `dfr leftovers` list items on macOS that no installed
+application claims, and decide for each whether it can be removed. The search is
+offline and reads fixed folders only. `dfr leftovers` removes nothing.
 
 | Looked at | Listed when |
 | --- | --- |
@@ -133,6 +134,23 @@ search is offline and reads fixed folders only.
 | Maker | Signature of a program inside the folder, when macOS accepts it (`codesign`) | Only the first application or library is asked |
 | Empty folder | Every folder inside was read and none holds a file | A folder that cannot be read is listed as not checked |
 
+| Verdict | Given when | In the app |
+| --- | --- | --- |
+| Safe to remove | A folder without files, a background item whose program is gone, or a cache, log, or saved window of an application that is gone | Selected by default |
+| Check first | Settings, sign-ins, web content, or application support of an application that is gone, a cache that a command-line tool may own, or another application of the same maker is installed | Not selected, with what is lost |
+| Unknown | Only a name is known, it changed within the last 30 days, a part could not be read, or the applications or running programs could not be listed | Not selected |
+| Keep | A program runs from it, or a working background item names it | Not selectable |
+
+- A cache or log counts as one of an application only when macOS also saved
+  settings, windows, or web content under the same identifier, or when an
+  installer put it there.
+- Missing files of an installer record alone never lead to a verdict.
+- A program on a disk that is not connected does not count as gone.
+- The evidence is checked again right before removal. Only caches and logs can
+  be deleted permanently. Everything else goes to the Trash.
+- Items in `/Library` need an administrator. DustFril shows the same verdict and
+  how to remove them in Finder, but removes nothing there and never asks for a
+  password. Links are handled the same way.
 - An item that an installed application may use is left out, also when only one
   part of an identifier matches its name.
 - Items of macOS are left out.
@@ -224,7 +242,7 @@ Results and gaps are in [v0.2 validation](v0.2-validation.md).
 | Sizes | File system metadata | Not applicable | `fs/measure.rs`, `workspace_scan.rs`, `storage.rs` |
 | Tool caches | Documented location and its layout | Never when shared | `caches/tests.rs` |
 | Related files | Exact identifiers, or exact application names as weaker evidence | Generated output and own caches only | `related/tests.rs` |
-| Leftovers of applications | Identifiers and names without an installed application | No removal | `leftovers/tests.rs` |
+| Leftovers of applications | Identifiers and names without an installed application | Only what is safe to remove | `leftovers/tests.rs` |
 | Review and removal | The reviewed identity and content | Not applicable | `review/tests.rs`, `review/policy.rs`, `active_use.rs` |
 | Dependencies | Lockfiles and installed manifests | No removal | `dependency_storage/tests.rs` |
 | Docker, models, browsers, old files | Own metadata of each tool | No removal | `inventory/` |

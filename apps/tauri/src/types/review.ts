@@ -8,7 +8,8 @@ export type CandidateCategory =
   | 'applicationSupport'
   | 'developerState'
   | 'dustFrilState'
-  | 'userData';
+  | 'userData'
+  | 'leftover';
 
 export type Confidence = 'low' | 'medium' | 'high';
 
@@ -18,6 +19,27 @@ export type Consequence =
   | 'losesContent'
   | 'resetsSettings'
   | 'stopsBackgroundWork';
+
+/** Whether a leftover of an application can be removed. */
+export type Verdict = 'safe' | 'checkFirst' | 'unknown' | 'keep';
+
+export type LeftoverKind =
+  | 'emptyFolder'
+  | 'brokenLink'
+  | 'missingProgram'
+  | 'cache'
+  | 'log'
+  | 'savedState'
+  | 'cookies'
+  | 'webData'
+  | 'settings'
+  | 'support';
+
+export type Judgement = {
+  kind: LeftoverKind;
+  verdict: Verdict;
+  reason: string;
+};
 
 export type Evidence = {
   kind: string;
@@ -48,6 +70,8 @@ export type ReviewCandidate = {
   /** Candidates whose folder includes this one. */
   containedIn?: string[];
   blocked?: string;
+  /** Only for a leftover of an application. */
+  judgement?: Judgement;
 };
 
 export type Review = {
@@ -59,6 +83,14 @@ export type Review = {
   providers?: CacheProvider[];
   /** The inspected item, for a review of related files. */
   target?: RelatedTarget;
+};
+
+export type LeftoverReview = {
+  /** False where leftovers cannot be looked for. */
+  supported: boolean;
+  review: Review;
+  /** Folders that could not be read. They are not known to be empty. */
+  unreadable: string[];
 };
 
 export type RelatedTarget = {
