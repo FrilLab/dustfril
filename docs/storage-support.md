@@ -68,11 +68,16 @@ Explorer, and its results cannot be selected.
 | File | A regular file | `<file>.map` when the last line of a script or style sheet names it | No |
 | | | `<file>.dSYM` when it contains symbols for this exact name | No |
 | Tool cache | One of the tool locations above | None. The cache itself is the target | No |
-| Application (macOS) | `Contents/Info.plist` with a valid bundle identifier | `~/Library/Caches/<id>` | Yes |
-| | | `~/Library/Preferences/<id>.plist` | No |
+| Folder | Any other folder outside shared and system locations | None. The folder itself is the target | No |
+| Application (macOS) | `Contents/Info.plist` with a valid bundle identifier | `~/Library/Caches/<id>`, `HTTPStorages/<id>`, `Logs/<id>` | Yes |
+| | | `~/Library/WebKit/<id>`, which can hold local storage of web content | No |
+| | | `~/Library/Preferences/<id>.plist` and `Preferences/ByHost/<id>.<host>.plist` | No |
+| | | `~/Library/LaunchAgents/<id>.plist` and `<id>.*.plist` | No |
 | | | `~/Library/Saved Application State/<id>.savedState` | No |
-| | | `~/Library/Application Support/<id>` | No |
+| | | `~/Library/Application Support/<id>` and `Application Scripts/<id>` | No |
+| | | `~/Library/HTTPStorages/<id>.binarycookies` and `Cookies/<id>.binarycookies` | No, and Trash only |
 | | | `~/Library/Containers/<id>` | Review only, not measured |
+| | The exact application name, as medium confidence | `~/Library/Application Support/<name>`, `Caches/<name>`, `Logs/<name>` | No, and Trash only |
 
 - The item you choose is never selected for you, and removing it needs an extra
   confirmation. For a project, the confirmation also lists uncommitted files,
@@ -80,13 +85,34 @@ Explorer, and its results cannot be selected.
 - Everything outside generated files, caches, and the chosen item can only be
   moved to the Trash. Saved DustFril state is the exception: it is an entry in
   a state file, so it is deleted at once.
+- Items can carry a consequence: they may sign you out, may hold your own
+  content, reset settings, or stop background work. Such an item is never
+  selected for you. The confirmation lists every consequence with the items
+  that cause it, and nothing is removed before you acknowledge it.
+- Cookies of an application can be removed only from the review of that
+  application, not by choosing the cookie file. A folder with a Chromium cookie
+  file in a known place carries the same warning. Finding none does not prove
+  that a folder holds no sign-ins. Cookies of web browsers are not offered: a
+  browser keeps those of all sites in one file, so remove a single site's
+  cookies in the browser's own settings.
 - A moved project is a different path. State saved for the old path is not
   offered for the new one.
 - Activity History is a record of past cleanups and is never listed.
 - Applications from Apple are not reviewed. Applications that belong to another
   user or to the system are review only.
-- Not looked at: group containers, login items, helpers, Keychain, HTTP
-  storage and cookies.
+- An application name is compared exactly, including case. Names with fewer than
+  three characters, common words, and names of vendors are not used. Another
+  product can still have the same name, so check these items before removing
+  them.
+- The home folder, the folders above it, system folders, standard folders such
+  as `~/Documents`, the direct folders of `~/Library`, and sandbox containers
+  cannot be chosen as a folder to remove. Folders inside `~/Documents` can.
+  Folders of another user are review only.
+- The Desktop lists applications found directly in `/Applications` and
+  `~/Applications` from their metadata. They are measured only on request, and
+  none is started.
+- Not looked at: group containers, login items, helpers inside other folders,
+  and Keychain.
 - On Windows and Linux, applications are reported as not supported.
 
 ## Reports without cleanup
@@ -174,7 +200,7 @@ Results and gaps are in [v0.2 validation](v0.2-validation.md).
 | Project output | Project metadata | Old, complete, and not shared | `scanner/tests.rs`, `review/tests.rs`, `review/git.rs` |
 | Sizes | File system metadata | Not applicable | `fs/measure.rs`, `workspace_scan.rs`, `storage.rs` |
 | Tool caches | Documented location and its layout | Never when shared | `caches/tests.rs` |
-| Related files | Exact names and identifiers | Generated output and own caches only | `related/tests.rs` |
+| Related files | Exact identifiers, or exact application names as weaker evidence | Generated output and own caches only | `related/tests.rs` |
 | Review and removal | The reviewed identity and content | Not applicable | `review/tests.rs`, `review/policy.rs`, `active_use.rs` |
 | Dependencies | Lockfiles and installed manifests | No removal | `dependency_storage/tests.rs` |
 | Docker, models, browsers, old files | Own metadata of each tool | No removal | `inventory/` |

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
 import { ReviewList } from '../../../components/ReviewList/ReviewList';
 import { Badge } from '../../../components/ui/Badge';
@@ -6,10 +6,14 @@ import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { useTranslate } from '../../../i18n/language';
 import { translateMessage } from '../../../i18n/messages';
-import { chooseFile, chooseWorkspaceFolder } from '../../../lib/tauri';
+import { chooseFile, chooseWorkspaceFolder, onFileDrag } from '../../../lib/tauri';
 import { targetKindLabels } from '../../../model/review';
 import type { CleanupResultResponse } from '../../../types/workflow';
+import { InstalledApplications } from '../components/InstalledApplications';
+import { useInstalledApplications } from '../hooks/useInstalledApplications';
 import type { ReviewScan } from '../hooks/useReviewScan';
+
+type DragEvent = Parameters<Parameters<typeof onFileDrag>[0]>[0];
 
 type RelatedFilesViewProps = {
   scan: ReviewScan<string>;
@@ -25,23 +29,70 @@ export function RelatedFilesView(props: RelatedFilesViewProps) {
   const { scan } = props;
   const { review } = scan;
   const target = review?.target;
+  const installed = useInstalledApplications();
   const [chooserError, setChooserError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
   const targetRemoved = useRef(false);
+  const cleanupOpen = useRef(false);
   const error = chooserError ?? scan.error;
+
+  async function inspect(path: string) {
+    setChooserError(null);
+    // The previous target must not stay on screen while this one resolves.
+    scan.clear();
+    await scan.scan(path);
+  }
 
   async function choose(chooser: () => Promise<string | null>) {
     try {
       setChooserError(null);
       const path = await chooser();
       if (path) {
-        // The previous target must not stay on screen while this one resolves.
-        scan.clear();
-        await scan.scan(path);
+        await inspect(path);
       }
     } catch (invokeError) {
       setChooserError(String(invokeError));
     }
   }
+
+  function handleDrag(event: DragEvent) {
+    // A review that is being confirmed or executed must not be replaced.
+    if (event.type === 'leave' || props.busy || cleanupOpen.current) {
+      setDragging(false);
+    } else if (event.type === 'enter') {
+      setDragging(true);
+    } else if (event.type === 'drop') {
+      setDragging(false);
+      if (event.paths.length === 1) {
+        void inspect(event.paths[0]);
+      } else if (event.paths.length > 1) {
+        setChooserError(t('Drop one item at a time.'));
+      }
+    }
+  }
+  const latestDrag = useRef(handleDrag);
+  latestDrag.current = handleDrag;
+
+  useEffect(() => {
+    let stop: (() => void) | null = null;
+    let mounted = true;
+    // Outside the desktop window there is nothing to listen to. The buttons
+    // still work.
+    void Promise.resolve()
+      .then(() => onFileDrag((event) => mounted && latestDrag.current(event)))
+      .then((unlisten) => {
+        if (mounted) {
+          stop = unlisten;
+        } else {
+          unlisten();
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      mounted = false;
+      stop?.();
+    };
+  }, []);
 
   async function finish(result: CleanupResultResponse) {
     const outcome = result.items?.find((item) => item.path === target?.path);
@@ -49,18 +100,22 @@ export function RelatedFilesView(props: RelatedFilesViewProps) {
       outcome?.status === 'movedToTrash' || outcome?.status === 'removed';
     await Promise.all([
       targetRemoved.current || !target ? null : scan.scan(target.path),
+      installed.refresh(),
       props.onCleanupFinished(),
     ]);
   }
 
   return (
-    <section className="view-scroll" aria-labelledby="related-files-title">
+    <section
+      className={`view-scroll${dragging ? ' view-drop-target' : ''}`}
+      aria-labelledby="related-files-title"
+    >
       <header className="view-header">
         <div className="view-header-copy">
           <h1 id="related-files-title">{t('Related files')}</h1>
           <p className="view-subtitle">
             {t(
-              'Choose a project, file, tool cache, or application to see what provably belongs to it. The item you choose is never selected for you.',
+              'Choose or drop an application, project, file, or folder to see what belongs to it. The item you choose is never selected for you.',
             )}
           </p>
         </div>
@@ -71,6 +126,11 @@ export function RelatedFilesView(props: RelatedFilesViewProps) {
             </Button>
           ) : (
             <>
+              {review ? (
+                <Button variant="ghost" size="sm" disabled={props.busy} onClick={scan.clear}>
+                  {t('Show applications')}
+                </Button>
+              ) : null}
               <Button
                 variant={review ? 'secondary' : 'primary'}
                 size="sm"
@@ -96,13 +156,20 @@ export function RelatedFilesView(props: RelatedFilesViewProps) {
         </div>
       </header>
 
+      {dragging ? (
+        <StatusBanner tone="info" role="status">
+          {t('Drop the item to review its related files.')}
+        </StatusBanner>
+      ) : null}
       {error ? (
         <StatusBanner tone="danger" role="alert">
           {translateMessage(t, error)}
         </StatusBanner>
       ) : null}
       {scan.running ? (
-        <StatusBanner tone="neutral" role="status">{t('Looking for related files…')}</StatusBanner>
+        <StatusBanner tone="neutral" role="status">
+          {t('Looking for related files…')}
+        </StatusBanner>
       ) : null}
       {review?.warnings.map((warning) => (
         <StatusBanner tone="warning" role="status" key={warning}>
@@ -110,12 +177,23 @@ export function RelatedFilesView(props: RelatedFilesViewProps) {
         </StatusBanner>
       ))}
 
-      {!review && !scan.running && !error ? (
-        <AsyncStatePanel
-          status="empty"
-          title="Choose an item to inspect"
-          description="DustFril looks only at documented locations. It never searches your disk for similar names."
-        />
+      {!review && !scan.running ? (
+        <>
+          {error ? null : (
+            <AsyncStatePanel
+              status="empty"
+              title={t('Choose an item to inspect')}
+              description={t(
+                'Drop an item here or pick an application below. DustFril looks only at documented locations. It never searches your disk for similar names.',
+              )}
+            />
+          )}
+          <InstalledApplications
+            installed={installed}
+            busy={props.busy}
+            onChoose={(path) => void inspect(path)}
+          />
+        </>
       ) : null}
 
       {review && target ? (
@@ -132,7 +210,7 @@ export function RelatedFilesView(props: RelatedFilesViewProps) {
                   {target.version ? ` · ${t('version {version}', { version: target.version })}` : ''}
                 </small>
               ) : null}
-              <small>{translateMessage(t, target.detail)}</small>
+              <small className="related-target-detail">{translateMessage(t, target.detail)}</small>
             </div>
             <Button
               variant="ghost"
@@ -154,7 +232,11 @@ export function RelatedFilesView(props: RelatedFilesViewProps) {
             busy={props.busy || scan.running}
             onRunningChange={props.onRunningChange}
             onFinished={finish}
+            onOpened={() => {
+              cleanupOpen.current = true;
+            }}
             onClosed={() => {
+              cleanupOpen.current = false;
               if (targetRemoved.current) {
                 targetRemoved.current = false;
                 scan.clear();

@@ -1570,8 +1570,8 @@
 
 /* Two classes, so the artifact columns in the media queries do not apply. */
 .result-row.folder-row {
-  grid-template-columns: minmax(180px, 1fr) 110px 150px 200px;
-  min-width: 670px;
+  grid-template-columns: minmax(180px, 1fr) 110px 150px 320px;
+  min-width: 790px;
   cursor: default;
 }
 
@@ -2112,6 +2112,36 @@
   color: var(--text-secondary);
   font-size: 12px;
   font-weight: 600;
+}
+
+.candidate-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+/* The explanation of the target is read in full, unlike paths. */
+.scope-open small.related-target-detail {
+  overflow: visible;
+  white-space: normal;
+}
+
+.installed-applications-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.installed-applications-header > h2 {
+  flex: 1;
+}
+
+.view-drop-target {
+  outline: 2px dashed var(--focus-ring);
+  outline-offset: -6px;
 }
 
 .path-actions {
@@ -2686,6 +2716,34 @@
 }
 
 .dialog-more {
+  color: var(--text-muted);
+}
+
+.cache-row .ui-banner p {
+  margin: 0;
+}
+
+.dialog-consequences ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dialog-consequences li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--status-warning-border);
+  border-radius: 5px;
+  font-size: 12px;
+}
+
+.dialog-consequences li small {
   color: var(--text-muted);
 }
 

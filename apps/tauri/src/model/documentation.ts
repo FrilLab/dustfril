@@ -66,6 +66,8 @@ export function documentationFor(candidate: ReviewCandidate): Documentation | nu
     case 'developerCaches':
       return tools[candidate.owner] ?? null;
     case 'applicationFiles':
+    case 'applicationCookies':
+    case 'applicationLaunchAgents':
       return applications;
     case 'projectArtifacts':
       return candidate.name === 'target' &&

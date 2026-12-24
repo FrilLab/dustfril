@@ -45,14 +45,19 @@ const HOME_PARENTS: &[&str] = &[
     "documents",
     "downloads",
     "library",
+    "library/application scripts",
     "library/application support",
     "library/caches",
     "library/containers",
     "library/developer",
     "library/developer/xcode",
+    "library/httpstorages",
+    "library/launchagents",
     "library/logs",
     "library/preferences",
+    "library/preferences/byhost",
     "library/saved application state",
+    "library/webkit",
     "movies",
     "music",
     "pictures",
@@ -176,6 +181,16 @@ impl Policy {
 
     /// Explains why `path` must not be removed, or returns `None`.
     pub(crate) fn refusal(&self, path: &Path) -> Option<String> {
+        self.check(path, false)
+    }
+
+    /// The same rules for a cookie file that a review attributed to one
+    /// application. Only the protection of cookie files itself is lifted.
+    pub(crate) fn application_cookies_refusal(&self, path: &Path) -> Option<String> {
+        self.check(path, true)
+    }
+
+    fn check(&self, path: &Path, attributed_cookies: bool) -> Option<String> {
         let parts = parts(path);
         if !path.is_absolute() || path.components().any(|part| part == Component::ParentDir) {
             return Some("the location is not an absolute path".to_owned());
@@ -221,7 +236,16 @@ impl Policy {
                         .iter()
                         .any(|entry| matches(relative, &self::parts(&Path::new("/").join(entry))))
                 };
-                if listed(HOME_TREES, overlaps) {
+                let cookies = cookie_file(relative);
+                if let Some(name) = cookies
+                    && (!attributed_cookies || name.starts_with("com.apple."))
+                {
+                    return Some(
+                        "it holds sign-in data. Review the application it belongs to instead"
+                            .to_owned(),
+                    );
+                }
+                if cookies.is_none() && listed(HOME_TREES, overlaps) {
                     return Some(
                         "it holds credentials, backups, synchronised data, or installed tools"
                             .to_owned(),
@@ -274,6 +298,21 @@ fn overlaps(left: &[String], right: &[String]) -> bool {
     left.starts_with(right) || right.starts_with(left)
 }
 
+/// Name of a file in which macOS keeps the cookies of one application, for a
+/// path relative to the home directory.
+fn cookie_file(relative: &[String]) -> Option<&str> {
+    match relative {
+        [library, folder, name]
+            if library == "library"
+                && matches!(folder.as_str(), "cookies" | "httpstorages")
+                && has_extension(name, &["binarycookies"]) =>
+        {
+            Some(name)
+        }
+        _ => None,
+    }
+}
+
 fn has_extension(name: &str, extensions: &[&str]) -> bool {
     name.rsplit_once('.')
         .is_some_and(|(_, extension)| extensions.contains(&extension))
@@ -311,6 +350,15 @@ mod tests {
             "/opt/homebrew/Cellar/node",
             "/Users/me/Library",
             "/Users/me/library/caches",
+            "/Users/me/Library/HTTPStorages",
+            "/Users/me/Library/WebKit",
+            "/Users/me/Library/Application Scripts",
+            "/Users/me/Library/LaunchAgents",
+            "/Users/me/Library/Preferences/ByHost",
+            "/Users/me/Library/Cookies/com.example.demo.binarycookies",
+            "/Users/me/Desktop",
+            "/Users/me/Documents",
+            "/Users/me/Downloads",
             "/Users/me/Library/Keychains/login.keychain-db",
             "/Users/me/Library/Mobile Documents/notes",
             "/Users/me/Library/Developer/Xcode/Archives",
@@ -344,6 +392,8 @@ mod tests {
             "/Users/me/.cargo/registry",
             "/Users/me/.npm/_cacache",
             "/Users/me/Library/Caches/com.example.demo",
+            "/Users/me/Library/LaunchAgents/com.example.demo.plist",
+            "/Users/me/Documents/notes",
             "/Users/me/Library/Developer/Xcode/DerivedData/App-abc",
             "/Applications/Example.app",
             "/Users/me/code/app/.github",
@@ -353,6 +403,43 @@ mod tests {
             "/Volumes/Disk/project/target",
         ] {
             assert_eq!(policy().refusal(Path::new(path)), None, "{path}");
+        }
+    }
+
+    #[test]
+    fn only_attributed_cookies_of_other_vendors_are_allowed() {
+        let mut policy = policy();
+        for folder in ["Cookies", "HTTPStorages"] {
+            let library = Path::new("/Users/me/Library").join(folder);
+            let cookies = library.join("com.example.demo.binarycookies");
+            assert!(policy.refusal(&cookies).unwrap().contains("sign-in data"));
+            assert_eq!(policy.application_cookies_refusal(&cookies), None);
+            for other in [
+                library.clone(),
+                library.join("com.apple.Safari.binarycookies"),
+                library.join("nested/.ssh/id_rsa"),
+            ] {
+                assert!(
+                    policy.application_cookies_refusal(&other).is_some(),
+                    "{}",
+                    other.display()
+                );
+            }
+            // What the user protected stays protected.
+            policy.kept.push(cookies.clone());
+            assert!(policy.application_cookies_refusal(&cookies).is_some());
+        }
+        for path in [
+            "/Users/me/Library/Cookies/HSTS.plist",
+            "/Users/me/Library/Keychains/com.example.demo.binarycookies",
+            "/Users/other/Library/Cookies/com.example.demo.binarycookies",
+        ] {
+            assert!(
+                policy
+                    .application_cookies_refusal(Path::new(path))
+                    .is_some(),
+                "{path}"
+            );
         }
     }
 

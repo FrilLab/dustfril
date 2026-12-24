@@ -3,7 +3,10 @@ use std::io::{self, Write};
 use dustfril_core::{
     api,
     error::DustError,
-    models::{CleanupItemStatus, CleanupResult, DeleteMode, ReviewCandidate, ReviewPlan, UseState},
+    models::{
+        CleanupItemStatus, CleanupResult, Consequence, DeleteMode, ReviewCandidate, ReviewPlan,
+        UseState,
+    },
     operation::CancellationToken,
 };
 
@@ -62,7 +65,7 @@ pub fn confirm_and_execute(plan: &ReviewPlan) -> bool {
         return false;
     }
 
-    match confirm_cleanup(!plan.acknowledge.is_empty()) {
+    match confirm_cleanup(plan.needs_acknowledgement()) {
         Ok(true) => {}
         Ok(false) => {
             println!("Cleanup cancelled.");
@@ -156,9 +159,7 @@ fn cleanup_succeeded(result: &CleanupResult) -> bool {
 /// Items that a tool cannot recreate need more than a single key press.
 fn confirm_cleanup(irreplaceable: bool) -> io::Result<bool> {
     if irreplaceable {
-        print!(
-            "The plan includes items that DustFril cannot recreate. Type \"remove\" to continue: "
-        );
+        print!("The plan includes items that need your attention. Type \"remove\" to continue: ");
     } else {
         print!("Continue? (y/N): ");
     }
@@ -175,6 +176,22 @@ fn confirm_cleanup(irreplaceable: bool) -> io::Result<bool> {
     })
 }
 
+/// What the user notices after the item is gone.
+pub fn describe(consequence: Consequence) -> &'static str {
+    match consequence {
+        Consequence::SignsOut => {
+            "You may have to sign in again. Have your password and two-step verification ready."
+        }
+        Consequence::LosesContent => {
+            "Content saved only here is gone. Back up what you need first."
+        }
+        Consequence::ResetsSettings => "The application starts with its default settings again.",
+        Consequence::StopsBackgroundWork => {
+            "What the application does at login and in the background no longer runs."
+        }
+    }
+}
+
 fn print_plan(plan: &ReviewPlan) {
     println!("Cleanup Preview\n");
 
@@ -187,6 +204,9 @@ fn print_plan(plan: &ReviewPlan) {
             format::format_size(candidate.footprint.logical_bytes)
         );
         println!("  Impact: {}", candidate.impact);
+        for consequence in &candidate.consequences {
+            println!("  ! {}", describe(*consequence));
+        }
         if let Some(reason) = &item.refused {
             println!("  Skipped: {reason}");
         } else if let UseState::Unknown(reason) = &item.use_state {

@@ -27,8 +27,8 @@ use crate::{
     error::{DustError, DustResult},
     models::{
         ActionPolicy, ActivityRecord, CandidateCategory, CleanupFailure, CleanupFailureReason,
-        CleanupItemOutcome, CleanupItemStatus, CleanupResult, Confidence, DeleteMode, Evidence,
-        EvidenceKind, GoalSelection, PlanItem, Review, ReviewCandidate, ReviewExecution,
+        CleanupItemOutcome, CleanupItemStatus, CleanupResult, Confidence, Consequence, DeleteMode,
+        Evidence, EvidenceKind, GoalSelection, PlanItem, Review, ReviewCandidate, ReviewExecution,
         ReviewPlan, StorageFootprint, TargetType, UseState, VolumeObservation,
     },
     operation::CancellationToken,
@@ -42,6 +42,8 @@ use remove::RemovalError;
 const MAX_REVIEWS: usize = 32;
 const REVIEW_LIFETIME: Duration = Duration::from_secs(12 * 60 * 60);
 const COMMITTED: &str = "it contains files committed to Git";
+/// Provider of cookie files attributed to one application by its identifier.
+pub(crate) const APPLICATION_COOKIES: &str = "applicationCookies";
 const PLAN_LIFETIME: Duration = Duration::from_secs(10 * 60);
 
 /// Confirms that a provider still owns a path. Runs again at execution.
@@ -67,6 +69,7 @@ pub(crate) struct CandidateDraft {
     pub confidence: Confidence,
     pub evidence: Vec<Evidence>,
     pub impact: String,
+    pub consequences: Vec<Consequence>,
     pub shared: bool,
     pub action: ActionPolicy,
     pub manual_action: Option<String>,
@@ -192,6 +195,11 @@ pub(crate) fn random_token() -> String {
 }
 
 impl Engine {
+    /// Why the location policy refuses `path` right now, when it does.
+    pub(crate) fn location_refusal(&self, path: &Path) -> DustResult<Option<String>> {
+        Ok((self.policy)()?.refusal(path))
+    }
+
     /// Captures the identity of every draft and stores the review.
     pub(crate) fn register(
         &self,
@@ -395,10 +403,16 @@ impl Engine {
                 .filter(|item| item.refused.is_none() && item.covered_by.is_none())
         };
         let mut acknowledge = Vec::new();
+        let mut consequences = Vec::new();
         for item in items.iter().filter(|item| item.refused.is_none()) {
             let category = item.candidate.category;
             if category.needs_acknowledgement() && !acknowledge.contains(&category) {
                 acknowledge.push(category);
+            }
+            for consequence in &item.candidate.consequences {
+                if !consequences.contains(consequence) {
+                    consequences.push(*consequence);
+                }
             }
         }
         let plan = ReviewPlan {
@@ -416,6 +430,7 @@ impl Engine {
                 .count(),
             warnings: plan_warnings(&items),
             acknowledge,
+            consequences,
             items,
             expires_in_seconds: self.plan_lifetime.as_secs(),
         };
@@ -488,7 +503,7 @@ impl Engine {
             if registry
                 .plans
                 .get(token)
-                .is_some_and(|stored| !stored.plan.acknowledge.is_empty())
+                .is_some_and(|stored| stored.plan.needs_acknowledgement())
                 && !acknowledged
             {
                 return Err(DustError::InvalidCleanupSelection(
@@ -626,6 +641,16 @@ impl From<Mismatch> for Failure {
     }
 }
 
+/// Cookies can be removed only as part of the application they belong to, where
+/// the review explains that they sign the user out.
+fn location_refusal(policy: &Policy, provider: &str, path: &Path) -> Option<String> {
+    if provider == APPLICATION_COOKIES {
+        policy.application_cookies_refusal(path)
+    } else {
+        policy.refusal(path)
+    }
+}
+
 impl Entry {
     /// Captures what the item is now and why it may not be removable.
     fn review(index: usize, draft: CandidateDraft, policy: &Policy) -> Self {
@@ -634,7 +659,7 @@ impl Entry {
         let mut recommended = draft.recommended;
         let mut blocked = match &identity {
             _ if draft.record.is_some() => None,
-            Ok(identity) => policy.refusal(&identity.path),
+            Ok(identity) => location_refusal(policy, draft.provider, &identity.path),
             Err(Mismatch::SymbolicLink) => Some("it is a symbolic link".to_owned()),
             Err(Mismatch::Failed(reason) | Mismatch::Changed(reason)) => Some(reason.clone()),
             Err(Mismatch::Missing) => Some("it no longer exists".to_owned()),
@@ -671,7 +696,8 @@ impl Entry {
             && !draft.footprint.partial
             && draft.action == ActionPolicy::TrashOrPermanent
             && draft.confidence == Confidence::High
-            && !draft.category.needs_acknowledgement();
+            && !draft.category.needs_acknowledgement()
+            && draft.consequences.is_empty();
         let content = ContentSummary::new(&draft.footprint);
         let candidate = ReviewCandidate {
             id: format!("item-{index}"),
@@ -688,6 +714,7 @@ impl Entry {
             confidence: draft.confidence,
             evidence,
             impact: draft.impact,
+            consequences: draft.consequences,
             shared: draft.shared,
             action: draft.action,
             manual_action: draft.manual_action,
@@ -748,7 +775,7 @@ impl Entry {
         if let Some(reason) = &self.candidate.blocked {
             return Some(Failure::blocked(reason));
         }
-        if let Some(reason) = policy.refusal(&identity.path) {
+        if let Some(reason) = location_refusal(policy, &self.candidate.provider, &identity.path) {
             return Some(Failure::blocked(reason));
         }
         let generated = !self.candidate.category.needs_acknowledgement()
@@ -898,6 +925,15 @@ fn plan_warnings(items: &[PlanItem]) -> Vec<String> {
     }
     if items.iter().any(|item| item.candidate.shared) {
         warnings.push("Other projects may rely on some of these items.".to_owned());
+    }
+    if items
+        .iter()
+        .any(|item| item.candidate.confidence != Confidence::High)
+    {
+        warnings.push(
+            "Some items match only the application's name. Check that they are not data of another application."
+                .to_owned(),
+        );
     }
     if items
         .iter()

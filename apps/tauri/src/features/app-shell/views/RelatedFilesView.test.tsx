@@ -1,9 +1,14 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { LanguageContext, translate, type Language } from '../../../i18n/language';
 import {
+  cancelOperation,
   chooseFile,
   chooseWorkspaceFolder,
   executeCleanup,
+  listInstalledApplications,
+  measureInstalledApplications,
+  onFileDrag,
   openWebPage,
   prepareCleanup,
   reviewRelated,
@@ -17,6 +22,9 @@ vi.mock('../../../lib/tauri', () => ({
   chooseFile: vi.fn(),
   chooseWorkspaceFolder: vi.fn(),
   executeCleanup: vi.fn(),
+  listInstalledApplications: vi.fn(),
+  measureInstalledApplications: vi.fn(),
+  onFileDrag: vi.fn(),
   openWebPage: vi.fn(),
   prepareCleanup: vi.fn(),
   revealInFileManager: vi.fn(),
@@ -88,17 +96,117 @@ const project: Review = {
   ],
 };
 
+const application: Review = {
+  id: 'review-app',
+  scope: '/Applications/Slack.app',
+  warnings: [],
+  target: {
+    kind: 'application',
+    name: 'Slack',
+    path: '/Applications/Slack.app',
+    detail: 'Only exact names are listed.',
+    candidateId: 'app',
+    bundleIdentifier: 'com.example.slack',
+    version: '4.1',
+  },
+  candidates: [
+    candidate('app', {
+      owner: 'Slack.app',
+      name: 'Slack.app',
+      path: '/Applications/Slack.app',
+      category: 'primary',
+      provider: 'userSelection',
+      evidence: [
+        { kind: 'bundleIdentifierMatch', detail: 'Its metadata names it com.example.slack' },
+      ],
+    }),
+    candidate('cache', {
+      owner: 'Slack',
+      name: 'Cache',
+      category: 'cache',
+      provider: 'applicationFiles',
+      selectedByDefault: true,
+      evidence: [{ kind: 'bundleIdentifierMatch', detail: 'Named exactly com.example.slack' }],
+    }),
+    candidate('agent', {
+      owner: 'Slack',
+      name: 'LaunchAgent',
+      category: 'configuration',
+      provider: 'applicationLaunchAgents',
+      impact:
+        'A LaunchAgent, which runs automatically in the background. Removing it stops what the application does at login and in the background.',
+      evidence: [{ kind: 'bundleIdentifierMatch', detail: 'Named exactly com.example.slack' }],
+    }),
+    candidate('support', {
+      owner: 'Slack',
+      name: 'Application support',
+      category: 'applicationSupport',
+      confidence: 'medium',
+      provider: 'applicationFiles',
+      impact:
+        "Matches only the application's name. Check that it is not data of another application. May contain content you created.",
+      evidence: [
+        { kind: 'applicationNameMatch', detail: 'Named exactly like the application, Slack' },
+      ],
+    }),
+    candidate('container', {
+      owner: 'Slack',
+      name: 'Sandbox container',
+      category: 'userData',
+      action: 'reviewOnly',
+      provider: 'applicationFiles',
+      evidence: [{ kind: 'bundleIdentifierMatch', detail: 'Named exactly com.example.slack' }],
+    }),
+  ],
+};
+
+const installed = {
+  supported: true,
+  applications: [
+    {
+      name: 'Code',
+      bundleIdentifier: 'com.example.vscode',
+      version: '1.9',
+      path: '/Applications/Code.app',
+    },
+    { name: 'Slack', bundleIdentifier: 'com.example.slack', path: '/Applications/Slack.app' },
+  ],
+  unreadable: 0,
+  unreadableFolders: [],
+};
+
+type Drag = Parameters<Parameters<typeof onFileDrag>[0]>[0];
+let drag: (event: Drag) => void = () => undefined;
+const stopListening = vi.fn();
+const position = {} as Extract<Drag, { type: 'drop' }>['position'];
+const drop = (...paths: string[]) => act(() => drag({ type: 'drop', paths, position }));
+
 const onSearch = vi.fn();
 
-function View() {
+function View({ busy = false }: { busy?: boolean }) {
   return (
     <RelatedFilesView
       scan={useReviewScan(reviewRelated)}
-      busy={false}
+      busy={busy}
       onRunningChange={() => undefined}
       onCleanupFinished={() => undefined}
       onSearch={onSearch}
     />
+  );
+}
+
+function renderIn(language: Language) {
+  return render(
+    <LanguageContext.Provider
+      value={{
+        preference: language,
+        language,
+        setPreference: () => undefined,
+        t: (text, values) => translate(language, text, values),
+      }}
+    >
+      <View />
+    </LanguageContext.Provider>,
   );
 }
 
@@ -112,7 +220,14 @@ async function open(review: Review) {
 }
 
 describe('RelatedFilesView', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(listInstalledApplications).mockResolvedValue(installed);
+    vi.mocked(onFileDrag).mockImplementation((handler) => {
+      drag = handler;
+      return Promise.resolve(stopListening);
+    });
+  });
 
   it('separates the target, explains every item, and follows the defaults of Core', async () => {
     render(<View />);
@@ -240,6 +355,193 @@ describe('RelatedFilesView', () => {
     await waitFor(() =>
       expect(screen.getByText('Choose an item to inspect')).toBeInTheDocument(),
     );
+  });
+
+  it('lets the user choose cookies and says what happens afterwards', async () => {
+    const cookies = candidate('cookies', {
+      owner: 'Slack',
+      name: 'Cookies',
+      category: 'configuration',
+      provider: 'applicationCookies',
+      consequences: ['signsOut'],
+      path: '/Users/me/Library/HTTPStorages/com.example.slack.binarycookies',
+    });
+    const review = { ...application, candidates: [...application.candidates, cookies] };
+    vi.mocked(prepareCleanup).mockResolvedValue({
+      token: 'token',
+      mode: 'Trash',
+      scope: '/Applications/Slack.app',
+      items: [{ candidate: cookies, useState: { state: 'notObserved' } }],
+      selectedBytes: 1024,
+      reclaimableBytes: 1024,
+      unknownEstimates: 0,
+      acknowledge: ['configuration'],
+      consequences: ['signsOut'],
+      warnings: [],
+      expiresInSeconds: 600,
+    });
+    vi.mocked(reviewRelated).mockResolvedValue(review);
+    renderIn('ko');
+    fireEvent.click(await screen.findByRole('button', { name: /^Slack/ }));
+
+    const group = await screen.findByRole('group', { name: '쿠키' });
+    const choice = within(group).getByRole('checkbox');
+    expect(choice).toBeEnabled();
+    expect(choice).not.toBeChecked();
+    expect(within(group).getByText('로그아웃될 수 있음')).toBeInTheDocument();
+    expect(within(group).queryByText(/다시 로그인해야/)).not.toBeInTheDocument();
+    fireEvent.click(choice);
+    expect(within(group).getByText(/다시 로그인해야/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '정리 검토' }));
+    const dialog = screen.getByRole('dialog');
+    const afterwards = await within(dialog).findByRole('region', { name: '지우면 생기는 일' });
+    expect(within(afterwards).getByText(/2단계 인증/)).toBeInTheDocument();
+    expect(within(afterwards).getByText('Slack · 쿠키')).toBeInTheDocument();
+    const confirm = within(dialog).getByRole('button', { name: '휴지통으로 이동' });
+    expect(confirm).toBeDisabled();
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /\(쿠키\).*로그아웃될 수 있음/ }));
+    expect(confirm).toBeEnabled();
+  });
+
+  it('finds an installed application and reviews it at once', async () => {
+    vi.mocked(reviewRelated).mockResolvedValue(application);
+    render(<View />);
+    const list = await screen.findByRole('list', { name: 'Installed applications' });
+    expect(within(list).getAllByRole('button')).toHaveLength(2);
+    expect(within(list).getByText('com.example.vscode · version 1.9')).toBeInTheDocument();
+    expect(measureInstalledApplications).not.toHaveBeenCalled();
+
+    const search = screen.getByRole('textbox', { name: 'Search applications' });
+    fireEvent.change(search, { target: { value: 'nothing' } });
+    expect(screen.getByText('No application matches.')).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: 'EXAMPLE.SL' } });
+    expect(screen.queryByRole('button', { name: /^Code/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Slack/ }));
+
+    expect(await screen.findByText('Only exact names are listed.')).toBeInTheDocument();
+    expect(reviewRelated).toHaveBeenCalledWith(
+      '/Applications/Slack.app',
+      expect.any(String),
+      expect.any(Function),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Show applications' }));
+    expect(screen.getByRole('button', { name: /^Code/ })).toBeInTheDocument();
+  });
+
+  it('measures applications on request and shows sizes as they arrive', async () => {
+    let finish: () => void = () => undefined;
+    vi.mocked(measureInstalledApplications).mockImplementation((_id, onSize) => {
+      onSize({ path: '/Applications/Code.app', logicalBytes: 2048, partial: true });
+      return new Promise((resolve) => (finish = resolve));
+    });
+    const { unmount } = render(<View />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Measure sizes' }));
+
+    expect(await screen.findByText('2.0 KB or more')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(cancelOperation).toHaveBeenCalledTimes(1);
+    await act(async () => finish());
+    expect(screen.getByRole('button', { name: 'Measure sizes' })).toBeInTheDocument();
+    unmount();
+    expect(stopListening).toHaveBeenCalled();
+  });
+
+  it('does not show an unsupported platform as an empty list', async () => {
+    vi.mocked(listInstalledApplications).mockResolvedValue({
+      supported: false,
+      applications: [],
+      unreadable: 0,
+      unreadableFolders: [],
+    });
+    render(<View />);
+    expect(
+      await screen.findByText('Applications can only be listed on macOS.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('No applications were found.')).not.toBeInTheDocument();
+  });
+
+  it('reviews one dropped item and nothing while a cleanup is open', async () => {
+    vi.mocked(reviewRelated).mockResolvedValue(application);
+    vi.mocked(prepareCleanup).mockReturnValue(new Promise(() => undefined));
+    render(<View />);
+    await screen.findByRole('list', { name: 'Installed applications' });
+
+    act(() => drag({ type: 'enter', paths: ['/a'], position }));
+    expect(screen.getByText('Drop the item to review its related files.')).toBeInTheDocument();
+    act(() => drag({ type: 'leave' }));
+    expect(
+      screen.queryByText('Drop the item to review its related files.'),
+    ).not.toBeInTheDocument();
+
+    drop('/a', '/b');
+    expect(screen.getByRole('alert')).toHaveTextContent('Drop one item at a time.');
+    expect(reviewRelated).not.toHaveBeenCalled();
+
+    drop('/Users/me/Documents/old');
+    expect(await screen.findByText('Only exact names are listed.')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(vi.mocked(reviewRelated).mock.calls[0][0]).toBe('/Users/me/Documents/old');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Review cleanup' }));
+    drop('/other');
+    expect(reviewRelated).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    drop('/other');
+    await waitFor(() => expect(reviewRelated).toHaveBeenCalledTimes(2));
+  });
+
+  it('ignores drops while another operation runs', async () => {
+    render(<View busy />);
+    await screen.findByRole('list', { name: 'Installed applications' });
+    drop('/a');
+    expect(reviewRelated).not.toHaveBeenCalled();
+  });
+
+  it('tells strong and weak evidence apart and preselects only strong evidence', async () => {
+    render(<View />);
+    await open(application);
+
+    const row = (name: string) => within(box(name).closest('article')!);
+    expect(row('Select Slack.app Slack.app').getByText('Application itself')).toBeInTheDocument();
+    expect(
+      row('Select Slack Cache').getByText('High confidence (bundle ID match)'),
+    ).toBeInTheDocument();
+    expect(box('Select Slack Cache')).toBeChecked();
+    expect(
+      row('Select Slack Application support').getByText(
+        'Medium confidence (app name match · check first)',
+      ),
+    ).toBeInTheDocument();
+    expect(box('Select Slack Application support')).not.toBeChecked();
+    expect(box('Select Slack LaunchAgent')).not.toBeChecked();
+    expect(screen.getByRole('group', { name: 'LaunchAgent' })).toBeInTheDocument();
+    expect(row('Select Slack Sandbox container').getByText('Protected area')).toBeInTheDocument();
+    expect(box('Select Slack Sandbox container')).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Select recommended' }));
+    expect(box('Select Slack Application support')).not.toBeChecked();
+  });
+
+  it('explains applications in Korean', async () => {
+    renderIn('ko');
+    expect(await screen.findByRole('heading', { name: /설치된 앱/ })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: '앱 검색' })).toBeInTheDocument();
+    vi.mocked(reviewRelated).mockResolvedValue(application);
+    drop('/Applications/Slack.app');
+
+    expect(await screen.findByText('앱 본체')).toBeInTheDocument();
+    for (const text of [
+      '중간 신뢰도 (앱 이름 일치 · 확인 필요)',
+      '보호 영역',
+      '앱 이름 Slack와(과) 정확히 일치합니다',
+      '앱 이름 기준 일치 — 다른 앱 데이터인지 확인이 필요합니다. 직접 만든 내용이 들어 있을 수 있습니다.',
+      '백그라운드 자동 실행 항목(LaunchAgent)입니다. 제거하면 로그인 시 실행과 백그라운드 동작이 중단됩니다.',
+    ]) {
+      expect(screen.getByText(text)).toBeInTheDocument();
+    }
+    expect(screen.getAllByText('높은 신뢰도 (Bundle ID 일치)')).toHaveLength(4);
+    expect(screen.getAllByText('앱 지원 데이터')).not.toHaveLength(0);
   });
 
   it('sends only fixed public words to a web page', async () => {

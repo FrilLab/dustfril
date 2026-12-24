@@ -66,7 +66,7 @@ DustFril uses a compact two-column desktop shell:
     2. **Workspace** — Primary artifact table, ecosystem filters, search, age policy, cleanup bar, and on-demand inspector. A read-only **Folder view** lists what is directly in the open folder.
     3. **Explorer** — Largest folders and files of a folder the user chooses. Read-only.
     4. **Dependencies** — Three views. **Inventory**: lockfile inventory and explicit baseline. **Installed Size**: packages, crates, and global packages on disk. **Possibly Unused**: opt-in analyzers.
-    5. **Cleanup** — Five views. **Caches**: tool and project caches, scanned only on request. **Related Files**: what provably belongs to one project, file, tool cache, or application. Docker, Models & Browsers, and Old Files are reports without selection or removal.
+    5. **Cleanup** — Five views. **Caches**: tool and project caches, scanned only on request. **Related Files**: installed applications to pick from, drag and drop, and what belongs to one project, file, folder, tool cache, or application. Docker, Models & Browsers, and Old Files are reports without selection or removal.
     6. **Security** — Tabbed sub-navigation for **Supply Chain**, **GitHub Actions**, and **Executable Integrity**.
     7. **History** — Tabbed sub-navigation for **Activity** and **Artifact History**.
   - Footer theme switcher (`Light` / `Dark` / `Auto`).
@@ -122,6 +122,19 @@ DustFril uses a compact two-column desktop shell:
   `Unknown`, and parse errors; never coerce unknown counts to zero.
 - Display global cache paths, resolution evidence, and cleanup impact before
   explicit individual selection and confirmation.
+
+### Related Files
+
+- Start with the installed applications. Listing reads metadata only; sizes are
+  measured only on request.
+- Accept one dropped item. Ignore drops while a cleanup is reviewed or runs.
+- Label every item with its kind, its confidence and what that rests on, and
+  whether it is protected. Never rely on color alone.
+- Never preselect the chosen item or an item found by name only.
+- Prefer an informed choice over a block. Name what the user will notice, such
+  as signing in again, on the item, when it is selected, and in the
+  confirmation. Say also what is not affected.
+- Pages that list files offer **Review related files**, which opens this view.
 
 ### Security and Integrity
 

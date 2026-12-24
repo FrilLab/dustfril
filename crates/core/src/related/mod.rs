@@ -5,6 +5,8 @@
 //! something offered by mistake could be deleted.
 
 mod application;
+mod folder;
+pub(crate) mod installed;
 mod sidecar;
 mod state;
 #[cfg(test)]
@@ -100,9 +102,7 @@ fn review_in(
             &mut warnings,
         )?
     } else {
-        Resolved::unsupported(
-            "It is not a project, a known tool cache, or an application. The Explorer can show what is inside.",
-        )
+        folder::resolve(engine, environment, &path, cancellation)?
     };
     if cancellation.is_cancelled() {
         return Err(DustError::Cancelled);
@@ -234,6 +234,7 @@ fn primary(path: &Path, impact: &str, cancellation: &CancellationToken) -> Candi
         confidence: Confidence::High,
         evidence: vec![picked()],
         impact: impact.to_owned(),
+        consequences: Vec::new(),
         shared: false,
         action: ActionPolicy::TrashOrPermanent,
         manual_action: None,
@@ -260,6 +261,11 @@ fn merge(drafts: Vec<CandidateDraft>) -> Vec<CandidateDraft> {
                         known.evidence.push(evidence);
                     }
                 }
+                for consequence in draft.consequences {
+                    if !known.consequences.contains(&consequence) {
+                        known.consequences.push(consequence);
+                    }
+                }
                 known.shared |= draft.shared;
                 known.recommended &= draft.recommended;
             }
@@ -283,4 +289,17 @@ fn changed(reason: &str) -> CleanupFailureReason {
 /// Whether an entry exists, without following a link.
 fn exists(path: &Path) -> bool {
     !matches!(fs::symlink_metadata(path), Err(error) if error.kind() == io::ErrorKind::NotFound)
+}
+
+/// Whether the item belongs to the owner of the home folder.
+#[cfg(unix)]
+fn same_owner(path: &Path, home: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let owner = |path: &Path| fs::symlink_metadata(path).map(|metadata| metadata.uid());
+    matches!((owner(path), owner(home)), (Ok(left), Ok(right)) if left == right)
+}
+
+#[cfg(not(unix))]
+fn same_owner(_path: &Path, _home: &Path) -> bool {
+    true
 }

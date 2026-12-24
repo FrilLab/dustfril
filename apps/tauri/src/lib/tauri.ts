@@ -1,4 +1,5 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
+import { getCurrentWebview, type DragDropEvent } from '@tauri-apps/api/webview';
 import { open } from '@tauri-apps/plugin-dialog';
 import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener';
 import type {
@@ -30,6 +31,7 @@ import type {
   AnalyzerReport,
   DependencyStorage,
 } from '../types/dependencyStorage';
+import type { ApplicationSize, InstalledApplications } from '../types/applications';
 import type { FolderListing, FolderMeasurement, FolderTotal } from '../types/folder';
 import type { DockerReport, OldFiles, ToolStores } from '../types/inventory';
 import type {
@@ -80,6 +82,8 @@ const commands = {
   reviewRelated: 'review_related',
   listFolder: 'list_folder',
   measureFolder: 'measure_folder',
+  listInstalledApplications: 'list_installed_applications',
+  measureInstalledApplications: 'measure_installed_applications',
   exploreFolder: 'explore_folder',
   listExploredFolder: 'list_explored_folder',
   searchExplored: 'search_explored',
@@ -168,6 +172,26 @@ export async function chooseFile(title: string) {
 /** Resolves what belongs to the item the user picked. Nothing is changed. */
 export function reviewRelated(path: string, operationId: string) {
   return invoke<Review>(commands.reviewRelated, { path, operationId });
+}
+
+/** Lists applications from their metadata. None is started or measured. */
+export function listInstalledApplications() {
+  return invoke<InstalledApplications>(commands.listInstalledApplications);
+}
+
+/** Measures the listed applications and reports each size as it is known. */
+export function measureInstalledApplications(
+  operationId: string,
+  onSize: (size: ApplicationSize) => void,
+) {
+  const channel = new Channel<ApplicationSize>();
+  channel.onmessage = onSize;
+  return invoke<void>(commands.measureInstalledApplications, { operationId, onSize: channel });
+}
+
+/** Reports files dragged onto the window. Resolves to a function that stops it. */
+export function onFileDrag(handler: (event: DragDropEvent) => void) {
+  return getCurrentWebview().onDragDropEvent(({ payload }) => handler(payload));
 }
 
 /** Opens a public page in the default browser. */

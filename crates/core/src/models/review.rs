@@ -27,6 +27,19 @@ impl CandidateCategory {
     }
 }
 
+/// What the user notices after an item is gone, beyond a slower start. An item
+/// with a consequence is never preselected and always needs a confirmation.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum Consequence {
+    /// It holds cookies or other sign-in data.
+    SignsOut,
+    /// It may hold content that exists nowhere else.
+    LosesContent,
+    ResetsSettings,
+    StopsBackgroundWork,
+}
+
 /// Strength of the evidence for a relationship. It says nothing about whether
 /// removal is harmless.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
@@ -48,6 +61,8 @@ pub enum EvidenceKind {
     ConfiguredLocation,
     /// The exact bundle identifier in the application's metadata.
     BundleIdentifierMatch,
+    /// The exact application name. Another product may use the same name.
+    ApplicationNameMatch,
     /// DustFril state keyed by the exact canonical workspace path.
     WorkspaceIdentityMatch,
     /// A documented companion file next to the primary file.
@@ -119,6 +134,8 @@ pub struct ReviewCandidate {
     pub confidence: Confidence,
     pub evidence: Vec<Evidence>,
     pub impact: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub consequences: Vec<Consequence>,
     /// Whether other projects or tools may rely on the item.
     pub shared: bool,
     pub action: ActionPolicy,
@@ -187,8 +204,18 @@ pub struct ReviewPlan {
     pub unknown_estimates: usize,
     /// Categories the user must acknowledge before execution.
     pub acknowledge: Vec<CandidateCategory>,
+    /// Consequences of the whole plan, which need the same acknowledgement.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub consequences: Vec<Consequence>,
     pub warnings: Vec<String>,
     pub expires_in_seconds: u64,
+}
+
+impl ReviewPlan {
+    /// Whether execution is refused until the user acknowledged the plan.
+    pub fn needs_acknowledgement(&self) -> bool {
+        !self.acknowledge.is_empty() || !self.consequences.is_empty()
+    }
 }
 
 /// Result of one executed plan.

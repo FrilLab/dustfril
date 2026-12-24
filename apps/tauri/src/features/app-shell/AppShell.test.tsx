@@ -11,7 +11,10 @@ import {
   clearActivityHistory,
   executeCleanup,
   prepareCleanup,
+  exploreFolder,
+  listExploredFolder,
   reviewDeveloperCaches,
+  reviewRelated,
   loadArtifactSnapshotHistory,
   loadActivityHistory,
   refreshStorageVolume,
@@ -46,6 +49,16 @@ vi.mock('../../lib/tauri', () => ({
   changePreferences: vi.fn(),
   loadVolumes: vi.fn().mockResolvedValue([]),
   reviewRelated: vi.fn(),
+  exploreFolder: vi.fn(),
+  listExploredFolder: vi.fn(),
+  listInstalledApplications: vi.fn().mockResolvedValue({
+    supported: true,
+    applications: [],
+    unreadable: 0,
+    unreadableFolders: [],
+  }),
+  measureInstalledApplications: vi.fn(),
+  onFileDrag: vi.fn().mockResolvedValue(() => undefined),
   scanDependencyStorage: vi.fn(),
   suggestForGoal: vi.fn(),
   exportReport: vi.fn(),
@@ -217,6 +230,71 @@ describe('AppShell navigation and workflows', () => {
       expect(screen.getByRole('heading', { name: 'Developer caches' })).toBeInTheDocument();
     }
     expect(analyzeWorkspace).not.toHaveBeenCalled();
+  });
+
+  it('opens the related files of an item found in the Explorer', async () => {
+    const entry = {
+      name: 'old',
+      path: '/workspace/old',
+      kind: 'directory' as const,
+      logicalBytes: 1,
+      allocatedBytes: 1,
+      files: 1,
+      modifiedMs: 0,
+      canOpen: true,
+    };
+    const root = { ...entry, name: 'workspace', path: '/workspace' };
+    vi.mocked(exploreFolder).mockResolvedValue({
+      id: 'tree',
+      root,
+      gaps: { unreadable: 0, unreadableSamples: [], otherVolumes: 0, inCloud: 0, excluded: 0 },
+      cancelled: false,
+      elapsedMs: 1,
+    });
+    vi.mocked(listExploredFolder).mockResolvedValue({
+      folder: root,
+      entries: [entry],
+      omitted: 0,
+      omittedBytes: 0,
+    });
+    vi.mocked(reviewRelated).mockResolvedValue({
+      id: 'related',
+      scope: entry.path,
+      warnings: [],
+      target: {
+        kind: 'ordinaryDirectory',
+        name: 'old',
+        path: entry.path,
+        detail: 'Nothing outside it is listed.',
+        candidateId: 'item-0',
+      },
+      candidates: [
+        reviewCandidate({ path: entry.path, category: 'primary', selectedByDefault: false }),
+      ],
+    });
+    vi.mocked(chooseWorkspaceFolder).mockResolvedValue('/workspace');
+
+    render(<AppShell />);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Explorer/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Folder' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Review related files /workspace/old' }),
+    );
+
+    expect(await screen.findByText('Nothing outside it is listed.')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Related Files' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
+    expect(reviewRelated).toHaveBeenCalledWith(
+      '/workspace/old',
+      expect.any(String),
+      expect.any(Function),
+    );
   });
 
   it('loads artifact history through a read-only query without starting a scan', async () => {

@@ -67,6 +67,8 @@ type WorkspaceViewProps = {
   onCloseInspector: () => void;
   /** Protects a project folder from cleanup. */
   onKeep?: (path: string) => void;
+  /** Opens the review of related files for a project folder. */
+  onReviewRelated?: (path: string) => void;
   onTogglePath: (path: string) => void;
   onDeleteModeChange: (mode: DeleteMode) => void;
   onCleanupAgeChange: (days: number) => void | Promise<void>;
@@ -357,6 +359,7 @@ export function WorkspaceView(props: WorkspaceViewProps) {
             selectedPaths={visibleSelectedPaths}
             onClose={props.onCloseInspector}
             onKeep={props.busy ? undefined : props.onKeep}
+            onReviewRelated={props.busy ? undefined : props.onReviewRelated}
           />
         ) : null}
       </div>
@@ -562,12 +565,14 @@ function Inspector({
   selectedPaths,
   onClose,
   onKeep,
+  onReviewRelated,
 }: {
   artifact: ArtifactAnalysis | null;
   candidate: CleanupCandidate | undefined;
   selectedPaths: string[];
   onClose: () => void;
   onKeep?: (path: string) => void;
+  onReviewRelated?: (path: string) => void;
 }) {
   const t = useTranslate();
   if (!artifact) {
@@ -621,6 +626,16 @@ function Inspector({
           </StatusBanner>
         ) : null}
         <PathActions path={artifact.path} />
+        {onReviewRelated ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            title={artifact.project.root}
+            onClick={() => onReviewRelated(artifact.project.root)}
+          >
+            {t('Review related files')}
+          </Button>
+        ) : null}
         {onKeep && candidate && !candidate.blocked ? (
           <Button variant="secondary" size="sm" onClick={() => onKeep(artifact.project.root)}>
             {t('Keep this project')}

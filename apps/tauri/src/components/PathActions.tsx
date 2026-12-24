@@ -3,8 +3,15 @@ import { useTranslate } from '../i18n/language';
 import { revealInFileManager } from '../lib/tauri';
 import { Button } from './ui/Button';
 
-/** Reveals an item in Finder or copies its path. Neither changes the item. */
-export function PathActions({ path }: { path: string }) {
+type PathActionsProps = {
+  path: string;
+  /** Opens the review of related files for the item. */
+  onReviewRelated?: (path: string) => void;
+  disabled?: boolean;
+};
+
+/** Reveals an item, copies its path, or opens its review. None changes it. */
+export function PathActions({ path, onReviewRelated, disabled }: PathActionsProps) {
   const t = useTranslate();
   const [status, setStatus] = useState<string | null>(null);
 
@@ -19,6 +26,17 @@ export function PathActions({ path }: { path: string }) {
 
   return (
     <span className="path-actions">
+      {onReviewRelated ? (
+        <Button
+          variant="ghost"
+          size="xs"
+          disabled={disabled}
+          aria-label={`${t('Review related files')} ${path}`}
+          onClick={() => onReviewRelated(path)}
+        >
+          {t('Review related files')}
+        </Button>
+      ) : null}
       <Button
         variant="ghost"
         size="xs"
