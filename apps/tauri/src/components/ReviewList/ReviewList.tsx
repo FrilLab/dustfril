@@ -6,6 +6,7 @@ import { openWebPage } from '../../lib/tauri';
 import { documentationFor, searchUrl } from '../../model/documentation';
 import {
   candidateTitle,
+  canLookUp,
   confidenceLabel,
   confidenceLabels,
   confidenceTones,
@@ -26,6 +27,7 @@ import type {
 import type { CleanupResultResponse, DeleteMode } from '../../types/workflow';
 import { ReviewCleanupDialog } from '../ReviewCleanupDialog/ReviewCleanupDialog';
 import { ItemExplanation } from '../ItemExplanation/ItemExplanation';
+import { WebLookup } from '../WebLookup/WebLookup';
 import { DiskSize } from '../DiskSize';
 import { PathActions } from '../PathActions';
 import { Badge } from '../ui/Badge';
@@ -315,6 +317,9 @@ function CandidateRow({
       ))}
       {candidate.judgement?.verdict === 'unknown' && !candidate.explanations?.length ? (
         <p className="muted-copy">{t('DustFril has no explanation for this item.')}</p>
+      ) : null}
+      {canLookUp(candidate) ? (
+        <WebLookup name={candidate.name} words={candidate.judgement?.searchWords ?? ''} />
       ) : null}
       {selected && consequences.length ? (
         <StatusBanner tone="warning">

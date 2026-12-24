@@ -39,6 +39,8 @@ export type Judgement = {
   kind: LeftoverKind;
   verdict: Verdict;
   reason: string;
+  /** Suggested words for a web search, without paths or the user name. */
+  searchWords?: string;
 };
 
 /** An entry of the offline dictionary that fits an item. */

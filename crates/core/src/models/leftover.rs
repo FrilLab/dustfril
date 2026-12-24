@@ -45,6 +45,10 @@ pub struct Judgement {
     pub kind: LeftoverKind,
     pub verdict: Verdict,
     pub reason: String,
+    /// Suggested words for a web search: the product and its maker, never a
+    /// path or the name of the user.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search_words: Option<String>,
 }
 
 /// Everything found by one read-only search, offered for review.

@@ -2245,6 +2245,30 @@
   margin: 0;
 }
 
+.web-lookup {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.web-lookup-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.web-lookup-row input {
+  flex: 1;
+  min-width: 200px;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  background: var(--surface-base);
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
 .review-list-controls {
   position: sticky;
   bottom: 0;

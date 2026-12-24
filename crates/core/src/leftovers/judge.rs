@@ -52,6 +52,7 @@ impl Evidence<'_> {
             kind: item.kind,
             verdict,
             reason,
+            search_words: None,
         }
     }
 

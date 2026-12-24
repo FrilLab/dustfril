@@ -801,3 +801,25 @@ fn an_explanation_changes_no_verdict() {
         assert!(!candidate.selected_by_default);
     }
 }
+
+#[test]
+fn suggested_words_name_neither_the_user_nor_a_path() {
+    let fixture = Fixture::new();
+    // The home folder of the fixture is called `home`.
+    for name in ["Product", "Home Movies", "com.example.home"] {
+        fixture.file(
+            &format!("home/Library/Application Support/{name}/file"),
+            "x",
+        );
+    }
+
+    let review = fixture.review(&fixture.engine());
+
+    let words = review
+        .review
+        .candidates
+        .iter()
+        .filter_map(|candidate| candidate.judgement.as_ref()?.search_words.as_deref())
+        .collect::<Vec<_>>();
+    assert_eq!(words, ["Product macOS"]);
+}
