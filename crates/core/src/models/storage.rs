@@ -152,8 +152,8 @@ impl StorageSummary {
     /// Returns measured development storage as a percentage of used volume
     /// storage. A zero-used volume has no meaningful share percentage.
     pub fn detected_share_percent(&self) -> Option<f64> {
-        (self.volume.used_bytes > 0).then(|| {
-            self.developer_storage.measured_bytes as f64 / self.volume.used_bytes as f64 * 100.0
-        })
+        (self.volume.used_bytes > 0).then_some(
+            self.developer_storage.measured_bytes as f64 / self.volume.used_bytes as f64 * 100.0,
+        )
     }
 }
