@@ -182,6 +182,14 @@ export function abbreviateHome(path: string, home: string | null) {
   return !rest || /^[\\/]/.test(rest) ? `~${rest}` : path;
 }
 
+/** Shortens a path below the root. The root itself keeps its full path. */
+export function relativePath(root: string, path: string) {
+  const base = root.replace(/[\\/]+$/, '');
+  return path.startsWith(base) && /^[\\/]./.test(path.slice(base.length))
+    ? path.slice(base.length + 1)
+    : path;
+}
+
 export function pathBreadcrumb(path: string) {
   return path.split(/[\\/]/).filter(Boolean);
 }

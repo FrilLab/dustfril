@@ -120,6 +120,8 @@ DustFril uses a compact two-column desktop shell:
 
 - Require explicit user triggers for every security scan; navigating between views
   never starts a scan.
+- Keep the OSV lookup on its own button, next to a statement of what is sent. No other
+  control or scan may use the network, and a failed lookup is never a clean result.
 - Use structured summary strips and expandable `<details>` evidence rows rather than
   stacked decorative cards.
 - Communicate every risk, lockfile, workflow, integrity, and signature state with

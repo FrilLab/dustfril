@@ -249,7 +249,7 @@ fn distinct_roots_on(
 }
 
 /// Exclusions are stored canonically. Spell them the way this walk will.
-fn exclusions_within(root: &Path, exclusions: &[PathBuf]) -> HashSet<PathBuf> {
+pub(crate) fn exclusions_within(root: &Path, exclusions: &[PathBuf]) -> HashSet<PathBuf> {
     let canonical = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
     exclusions
         .iter()

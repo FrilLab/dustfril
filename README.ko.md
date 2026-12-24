@@ -142,10 +142,21 @@ dfr dependencies ~/projects/web --storage
 `security scan`은 `package.json`, `Cargo.toml`, `package-lock.json`,
 `pnpm-lock.yaml`, `bun.lock`, `Cargo.lock`을 읽기 전용으로 오프라인 점검합니다.
 의심스러운 라이프사이클 스크립트, 공개 레지스트리 외부에서 가져오는 의존성,
-내장된 과거 손상 패키지 목록, 누락되거나 변경된 lockfile을 경고합니다. 형식이
-잘못되었거나 지원되지 않으면 해당 파일 경로를 포함한 오류를 반환합니다. 탐지된
+내장된 과거 손상 패키지 목록, 누락되거나 변경된 lockfile을 경고합니다. 폴더 아래의
+모든 프로젝트를 검사하며 `node_modules`, `target`, `build`, `dist`, `.github`을 제외한
+숨김 폴더, 사용자가 제외한 폴더는 프로젝트로 보지 않습니다. 폴더 바로 아래의 파일이
+잘못되었으면 스캔이 실패하고, 하위 프로젝트의 파일이 잘못되었으면 미검사 항목으로
+표시한 부분 결과를 냅니다. workspace 멤버는 상위 lockfile로 확인합니다. 탐지된
 명령이나 패키지 매니저를 실행하지 않고, 네트워크 및 프로젝트 파일 변경도 사용하지
 않습니다.
+
+데스크톱 앱에서는 **취약점 DB 조회 (OSV)** 버튼을 눌렀을 때만 알려진 취약점(CVE,
+GHSA, RustSec)을 조회합니다. lockfile에 있는 패키지의 생태계·이름·정확한 버전만
+[OSV.dev](https://osv.dev)로 보내며 코드, 경로, 환경변수는 보내지 않습니다. lockfile이
+Git, URL, 다른 레지스트리에서 받았다고 기록한 패키지는 보내지 않고 미검사로 셉니다.
+pnpm lockfile은 `.npmrc`에 설정한 레지스트리를 기록하지 않으므로 그런 패키지의 이름은
+전송될 수 있습니다. 실패한 요청과 지원되지 않거나 없는 lockfile은 안전이 아니라
+미검사로 표시합니다.
 
 `dependencies`는 매니페스트와 lockfile만 읽어 카테고리별 직접 의존성 수,
 해결된 lockfile 노드 수, 형식이 보존하는 경우의 전이 의존성 수, 여러 버전으로

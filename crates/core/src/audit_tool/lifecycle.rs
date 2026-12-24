@@ -21,24 +21,37 @@ pub fn audit_scan(root: &Path) -> DustResult<Vec<LifecycleScript>> {
 
     for dir in walk_dirs(root)? {
         let package_json = dir.join("package.json");
-
-        match fs::symlink_metadata(&package_json) {
-            Ok(metadata) if metadata.is_file() => {}
-            Ok(_) => {
-                return Err(DustError::Manifest(format!(
-                    "{}: expected a regular file",
-                    package_json.display()
-                )));
+        if let Err(error) = fs::symlink_metadata(&package_json) {
+            if error.kind() == std::io::ErrorKind::NotFound {
+                continue;
             }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
-            Err(error) => return Err(DustError::Io(error)),
+            return Err(DustError::Io(error));
         }
-
-        let package_manager = package_manager::detect_for_package(&package_json, root)?;
-        scripts.extend(audit_scan_package(&package_json, package_manager)?);
+        scripts.extend(audit_manifest(&package_json, root, true)?);
     }
 
     Ok(scripts)
+}
+
+/// Returns the lifecycle scripts of one manifest. Unless `strict`, a broken
+/// manifest in a parent folder only leaves the package manager unknown.
+pub fn audit_manifest(
+    package_json: &Path,
+    root: &Path,
+    strict: bool,
+) -> DustResult<Vec<LifecycleScript>> {
+    if !fs::symlink_metadata(package_json)?.is_file() {
+        return Err(DustError::Manifest(format!(
+            "{}: expected a regular file",
+            package_json.display()
+        )));
+    }
+
+    let package_manager = match package_manager::detect_for_package(package_json, root) {
+        Err(error) if strict => return Err(error),
+        detected => detected.unwrap_or(crate::models::PackageManager::Unknown),
+    };
+    audit_scan_package(package_json, package_manager)
 }
 
 fn audit_scan_package(

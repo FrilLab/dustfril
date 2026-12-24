@@ -264,12 +264,20 @@ export type LockfileCheck = {
   status: 'Missing' | 'Modified' | 'Untracked' | 'Clean';
 };
 
+export type SecurityNotice = {
+  path: string;
+  kind: 'unreadable' | 'unsupportedLockfile' | 'missingLockfile';
+  reason: string;
+};
+
 export type SecurityScanResponse = {
   findings: SecurityFinding[];
   lifecycleScripts: LifecycleScript[];
   lifecycleWarnings: SecurityWarning[];
   lockfiles: LockfileCheck[];
   manifests: string[];
+  /** Inputs that were not inspected. Any entry makes the result partial. */
+  notices?: SecurityNotice[];
   historyWarning?: string;
 };
 

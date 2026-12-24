@@ -21,7 +21,14 @@ pub fn scan(args: &PathArgs) -> bool {
 
     let ecosystems = args.ecosystems();
 
-    let report = match api::security_scan_report(&path, &ecosystems) {
+    let exclusions = match api::workspaces::load() {
+        Ok(preferences) => preferences.exclusions,
+        Err(error) => {
+            eprintln!("Security scan failed: {error}");
+            return false;
+        }
+    };
+    let report = match api::security_scan_report_excluding(&path, &ecosystems, &exclusions) {
         Ok(report) => {
             if let Err(error) = api::history::record_security_scan(&path, &ecosystems, &report) {
                 eprintln!("Failed to record security scan history: {error}");
