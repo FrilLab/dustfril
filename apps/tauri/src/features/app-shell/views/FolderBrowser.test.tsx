@@ -58,6 +58,25 @@ describe('FolderBrowser', () => {
     vi.mocked(cancelOperation).mockResolvedValue(true);
   });
 
+  it('hands a file or folder over to the review of related files', async () => {
+    const onReviewRelated = vi.fn();
+    const props = { path: '/home', onOpen: vi.fn(), onReviewRelated };
+    const { rerender } = render(<FolderBrowser {...props} busy={false} />);
+    await screen.findByText('projects/');
+
+    for (const name of ['projects', 'notes.txt']) {
+      fireEvent.click(
+        screen.getByRole('button', { name: `Review related files /home/${name}` }),
+      );
+      expect(onReviewRelated).toHaveBeenLastCalledWith(`/home/${name}`);
+    }
+    expect(props.onOpen).not.toHaveBeenCalled();
+    rerender(<FolderBrowser {...props} busy />);
+    expect(
+      screen.getByRole('button', { name: 'Review related files /home/projects' }),
+    ).toBeDisabled();
+  });
+
   it('lists hidden items and hides them on request', async () => {
     render(<FolderBrowser path="/home" busy={false} onOpen={vi.fn()} />);
 

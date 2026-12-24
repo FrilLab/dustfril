@@ -5,18 +5,28 @@ import { diskBytes, formatBytes, formatDate } from '../../lib/format';
 import { openWebPage } from '../../lib/tauri';
 import { documentationFor, searchUrl } from '../../model/documentation';
 import {
-  categoryLabel,
+  candidateTitle,
+  confidenceLabel,
   confidenceLabels,
+  confidenceTones,
+  consequenceTexts,
   isSelectable,
+  kindLabel,
   reclaimLabel,
   selectedTotal,
   sizeLabel,
 } from '../../model/review';
-import type { CleanupRequest, Review, ReviewCandidate } from '../../types/review';
+import type {
+  CleanupRequest,
+  RelatedTarget,
+  Review,
+  ReviewCandidate,
+} from '../../types/review';
 import type { CleanupResultResponse, DeleteMode } from '../../types/workflow';
 import { ReviewCleanupDialog } from '../ReviewCleanupDialog/ReviewCleanupDialog';
 import { DiskSize } from '../DiskSize';
 import { PathActions } from '../PathActions';
+import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { StatusBanner } from '../ui/StatusBanner';
 
@@ -26,6 +36,8 @@ type ReviewListProps = {
   busy: boolean;
   onRunningChange: (running: boolean) => void;
   onFinished: (result: CleanupResultResponse) => void | Promise<void>;
+  /** Called when the cleanup review opens. */
+  onOpened?: () => void;
   /** Called when the cleanup review closes, finished or not. */
   onClosed?: () => void;
 };
@@ -40,6 +52,7 @@ export function ReviewList({
   busy,
   onRunningChange,
   onFinished,
+  onOpened,
   onClosed,
 }: ReviewListProps) {
   const t = useTranslate();
@@ -79,6 +92,7 @@ export function ReviewList({
                   <CandidateRow
                     key={candidate.id}
                     candidate={candidate}
+                    target={review.target?.kind}
                     selected={selectedIds.includes(candidate.id)}
                     disabled={busy}
                     onToggle={() =>
@@ -145,13 +159,14 @@ export function ReviewList({
                 variant={mode === 'Permanent' ? 'danger' : 'primary'}
                 size="sm"
                 disabled={selected.length === 0 || busy}
-                onClick={() =>
+                onClick={() => {
+                  onOpened?.();
                   setRequest({
                     reviewId: review.id,
                     candidateIds: selected.map((candidate) => candidate.id),
                     mode,
-                  })
-                }
+                  });
+                }}
               >
                 {t('Review cleanup')}
               </Button>
@@ -185,7 +200,7 @@ function groupByCategory(candidates: ReviewCandidate[], targetId: string) {
   const groups = new Map<string, ReviewCandidate[]>();
   for (const candidate of candidates) {
     const title =
-      candidate.id === targetId ? 'Selected item' : categoryLabel(candidate.category);
+      candidate.id === targetId ? 'Selected item' : kindLabel(candidate);
     groups.set(title, [...(groups.get(title) ?? []), candidate]);
   }
   return [...groups]
@@ -198,21 +213,20 @@ function groupByCategory(candidates: ReviewCandidate[], targetId: string) {
 
 function CandidateRow({
   candidate,
+  target,
   selected,
   disabled,
   onToggle,
 }: {
   candidate: ReviewCandidate;
+  target?: RelatedTarget['kind'];
   selected: boolean;
   disabled: boolean;
   onToggle: () => void;
 }) {
   const t = useTranslate();
   const reviewOnly = candidate.action === 'reviewOnly';
-  const title =
-    candidate.owner === candidate.name
-      ? candidate.name
-      : `${candidate.owner} · ${candidate.name}`;
+  const consequences = candidate.consequences ?? [];
 
   return (
     <article className="cache-row">
@@ -225,14 +239,22 @@ function CandidateRow({
           aria-label={`${t('Select')} ${candidate.owner} ${candidate.name}`}
         />
         <span className="cache-row-title">
-          <strong>{title}</strong>
-          <small>
-            {t(categoryLabel(candidate.category))} ·{' '}
-            {t(
-              candidate.shared ? 'Shared by every project' : confidenceLabels[candidate.confidence],
-            )}
-            {reviewOnly ? ` · ${t('Review only')}` : ''}
-          </small>
+          <strong>{candidateTitle(candidate, t)}</strong>
+          <span className="candidate-badges">
+            <Badge tone="neutral">{t(kindLabel(candidate, target))}</Badge>
+            <Badge tone={candidate.shared ? 'warning' : confidenceTones[candidate.confidence]}>
+              {t(candidate.shared ? 'Shared by every project' : confidenceLabel(candidate))}
+            </Badge>
+            {consequences.map((consequence) => (
+              <Badge key={consequence} tone="warning">
+                {t(consequenceTexts[consequence].label)}
+              </Badge>
+            ))}
+            {reviewOnly || candidate.blocked ? (
+              <Badge tone="warning">{t('Protected area')}</Badge>
+            ) : null}
+            {reviewOnly ? <small>{t('Review only')}</small> : null}
+          </span>
         </span>
         <strong className="cache-row-size">
           {sizeLabel(candidate, t)}
@@ -259,6 +281,13 @@ function CandidateRow({
         <DocumentationLinks candidate={candidate} />
       </details>
       <p className="muted-copy">{translateMessage(t, candidate.impact)}</p>
+      {selected && consequences.length ? (
+        <StatusBanner tone="warning">
+          {consequences.map((consequence) => (
+            <p key={consequence}>{t(consequenceTexts[consequence].detail)}</p>
+          ))}
+        </StatusBanner>
+      ) : null}
       {candidate.manualAction ? (
         <p className="muted-copy">
           {t('DustFril does not remove this. Use:')}{' '}

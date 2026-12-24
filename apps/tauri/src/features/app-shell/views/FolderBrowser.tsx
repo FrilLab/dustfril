@@ -28,10 +28,12 @@ type FolderBrowserProps = {
   busy: boolean;
   /** Opens a folder in the path bar. Rejects when it cannot be opened. */
   onOpen: (path: string) => Promise<void>;
+  /** Opens the review of related files for a listed item. */
+  onReviewRelated?: (path: string) => void;
 };
 
 /** Contents of the open folder. It never selects or removes anything. */
-export function FolderBrowser({ path, busy, onOpen }: FolderBrowserProps) {
+export function FolderBrowser({ path, busy, onOpen, onReviewRelated }: FolderBrowserProps) {
   const t = useTranslate();
   const browser = useFolderBrowser(path);
   const { listing, sizes, total, measuring } = browser;
@@ -189,6 +191,7 @@ export function FolderBrowser({ path, busy, onOpen }: FolderBrowserProps) {
                 busy={busy}
                 showPath={path === null}
                 onOpen={() => void open(entry.path)}
+                onReviewRelated={onReviewRelated}
               />
             ))}
           </div>
@@ -229,6 +232,7 @@ function FolderRow({
   busy,
   showPath,
   onOpen,
+  onReviewRelated,
 }: {
   entry: FolderEntry;
   sizes: FolderSizes;
@@ -236,6 +240,7 @@ function FolderRow({
   busy: boolean;
   showPath: boolean;
   onOpen: () => void;
+  onReviewRelated?: (path: string) => void;
 }) {
   const t = useTranslate();
   const canOpen = entry.kind === 'directory' && entry.unmeasured !== 'unavailable';
@@ -275,7 +280,7 @@ function FolderRow({
         {entry.modifiedMs === null ? t('Unknown') : formatDate(entry.modifiedMs)}
       </span>
       <span role="cell">
-        <PathActions path={entry.path} />
+        <PathActions path={entry.path} onReviewRelated={onReviewRelated} disabled={busy} />
       </span>
     </div>
   );

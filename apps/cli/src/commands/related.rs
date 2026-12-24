@@ -57,6 +57,7 @@ fn print_review(review: &Review) {
         let kind = match target.kind {
             TargetKind::ProjectDirectory => "Project",
             TargetKind::OrdinaryFile => "File",
+            TargetKind::OrdinaryDirectory => "Folder",
             TargetKind::DeveloperCache => "Developer cache",
             TargetKind::Application => "Application",
             TargetKind::Unsupported => "Not supported",
@@ -95,6 +96,9 @@ fn print_candidate(number: usize, candidate: &ReviewCandidate) {
     );
     println!("     {}", candidate.path.display());
     println!("     {}", candidate.impact);
+    for consequence in &candidate.consequences {
+        println!("     ! {}", clean::describe(*consequence));
+    }
     let confidence = match candidate.confidence {
         Confidence::High => "high",
         Confidence::Medium => "medium",

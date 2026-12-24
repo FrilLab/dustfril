@@ -66,6 +66,15 @@ export function AppShell() {
   const [dependencySubView, setDependencySubView] = useState<DependencySubView>('inventory');
   const [cleanupSubView, setCleanupSubView] = useState<CleanupSubView>('caches');
 
+  /** Any page that lists files can hand one over to the review. */
+  function reviewRelatedFiles(path: string) {
+    // The previous target must not stay on screen while this one resolves.
+    related.clear();
+    void related.scan(path);
+    setCleanupSubView('related-files');
+    app.setActiveCategory('caches');
+  }
+
   const showAnalyzeAction =
     app.activeCategory === 'overview' || app.activeCategory === 'workspace';
   const busyLabel = busyActionLabel(app.busyAction, executableIntegrity.busy);
@@ -181,9 +190,11 @@ export function AppShell() {
                     path={app.allWorkspaces ? null : app.root}
                     busy={app.busyAction !== null}
                     onOpen={app.handleOpenPath}
+                    onReviewRelated={reviewRelatedFiles}
                   />
                 ) : null
               }
+              onReviewRelated={reviewRelatedFiles}
               onSelectItem={app.setSelectedItemId}
               onCloseInspector={() => app.setSelectedItemId(null)}
               onTogglePath={app.toggleCleanupPath}
@@ -208,6 +219,7 @@ export function AppShell() {
               explorer={explorer}
               folders={app.scopePaths}
               busy={app.busyAction !== null}
+              onReviewRelated={reviewRelatedFiles}
             />
           ) : null}
 

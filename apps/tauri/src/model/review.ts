@@ -1,5 +1,13 @@
 import type { CleanupItemStatus, CleanupResultResponse } from '../types/workflow';
-import type { CandidateCategory, Confidence, RelatedTarget, ReviewCandidate } from '../types/review';
+import type {
+  CandidateCategory,
+  Confidence,
+  Consequence,
+  RelatedTarget,
+  ReviewCandidate,
+  ReviewPlan,
+} from '../types/review';
+import type { BadgeTone } from '../components/ui/Badge';
 import { english, type Translate } from '../i18n/language';
 import { formatBytes } from '../lib/format';
 
@@ -30,9 +38,84 @@ export const confidenceLabels: Record<Confidence, string> = {
   low: 'Low confidence',
 };
 
+/** What the item is, more exactly than its category where that matters. */
+export function kindLabel(
+  candidate: Pick<ReviewCandidate, 'category' | 'provider'>,
+  target?: RelatedTarget['kind'],
+) {
+  if (candidate.provider === 'applicationLaunchAgents') {
+    return 'LaunchAgent';
+  }
+  if (candidate.provider === 'applicationCookies') {
+    return 'Cookies';
+  }
+  return candidate.category === 'primary' && target === 'application'
+    ? 'Application itself'
+    : categoryLabel(candidate.category);
+}
+
+export const consequenceTexts: Record<Consequence, { label: string; detail: string }> = {
+  signsOut: {
+    label: 'May sign you out',
+    detail:
+      'You may have to sign in again to the application and to websites opened in it. Have your password and two-step verification ready. Your account and passwords saved in Keychain are not deleted.',
+  },
+  losesContent: {
+    label: 'May hold your own content',
+    detail: 'Content saved only here is gone. Back up what you need first.',
+  },
+  resetsSettings: {
+    label: 'Resets settings',
+    detail: 'The application starts with its default settings again.',
+  },
+  stopsBackgroundWork: {
+    label: 'Stops background work',
+    detail: 'What the application does at login and in the background no longer runs.',
+  },
+};
+
+/** Name shown for an item. Names from the disk are not translated. */
+export function candidateTitle(candidate: ReviewCandidate, t: Translate) {
+  const name = candidate.provider.startsWith('application') ? t(candidate.name) : candidate.name;
+  return candidate.owner === candidate.name ? name : `${candidate.owner} · ${name}`;
+}
+
+/** Kinds of the items that need an acknowledgement, each named once. */
+export function acknowledgedKinds(plan: ReviewPlan) {
+  return [
+    ...new Set(
+      plan.acknowledge.flatMap((category) => {
+        const kinds = plan.items
+          .filter(({ candidate, refused }) => !refused && candidate.category === category)
+          .map(({ candidate }) => kindLabel(candidate));
+        return kinds.length ? kinds : [categoryLabel(category)];
+      }),
+    ),
+  ];
+}
+
+/** How sure the relationship is, and for applications what it rests on. */
+export function confidenceLabel({ confidence, evidence }: ReviewCandidate) {
+  const has = (kind: string) => evidence.some((item) => item.kind === kind);
+  if (confidence === 'high' && has('bundleIdentifierMatch')) {
+    return 'High confidence (bundle ID match)';
+  }
+  if (confidence === 'medium' && has('applicationNameMatch')) {
+    return 'Medium confidence (app name match · check first)';
+  }
+  return confidenceLabels[confidence];
+}
+
+export const confidenceTones: Record<Confidence, BadgeTone> = {
+  high: 'info',
+  medium: 'warning',
+  low: 'warning',
+};
+
 export const targetKindLabels: Record<RelatedTarget['kind'], string> = {
   projectDirectory: 'Project',
   ordinaryFile: 'File',
+  ordinaryDirectory: 'Folder',
   developerCache: 'Developer cache',
   application: 'Application',
   unsupported: 'Not supported',

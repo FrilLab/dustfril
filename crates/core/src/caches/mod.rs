@@ -343,6 +343,7 @@ fn draft(
         confidence: Confidence::High,
         evidence: vec![cache.evidence],
         impact: cache.impact,
+        consequences: Vec::new(),
         shared: cache.shared,
         action,
         manual_action,

@@ -151,7 +151,7 @@ export const ko: Record<string, string> = {
   'Generated files': '생성된 파일',
   Cache: '캐시',
   Settings: '설정',
-  'Application support': '앱 지원 파일',
+  'Application support': '앱 지원 데이터',
   'Developer state': '개발 도구 상태',
   'DustFril state': 'DustFril 상태',
   'User data': '사용자 데이터',
@@ -936,6 +936,92 @@ export const ko: Record<string, string> = {
   'Ignored by the repository': '저장소에서 무시하는 항목',
   'You marked this folder as Keep.': '보호하도록 지정한 폴더입니다.',
 
+  // Applications, folders, and what removing an item leads to
+  LaunchAgent: 'LaunchAgent',
+  'Application itself': '앱 본체',
+  'Protected area': '보호 영역',
+  'High confidence (bundle ID match)': '높은 신뢰도 (Bundle ID 일치)',
+  'Medium confidence (app name match · check first)': '중간 신뢰도 (앱 이름 일치 · 확인 필요)',
+  'Review related files': '관련 파일 검토',
+  'Choose or drop an application, project, file, or folder to see what belongs to it. The item you choose is never selected for you.':
+    '앱, 프로젝트, 파일, 폴더를 선택하거나 끌어다 놓으면 함께 정리할 수 있는 항목을 보여 줍니다. 선택한 항목 자체는 자동으로 체크하지 않습니다.',
+  'Show applications': '앱 목록 보기',
+  'Drop the item to review its related files.': '놓으면 관련 파일을 검토합니다.',
+  'Drop one item at a time.': '한 번에 하나만 끌어다 놓으세요.',
+  'Drop an item here or pick an application below. DustFril looks only at documented locations. It never searches your disk for similar names.':
+    '여기에 항목을 끌어다 놓거나 아래에서 앱을 고르세요. DustFril은 정해진 위치만 확인하며, 비슷한 이름을 찾아 디스크를 검색하지 않습니다.',
+  'Installed applications': '설치된 앱',
+  'Search applications': '앱 검색',
+  'Measure sizes': '크기 측정',
+  'Reading installed applications…': '설치된 앱을 읽는 중…',
+  'Applications can only be listed on macOS.': '앱 목록은 macOS에서만 볼 수 있습니다.',
+  '{path} could not be read.': '{path}을(를) 읽을 수 없습니다.',
+  'No application matches.': '일치하는 앱이 없습니다.',
+  'No applications were found.': '앱을 찾지 못했습니다.',
+  'Applications from Apple are not listed.': 'Apple 앱은 표시하지 않습니다.',
+  'Left out because their metadata could not be read: {count}.': '정보를 읽을 수 없어 제외한 앱: {count}개.',
+  'Network cache': '네트워크 캐시',
+  'Web content data': '웹 콘텐츠 데이터',
+  Logs: '로그',
+  'Settings for this Mac': '이 Mac 전용 설정',
+  Cookies: '쿠키',
+  'Saved windows': '저장된 창 상태',
+  'Application scripts': '앱 스크립트',
+  'Sandbox container': '샌드박스 컨테이너',
+  'The application creates its network cache again.': '앱이 네트워크 캐시를 다시 만듭니다.',
+  'Removes data that web content saved in the application. You may be signed out, and content saved only here is lost.':
+    '앱 안의 웹 콘텐츠가 저장한 데이터를 제거합니다. 로그아웃될 수 있고, 여기에만 저장된 내용은 사라집니다.',
+  'Removes past log files. They can help to explain earlier problems.':
+    '지난 로그 파일을 제거합니다. 이전 문제의 원인을 찾을 때 필요할 수 있습니다.',
+  'Resets the settings the application keeps only for this Mac.': '이 Mac에만 저장된 앱 설정이 초기화됩니다.',
+  'Removes the sign-ins and site settings that the application saved. It creates new cookies the next time you use it.':
+    '앱이 저장한 로그인 상태와 사이트 설정을 제거합니다. 다음에 앱을 쓰면 쿠키를 새로 만듭니다.',
+  'May sign you out': '로그아웃될 수 있음',
+  'You may have to sign in again to the application and to websites opened in it. Have your password and two-step verification ready. Your account and passwords saved in Keychain are not deleted.':
+    '앱과 앱에서 연 웹사이트에 다시 로그인해야 할 수 있습니다. 비밀번호와 2단계 인증 수단을 먼저 준비하세요. 계정과 키체인에 저장된 비밀번호는 삭제되지 않습니다.',
+  'May hold your own content': '직접 만든 내용이 있을 수 있음',
+  'Content saved only here is gone. Back up what you need first.':
+    '여기에만 저장된 내용은 사라집니다. 필요한 내용은 먼저 백업하세요.',
+  'Resets settings': '설정 초기화',
+  'The application starts with its default settings again.': '앱이 기본 설정으로 다시 시작합니다.',
+  'Stops background work': '백그라운드 실행 중단',
+  'What the application does at login and in the background no longer runs.':
+    '로그인할 때와 백그라운드에서 앱이 하던 작업이 더 이상 실행되지 않습니다.',
+  'What happens afterwards': '지우면 생기는 일',
+  'I understand what happens afterwards ({items}).': '지우면 생기는 일을 확인했습니다({items}).',
+  'it holds sign-in data. Review the application it belongs to instead':
+    '로그인 정보가 들어 있습니다. 대신 이 파일을 쓰는 앱을 검토하세요',
+  'A LaunchAgent, which runs automatically in the background. Removing it stops what the application does at login and in the background.':
+    '백그라운드 자동 실행 항목(LaunchAgent)입니다. 제거하면 로그인 시 실행과 백그라운드 동작이 중단됩니다.',
+  'Removes scripts the application may run, including any you added.':
+    '앱이 실행할 수 있는 스크립트를 제거합니다. 직접 추가한 스크립트도 포함됩니다.',
+  "Matches only the application's name. Check that it is not data of another application.":
+    '앱 이름 기준 일치 — 다른 앱 데이터인지 확인이 필요합니다.',
+  "Matches only the application's name. Check that it is not data of another application. May contain content you created.":
+    '앱 이름 기준 일치 — 다른 앱 데이터인지 확인이 필요합니다. 직접 만든 내용이 들어 있을 수 있습니다.',
+  "Some items match only the application's name. Check that they are not data of another application.":
+    '일부 항목은 앱 이름만 일치합니다. 다른 앱의 데이터가 아닌지 확인하세요.',
+  'Removes this folder and everything in it. DustFril does not know whether another copy exists.':
+    '이 폴더와 안의 모든 내용을 제거합니다. 다른 사본이 있는지는 알 수 없습니다.',
+  'Only items named after the exact bundle identifier or the exact application name are listed. Shared group containers, login items, and Keychain entries are not looked at.':
+    'Bundle ID 또는 앱 이름과 정확히 일치하는 항목만 표시합니다. 공유 그룹 컨테이너, 로그인 항목, 키체인은 확인하지 않습니다.',
+  'DustFril does not know what this folder is for. Nothing outside it is listed.':
+    '이 폴더의 용도는 알 수 없습니다. 폴더 밖의 항목은 표시하지 않습니다.',
+  'macOS and other applications share this folder. Choose the application instead.':
+    'macOS와 다른 앱이 함께 쓰는 폴더입니다. 대신 앱을 선택하세요.',
+  'DustFril does not remove this folder: {reason}.': 'DustFril은 이 폴더를 제거하지 않습니다: {reason}.',
+  'it is a shared parent directory': '여러 앱이 함께 쓰는 상위 폴더입니다',
+  'it is a system location': '시스템 위치입니다',
+  'it is at the top level of the filesystem': '파일 시스템의 최상위 위치입니다',
+  'it is a home directory or a volume': '홈 폴더 또는 볼륨입니다',
+  'it contains your home directory': '홈 폴더가 들어 있습니다',
+  'it may contain credentials or keys': '인증 정보나 키가 들어 있을 수 있습니다',
+  'it holds credentials, backups, synchronised data, or installed tools':
+    '인증 정보, 백업, 동기화 데이터 또는 설치된 도구가 있는 위치입니다',
+  'Named exactly like the application, {name}': '앱 이름 {name}와(과) 정확히 일치합니다',
+  'Its name {name} starts with {identifier}.': '이름 {name}이(가) {identifier}.(으)로 시작합니다',
+  'Finder, because the folder belongs to another user': 'Finder (다른 사용자가 소유한 폴더입니다)',
+
   // History
   '{count} activity': '활동 {count}건',
   '{count} activities': '활동 {count}건',
@@ -1229,7 +1315,7 @@ export const ja: Record<string, string> = {
   'Generated files': '生成されたファイル',
   Cache: 'キャッシュ',
   Settings: '設定',
-  'Application support': 'アプリのサポートファイル',
+  'Application support': 'アプリのサポートデータ',
   'Developer state': '開発ツールの状態',
   'DustFril state': 'DustFrilの状態',
   'User data': 'ユーザーデータ',
@@ -2014,6 +2100,92 @@ export const ja: Record<string, string> = {
   'Ignored by the repository': 'リポジトリで無視されています',
   'You marked this folder as Keep.': '保護に指定したフォルダです。',
 
+  // Applications, folders, and what removing an item leads to
+  LaunchAgent: 'LaunchAgent',
+  'Application itself': 'アプリ本体',
+  'Protected area': '保護領域',
+  'High confidence (bundle ID match)': '高い信頼度（Bundle ID一致）',
+  'Medium confidence (app name match · check first)': '中程度の信頼度（アプリ名一致・要確認）',
+  'Review related files': '関連ファイルを確認',
+  'Choose or drop an application, project, file, or folder to see what belongs to it. The item you choose is never selected for you.':
+    'アプリ、プロジェクト、ファイル、フォルダを選ぶかドロップすると、それに属する項目を表示します。選んだ項目自体は自動では選択しません。',
+  'Show applications': 'アプリの一覧を表示',
+  'Drop the item to review its related files.': 'ドロップすると関連ファイルを確認します。',
+  'Drop one item at a time.': '一度に1つだけドロップしてください。',
+  'Drop an item here or pick an application below. DustFril looks only at documented locations. It never searches your disk for similar names.':
+    'ここに項目をドロップするか、下からアプリを選んでください。DustFrilは決まった場所だけを確認し、似た名前をディスクから検索することはありません。',
+  'Installed applications': 'インストール済みのアプリ',
+  'Search applications': 'アプリを検索',
+  'Measure sizes': 'サイズを測定',
+  'Reading installed applications…': 'インストール済みのアプリを読み込んでいます…',
+  'Applications can only be listed on macOS.': 'アプリの一覧はmacOSでのみ表示できます。',
+  '{path} could not be read.': '{path}を読み込めませんでした。',
+  'No application matches.': '一致するアプリがありません。',
+  'No applications were found.': 'アプリが見つかりませんでした。',
+  'Applications from Apple are not listed.': 'Appleのアプリは表示しません。',
+  'Left out because their metadata could not be read: {count}.': '情報を読み取れず除外したアプリ: {count}件。',
+  'Network cache': 'ネットワークキャッシュ',
+  'Web content data': 'Webコンテンツのデータ',
+  Logs: 'ログ',
+  'Settings for this Mac': 'このMac専用の設定',
+  Cookies: 'Cookie',
+  'Saved windows': '保存されたウインドウの状態',
+  'Application scripts': 'アプリのスクリプト',
+  'Sandbox container': 'サンドボックスコンテナ',
+  'The application creates its network cache again.': 'アプリがネットワークキャッシュを作り直します。',
+  'Removes data that web content saved in the application. You may be signed out, and content saved only here is lost.':
+    'アプリ内のWebコンテンツが保存したデータを削除します。サインアウトされることがあり、ここにしかない内容は失われます。',
+  'Removes past log files. They can help to explain earlier problems.':
+    '過去のログファイルを削除します。以前の問題を調べるときに役立つことがあります。',
+  'Resets the settings the application keeps only for this Mac.': 'このMacだけに保存されたアプリの設定が初期化されます。',
+  'Removes the sign-ins and site settings that the application saved. It creates new cookies the next time you use it.':
+    'アプリが保存したサインイン状態とサイトの設定を削除します。次に使うと、Cookieが新しく作られます。',
+  'May sign you out': 'サインアウトの可能性',
+  'You may have to sign in again to the application and to websites opened in it. Have your password and two-step verification ready. Your account and passwords saved in Keychain are not deleted.':
+    'アプリと、アプリ内で開いたWebサイトに再度サインインが必要になることがあります。パスワードと2段階認証の手段を先に用意してください。アカウントとキーチェーンに保存されたパスワードは削除されません。',
+  'May hold your own content': '自分で作成した内容の可能性',
+  'Content saved only here is gone. Back up what you need first.':
+    'ここにしかない内容は失われます。必要なものは先にバックアップしてください。',
+  'Resets settings': '設定の初期化',
+  'The application starts with its default settings again.': 'アプリは初期設定で起動します。',
+  'Stops background work': 'バックグラウンド動作の停止',
+  'What the application does at login and in the background no longer runs.':
+    'ログイン時やバックグラウンドでのアプリの処理が実行されなくなります。',
+  'What happens afterwards': '削除後に起こること',
+  'I understand what happens afterwards ({items}).': '削除後に起こること（{items}）を確認しました。',
+  'it holds sign-in data. Review the application it belongs to instead':
+    'サインイン情報が含まれています。代わりに、このファイルを使うアプリを確認してください',
+  'A LaunchAgent, which runs automatically in the background. Removing it stops what the application does at login and in the background.':
+    'バックグラウンドで自動実行される項目（LaunchAgent）です。削除すると、ログイン時の起動とバックグラウンドでの動作が止まります。',
+  'Removes scripts the application may run, including any you added.':
+    'アプリが実行できるスクリプトを削除します。自分で追加したものも含まれます。',
+  "Matches only the application's name. Check that it is not data of another application.":
+    'アプリ名のみの一致です。別のアプリのデータでないか確認してください。',
+  "Matches only the application's name. Check that it is not data of another application. May contain content you created.":
+    'アプリ名のみの一致です。別のアプリのデータでないか確認してください。作成した内容が含まれていることがあります。',
+  "Some items match only the application's name. Check that they are not data of another application.":
+    '一部の項目はアプリ名だけが一致しています。別のアプリのデータでないか確認してください。',
+  'Removes this folder and everything in it. DustFril does not know whether another copy exists.':
+    'このフォルダと中身をすべて削除します。別のコピーがあるかどうかはわかりません。',
+  'Only items named after the exact bundle identifier or the exact application name are listed. Shared group containers, login items, and Keychain entries are not looked at.':
+    'Bundle IDまたはアプリ名と完全に一致する項目だけを表示します。共有グループコンテナ、ログイン項目、キーチェーンは確認しません。',
+  'DustFril does not know what this folder is for. Nothing outside it is listed.':
+    'このフォルダの用途はわかりません。フォルダの外の項目は表示しません。',
+  'macOS and other applications share this folder. Choose the application instead.':
+    'macOSやほかのアプリと共有しているフォルダです。代わりにアプリを選んでください。',
+  'DustFril does not remove this folder: {reason}.': 'DustFrilはこのフォルダを削除しません: {reason}。',
+  'it is a shared parent directory': '複数のアプリが共有する親フォルダです',
+  'it is a system location': 'システムの場所です',
+  'it is at the top level of the filesystem': 'ファイルシステムの最上位です',
+  'it is a home directory or a volume': 'ホームフォルダまたはボリュームです',
+  'it contains your home directory': 'ホームフォルダを含んでいます',
+  'it may contain credentials or keys': '認証情報や鍵が含まれていることがあります',
+  'it holds credentials, backups, synchronised data, or installed tools':
+    '認証情報、バックアップ、同期データ、またはインストール済みのツールがある場所です',
+  'Named exactly like the application, {name}': 'アプリ名{name}と完全に一致します',
+  'Its name {name} starts with {identifier}.': '名前{name}が{identifier}.で始まります',
+  'Finder, because the folder belongs to another user': 'Finder（別のユーザーが所有するフォルダです）',
+
   // History
   '{count} activity': 'アクティビティ{count}件',
   '{count} activities': 'アクティビティ{count}件',
@@ -2181,7 +2353,10 @@ export const messageTemplates: string[] = [
   'resolved target for {tool} is not a regular file: {path}',
   'resolved target for {tool} is not executable: {path}',
   'Its metadata names it {identifier}',
+  'Named exactly like the application, {name}',
   'Named exactly {identifier}',
+  'Its name {name} starts with {identifier}.',
+  'DustFril does not remove this folder: {reason}.',
   'Saved for exactly {path}',
   'Dependency baselines were not read: {error}',
   'Artifact snapshots were not read: {error}',

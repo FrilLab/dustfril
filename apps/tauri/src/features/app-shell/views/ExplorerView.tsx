@@ -27,9 +27,11 @@ type ExplorerViewProps = {
   /** Folders offered as a starting point. */
   folders: string[];
   busy: boolean;
+  /** Opens the review of related files for a listed item. */
+  onReviewRelated?: (path: string) => void;
 };
 
-export function ExplorerView({ explorer, folders, busy }: ExplorerViewProps) {
+export function ExplorerView({ explorer, folders, busy, onReviewRelated }: ExplorerViewProps) {
   const t = useTranslate();
   const [filter, setFilter] = useState<ExplorerFilter | 'browse'>(
     explorer.initialSearch ? 'all' : 'browse',
@@ -265,6 +267,8 @@ export function ExplorerView({ explorer, folders, busy }: ExplorerViewProps) {
                 entry={entry}
                 total={browsing ? listing.folder.logicalBytes : entries[0].logicalBytes}
                 showLocation={!browsing}
+                busy={busy}
+                onReviewRelated={onReviewRelated}
                 onOpen={() => {
                   setFilter('browse');
                   setText('');
@@ -292,11 +296,15 @@ function EntryRow({
   entry,
   total,
   showLocation,
+  busy,
+  onReviewRelated,
   onOpen,
 }: {
   entry: ExplorerEntry;
   total: number;
   showLocation: boolean;
+  busy: boolean;
+  onReviewRelated?: (path: string) => void;
   onOpen: () => void;
 }) {
   const t = useTranslate();
@@ -332,7 +340,7 @@ function EntryRow({
         <span className="scope-open">{name}</span>
       )}
       {entry.label ? <Badge tone="neutral">{t(explorerLabels[entry.label])}</Badge> : null}
-      <PathActions path={entry.path} />
+      <PathActions path={entry.path} onReviewRelated={onReviewRelated} disabled={busy} />
       <strong className="cache-row-size">{formatBytes(entry.logicalBytes)}</strong>
     </li>
   );

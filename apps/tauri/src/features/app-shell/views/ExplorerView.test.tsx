@@ -57,8 +57,17 @@ const listings: Record<string, ExplorerListing> = {
   },
 };
 
+const onReviewRelated = vi.fn();
+
 function View() {
-  return <ExplorerView explorer={useExplorer()} folders={['/work']} busy={false} />;
+  return (
+    <ExplorerView
+      explorer={useExplorer()}
+      folders={['/work']}
+      busy={false}
+      onReviewRelated={onReviewRelated}
+    />
+  );
 }
 
 describe('ExplorerView', () => {
@@ -68,6 +77,15 @@ describe('ExplorerView', () => {
     vi.mocked(listExploredFolder).mockImplementation((_id, path) =>
       Promise.resolve(listings[path]),
     );
+  });
+
+  it('hands files and folders over to the review of related files', async () => {
+    render(<View />);
+    fireEvent.click(screen.getByRole('button', { name: /work/ }));
+    for (const path of ['/work/app', '/work/a.dmg']) {
+      fireEvent.click(await screen.findByRole('button', { name: `Review related files ${path}` }));
+      expect(onReviewRelated).toHaveBeenLastCalledWith(path);
+    }
   });
 
   it('explores only on request, opens folders, and reports gaps', async () => {

@@ -71,6 +71,28 @@ describe('ReviewCleanupDialog', () => {
     expect(screen.getByRole('button', { name: 'Move to Trash' })).toBeDisabled();
   });
 
+  it('requires acknowledgement of consequences alone', async () => {
+    vi.mocked(prepareCleanup).mockResolvedValue(
+      reviewPlan({
+        items: [
+          {
+            candidate: reviewCandidate({ category: 'cache', consequences: ['signsOut'] }),
+            useState: { state: 'notObserved' },
+          },
+        ],
+        consequences: ['signsOut'],
+      }),
+    );
+    open();
+
+    expect(await screen.findByText('What happens afterwards')).toBeInTheDocument();
+    expect(screen.queryByText(/cannot recreate/)).not.toBeInTheDocument();
+    const confirm = screen.getByRole('button', { name: 'Move to Trash' });
+    expect(confirm).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: /what happens afterwards/ }));
+    expect(confirm).toBeEnabled();
+  });
+
   it('shows an unknown estimate and requires acknowledgement', async () => {
     vi.mocked(prepareCleanup).mockResolvedValue(
       reviewPlan({ reclaimableBytes: null, acknowledge: ['userData'] }),

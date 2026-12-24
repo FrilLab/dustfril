@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslate, type Translate } from '../../i18n/language';
+import { translateMessage } from '../../i18n/messages';
 import { differentDiskSize, formatBytes } from '../../lib/format';
 import { cancelOperation, executeCleanup, prepareCleanup } from '../../lib/tauri';
 import {
-  categoryLabel,
+  acknowledgedKinds,
+  candidateTitle,
+  consequenceTexts,
+  kindLabel,
   observedChangeLabel,
   outcomeLabel,
   reclaimLabel,
@@ -100,7 +104,8 @@ export function ReviewCleanupDialog(props: ReviewCleanupDialogProps) {
   const actionable = plan?.items.filter((item) => !item.refused && !item.coveredBy) ?? [];
   const refused = plan?.items.filter((item) => item.refused) ?? [];
   const covered = plan?.items.filter((item) => item.coveredBy && !item.refused) ?? [];
-  const needsAcknowledgement = Boolean(plan?.acknowledge.length);
+  const consequences = plan?.consequences ?? [];
+  const needsAcknowledgement = Boolean(plan?.acknowledge.length || consequences.length);
 
   return (
     <div className="dialog-backdrop">
@@ -155,7 +160,7 @@ export function ReviewCleanupDialog(props: ReviewCleanupDialogProps) {
             </div>
             {plan.warnings.map((warning) => (
               <StatusBanner tone="warning" key={warning}>
-                {warning}
+                {translateMessage(t, warning)}
               </StatusBanner>
             ))}
             <div className="dialog-paths">
@@ -163,6 +168,7 @@ export function ReviewCleanupDialog(props: ReviewCleanupDialogProps) {
               <PlanGroup title="Included in a selected parent" items={covered} />
               <PlanGroup title="Will be skipped" items={refused} />
             </div>
+            {consequences.length ? <Consequences plan={plan} /> : null}
             {needsAcknowledgement ? (
               <label className="dialog-acknowledge">
                 <input
@@ -172,11 +178,22 @@ export function ReviewCleanupDialog(props: ReviewCleanupDialogProps) {
                   onChange={(event) => setAcknowledged(event.currentTarget.checked)}
                 />
                 <span>
-                  {t('I reviewed the items that DustFril cannot recreate ({items}).', {
-                    items: plan.acknowledge
-                      .map((category) => t(categoryLabel(category)))
-                      .join(', '),
-                  })}
+                  {[
+                    plan.acknowledge.length
+                      ? t('I reviewed the items that DustFril cannot recreate ({items}).', {
+                          items: acknowledgedKinds(plan).map((kind) => t(kind)).join(', '),
+                        })
+                      : null,
+                    consequences.length
+                      ? t('I understand what happens afterwards ({items}).', {
+                          items: consequences
+                            .map((consequence) => t(consequenceTexts[consequence].label))
+                            .join(', '),
+                        })
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
                 </span>
               </label>
             ) : null}
@@ -224,6 +241,35 @@ export function ReviewCleanupDialog(props: ReviewCleanupDialogProps) {
   );
 }
 
+/** What the user will notice, with the selected items that cause it. */
+function Consequences({ plan }: { plan: ReviewPlan }) {
+  const t = useTranslate();
+  return (
+    <section className="dialog-consequences" aria-labelledby="cleanup-consequences-title">
+      <span className="control-label" id="cleanup-consequences-title">
+        {t('What happens afterwards')}
+      </span>
+      <ul>
+        {plan.consequences?.map((consequence) => (
+          <li key={consequence}>
+            <strong>{t(consequenceTexts[consequence].label)}</strong>
+            <span>{t(consequenceTexts[consequence].detail)}</span>
+            <small>
+              {plan.items
+                .filter(
+                  ({ candidate, refused }) =>
+                    !refused && candidate.consequences?.includes(consequence),
+                )
+                .map(({ candidate }) => candidateTitle(candidate, t))
+                .join(', ')}
+            </small>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function diskNote({ footprint }: PlanItem['candidate'], t: Translate) {
   const size = differentDiskSize(footprint.logicalBytes, footprint);
   return size ? ` (${t('{size} on disk', { size })})` : '';
@@ -244,10 +290,10 @@ function PlanGroup({ title, items }: { title: string; items: PlanItem[] }) {
           <li key={candidate.id}>
             <span title={candidate.path}>{candidate.path}</span>
             <small>
-              {t(categoryLabel(candidate.category))} ·{' '}
+              {t(kindLabel(candidate))} ·{' '}
               {formatBytes(candidate.footprint.logicalBytes)}
               {diskNote(candidate, t)}
-              {` · ${refused ? t('Skipped: {reason}', { reason: refused }) : candidate.impact}`}
+              {` · ${refused ? t('Skipped: {reason}', { reason: translateMessage(t, refused) }) : translateMessage(t, candidate.impact)}`}
               {!refused && use.state === 'unknown' ? ` · ${t('Use could not be checked')}` : ''}
             </small>
           </li>

@@ -12,6 +12,13 @@ export type CandidateCategory =
 
 export type Confidence = 'low' | 'medium' | 'high';
 
+/** What the user notices after an item is gone, beyond a slower start. */
+export type Consequence =
+  | 'signsOut'
+  | 'losesContent'
+  | 'resetsSettings'
+  | 'stopsBackgroundWork';
+
 export type Evidence = {
   kind: string;
   detail: string;
@@ -29,6 +36,7 @@ export type ReviewCandidate = {
   confidence: Confidence;
   evidence: Evidence[];
   impact: string;
+  consequences?: Consequence[];
   shared: boolean;
   action: 'trashOrPermanent' | 'reviewOnly';
   /** The tool's own command or screen for managing the item. */
@@ -54,7 +62,13 @@ export type Review = {
 };
 
 export type RelatedTarget = {
-  kind: 'projectDirectory' | 'ordinaryFile' | 'developerCache' | 'application' | 'unsupported';
+  kind:
+    | 'projectDirectory'
+    | 'ordinaryFile'
+    | 'ordinaryDirectory'
+    | 'developerCache'
+    | 'application'
+    | 'unsupported';
   name: string;
   path: string;
   detail: string;
@@ -99,6 +113,8 @@ export type ReviewPlan = {
   reclaimableBytes: number | null;
   unknownEstimates: number;
   acknowledge: CandidateCategory[];
+  /** Consequences of the whole plan, which need the same acknowledgement. */
+  consequences?: Consequence[];
   warnings: string[];
   expiresInSeconds: number;
 };

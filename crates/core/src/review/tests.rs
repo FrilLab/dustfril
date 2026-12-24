@@ -70,6 +70,7 @@ impl Fixture {
             confidence: Confidence::High,
             evidence: Vec::new(),
             impact: String::new(),
+            consequences: Vec::new(),
             shared: false,
             action: ActionPolicy::TrashOrPermanent,
             manual_action: None,

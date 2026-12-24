@@ -77,6 +77,13 @@ function renderElement(overrides: Partial<ComponentProps<typeof WorkspaceView>>)
 }
 
 describe('WorkspaceView information hierarchy', () => {
+  it('hands the project of an artifact over to the review of related files', () => {
+    const onReviewRelated = vi.fn();
+    renderWorkspace({ onReviewRelated });
+    fireEvent.click(screen.getByRole('button', { name: 'Review related files' }));
+    expect(onReviewRelated).toHaveBeenCalledWith('/workspace/dustfril');
+  });
+
   it('keeps policy, contextual filters, and cleanup controls without permanent recommendation copy', () => {
     renderWorkspace();
 
