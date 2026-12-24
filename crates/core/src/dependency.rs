@@ -18,8 +18,9 @@ use crate::{
     models::{
         DependencyEntry, DependencyLockfile, DependencyLockfileStatus, DependencyMetric,
         DependencyReport, DependencyReportStatus, DependencyScope, DuplicateDependency, Ecosystem,
-        LockfileKind,
+        LockfileKind, PackageEcosystem,
     },
+    security::{is_trusted_cargo_registry, is_trusted_node_registry},
 };
 
 const NODE_DEPENDENCY_CATEGORIES: &[&str] = &[
@@ -588,7 +589,15 @@ fn cargo_dependency_name(
 
 /// Every package a `Cargo.lock` records, including workspace members.
 pub(crate) fn cargo_lock_packages(path: &Path) -> DustResult<Vec<(String, String)>> {
-    let anonymous = ParsedManifest {
+    Ok(parse_cargo_lock(path, &anonymous_manifest(path))?
+        .into_iter()
+        .map(|entry| (entry.name, entry.version))
+        .collect())
+}
+
+/// A manifest that classifies nothing, for callers that only need versions.
+fn anonymous_manifest(path: &Path) -> ParsedManifest {
+    ParsedManifest {
         path: path.to_path_buf(),
         format: String::new(),
         project_names: BTreeSet::new(),
@@ -596,11 +605,146 @@ pub(crate) fn cargo_lock_packages(path: &Path) -> DustResult<Vec<(String, String
         direct_names: BTreeSet::new(),
         node_manager: None,
         is_cargo_workspace: true,
+    }
+}
+
+/// Exact versions a lockfile records, split by whether the public registry of
+/// its ecosystem provides them.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct LockedPackages {
+    pub public: BTreeSet<(String, String)>,
+    /// Third-party packages from Git, URLs, or other registries. The project's
+    /// own packages and local folders are in neither set.
+    pub elsewhere: BTreeSet<(String, String)>,
+}
+
+/// Reads the exact package versions of any supported lockfile.
+pub(crate) fn locked_packages(path: &Path, kind: LockfileKind) -> DustResult<LockedPackages> {
+    let manifest = anonymous_manifest(path);
+    let entries = match kind {
+        LockfileKind::PnpmLockYaml => {
+            // The inventory reads `snapshots`, but only `packages` says where a
+            // package was downloaded from.
+            parse_pnpm_section(&read_pnpm_lock(path)?, "packages", path, &manifest, true)?
+        }
+        _ => parse_lockfile(path, kind, &manifest)?,
     };
-    Ok(parse_cargo_lock(path, &anonymous)?
-        .into_iter()
-        .map(|entry| (entry.name, entry.version))
-        .collect())
+
+    let ecosystem = PackageEcosystem::from(kind);
+    let mut packages = LockedPackages::default();
+    for entry in entries {
+        let source = entry.source.as_deref().unwrap_or_default();
+        let (name, version) = match kind {
+            LockfileKind::CargoLock if source.is_empty() => continue,
+            LockfileKind::PnpmLockYaml => pnpm_identity(&entry.name, &entry.version),
+            _ => (entry.name.as_str(), entry.version.as_str()),
+        };
+        if [name, version, source]
+            .iter()
+            .any(|value| is_local_reference(value))
+        {
+            continue;
+        }
+        // npm 6 records an alias as the version of the alias name.
+        let (name, version) = version
+            .strip_prefix("npm:")
+            .and_then(|target| target.rsplit_once('@'))
+            .unwrap_or((name, version));
+        let from_registry = match ecosystem {
+            PackageEcosystem::Npm => source.is_empty() || is_trusted_node_registry(source),
+            PackageEcosystem::CratesIo => is_trusted_cargo_registry(source),
+        };
+        let identity = (name.to_owned(), version.to_owned());
+        if from_registry
+            && is_registry_name(ecosystem, name)
+            && semver::Version::parse(version).is_ok()
+        {
+            packages.public.insert(identity);
+        } else {
+            packages.elsewhere.insert(identity);
+        }
+    }
+    Ok(packages)
+}
+
+/// Removes the peer suffix of older pnpm formats, such as
+/// `/name/1.0.0_react@17.0.0`, which the selector parser splits at the wrong
+/// `@`.
+fn pnpm_identity<'a>(name: &'a str, version: &'a str) -> (&'a str, &'a str) {
+    let name_segments = if name.starts_with('@') { 2 } else { 1 };
+    let (name, version) = match name.match_indices('/').nth(name_segments - 1) {
+        Some((index, _)) => (&name[..index], &name[index + 1..]),
+        None => (name, version),
+    };
+    (name, version.split('_').next().unwrap_or(version))
+}
+
+fn is_local_reference(value: &str) -> bool {
+    ["file:", "link:", "workspace:", "portal:", "root:", ".", "/"]
+        .iter()
+        .any(|prefix| value.starts_with(prefix))
+}
+
+/// Accepts only what a public registry could have published, so that a path or
+/// a URL can never pass for a package name.
+fn is_registry_name(ecosystem: PackageEcosystem, name: &str) -> bool {
+    let valid = |part: &str, extra: &str| {
+        !part.is_empty()
+            && part
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || extra.contains(c))
+    };
+    match (ecosystem, name.strip_prefix('@')) {
+        (PackageEcosystem::Npm, Some(scoped)) => scoped
+            .split_once('/')
+            .is_some_and(|(scope, name)| valid(scope, "-._~") && valid(name, "-._~!*'")),
+        (PackageEcosystem::Npm, None) => valid(name, "-._~!*'"),
+        (PackageEcosystem::CratesIo, _) => valid(name, "-_"),
+    }
+}
+
+/// Workspace members a lockfile covers: their folders relative to the lockfile
+/// for Node, and their package names for Cargo.
+pub(crate) fn lockfile_members(path: &Path, kind: LockfileKind) -> DustResult<BTreeSet<String>> {
+    let content = read_input(path)?;
+    let invalid = |error: String| manifest_error(path, error);
+    let json_keys = |value: &Value, section: &str| -> BTreeSet<String> {
+        value
+            .get(section)
+            .and_then(Value::as_object)
+            .map(|entries| entries.keys().cloned().collect())
+            .unwrap_or_default()
+    };
+    Ok(match kind {
+        LockfileKind::PackageLockJson => {
+            let value =
+                serde_json::from_str(&content).map_err(|error| invalid(error.to_string()))?;
+            json_keys(&value, "packages")
+                .into_iter()
+                .filter(|key| package_lock_path_is_workspace(key))
+                .collect()
+        }
+        LockfileKind::BunLock => json_keys(&parse_jsonc(&content).map_err(invalid)?, "workspaces"),
+        LockfileKind::PnpmLockYaml => {
+            let value: YamlValue =
+                serde_yaml::from_str(&content).map_err(|error| invalid(error.to_string()))?;
+            value
+                .get("importers")
+                .and_then(YamlValue::as_mapping)
+                .map(|importers| {
+                    importers
+                        .keys()
+                        .filter_map(|key| key.as_str().map(str::to_owned))
+                        .collect()
+                })
+                .unwrap_or_default()
+        }
+        LockfileKind::CargoLock => parse_cargo_lock(path, &anonymous_manifest(path))?
+            .into_iter()
+            .filter(|entry| entry.source.is_none())
+            .map(|entry| entry.name)
+            .collect(),
+    })
 }
 
 /// Names a `package.json` declares in any dependency category.
@@ -784,17 +928,17 @@ fn package_lock_path_is_workspace(path: &str) -> bool {
     !path.is_empty() && !path.starts_with("node_modules/") && !path.contains("/node_modules/")
 }
 
-fn parse_pnpm_lock(path: &Path, manifest: &ParsedManifest) -> DustResult<Vec<ResolvedDependency>> {
+fn read_pnpm_lock(path: &Path) -> DustResult<serde_yaml::Mapping> {
     let content = read_input(path)?;
     let lockfile: YamlValue =
         serde_yaml::from_str(&content).map_err(|error| manifest_error(path, error.to_string()))?;
-    let object = lockfile.as_mapping().ok_or_else(|| {
-        manifest_error(
+    let YamlValue::Mapping(object) = lockfile else {
+        return Err(manifest_error(
             path,
             "pnpm-lock.yaml must contain a YAML mapping".to_owned(),
-        )
-    })?;
-    let version = yaml_scalar_field(object, "lockfileVersion", path)?.ok_or_else(|| {
+        ));
+    };
+    let version = yaml_scalar_field(&object, "lockfileVersion", path)?.ok_or_else(|| {
         manifest_error(
             path,
             "pnpm-lock.yaml must declare lockfileVersion".to_owned(),
@@ -817,6 +961,11 @@ fn parse_pnpm_lock(path: &Path, manifest: &ParsedManifest) -> DustResult<Vec<Res
         ));
     }
 
+    Ok(object)
+}
+
+fn parse_pnpm_lock(path: &Path, manifest: &ParsedManifest) -> DustResult<Vec<ResolvedDependency>> {
+    let object = &read_pnpm_lock(path)?;
     let snapshots_present = yaml_value_field(object, "snapshots").is_some();
     let packages = parse_pnpm_section(object, "packages", path, manifest, !snapshots_present)?;
     let snapshots = parse_pnpm_section(object, "snapshots", path, manifest, snapshots_present)?;
@@ -2067,5 +2216,78 @@ version = "0.1.0"
 
         assert_eq!(report.status, DependencyReportStatus::Unsupported);
         assert!(report.warnings[0].contains("Java"));
+    }
+
+    /// Public packages and the number of those from elsewhere.
+    fn locked(kind: LockfileKind, content: &str) -> (Vec<String>, usize) {
+        let temp = TempDir::new().unwrap();
+        let path = temp.path().join(kind.filename());
+        fs::write(&path, content).unwrap();
+        let packages = locked_packages(&path, kind).unwrap();
+        let public = packages
+            .public
+            .iter()
+            .map(|(name, version)| format!("{name}@{version}"))
+            .collect();
+        (public, packages.elsewhere.len())
+    }
+
+    #[test]
+    fn exact_versions_are_read_from_every_lockfile_format() {
+        let npm = r#"{"lockfileVersion":3,"packages":{
+            "": {"name":"app","version":"1.0.0"},
+            "packages/own": {"version":"1.0.0"},
+            "node_modules/own": {"resolved":"packages/own","link":true},
+            "node_modules/a": {"version":"1.0.0"},
+            "node_modules/a/node_modules/@s/b": {"version":"2.0.0-rc.1","resolved":"https://registry.npmjs.org/@s/b/-/b-2.0.0-rc.1.tgz"},
+            "node_modules/alias": {"name":"real","version":"3.0.0"},
+            "node_modules/private": {"version":"1.0.0","resolved":"https://npm.internal/private.tgz"},
+            "node_modules/git": {"version":"1.0.0","resolved":"git+ssh://git@host/r.git#abc"}
+        }}"#;
+        assert_eq!(
+            locked(LockfileKind::PackageLockJson, npm),
+            (
+                vec![
+                    "@s/b@2.0.0-rc.1".into(),
+                    "a@1.0.0".into(),
+                    "real@3.0.0".into()
+                ],
+                2
+            )
+        );
+
+        let npm_v1 = r#"{"lockfileVersion":1,"dependencies":{
+            "alias": {"version":"npm:@s/real@1.0.0"},
+            "local": {"version":"file:../local"},
+            "git": {"version":"git+https://host/r.git#abc"}
+        }}"#;
+        assert_eq!(
+            locked(LockfileKind::PackageLockJson, npm_v1),
+            (vec!["@s/real@1.0.0".into()], 1)
+        );
+
+        let pnpm = "lockfileVersion: '9.0'\npackages:\n  a@1.0.0:\n    resolution: {integrity: x}\n  '@s/b@2.0.0':\n    resolution: {tarball: 'https://npm.internal/b.tgz'}\n  local@file:../local:\n    resolution: {directory: ../local, type: directory}\nsnapshots:\n  a@1.0.0(react@18.0.0): {}\n  '@s/b@2.0.0': {}\n";
+        assert_eq!(
+            locked(LockfileKind::PnpmLockYaml, pnpm),
+            (vec!["a@1.0.0".into()], 1)
+        );
+        let pnpm_v5 = "lockfileVersion: 5.4\npackages:\n  /a/1.0.0_react@17.0.0: {}\n  /@s/b/2.0.0_@babel+core@7.1.0: {}\n  /c/3.0.0: {}\n";
+        assert_eq!(
+            locked(LockfileKind::PnpmLockYaml, pnpm_v5),
+            (
+                vec!["@s/b@2.0.0".into(), "a@1.0.0".into(), "c@3.0.0".into()],
+                0
+            )
+        );
+
+        let bun = r#"{"lockfileVersion":1,"packages":{
+            "a": ["a@1.0.0", "", {}, "sha512-x"],
+            "own": ["own@workspace:packages/own"],
+            "git": ["git@github:o/r#abc", {}, "o-r-abc"],
+        }}"#;
+        assert_eq!(
+            locked(LockfileKind::BunLock, bun),
+            (vec!["a@1.0.0".into()], 1)
+        );
     }
 }

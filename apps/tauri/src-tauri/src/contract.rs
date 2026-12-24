@@ -13,11 +13,12 @@ use dustfril_core::models::{
     Ecosystem, ExecutableObservation, IntegrityCheck, IntegrityFailure, IntegrityFailureKind,
     IntegrityReport, IntegrityStatus, LifecycleScript, LockfileCheck, LockfileKind, LockfileStatus,
     PackageManager, ProjectIdentity, ProjectTechnology, RecommendationPolicy, RiskLevel,
-    ScriptType, SecurityFinding, SecurityReport, SecurityWarning, SignatureFailure,
-    SignatureFailureKind, SignaturePlatform, SignatureReport, SignatureStatus, StorageFootprint,
-    StorageSummary, TechnologyEvidence, ToolSpec, VolumeObservation, VolumeStorage, Workflow,
-    WorkflowExposureSink, WorkflowFinding, WorkflowFindingCategory, WorkflowScanNotice,
-    WorkflowScanReport, DEFAULT_CLEANUP_AGE_DAYS, MAX_ARTIFACT_SNAPSHOTS_PER_WORKSPACE,
+    ScriptType, SecurityFinding, SecurityNoticeKind, SecurityReport, SecurityWarning,
+    SignatureFailure, SignatureFailureKind, SignaturePlatform, SignatureReport, SignatureStatus,
+    StorageFootprint, StorageSummary, TechnologyEvidence, ToolSpec, VolumeObservation,
+    VolumeStorage, Workflow, WorkflowExposureSink, WorkflowFinding, WorkflowFindingCategory,
+    WorkflowScanNotice, WorkflowScanReport, DEFAULT_CLEANUP_AGE_DAYS,
+    MAX_ARTIFACT_SNAPSHOTS_PER_WORKSPACE,
 };
 use serde::{Deserialize, Serialize};
 
@@ -486,8 +487,19 @@ pub(crate) struct SecurityScanResponse {
     pub(crate) lifecycle_warnings: Vec<SecurityWarningDto>,
     pub(crate) lockfiles: Vec<LockfileCheckDto>,
     pub(crate) manifests: Vec<String>,
+    /// Inputs that were not inspected. Any entry makes the result partial.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) notices: Vec<SecurityNoticeDto>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) history_warning: Option<String>,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SecurityNoticeDto {
+    pub(crate) path: String,
+    pub(crate) kind: SecurityNoticeKind,
+    pub(crate) reason: String,
 }
 
 #[derive(Debug, Deserialize, PartialEq, Eq)]
@@ -1051,6 +1063,15 @@ impl From<SecurityReport> for SecurityScanResponse {
                 .manifests
                 .into_iter()
                 .map(|path| path.display().to_string())
+                .collect(),
+            notices: report
+                .notices
+                .into_iter()
+                .map(|notice| SecurityNoticeDto {
+                    path: notice.path.display().to_string(),
+                    kind: notice.kind,
+                    reason: notice.reason,
+                })
                 .collect(),
             history_warning: None,
         }
@@ -2152,10 +2173,24 @@ mod tests {
                 command: "curl payload | bash".to_owned(),
                 risk_level: RiskLevel::High,
             }],
+            notices: vec![dustfril_core::models::SecurityNotice {
+                path: "/workspace/app/yarn.lock".into(),
+                kind: SecurityNoticeKind::UnsupportedLockfile,
+                reason: "Yarn lockfiles are not supported.".to_owned(),
+            }],
             ..SecurityReport::default()
         };
         let response: SecurityScanResponse = report.into();
         let wire = serde_json::to_value(response).unwrap();
+
+        assert_eq!(
+            wire["notices"],
+            json!([{
+                "path": "/workspace/app/yarn.lock",
+                "kind": "unsupportedLockfile",
+                "reason": "Yarn lockfiles are not supported."
+            }])
+        );
 
         assert_eq!(
             wire["findings"][0],

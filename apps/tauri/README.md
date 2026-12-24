@@ -33,7 +33,8 @@ case-sensitive.
 | `analyze_workspace` | `{ options: RunOptions }` | `WorkspaceAnalysisResponse` (analysis and cleanup plan from one scan) |
 | `build_cleanup_plan` | `{ options: RunOptions }` | `CleanupPlanResponse` |
 | `audit` | `{ options: RunOptions }` | `LifecycleScript[]` |
-| `security_scan` | `{ options: RunOptions }` | `SecurityScanResponse` (may include additive `historyWarning`) |
+| `security_scan` | `{ options: RunOptions }` | `SecurityScanResponse` (may include additive `historyWarning` and `notices`) |
+| `scan_vulnerabilities` | `{ options: RunOptions, operationId, onProgress }` | `VulnerabilityReport` (sends package names and versions to OSV.dev; cancellable; no history entry) |
 | `integrity_scan` | `{ options: { tools } }` | `IntegrityScanResponse` |
 | `workflow_scan` | `{ options: RunOptions }` | `WorkflowScanResponse` (local, read-only workflow findings; no history entry) |
 | `execute_cleanup` | `{ request: { root, ecosystems, analysisId, selectedArtifacts, mode } }` | `CleanupResultResponse` (may include additive `historyWarning`) |
@@ -72,6 +73,7 @@ refreshes set it to `false` so they do not change the generated-artifact baselin
 - Artifact History viewer for bounded scan access summaries and generated-artifact snapshot growth
 - Explicit scans return the generated-artifact snapshot comparison produced by Core
 - Explicit offline Supply Chain scans expose lifecycle scripts, lockfile status, and dependency-source findings
+- Opt-in lookup of known vulnerabilities (CVE, GHSA, RustSec) at OSV.dev with patched versions and affected projects
 - Executable Integrity screen exposes non-executing tool path, SHA-256 baseline, and platform signature evidence
 - Explicit local GitHub Actions workflow scans with structured command, permission, and direct secret-exposure findings
 

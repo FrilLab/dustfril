@@ -2,6 +2,8 @@ import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStateP
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
+import { useTranslate } from '../../../i18n/language';
+import { relativePath } from '../../../model/presentation';
 import type { AsyncOperationState } from '../../../model/async';
 import type {
   LifecycleScript,
@@ -10,15 +12,21 @@ import type {
   SecurityFinding,
   SecurityScanResponse,
 } from '../../../types/workflow';
+import { KnownVulnerabilities, type VulnerabilityLookup } from './KnownVulnerabilities';
 
 type SupplyChainViewProps = {
   root: string;
   operation: AsyncOperationState<SecurityScanResponse>;
   canScan: boolean;
   onScan: () => void | Promise<void>;
+  vulnerabilities: VulnerabilityLookup;
+  /** Uses the network, so only the button may call it. */
+  onQueryVulnerabilities: () => void | Promise<void>;
 };
 
 export function SupplyChainView(props: SupplyChainViewProps) {
+  const t = useTranslate();
+  const lookup = props.vulnerabilities;
   const report = reportFromOperation(props.operation);
   const error = props.operation.status === 'error' ? props.operation.error : null;
 
@@ -28,11 +36,30 @@ export function SupplyChainView(props: SupplyChainViewProps) {
         <div className="view-header-copy">
           <h1>Supply Chain</h1>
           <p className="view-subtitle">
-            Offline inspection of lifecycle scripts, dependency sources, and supported lockfiles.
-            Scripts are never executed and no external service is contacted.
+            {t(
+              'The supply-chain scan inspects lifecycle scripts, dependency sources, and lockfiles offline. It never runs scripts or contacts a service.',
+            )}
+          </p>
+          <p className="view-subtitle">
+            {t('Query Vulnerability DB (OSV)')}:{' '}
+            {t('Sends only package names and versions to OSV.dev (no code or paths).')}
           </p>
         </div>
         <div className="view-header-actions">
+          {lookup.running ? (
+            <Button variant="secondary" size="sm" onClick={lookup.stop} disabled={lookup.stopping}>
+              {t('Stop')}
+            </Button>
+          ) : (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void props.onQueryVulnerabilities()}
+              disabled={!props.canScan}
+            >
+              {t('Query Vulnerability DB (OSV)')}
+            </Button>
+          )}
           <Button
             variant="primary"
             size="sm"
@@ -43,6 +70,8 @@ export function SupplyChainView(props: SupplyChainViewProps) {
           </Button>
         </div>
       </header>
+
+      <KnownVulnerabilities root={props.root} lookup={lookup} />
 
       {props.operation.status === 'idle' ? (
         <AsyncStatePanel
@@ -71,6 +100,7 @@ export function SupplyChainView(props: SupplyChainViewProps) {
 
       {report ? (
         <SupplyChainResults
+          root={props.root}
           report={report}
           staleError={error}
           partial={props.operation.status === 'partial'}
@@ -81,10 +111,12 @@ export function SupplyChainView(props: SupplyChainViewProps) {
 }
 
 function SupplyChainResults({
+  root,
   report,
   staleError,
   partial,
 }: {
+  root: string;
   report: SecurityScanResponse;
   staleError: string | null;
   partial: boolean;
@@ -96,15 +128,22 @@ function SupplyChainResults({
   const highestRisk = highestRiskLevel(findings, lifecycleScripts);
   const hasSupportedInput =
     report.manifests.length > 0 || report.lockfiles.length > 0 || lifecycleScripts.length > 0;
+  const t = useTranslate();
+  const notices = report.notices ?? [];
   const hasUnsupportedScope =
+    notices.length === 0 &&
     report.lockfiles.length === 0 &&
     report.manifests.some((path) => fileName(path) === 'package.json');
-  const hasWarnings = partial || hasUnsupportedScope;
+  const hasWarnings = partial || hasUnsupportedScope || notices.length > 0;
   const warnings = [
     report.historyWarning,
     hasUnsupportedScope
       ? 'No supported lockfile format was inspected for this package manager; the result is partial.'
       : undefined,
+    ...notices.map(
+      (notice) =>
+        `${t('Not inspected')}: ${relativePath(root, notice.path)} — ${notice.reason}`,
+    ),
   ].filter((warning): warning is string => Boolean(warning));
   const context = scanContext(report, lifecycleScripts);
 
@@ -200,7 +239,11 @@ function SupplyChainResults({
               <span role="columnheader">Status</span>
             </div>
             {report.lockfiles.map((lockfile) => (
-              <LockfileRow key={`${lockfile.path}-${lockfile.kind}`} lockfile={lockfile} />
+              <LockfileRow
+                key={`${lockfile.path}-${lockfile.kind}`}
+                root={root}
+                lockfile={lockfile}
+              />
             ))}
           </div>
         ) : (
@@ -296,11 +339,11 @@ function LifecycleScriptRow({
   );
 }
 
-function LockfileRow({ lockfile }: { lockfile: LockfileCheck }) {
+function LockfileRow({ root, lockfile }: { root: string; lockfile: LockfileCheck }) {
   return (
     <div className="lockfile-row" role="row">
       <span className="mono" title={lockfile.path}>
-        {fileName(lockfile.path)}
+        {relativePath(root, lockfile.path)}
       </span>
       <span>{lockfileFormatLabel(lockfile.kind)}</span>
       <span>

@@ -6,6 +6,7 @@ mod history;
 mod inventory;
 mod operations;
 mod paths;
+mod vulnerabilities;
 mod workspaces;
 
 use std::{fmt::Display, path::Path};
@@ -408,7 +409,10 @@ async fn security_scan(options: RunOptions) -> Result<SecurityScanResponse, Stri
     let ecosystems: Vec<_> = options.ecosystems.into_iter().map(Into::into).collect();
 
     tokio::task::spawn_blocking(move || {
-        let report = match api::security_scan_report(&root, &ecosystems) {
+        let exclusions = api::workspaces::load()
+            .map_err(|error| error.to_string())?
+            .exclusions;
+        let report = match api::security_scan_report_excluding(&root, &ecosystems, &exclusions) {
             Ok(report) => report,
             Err(error) => {
                 if let Err(history_error) =
@@ -508,6 +512,7 @@ pub fn run() {
             accept_dependency_baseline,
             audit,
             security_scan,
+            vulnerabilities::scan_vulnerabilities,
             integrity_scan,
             workflow_scan,
         ])

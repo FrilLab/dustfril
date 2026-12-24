@@ -17,6 +17,9 @@ toml = "1.1.2"
 plist = "1"
 url = "2.5.8"
 sha2 = "0.11"
+semver = "1"
+cvss = "3"
+ureq = "3"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

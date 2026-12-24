@@ -15,6 +15,14 @@ pub fn audit_scan(root: &Path) -> DustResult<Vec<LifecycleScript>> {
     lifecycle::audit_scan(root)
 }
 
+pub fn audit_manifest(
+    package_json: &Path,
+    root: &Path,
+    strict: bool,
+) -> DustResult<Vec<LifecycleScript>> {
+    lifecycle::audit_manifest(package_json, root, strict)
+}
+
 pub fn classify(command: &str) -> RiskLevel {
     risk::classify(command)
 }

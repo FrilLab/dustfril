@@ -20,6 +20,7 @@ mod scan;
 mod signature;
 mod storage;
 mod technology;
+mod vulnerability;
 mod workflow;
 mod workspace;
 
@@ -47,5 +48,6 @@ pub use scan::*;
 pub use signature::*;
 pub use storage::*;
 pub use technology::*;
+pub use vulnerability::*;
 pub use workflow::*;
 pub use workspace::*;
