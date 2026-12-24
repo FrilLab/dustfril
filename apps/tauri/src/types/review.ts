@@ -41,6 +41,20 @@ export type Judgement = {
   reason: string;
 };
 
+/** An entry of the offline dictionary that fits an item. */
+export type Explanation = {
+  name: string;
+  maker: string;
+  what: string;
+  usedFor: string;
+  afterRemoval: string;
+  howToRemove: string;
+  source: string;
+  checked: string;
+  /** Only a name matches, so the item could be something else. */
+  nameOnly: boolean;
+};
+
 export type Evidence = {
   kind: string;
   detail: string;
@@ -72,6 +86,8 @@ export type ReviewCandidate = {
   blocked?: string;
   /** Only for a leftover of an application. */
   judgement?: Judgement;
+  /** What the item is, when DustFril knows it. */
+  explanations?: Explanation[];
 };
 
 export type Review = {

@@ -1,6 +1,6 @@
 //! Turns a judged leftover into an item of the shared cleanup review.
 
-use std::{path::Path, sync::Arc};
+use std::{fs, path::Path, sync::Arc};
 
 use chrono::{DateTime, Local};
 
@@ -10,9 +10,10 @@ use super::{
     owners::Installed,
 };
 use crate::{
+    dictionary,
     models::{
         ActionPolicy, CandidateCategory, CleanupFailureReason, Confidence, Consequence, Evidence,
-        EvidenceKind, LeftoverKind, Verdict,
+        EvidenceKind, Explanation, LeftoverKind, Verdict,
     },
     related::application::holds_cookies,
     review::{APPLICATION_COOKIES, CandidateDraft},
@@ -69,11 +70,30 @@ pub(super) fn draft(item: Leftover, installed: &Installed) -> CandidateDraft {
         used_by: None,
         record: None,
         judgement: Some(item.judgement.clone()),
+        explanations: explain(&item),
         ownership: {
             let installed = installed.clone();
             Arc::new(move |path| still_true(&item, path, &installed))
         },
     }
+}
+
+/// Uses the packages that put files into the item and what is directly in it,
+/// because the folder of a maker says less than that of its product.
+fn explain(item: &Leftover) -> Vec<Explanation> {
+    let identifiers = item
+        .records
+        .iter()
+        .map(|record| record.package.clone())
+        .chain(item.identifier.clone())
+        .collect::<Vec<_>>();
+    let inside = fs::read_dir(&item.path)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .collect::<Vec<_>>();
+    dictionary::explain(&item.path, &identifiers, &inside)
 }
 
 fn describe(kind: LeftoverKind) -> (CandidateCategory, &'static str) {

@@ -1199,3 +1199,30 @@ fn installed_applications_are_listed_from_their_metadata() {
     fixture.environment.system = System::Linux;
     assert!(!installed::list_in(&fixture.environment, &folders).supported);
 }
+
+#[test]
+fn the_profile_of_a_browser_is_explained_but_never_removed() {
+    let fixture = Fixture::new();
+    fixture.file(
+        "Library/Application Support/Google/Chrome/Default/Cookies",
+        "x",
+    );
+    let profile = fixture.path("Library/Application Support/Google/Chrome");
+    let browser = fixture.app("Applications/Google Chrome.app", "com.google.Chrome");
+    let other = fixture.app("Applications/Other.app", "com.google.Chrome.canary");
+
+    let review = fixture.review(&browser);
+
+    let candidate = at(&review, &profile);
+    assert_eq!(candidate.action, ActionPolicy::ReviewOnly);
+    assert!(candidate.consequences.contains(&Consequence::SignsOut));
+    assert_eq!(candidate.explanations[0].name, "Google Chrome profile");
+    assert!(!candidate.explanations[0].name_only);
+    assert!(
+        fixture
+            .review(&other)
+            .candidates
+            .iter()
+            .all(|candidate| candidate.path != profile)
+    );
+}

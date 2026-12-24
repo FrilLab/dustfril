@@ -24,12 +24,14 @@ use std::{
 
 use crate::{
     active_use::ProcessSnapshot,
+    dictionary,
     error::{DustError, DustResult},
     models::{
         ActionPolicy, ActivityRecord, CandidateCategory, CleanupFailure, CleanupFailureReason,
         CleanupItemOutcome, CleanupItemStatus, CleanupResult, Confidence, Consequence, DeleteMode,
-        Evidence, EvidenceKind, GoalSelection, Judgement, PlanItem, Review, ReviewCandidate,
-        ReviewExecution, ReviewPlan, StorageFootprint, TargetType, UseState, VolumeObservation,
+        Evidence, EvidenceKind, Explanation, GoalSelection, Judgement, PlanItem, Review,
+        ReviewCandidate, ReviewExecution, ReviewPlan, StorageFootprint, TargetType, UseState,
+        VolumeObservation,
     },
     operation::CancellationToken,
 };
@@ -88,6 +90,9 @@ pub(crate) struct CandidateDraft {
     pub record: Option<StateRecord>,
     /// Set for a leftover of an application.
     pub judgement: Option<Judgement>,
+    /// What the item is, when the provider knows more than its location. The
+    /// engine looks up the location otherwise.
+    pub explanations: Vec<Explanation>,
 }
 
 #[derive(Clone)]
@@ -701,6 +706,11 @@ impl Entry {
             && !draft.category.needs_acknowledgement()
             && draft.consequences.is_empty();
         let content = ContentSummary::new(&draft.footprint);
+        let explanations = if draft.explanations.is_empty() && draft.record.is_none() {
+            dictionary::explain(&draft.path, &[], &[])
+        } else {
+            draft.explanations
+        };
         let candidate = ReviewCandidate {
             id: format!("item-{index}"),
             provider: draft.provider.to_owned(),
@@ -730,6 +740,7 @@ impl Entry {
             contained_in: Vec::new(),
             blocked,
             judgement: draft.judgement,
+            explanations,
         };
         Self {
             candidate,

@@ -156,6 +156,26 @@ offline and reads fixed folders only. `dfr leftovers` removes nothing.
 - Items of macOS are left out.
 - On Windows and Linux, the search is reported as not supported.
 
+## Explanations
+
+DustFril explains some items whose names say little: what they are, what they
+are used for, what removing them leads to, and how to remove them. This works
+offline and appears in Leftovers, in Related Files, and in `dfr leftovers`.
+
+- The entries are in
+  [`entries.json`](../crates/core/src/dictionary/entries.json): programs that
+  Korean banks and public offices ask for, and the profiles of Chrome, Edge, and
+  Firefox with their cookies.
+- Every entry names the page that confirms what the program does and the day it
+  was read. Names of uninstallers come from the file lists of the installers and
+  from pages of banks.
+- An identifier or a fixed location is a sure match. When only a name matches,
+  the app says so.
+- An explanation never changes a verdict. Items without one say so when their
+  verdict is Unknown.
+- To add an entry, add its source and date, and the Korean and Japanese texts in
+  `apps/tauri/src/i18n/dictionaries.ts`. Tests fail when one is missing.
+
 ## Reports without cleanup
 
 These storage areas are only listed, under `Cleanup` or with `dfr inventory`.

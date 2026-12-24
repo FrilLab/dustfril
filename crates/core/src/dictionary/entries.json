@@ -1,0 +1,254 @@
+[
+  {
+    "name": "Cross EX",
+    "maker": "iniLINE",
+    "what": "Lets Korean security programs work together with different web browsers.",
+    "usedFor": "Websites of Korean banks and public offices.",
+    "afterRemoval": "Security programs that need it no longer work in the browser. A website that needs it asks you to install it again.",
+    "howToRemove": "Run UnInstallCrossEX in Applications > CrossEX > touchenex, if it is still there.",
+    "source": "https://securelist.com/operation-synchole-watering-hole-attacks-by-lazarus/116326/",
+    "checked": "2026-12-25",
+    "identifiers": [
+      "kr.co.iniline."
+    ],
+    "names": [
+      "iniLINE",
+      "CrossEX"
+    ],
+    "folders": []
+  },
+  {
+    "name": "TouchEn nxKey",
+    "maker": "RaonSecure",
+    "what": "Protects what you type, such as passwords, from programs that record the keyboard.",
+    "usedFor": "Signing in and transfers on websites of Korean banks.",
+    "afterRemoval": "A website that needs it asks you to install it again.",
+    "howToRemove": "Run TKUninstall in Applications > TouchEn nxKey, if it is still there.",
+    "source": "https://biz.kebhana.com/common/installSecurityModule.jsp",
+    "checked": "2026-12-25",
+    "identifiers": [
+      "com.raonsecure.pkg.nxkey",
+      "com.raonsecure.TKAgent",
+      "com.raonsecure.TKPref"
+    ],
+    "names": [
+      "TouchEn nxKey"
+    ],
+    "folders": []
+  },
+  {
+    "name": "Veraport",
+    "maker": "Wizvera",
+    "what": "Installs and manages the security programs that a bank asks for.",
+    "usedFor": "Websites of Korean banks and public offices.",
+    "afterRemoval": "A website that needs it asks you to install it again.",
+    "howToRemove": "Run Uninstaller in Applications > Veraport, if it is still there.",
+    "source": "https://biz.kebhana.com/common/installSecurityModule.jsp",
+    "checked": "2026-12-25",
+    "identifiers": [
+      "com.wizvera.veraport"
+    ],
+    "names": [
+      "Veraport"
+    ],
+    "folders": []
+  },
+  {
+    "name": "Delfino",
+    "maker": "Wizvera",
+    "what": "Signs in and signs documents with a Korean joint certificate.",
+    "usedFor": "Websites of Korean banks and public offices.",
+    "afterRemoval": "A website that needs it asks you to install it again.",
+    "howToRemove": "Run DelfinoUninstaller in Applications > Delfino, if it is still there.",
+    "source": "https://biz.kebhana.com/common/installSecurityModule.jsp",
+    "checked": "2026-12-25",
+    "identifiers": [],
+    "names": [
+      "Delfino"
+    ],
+    "folders": []
+  },
+  {
+    "name": "KSCertRelay",
+    "maker": "RaonSecure",
+    "what": "Copies certificates between this computer and a phone.",
+    "usedFor": "Websites of Korean banks, when you move a certificate.",
+    "afterRemoval": "A website that needs it asks you to install it again.",
+    "howToRemove": "Run UnInstallKSCertRelay in Applications > KSCertRelay, if it is still there.",
+    "source": "https://biz.kebhana.com/common/installSecurityModule.jsp",
+    "checked": "2026-12-25",
+    "identifiers": [
+      "com.raonsecure.KSCertRelay"
+    ],
+    "names": [
+      "KSCertRelay",
+      "KSCertRelayNX"
+    ],
+    "folders": []
+  },
+  {
+    "name": "IPinside LWS",
+    "maker": "Interezen",
+    "what": "Collects information about this computer for a bank to prevent fraud.",
+    "usedFor": "Websites of Korean banks.",
+    "afterRemoval": "A website that needs it asks you to install it again.",
+    "howToRemove": "Look for an uninstaller from its maker in Applications.",
+    "source": "https://biz.kebhana.com/common/installSecurityModule.jsp",
+    "checked": "2026-12-25",
+    "identifiers": [],
+    "names": [
+      "IPinside",
+      "IPinsideLWS",
+      "IPinside LWS"
+    ],
+    "folders": []
+  },
+  {
+    "name": "ePageSAFER",
+    "maker": "MarkAny",
+    "what": "Protects certificates that you print from a website against forgery.",
+    "usedFor": "Printing certificates from websites of Korean banks and public offices.",
+    "afterRemoval": "A website that needs it asks you to install it again.",
+    "howToRemove": "Look for an uninstaller from its maker in Applications.",
+    "source": "https://biz.kebhana.com/common/installSecurityModule.jsp",
+    "checked": "2026-12-25",
+    "identifiers": [],
+    "names": [
+      "ePageSAFER",
+      "MarkAny"
+    ],
+    "folders": []
+  },
+  {
+    "name": "AhnLab Safe Transaction",
+    "maker": "AhnLab",
+    "what": "A firewall that protects this computer during online banking.",
+    "usedFor": "Websites of Korean banks.",
+    "afterRemoval": "A website that needs it asks you to install it again.",
+    "howToRemove": "Run Uninstaller in Applications > AhnLab > ASTx, if it is still there.",
+    "source": "https://go.wooribank.com/bd/ib/iu/IBIU700_01C.do",
+    "checked": "2026-12-25",
+    "identifiers": [
+      "com.ahnlab.astx"
+    ],
+    "names": [
+      "AhnLab",
+      "ASTx",
+      "AhnLab Safe Transaction"
+    ],
+    "folders": []
+  },
+  {
+    "name": "nProtect Online Security",
+    "maker": "INCA Internet",
+    "what": "Protects what you type during online banking.",
+    "usedFor": "Websites of Korean banks.",
+    "afterRemoval": "A website that needs it asks you to install it again.",
+    "howToRemove": "Look for an uninstaller from its maker in Applications.",
+    "source": "https://go.wooribank.com/bd/ib/iu/IBIU700_01C.do",
+    "checked": "2026-12-25",
+    "identifiers": [
+      "com.nprotect.nprotectOnlineSecurity"
+    ],
+    "names": [
+      "nProtect",
+      "nProtect Online Security"
+    ],
+    "folders": []
+  },
+  {
+    "name": "INISAFE CrossWeb",
+    "maker": "Initech",
+    "what": "Submits and checks the certificate that you sign in with.",
+    "usedFor": "Websites of Korean banks.",
+    "afterRemoval": "A website that needs it asks you to install it again.",
+    "howToRemove": "Look for an uninstaller from its maker in Applications.",
+    "source": "https://www.standardchartered.co.kr/np/kr/cms/cm/cc/PcsecurityProgram9.jsp",
+    "checked": "2026-12-25",
+    "identifiers": [],
+    "names": [
+      "INISAFE",
+      "INISAFE CrossWeb",
+      "INISAFE CrossWeb EX",
+      "Initech"
+    ],
+    "folders": []
+  },
+  {
+    "name": "MagicLine4NX",
+    "maker": "Dream Security",
+    "what": "Confirms who you are when you sign in with a Korean joint certificate. Attackers used a security hole in earlier versions.",
+    "usedFor": "Websites of Korean public offices and banks.",
+    "afterRemoval": "A website that needs it asks you to install it again.",
+    "howToRemove": "Look for an uninstaller from its maker in Applications.",
+    "source": "https://www.boannews.com/media/view.asp?idx=119618",
+    "checked": "2026-12-25",
+    "identifiers": [],
+    "names": [
+      "MagicLine",
+      "MagicLine4NX"
+    ],
+    "folders": []
+  },
+  {
+    "name": "Innorix Agent",
+    "maker": "Innorix",
+    "what": "Transfers files between this computer and a website. Attackers used a security hole in earlier versions.",
+    "usedFor": "Korean websites for financial and administrative tasks.",
+    "afterRemoval": "A website that needs it asks you to install it again.",
+    "howToRemove": "Look for an uninstaller from its maker in Applications.",
+    "source": "https://securelist.com/operation-synchole-watering-hole-attacks-by-lazarus/116326/",
+    "checked": "2026-12-25",
+    "identifiers": [],
+    "names": [
+      "Innorix",
+      "Innorix Agent"
+    ],
+    "folders": []
+  },
+  {
+    "name": "Google Chrome profile",
+    "maker": "Google",
+    "what": "Everything that Google Chrome saved for you. It includes cookies, in which websites remember your sign-ins and settings.",
+    "usedFor": "Every website that you open in Google Chrome.",
+    "afterRemoval": "You are signed out of websites and lose the settings they saved. Your accounts are not deleted. Removing the whole folder also removes your history, bookmarks, and extensions.",
+    "howToRemove": "To sign out of one website only, open Chrome > Settings > Privacy and security > Third-party cookies > See all site data and permissions, and delete that website.",
+    "source": "https://support.google.com/chrome/answer/95647?hl=en&co=GENIE.Platform%3DDesktop",
+    "checked": "2026-12-25",
+    "identifiers": [],
+    "names": [],
+    "folders": [
+      "Application Support/Google/Chrome"
+    ]
+  },
+  {
+    "name": "Microsoft Edge profile",
+    "maker": "Microsoft",
+    "what": "Everything that Microsoft Edge saved for you. It includes cookies, in which websites remember your sign-ins and settings.",
+    "usedFor": "Every website that you open in Microsoft Edge.",
+    "afterRemoval": "You are signed out of websites and lose the settings they saved. Your accounts are not deleted. Removing the whole folder also removes your history, bookmarks, and extensions.",
+    "howToRemove": "To sign out of one website only, open Edge > Settings > Privacy, search, and services > Cookies > See all cookies and site data, and delete that website.",
+    "source": "https://support.microsoft.com/en-us/microsoft-edge/manage-cookies-in-microsoft-edge-view-allow-block-delete-and-use-168dab11-0753-043d-7c16-ede5947fc64d",
+    "checked": "2026-12-25",
+    "identifiers": [],
+    "names": [],
+    "folders": [
+      "Application Support/Microsoft Edge"
+    ]
+  },
+  {
+    "name": "Firefox profiles",
+    "maker": "Mozilla",
+    "what": "Everything that Firefox saved for you. It includes cookies, in which websites remember your sign-ins and settings.",
+    "usedFor": "Every website that you open in Firefox.",
+    "afterRemoval": "You are signed out of websites and lose the settings they saved. Your accounts are not deleted. Removing the whole folder also removes your history, bookmarks, and extensions.",
+    "howToRemove": "To sign out of one website only, open Firefox > Settings > Privacy & Security, manage the cookies and site data, and remove that website.",
+    "source": "https://support.mozilla.org/en-US/kb/clear-cookies-and-site-data-firefox",
+    "checked": "2026-12-25",
+    "identifiers": [],
+    "names": [],
+    "folders": [
+      "Application Support/Firefox"
+    ]
+  }
+]

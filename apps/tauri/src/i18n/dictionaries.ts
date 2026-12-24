@@ -1204,6 +1204,81 @@ export const ko: Record<string, string> = {
   'Installed by {package}, {present} of {files} files left':
     '{package}(으)로 설치됨, 파일 {files}개 중 {present}개 남음',
 
+  // Offline explanations of items, see `dictionary/entries.json` in Core
+  'What it is': '무엇인가요',
+  'Used for': '어디에 쓰이나요',
+  'After removing it': '지우면 어떻게 되나요',
+  'How to remove it': '어떻게 지우나요',
+  'About {name}': '{name} 설명',
+  'Only the name matches': '이름만 일치함',
+  'Source, checked on {date}': '출처({date} 확인)',
+  'DustFril has no explanation for this item.': '이 항목에 대한 설명이 아직 없습니다.',
+  'Browser profile': '브라우저 프로필',
+  'The browser keeps its profile here': '브라우저가 프로필을 저장하는 위치임',
+  'Holds your sign-ins, cookies, history, bookmarks, and extensions together.':
+    '로그인 정보, 쿠키, 방문 기록, 북마크, 확장 프로그램이 함께 들어 있습니다.',
+  'Lets Korean security programs work together with different web browsers.':
+    '한국의 보안 프로그램이 여러 웹 브라우저에서 작동하도록 연결해 줍니다.',
+  'Websites of Korean banks and public offices.': '한국의 은행과 공공기관 웹사이트에서 씁니다.',
+  'Security programs that need it no longer work in the browser. A website that needs it asks you to install it again.':
+    '이 프로그램이 필요한 보안 프로그램이 브라우저에서 작동하지 않습니다. 필요한 웹사이트에 들어가면 다시 설치하라고 안내합니다.',
+  'Run UnInstallCrossEX in Applications > CrossEX > touchenex, if it is still there.':
+    '응용 프로그램 > CrossEX > touchenex에 UnInstallCrossEX이(가) 남아 있으면 실행하세요.',
+  'Protects what you type, such as passwords, from programs that record the keyboard.':
+    '비밀번호처럼 키보드로 입력하는 내용을 가로채지 못하게 보호합니다.',
+  'Signing in and transfers on websites of Korean banks.': '한국의 은행 웹사이트에서 로그인하거나 이체할 때 씁니다.',
+  'A website that needs it asks you to install it again.': '필요한 웹사이트에 들어가면 다시 설치하라고 안내합니다.',
+  'Run TKUninstall in Applications > TouchEn nxKey, if it is still there.':
+    '응용 프로그램 > TouchEn nxKey에 TKUninstall이(가) 남아 있으면 실행하세요.',
+  'Installs and manages the security programs that a bank asks for.':
+    '은행이 요구하는 보안 프로그램을 한꺼번에 설치하고 관리합니다.',
+  'Run Uninstaller in Applications > Veraport, if it is still there.':
+    '응용 프로그램 > Veraport에 Uninstaller이(가) 남아 있으면 실행하세요.',
+  'Signs in and signs documents with a Korean joint certificate.': '공동인증서로 로그인하고 전자서명을 합니다.',
+  'Run DelfinoUninstaller in Applications > Delfino, if it is still there.':
+    '응용 프로그램 > Delfino에 DelfinoUninstaller이(가) 남아 있으면 실행하세요.',
+  'Copies certificates between this computer and a phone.': 'PC와 휴대폰 사이에서 인증서를 복사합니다.',
+  'Websites of Korean banks, when you move a certificate.': '한국의 은행 웹사이트에서 인증서를 옮길 때 씁니다.',
+  'Run UnInstallKSCertRelay in Applications > KSCertRelay, if it is still there.':
+    '응용 프로그램 > KSCertRelay에 UnInstallKSCertRelay이(가) 남아 있으면 실행하세요.',
+  'Collects information about this computer for a bank to prevent fraud.':
+    '금융사기를 막기 위해 이 컴퓨터의 정보를 모아 은행에 제공합니다.',
+  'Websites of Korean banks.': '한국의 은행 웹사이트에서 씁니다.',
+  'Look for an uninstaller from its maker in Applications.': '응용 프로그램 폴더에 제작사의 제거 프로그램이 있는지 찾아보세요.',
+  'Protects certificates that you print from a website against forgery.':
+    '웹사이트에서 인쇄하는 증명서의 위조와 변조를 막습니다.',
+  'Printing certificates from websites of Korean banks and public offices.':
+    '한국의 은행과 공공기관 웹사이트에서 증명서를 인쇄할 때 씁니다.',
+  'A firewall that protects this computer during online banking.':
+    '인터넷 뱅킹을 하는 동안 이 컴퓨터를 보호하는 방화벽입니다.',
+  'Run Uninstaller in Applications > AhnLab > ASTx, if it is still there.':
+    '응용 프로그램 > AhnLab > ASTx에 Uninstaller이(가) 남아 있으면 실행하세요.',
+  'Protects what you type during online banking.': '인터넷 뱅킹을 하는 동안 키보드로 입력하는 내용을 보호합니다.',
+  'Submits and checks the certificate that you sign in with.': '로그인에 쓰는 인증서를 제출하고 검증합니다.',
+  'Confirms who you are when you sign in with a Korean joint certificate. Attackers used a security hole in earlier versions.':
+    '공동인증서로 로그인할 때 본인인지 확인합니다. 이전 버전의 보안 취약점이 공격에 쓰인 적이 있습니다.',
+  'Websites of Korean public offices and banks.': '한국의 공공기관과 은행 웹사이트에서 씁니다.',
+  'Transfers files between this computer and a website. Attackers used a security hole in earlier versions.':
+    '이 컴퓨터와 웹사이트 사이에서 파일을 전송합니다. 이전 버전의 보안 취약점이 공격에 쓰인 적이 있습니다.',
+  'Korean websites for financial and administrative tasks.': '한국의 금융 및 행정 업무 웹사이트에서 씁니다.',
+  'You are signed out of websites and lose the settings they saved. Your accounts are not deleted. Removing the whole folder also removes your history, bookmarks, and extensions.':
+    '모든 웹사이트에서 로그아웃되고 웹사이트가 저장한 설정이 사라집니다. 계정 자체가 삭제되지는 않습니다. 폴더를 통째로 지우면 방문 기록, 북마크, 확장 프로그램도 함께 사라집니다.',
+  'To sign out of one website only, open Chrome > Settings > Privacy and security > Third-party cookies > See all site data and permissions, and delete that website.':
+    '웹사이트 한 곳에서만 로그아웃하려면 Chrome > 설정 > 개인 정보 보호 및 보안 > 서드 파티 쿠키 > 모든 사이트 데이터 및 권한 보기에서 그 사이트를 삭제하세요.',
+  'To sign out of one website only, open Edge > Settings > Privacy, search, and services > Cookies > See all cookies and site data, and delete that website.':
+    '웹사이트 한 곳에서만 로그아웃하려면 Edge > 설정 > 개인 정보, 검색 및 서비스 > 쿠키 > 모든 쿠키 및 사이트 데이터 보기에서 그 사이트를 삭제하세요.',
+  'To sign out of one website only, open Firefox > Settings > Privacy & Security, manage the cookies and site data, and remove that website.':
+    '웹사이트 한 곳에서만 로그아웃하려면 Firefox > 설정 > 개인 정보 및 보안의 쿠키와 사이트 데이터 관리에서 그 사이트를 삭제하세요.',
+  'Everything that Google Chrome saved for you. It includes cookies, in which websites remember your sign-ins and settings.':
+    'Google Chrome가 저장한 모든 정보입니다. 웹사이트가 로그인 상태와 설정을 기억해 두는 쿠키도 들어 있습니다.',
+  'Every website that you open in Google Chrome.': 'Google Chrome로 여는 모든 웹사이트에 쓰입니다.',
+  'Everything that Microsoft Edge saved for you. It includes cookies, in which websites remember your sign-ins and settings.':
+    'Microsoft Edge가 저장한 모든 정보입니다. 웹사이트가 로그인 상태와 설정을 기억해 두는 쿠키도 들어 있습니다.',
+  'Every website that you open in Microsoft Edge.': 'Microsoft Edge로 여는 모든 웹사이트에 쓰입니다.',
+  'Everything that Firefox saved for you. It includes cookies, in which websites remember your sign-ins and settings.':
+    'Firefox가 저장한 모든 정보입니다. 웹사이트가 로그인 상태와 설정을 기억해 두는 쿠키도 들어 있습니다.',
+  'Every website that you open in Firefox.': 'Firefox로 여는 모든 웹사이트에 쓰입니다.',
+
   // Sentences Core composes, see `messageTemplates`
   '{reason} Lifecycle hook: {hook}.': '{reason} 라이프사이클 훅: {hook}.',
   'Dependency uses a non-registry source ({source}); review and pin the source before installation.':
@@ -2447,6 +2522,81 @@ export const ja: Record<string, string> = {
     '{date}に{package}でインストール、{files}個のうち{present}個のファイルが残っています',
   'Installed by {package}, {present} of {files} files left':
     '{package}でインストール、{files}個のうち{present}個のファイルが残っています',
+
+  // Offline explanations of items, see `dictionary/entries.json` in Core
+  'What it is': 'これは何か',
+  'Used for': '用途',
+  'After removing it': '削除するとどうなるか',
+  'How to remove it': '削除方法',
+  'About {name}': '{name}について',
+  'Only the name matches': '名前だけが一致',
+  'Source, checked on {date}': '出典（{date}に確認）',
+  'DustFril has no explanation for this item.': 'この項目の説明はまだありません。',
+  'Browser profile': 'ブラウザのプロファイル',
+  'The browser keeps its profile here': 'ブラウザがプロファイルを保存する場所です',
+  'Holds your sign-ins, cookies, history, bookmarks, and extensions together.':
+    'サインイン情報、Cookie、履歴、ブックマーク、拡張機能がまとめて入っています。',
+  'Lets Korean security programs work together with different web browsers.':
+    '韓国のセキュリティプログラムがさまざまなウェブブラウザで動くようにつなぎます。',
+  'Websites of Korean banks and public offices.': '韓国の銀行や公的機関のウェブサイトで使います。',
+  'Security programs that need it no longer work in the browser. A website that needs it asks you to install it again.':
+    'これを必要とするセキュリティプログラムがブラウザで動かなくなります。必要とするウェブサイトでは、再インストールを求められます。',
+  'Run UnInstallCrossEX in Applications > CrossEX > touchenex, if it is still there.':
+    'アプリケーション > CrossEX > touchenexにUnInstallCrossEXが残っていれば、実行してください。',
+  'Protects what you type, such as passwords, from programs that record the keyboard.':
+    'パスワードなどのキー入力を盗み取られないように保護します。',
+  'Signing in and transfers on websites of Korean banks.': '韓国の銀行のウェブサイトでサインインや振込をするときに使います。',
+  'A website that needs it asks you to install it again.': '必要とするウェブサイトでは、再インストールを求められます。',
+  'Run TKUninstall in Applications > TouchEn nxKey, if it is still there.':
+    'アプリケーション > TouchEn nxKeyにTKUninstallが残っていれば、実行してください。',
+  'Installs and manages the security programs that a bank asks for.':
+    '銀行が求めるセキュリティプログラムをまとめてインストールし、管理します。',
+  'Run Uninstaller in Applications > Veraport, if it is still there.':
+    'アプリケーション > VeraportにUninstallerが残っていれば、実行してください。',
+  'Signs in and signs documents with a Korean joint certificate.': '韓国の共同認証書でサインインや電子署名をします。',
+  'Run DelfinoUninstaller in Applications > Delfino, if it is still there.':
+    'アプリケーション > DelfinoにDelfinoUninstallerが残っていれば、実行してください。',
+  'Copies certificates between this computer and a phone.': 'コンピュータとスマートフォンの間で認証書をコピーします。',
+  'Websites of Korean banks, when you move a certificate.': '韓国の銀行のウェブサイトで認証書を移すときに使います。',
+  'Run UnInstallKSCertRelay in Applications > KSCertRelay, if it is still there.':
+    'アプリケーション > KSCertRelayにUnInstallKSCertRelayが残っていれば、実行してください。',
+  'Collects information about this computer for a bank to prevent fraud.':
+    '詐欺を防ぐため、このコンピュータの情報を集めて銀行に提供します。',
+  'Websites of Korean banks.': '韓国の銀行のウェブサイトで使います。',
+  'Look for an uninstaller from its maker in Applications.': 'アプリケーションフォルダに開発元のアンインストーラがあるか探してください。',
+  'Protects certificates that you print from a website against forgery.':
+    'ウェブサイトから印刷する証明書の偽造や改ざんを防ぎます。',
+  'Printing certificates from websites of Korean banks and public offices.':
+    '韓国の銀行や公的機関のウェブサイトから証明書を印刷するときに使います。',
+  'A firewall that protects this computer during online banking.':
+    'ネットバンキングの間、このコンピュータを保護するファイアウォールです。',
+  'Run Uninstaller in Applications > AhnLab > ASTx, if it is still there.':
+    'アプリケーション > AhnLab > ASTxにUninstallerが残っていれば、実行してください。',
+  'Protects what you type during online banking.': 'ネットバンキングの間、キー入力を保護します。',
+  'Submits and checks the certificate that you sign in with.': 'サインインに使う認証書を提出し、検証します。',
+  'Confirms who you are when you sign in with a Korean joint certificate. Attackers used a security hole in earlier versions.':
+    '韓国の共同認証書でサインインするときに本人確認をします。以前のバージョンの脆弱性が攻撃に使われたことがあります。',
+  'Websites of Korean public offices and banks.': '韓国の公的機関や銀行のウェブサイトで使います。',
+  'Transfers files between this computer and a website. Attackers used a security hole in earlier versions.':
+    'このコンピュータとウェブサイトの間でファイルを転送します。以前のバージョンの脆弱性が攻撃に使われたことがあります。',
+  'Korean websites for financial and administrative tasks.': '韓国の金融や行政手続きのウェブサイトで使います。',
+  'You are signed out of websites and lose the settings they saved. Your accounts are not deleted. Removing the whole folder also removes your history, bookmarks, and extensions.':
+    'すべてのウェブサイトからサインアウトし、保存された設定が失われます。アカウント自体は削除されません。フォルダごと削除すると、履歴、ブックマーク、拡張機能も失われます。',
+  'To sign out of one website only, open Chrome > Settings > Privacy and security > Third-party cookies > See all site data and permissions, and delete that website.':
+    '1つのウェブサイトだけからサインアウトするには、Chrome > 設定 > プライバシーとセキュリティ > サードパーティ Cookie > すべてのサイトデータと権限を表示 で、そのサイトを削除してください。',
+  'To sign out of one website only, open Edge > Settings > Privacy, search, and services > Cookies > See all cookies and site data, and delete that website.':
+    '1つのウェブサイトだけからサインアウトするには、Edge > 設定 > プライバシー、検索、サービス > Cookie > すべての Cookie とサイトデータを表示する で、そのサイトを削除してください。',
+  'To sign out of one website only, open Firefox > Settings > Privacy & Security, manage the cookies and site data, and remove that website.':
+    '1つのウェブサイトだけからサインアウトするには、Firefox > 設定 > プライバシーとセキュリティ の Cookie とサイトデータの管理で、そのサイトを削除してください。',
+  'Everything that Google Chrome saved for you. It includes cookies, in which websites remember your sign-ins and settings.':
+    'Google Chromeが保存したすべての情報です。ウェブサイトがサインイン状態や設定を記憶するCookieも含まれます。',
+  'Every website that you open in Google Chrome.': 'Google Chromeで開くすべてのウェブサイトで使われます。',
+  'Everything that Microsoft Edge saved for you. It includes cookies, in which websites remember your sign-ins and settings.':
+    'Microsoft Edgeが保存したすべての情報です。ウェブサイトがサインイン状態や設定を記憶するCookieも含まれます。',
+  'Every website that you open in Microsoft Edge.': 'Microsoft Edgeで開くすべてのウェブサイトで使われます。',
+  'Everything that Firefox saved for you. It includes cookies, in which websites remember your sign-ins and settings.':
+    'Firefoxが保存したすべての情報です。ウェブサイトがサインイン状態や設定を記憶するCookieも含まれます。',
+  'Every website that you open in Firefox.': 'Firefoxで開くすべてのウェブサイトで使われます。',
 
   // Sentences Core composes, see `messageTemplates`
   '{reason} Lifecycle hook: {hook}.': '{reason} ライフサイクルフック: {hook}。',

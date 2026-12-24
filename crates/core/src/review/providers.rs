@@ -64,6 +64,7 @@ fn artifact(analysis: &ArtifactAnalysis) -> CandidateDraft {
         used_by: None,
         record: None,
         judgement: None,
+        explanations: Vec::new(),
     }
 }
 
@@ -110,6 +111,7 @@ pub(crate) fn plan_candidates(candidates: &[CleanupCandidate]) -> Vec<CandidateD
                 used_by: None,
                 record: None,
                 judgement: None,
+                explanations: Vec::new(),
             }
         })
         .collect()
@@ -158,6 +160,7 @@ pub(crate) fn developer_cache(
         used_by: None,
         record: None,
         judgement: None,
+        explanations: Vec::new(),
     }
 }
 
