@@ -49,6 +49,8 @@ import type {
 
 const commands = {
   defaultRoot: 'default_root',
+  resolveWorkspacePath: 'resolve_workspace_path',
+  suggestDirectories: 'suggest_directories',
   scan: 'scan',
   analyze: 'analyze',
   buildCleanupPlan: 'build_cleanup_plan',
@@ -86,8 +88,19 @@ const commands = {
   reviewDeveloperCaches: 'review_developer_caches',
 } as const;
 
+/** The home folder, which the app opens on when no workspace is saved. */
 export function defaultRoot() {
   return invoke<string | null>(commands.defaultRoot);
+}
+
+/** Resolves a typed path, including `~`. Rejects anything but a real folder. */
+export function resolveWorkspacePath(path: string) {
+  return invoke<string>(commands.resolveWorkspacePath, { path });
+}
+
+/** Lists a few folders that complete the typed path. */
+export function suggestDirectories(input: string) {
+  return invoke<string[]>(commands.suggestDirectories, { input });
 }
 
 export function scanArtifacts(options: RunOptions) {

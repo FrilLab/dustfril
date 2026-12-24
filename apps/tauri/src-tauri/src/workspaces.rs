@@ -19,7 +19,8 @@ use crate::{
     },
     format_history_warning, history,
     operations::Operation,
-    record_artifact_snapshot_if_enabled, resolve_root,
+    paths::resolve_root,
+    record_artifact_snapshot_if_enabled,
 };
 
 /// How much of the requested scope a result covers.

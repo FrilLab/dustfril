@@ -618,43 +618,163 @@
   flex: 1;
 }
 
-.workspace-picker {
-  display: inline-flex;
+.path-combobox {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 4px;
+  max-width: 520px;
+  min-width: 160px;
+}
+
+.path-field {
+  display: flex;
+  flex: 1;
   align-items: center;
   gap: 7px;
-  max-width: 300px;
   min-width: 0;
   height: 30px;
-  padding: 0 9px;
+  padding: 0 2px 0 9px;
   border: 1px solid var(--border-default);
   border-radius: 6px;
-  background: var(--surface-subtle);
+  background: var(--surface-base);
   color: var(--text-primary);
-  font-size: 12px;
-  font-weight: 500;
-  text-align: left;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition: border-color 120ms ease;
 }
 
-.workspace-picker:hover:not(:disabled) {
+.path-field:hover:not(:has(input:disabled)) {
   border-color: var(--border-strong);
-  background: var(--surface-hover);
 }
 
-.workspace-picker select {
+/* The ring surrounds the whole field, not only the text inside it. */
+.path-field:has(input:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.path-field:has(input[aria-invalid='true']) {
+  border-color: var(--status-danger-fg);
+}
+
+.path-field:has(input:disabled) {
+  opacity: 0.5;
+}
+
+.path-field input {
+  flex: 1;
   min-width: 0;
-  max-width: 240px;
   height: 28px;
-  overflow: hidden;
   border: 0;
+  outline: none;
   background: transparent;
   color: inherit;
-  font: inherit;
+  font-family: var(--font-mono);
+  font-size: 12px;
   text-overflow: ellipsis;
 }
 
-.workspace-picker:has(select:disabled) {
-  opacity: 0.5;
+.path-field input::placeholder {
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  opacity: 1;
+}
+
+/* Here the placeholder names the open scope, so it reads like a value. */
+.path-field input[data-all]::placeholder {
+  color: var(--text-primary);
+}
+
+.path-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  color: var(--text-muted);
+}
+
+.path-toggle:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.path-menu,
+.path-error {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 30;
+  width: 100%;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  background: var(--surface-elevated);
+}
+
+.path-menu {
+  max-height: min(360px, 60vh);
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.path-menu-heading {
+  padding: 6px 8px 2px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.path-option {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  color: var(--text-primary);
+  font-size: 12px;
+  cursor: default;
+}
+
+.path-option:hover {
+  background: var(--surface-hover);
+}
+
+.path-option[aria-selected='true'] {
+  background: var(--surface-active);
+}
+
+.path-option[aria-current] .path-option-label {
+  font-weight: 600;
+}
+
+.path-option-label {
+  flex: 0 1 auto;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.path-option-detail {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.path-error {
+  margin: 0;
+  padding: 6px 9px;
+  border-color: var(--status-danger-border);
+  color: var(--status-danger-fg);
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 .topbar-status-pill {

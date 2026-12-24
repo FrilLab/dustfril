@@ -1,11 +1,11 @@
-import { FolderIcon } from '../../../components/icons';
 import { Button } from '../../../components/ui/Button';
 import { useTranslate } from '../../../i18n/language';
-import { leafName } from '../../../model/presentation';
-import { ALL_WORKSPACES } from '../../../model/workspaces';
+import { PathCombobox } from './PathCombobox';
 
 type AppHeaderProps = {
   root: string;
+  /** The resolved home folder, shown as `~`. */
+  home: string | null;
   /** Saved workspaces, in the order the user added them. */
   workspaces: string[];
   /** Whether the active view works on every saved workspace together. */
@@ -16,7 +16,9 @@ type AppHeaderProps = {
   showAnalyzeAction: boolean;
   canAnalyze: boolean;
   onSelectScope: (scope: string) => void;
-  onAddWorkspace: () => void | Promise<void>;
+  onOpenPath: (path: string) => Promise<void>;
+  onBrowse: () => Promise<void>;
+  onSaveWorkspace: () => void | Promise<void>;
   onAnalyzeWorkspace: () => void | Promise<void>;
 };
 
@@ -28,35 +30,28 @@ export function AppHeader(props: AppHeaderProps) {
   return (
     <header className="app-topbar">
       <div className="topbar-left">
-        {props.root || props.workspaces.length ? (
-          <label className="workspace-picker" title={showAll ? undefined : props.root}>
-            <FolderIcon />
-            <select
-              aria-label="Workspace"
-              value={showAll ? ALL_WORKSPACES : props.root}
-              disabled={props.busy}
-              onChange={(event) => props.onSelectScope(event.currentTarget.value)}
-            >
-              {props.allowAll && props.workspaces.length > 1 ? (
-                <option value={ALL_WORKSPACES}>{t('All saved workspaces')}</option>
-              ) : null}
-              {props.workspaces.map((path) => (
-                <option key={path} value={path}>
-                  {leafName(path)}
-                </option>
-              ))}
-              {unsaved ? <option value={props.root}>{leafName(props.root)}</option> : null}
-            </select>
-          </label>
+        <PathCombobox
+          root={props.root}
+          home={props.home}
+          workspaces={props.workspaces}
+          showAll={showAll}
+          allowAll={props.allowAll}
+          busy={props.busy}
+          onSelectScope={props.onSelectScope}
+          onOpenPath={props.onOpenPath}
+          onBrowse={props.onBrowse}
+        />
+        {unsaved && !showAll ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            title={t('Save this folder as a workspace')}
+            onClick={() => void props.onSaveWorkspace()}
+            disabled={props.busy}
+          >
+            {t('Add Workspace')}
+          </Button>
         ) : null}
-        <Button
-          variant={props.root ? 'ghost' : 'primary'}
-          size="sm"
-          onClick={() => void props.onAddWorkspace()}
-          disabled={props.busy}
-        >
-          {t('Add Workspace')}
-        </Button>
 
         {props.busyLabel ? (
           <span className="topbar-status-pill" role="status">
@@ -70,6 +65,11 @@ export function AppHeader(props: AppHeaderProps) {
           <Button
             variant="primary"
             size="sm"
+            title={
+              !showAll && props.root && props.root === props.home
+                ? t('The home folder is large. A project folder is faster to analyze.')
+                : undefined
+            }
             onClick={() => void props.onAnalyzeWorkspace()}
             disabled={!props.canAnalyze}
           >

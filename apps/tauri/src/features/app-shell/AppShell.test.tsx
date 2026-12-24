@@ -15,7 +15,9 @@ import {
   loadArtifactSnapshotHistory,
   loadActivityHistory,
   refreshStorageVolume,
+  resolveWorkspacePath,
   securityScan,
+  suggestDirectories,
   scanExecutableIntegrity,
   workflowSecurityScan,
 } from '../../lib/tauri';
@@ -31,6 +33,8 @@ vi.mock('../../lib/tauri', () => ({
   analyzeWorkspace: vi.fn(),
   chooseWorkspaceFolder: vi.fn(),
   defaultRoot: vi.fn().mockResolvedValue('/workspace'),
+  resolveWorkspacePath: vi.fn((path: string) => Promise.resolve(path)),
+  suggestDirectories: vi.fn().mockResolvedValue([]),
   executeCleanup: vi.fn(),
   prepareCleanup: vi.fn(),
   cancelOperation: vi.fn().mockResolvedValue(true),
@@ -648,8 +652,7 @@ describe('AppShell navigation and workflows', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Artifact History' }));
     await waitFor(() => expect(loadArtifactSnapshotHistory).toHaveBeenCalledWith('/workspace'));
 
-    vi.mocked(changePreferences).mockResolvedValue(saved('/other'));
-    fireEvent.click(screen.getByRole('button', { name: 'Add Workspace' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open Folder…' }));
     await waitFor(() =>
       expect(screen.getByRole('combobox', { name: 'Workspace' })).toHaveValue('/other'),
     );
@@ -677,7 +680,6 @@ describe('AppShell navigation and workflows', () => {
   });
 
   it('opens on the saved workspaces and scans all of them with one action', async () => {
-    vi.mocked(defaultRoot).mockResolvedValueOnce(null);
     vi.mocked(loadPreferences).mockResolvedValue(saved('/a', '/b'));
     vi.mocked(analyzeWorkspace).mockResolvedValue(emptyAnalysis);
 
@@ -740,5 +742,106 @@ describe('AppShell navigation and workflows', () => {
     );
     expect(await screen.findByText(/The scan was stopped/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument();
+  });
+
+  it('opens on the home folder when nothing is saved, without scanning it', async () => {
+    vi.mocked(defaultRoot).mockResolvedValueOnce('/Users/me');
+
+    render(<AppShell />);
+
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'Workspace' })).toHaveValue('~'),
+    );
+    expect(refreshStorageVolume).toHaveBeenCalledWith('/Users/me');
+    expect(analyzeWorkspace).not.toHaveBeenCalled();
+  });
+
+  it('prefers a saved workspace over the home folder', async () => {
+    vi.mocked(loadPreferences).mockResolvedValueOnce(saved('/a'));
+
+    render(<AppShell />);
+
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'Workspace' })).toHaveValue('/a'),
+    );
+    expect(screen.queryByRole('button', { name: 'Add Workspace' })).not.toBeInTheDocument();
+  });
+
+  it('opens a typed path, drops the previous results, and does not scan', async () => {
+    vi.mocked(analyzeWorkspace).mockResolvedValue({
+      ...emptyAnalysis,
+      analysis: { artifacts: [analyzedArtifact], totalSizeBytes: analyzedArtifact.sizeBytes },
+    });
+    vi.mocked(resolveWorkspacePath).mockResolvedValueOnce('/workspace/other');
+
+    render(<AppShell />);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze Workspace' }));
+    await screen.findByRole('button', { name: 'Inspect dustfril target' });
+
+    const field = screen.getByRole('combobox', { name: 'Workspace' });
+    await waitFor(() => expect(field).toBeEnabled());
+    fireEvent.change(field, { target: { value: '~/other/' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+
+    await waitFor(() => expect(field).toHaveValue('~/other'));
+    expect(resolveWorkspacePath).toHaveBeenCalledWith('~/other/');
+    expect(
+      screen.queryByRole('button', { name: 'Inspect dustfril target' }),
+    ).not.toBeInTheDocument();
+    expect(analyzeWorkspace).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the open folder and its results when a typed path is invalid', async () => {
+    vi.mocked(resolveWorkspacePath).mockRejectedValueOnce('Path does not exist: /missing');
+
+    render(<AppShell />);
+    const field = screen.getByRole('combobox', { name: 'Workspace' });
+    await waitFor(() => expect(field).toHaveValue('~'));
+    fireEvent.change(field, { target: { value: '/missing' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Path does not exist: /missing');
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(field).toHaveValue('~');
+    expect(refreshStorageVolume).not.toHaveBeenCalledWith('/missing');
+  });
+
+  it('ignores a typed path that resolves after a scan has started', async () => {
+    let resolvePath: ((path: string) => void) | undefined;
+    vi.mocked(resolveWorkspacePath).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolvePath = resolve;
+        }),
+    );
+    vi.mocked(analyzeWorkspace).mockImplementation(() => new Promise(() => undefined));
+
+    render(<AppShell />);
+    const field = screen.getByRole('combobox', { name: 'Workspace' });
+    await waitFor(() => expect(field).toHaveValue('~'));
+    fireEvent.change(field, { target: { value: '/slow' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze Workspace' }));
+    await waitFor(() => expect(field).toBeDisabled());
+    await act(async () => resolvePath?.('/slow'));
+
+    expect(field).toHaveValue('~');
+    expect(field).toBeDisabled();
+  });
+
+  it('saves the open folder as a workspace', async () => {
+    vi.mocked(changePreferences).mockResolvedValue(saved('/workspace'));
+
+    render(<AppShell />);
+    const save = await screen.findByRole('button', { name: 'Add Workspace' });
+    fireEvent.click(save);
+
+    await waitFor(() => expect(save).not.toBeInTheDocument());
+    expect(changePreferences).toHaveBeenCalledWith({ type: 'addWorkspace', path: '/workspace' });
+    expect(chooseWorkspaceFolder).not.toHaveBeenCalled();
+    expect(suggestDirectories).not.toHaveBeenCalled();
   });
 });
