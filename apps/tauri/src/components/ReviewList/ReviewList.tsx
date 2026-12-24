@@ -330,8 +330,14 @@ function CandidateRow({
         </>
       ) : candidate.manualAction ? (
         <p className="muted-copy">
-          {t('DustFril does not remove this. Use:')}{' '}
-          <code>{translateMessage(t, candidate.manualAction)}</code>
+          {candidate.judgement ? (
+            t(candidate.manualAction)
+          ) : (
+            <>
+              {t('DustFril does not remove this. Use:')}{' '}
+              <code>{translateMessage(t, candidate.manualAction)}</code>
+            </>
+          )}
         </p>
       ) : null}
       {candidate.blocked && !reviewOnly ? (
