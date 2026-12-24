@@ -43,6 +43,14 @@ pub(crate) fn lifecycle_finding(script: &LifecycleScript) -> Option<SecurityFind
     )
 }
 
+pub fn audit_manifest(
+    package_json: &Path,
+    root: &Path,
+    strict: bool,
+) -> DustResult<Vec<LifecycleScript>> {
+    lifecycle::audit_manifest(package_json, root, strict)
+}
+
 /// Returns shared suspicious-command rule metadata without exposing the
 /// private rule table to integration layers.
 pub(crate) fn suspicious_command_rule(

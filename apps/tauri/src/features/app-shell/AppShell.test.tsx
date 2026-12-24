@@ -16,6 +16,7 @@ import {
   loadActivityHistory,
   refreshStorageVolume,
   resolveWorkspacePath,
+  scanVulnerabilities,
   securityScan,
   suggestDirectories,
   scanExecutableIntegrity,
@@ -73,6 +74,7 @@ vi.mock('../../lib/tauri', () => ({
   loadActivityHistory: vi.fn().mockResolvedValue([]),
   clearActivityHistory: vi.fn().mockResolvedValue(undefined),
   securityScan: vi.fn(),
+  scanVulnerabilities: vi.fn(),
   scanExecutableIntegrity: vi.fn(),
 }));
 
@@ -373,6 +375,37 @@ describe('AppShell navigation and workflows', () => {
     expect(
       screen.getByRole('heading', { name: 'Scan completed with zero findings' }),
     ).toBeInTheDocument();
+    expect(scanVulnerabilities).not.toHaveBeenCalled();
+  });
+
+  it('asks OSV only after its own click and without starting the offline scan', async () => {
+    vi.mocked(scanVulnerabilities).mockResolvedValue({
+      status: 'complete',
+      vulnerabilities: [],
+      checkedPackages: 3,
+      totalPackages: 3,
+      unsentPackages: 0,
+      lockfiles: ['/workspace/package-lock.json'],
+      unchecked: [],
+      errors: [],
+    });
+
+    render(<AppShell />);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Security' }));
+    expect(scanVulnerabilities).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Query Vulnerability DB (OSV)' }));
+
+    expect(await screen.findByText('3 of 3 packages checked')).toBeInTheDocument();
+    expect(scanVulnerabilities).toHaveBeenCalledOnce();
+    expect(vi.mocked(scanVulnerabilities).mock.calls[0]?.[0]).toEqual({
+      root: '/workspace',
+      ecosystems: ['Node', 'Rust'],
+    });
+    expect(securityScan).not.toHaveBeenCalled();
   });
 
   it('clears activity history only after confirmation and updates the sidebar count', async () => {

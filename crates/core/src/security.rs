@@ -4,22 +4,35 @@
 //! compromised-package list are conservative signals for review; they are not
 //! a replacement for an advisories database or a package manager audit.
 
-use std::{fs, path::Path};
+#[cfg(test)]
+#[path = "security/tests.rs"]
+mod project_tests;
+mod projects;
+
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::{Path, PathBuf},
+};
 
 use serde_json::Value;
 use serde_yaml::Value as YamlValue;
 use url::Url;
 
 use crate::{
-    audit_tool,
+    audit_tool, dependency,
     error::{DustError, DustResult},
     lockfile,
     models::{
         Ecosystem, ExecutionCondition, LockfileCheck, LockfileKind, LockfileStatus,
-        PackageIncident, RecommendedAction, RiskLevel, SecurityFinding, SecurityFindingKind,
-        SecurityGuidance, SecurityReport, ThreatImpact, effective_security_ecosystems,
+        PackageEcosystem, PackageIncident, RecommendedAction, ResolvedPackage, RiskLevel,
+        SecurityFinding, SecurityFindingKind, SecurityGuidance, SecurityNotice, SecurityNoticeKind,
+        SecurityReport, ThreatImpact,
     },
 };
+
+use projects::ParentLockfiles;
+pub(crate) use projects::Scope;
 
 const NODE_DEPENDENCY_SECTIONS: &[&str] = &[
     "dependencies",
@@ -91,55 +104,225 @@ const KNOWN_COMPROMISED_PACKAGES: &[CompromisedPackage] = &[
 ];
 
 /// Runs the complete offline security scan for the selected ecosystems.
-pub fn scan(root: &Path, ecosystems: &[Ecosystem]) -> DustResult<SecurityReport> {
-    let effective_ecosystems = effective_security_ecosystems(ecosystems);
-    let scan_node = effective_ecosystems.contains(&Ecosystem::Node);
-    let scan_rust = effective_ecosystems.contains(&Ecosystem::Rust);
-
+///
+/// Every project below the root is inspected. A malformed or unreadable input
+/// directly in the root fails the scan, because then the project the user chose
+/// was not inspected. The same problem in a project below the root becomes a
+/// notice, so that one broken project cannot hide the findings of the others.
+pub(crate) fn scan(scope: &Scope<'_>) -> DustResult<SecurityReport> {
+    let root = scope.root;
+    validate_root(root)?;
+    let scan_node = scope.includes(Ecosystem::Node);
+    let scan_rust = scope.includes(Ecosystem::Rust);
     if !scan_node && !scan_rust {
-        validate_root(root)?;
         return Ok(SecurityReport::default());
     }
 
-    validate_root(root)?;
+    let discovery = projects::discover(scope, scan_node)?;
+    let mut report = SecurityReport {
+        notices: discovery.notices,
+        ..SecurityReport::default()
+    };
 
+    for manifest in &discovery.node_manifests {
+        ensure_running(scope)?;
+        let strict = manifest.parent() == Some(root);
+        let scripts = audit_tool::audit_manifest(manifest, root, strict);
+        let scripts = report.accept(scripts, strict, manifest)?;
+        report
+            .lifecycle_scripts
+            .extend(scripts.into_iter().flatten());
+    }
+    report.lifecycle_warnings = audit_tool::security_warnings(&report.lifecycle_scripts);
+    report.findings.extend(
+        report
+            .lifecycle_scripts
+            .iter()
+            .filter_map(audit_tool::lifecycle_finding),
+    );
+
+    let mut parents = ParentLockfiles::default();
+    let mut packages = PackageInventory::default();
+    for project in &discovery.projects {
+        ensure_running(scope)?;
+        let project_report = scan_project(scope, project, &mut parents, &mut packages)?;
+        report.findings.extend(project_report.findings);
+        report.lockfiles.extend(project_report.lockfiles);
+        report.manifests.extend(project_report.manifests);
+        for notice in project_report.notices {
+            // The lifecycle audit may have reported the same broken manifest.
+            report.add_notice(notice);
+        }
+    }
+    report.packages = packages.into_packages();
+    Ok(report)
+}
+
+/// Exact package versions of every project below a root, and what is missing
+/// from them.
+pub(crate) struct LockedInventory {
+    pub packages: Vec<ResolvedPackage>,
+    /// Third-party packages that the public registries do not provide.
+    pub unlisted_packages: usize,
+    pub lockfiles: Vec<PathBuf>,
+    pub notices: Vec<SecurityNotice>,
+}
+
+/// Reads only lockfiles. Unlike [`scan`], a broken lockfile is always a notice:
+/// the caller reports what was not covered instead of a verdict.
+pub(crate) fn locked_inventory(scope: &Scope<'_>) -> DustResult<LockedInventory> {
+    validate_root(scope.root)?;
+    let discovery = projects::discover(scope, false)?;
+    let mut notices = discovery.notices;
+    let mut lockfiles = Vec::new();
+    let mut parents = ParentLockfiles::default();
+    let mut packages = PackageInventory::default();
+
+    for project in &discovery.projects {
+        for (ecosystem, manifest) in [
+            (Ecosystem::Node, "package.json"),
+            (Ecosystem::Rust, "Cargo.toml"),
+        ] {
+            ensure_running(scope)?;
+            if !scope.includes(ecosystem) {
+                continue;
+            }
+            let unsupported = if ecosystem == Ecosystem::Node {
+                projects::unsupported_lockfiles(project)
+            } else {
+                Vec::new()
+            };
+            let present: Vec<_> = LockfileKind::all()
+                .iter()
+                .filter(|kind| kind.ecosystem() == ecosystem)
+                .map(|kind| (*kind, project.join(kind.filename())))
+                .filter(|(_, path)| path.is_file())
+                .collect();
+            if present.is_empty()
+                && unsupported.is_empty()
+                && project.join(manifest).is_file()
+                && !parents.cover(scope.root, project, ecosystem)
+            {
+                notices.push(projects::notice(
+                    &project.join(manifest),
+                    SecurityNoticeKind::MissingLockfile,
+                    "Without a lockfile the installed versions are unknown.",
+                ));
+            }
+            notices.extend(unsupported);
+            for (kind, path) in present {
+                match packages.add(&path, kind) {
+                    Ok(()) => lockfiles.push(path),
+                    Err(error) => notices.push(unreadable(&path, &error)),
+                }
+            }
+        }
+    }
+
+    Ok(LockedInventory {
+        unlisted_packages: packages.unlisted.len(),
+        packages: packages.into_packages(),
+        lockfiles,
+        notices,
+    })
+}
+
+/// Public package versions without duplicates, and the lockfiles they are in.
+#[derive(Default)]
+struct PackageInventory {
+    public: BTreeMap<(PackageEcosystem, String, String), Vec<PathBuf>>,
+    unlisted: BTreeSet<(PackageEcosystem, String, String)>,
+}
+
+impl PackageInventory {
+    fn add(&mut self, lockfile: &Path, kind: LockfileKind) -> DustResult<()> {
+        let locked = dependency::locked_packages(lockfile, kind)?;
+        let ecosystem = PackageEcosystem::from(kind);
+        for (name, version) in locked.public {
+            self.public
+                .entry((ecosystem, name, version))
+                .or_default()
+                .push(lockfile.to_path_buf());
+        }
+        self.unlisted.extend(
+            locked
+                .elsewhere
+                .into_iter()
+                .map(|(name, version)| (ecosystem, name, version)),
+        );
+        Ok(())
+    }
+
+    fn into_packages(self) -> Vec<ResolvedPackage> {
+        self.public
+            .into_iter()
+            .map(|((ecosystem, name, version), lockfiles)| ResolvedPackage {
+                ecosystem,
+                name,
+                version,
+                lockfiles,
+            })
+            .collect()
+    }
+}
+
+fn scan_project(
+    scope: &Scope<'_>,
+    project: &Path,
+    parents: &mut ParentLockfiles,
+    packages: &mut PackageInventory,
+) -> DustResult<SecurityReport> {
+    let strict = project == scope.root;
+    let scan_node = scope.includes(Ecosystem::Node);
+    let scan_rust = scope.includes(Ecosystem::Rust);
     let mut report = SecurityReport::default();
 
+    let package_json = project.join("package.json");
+    if scan_node && package_json.is_file() {
+        let result = scan_package_manifest(&package_json, &mut report);
+        report.accept(result, strict, &package_json)?;
+    }
+    let cargo_toml = project.join("Cargo.toml");
+    if scan_rust && cargo_toml.is_file() {
+        let result = scan_cargo_manifest(&cargo_toml, &mut report);
+        report.accept(result, strict, &cargo_toml)?;
+    }
+
     if scan_node {
-        let lifecycle_scripts = audit_tool::audit_scan(root)?;
-        report.lifecycle_warnings = audit_tool::security_warnings(&lifecycle_scripts);
-
-        report.findings.extend(
-            lifecycle_scripts
-                .iter()
-                .filter_map(audit_tool::lifecycle_finding),
-        );
-        report.lifecycle_scripts = lifecycle_scripts;
-
-        let package_json = root.join("package.json");
-        if package_json.is_file() {
-            scan_package_manifest(&package_json, &mut report)?;
-        }
+        report
+            .notices
+            .extend(projects::unsupported_lockfiles(project));
     }
-
-    if scan_rust {
-        let cargo_toml = root.join("Cargo.toml");
-        if cargo_toml.is_file() {
-            scan_cargo_manifest(&cargo_toml, &mut report)?;
+    let checks = check_relevant_lockfiles(project, scan_node, scan_rust);
+    let mut lockfiles = match report.accept(checks, strict, project)? {
+        Some(lockfiles) => lockfiles,
+        // A broken manifest names no expected lockfile, but the lockfiles that
+        // exist can still be inspected.
+        None => {
+            let existing = lockfile::check_lockfiles(project, &[]);
+            report
+                .accept(existing, strict, project)?
+                .unwrap_or_default()
         }
-    }
-
-    let mut lockfiles = check_relevant_lockfiles(root, scan_node, scan_rust)?;
+    };
     lockfiles.retain(|check| {
-        (scan_node && check.kind.ecosystem() == Ecosystem::Node)
-            || (scan_rust && check.kind.ecosystem() == Ecosystem::Rust)
+        scope.includes(check.kind.ecosystem())
+            && (strict
+                || check.status != LockfileStatus::Missing
+                || !parents.cover(scope.root, project, check.kind.ecosystem()))
     });
 
     for check in &lockfiles {
         report_lockfile_status(check, &mut report);
 
         if check.status != LockfileStatus::Missing {
-            scan_lockfile(check, &mut report)?;
+            let result = scan_lockfile(check, &mut report);
+            if report.accept(result, strict, &check.path)?.is_some()
+                && let Err(error) = packages.add(&check.path, check.kind)
+            {
+                // The checks above passed; only the exact versions are unknown.
+                report.notices.push(unreadable(&check.path, &error));
+            }
         }
     }
 
@@ -163,6 +346,17 @@ fn check_relevant_lockfiles(
     };
 
     lockfile::check_lockfiles(root, &expected)
+}
+
+fn ensure_running(scope: &Scope<'_>) -> DustResult<()> {
+    if scope.cancellation.is_cancelled() {
+        return Err(DustError::Cancelled);
+    }
+    Ok(())
+}
+
+fn unreadable(path: &Path, error: &DustError) -> SecurityNotice {
+    projects::notice(path, SecurityNoticeKind::Unreadable, error.to_string())
 }
 
 fn validate_root(root: &Path) -> DustResult<()> {
@@ -1032,6 +1226,37 @@ fn scan_cargo_lock(path: &Path, report: &mut SecurityReport) -> DustResult<()> {
 }
 
 impl SecurityReport {
+    /// Passes on an error of a strict input and turns any other into a notice.
+    fn accept<T>(
+        &mut self,
+        result: DustResult<T>,
+        strict: bool,
+        path: &Path,
+    ) -> DustResult<Option<T>> {
+        match result {
+            Ok(value) => Ok(Some(value)),
+            Err(error) if strict => Err(error),
+            Err(error) => {
+                self.add_notice(unreadable(path, &error));
+                Ok(None)
+            }
+        }
+    }
+
+    /// Lists a problem once, also when one check names the file and another
+    /// its project. Other projects can have the same problem.
+    fn add_notice(&mut self, notice: SecurityNotice) {
+        let is_known = self.notices.iter().any(|known| {
+            known.path == notice.path
+                || known.reason == notice.reason
+                    && (known.path.starts_with(&notice.path)
+                        || notice.path.starts_with(&known.path))
+        });
+        if !is_known {
+            self.notices.push(notice);
+        }
+    }
+
     fn finding(
         &mut self,
         path: &Path,
@@ -1130,7 +1355,7 @@ fn known_compromised_package(name: &str) -> Option<&'static CompromisedPackage> 
         .find(|known| known.name.eq_ignore_ascii_case(name.trim()))
 }
 
-fn is_trusted_node_registry(source: &str) -> bool {
+pub(crate) fn is_trusted_node_registry(source: &str) -> bool {
     let Ok(url) = Url::parse(source.trim()) else {
         return false;
     };
@@ -1147,7 +1372,7 @@ fn is_trusted_node_registry(source: &str) -> bool {
         )
 }
 
-fn is_trusted_cargo_registry(source: &str) -> bool {
+pub(crate) fn is_trusted_cargo_registry(source: &str) -> bool {
     let Some((kind, raw_url)) = source.split_once('+') else {
         return false;
     };
@@ -1321,6 +1546,16 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
+    use crate::{models::effective_security_ecosystems, operation::CancellationToken};
+
+    fn scan(root: &Path, ecosystems: &[Ecosystem]) -> DustResult<SecurityReport> {
+        super::scan(&Scope {
+            root,
+            ecosystems: effective_security_ecosystems(ecosystems),
+            exclusions: &[],
+            cancellation: &CancellationToken::default(),
+        })
+    }
 
     fn finding_kinds(report: &SecurityReport) -> HashSet<SecurityFindingKind> {
         report.findings.iter().map(|finding| finding.kind).collect()

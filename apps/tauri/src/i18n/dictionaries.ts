@@ -199,6 +199,64 @@ export const ko: Record<string, string> = {
   'Choose Folder…': '폴더 선택…',
   Incomplete: '일부만 측정',
 
+  'Query Vulnerability DB (OSV)': '취약점 DB 조회 (OSV)',
+  'Sends only package names and versions to OSV.dev (no code or paths).':
+    '패키지 이름·버전만 OSV.dev로 전송합니다(코드·경로 미전송).',
+  'The supply-chain scan inspects lifecycle scripts, dependency sources, and lockfiles offline. It never runs scripts or contacts a service.':
+    '공급망 스캔은 라이프사이클 스크립트, 의존성 출처, 락파일을 오프라인으로 검사합니다. 스크립트를 실행하거나 외부 서비스에 접속하지 않습니다.',
+  'Known vulnerabilities (CVE / GHSA)': '알려진 취약점 (CVE / GHSA)',
+  '{checked} of {total} packages checked': '패키지 {total}개 중 {checked}개 검사',
+  'Reading lockfiles…': '락파일을 읽는 중…',
+  'Asking OSV.dev about packages: {completed} of {total}':
+    'OSV.dev에 패키지 조회 중: {total}개 중 {completed}개',
+  'Loading advisories: {completed} of {total}': '보안 권고를 불러오는 중: {total}개 중 {completed}개',
+  'The lookup was stopped. No result was produced.': '조회를 중지했습니다. 결과가 없습니다.',
+  'The vulnerability lookup failed. This is not a clean result.': '취약점 조회에 실패했습니다. 안전하다는 뜻이 아닙니다.',
+  'Showing the previous result.': '이전 결과를 표시합니다.',
+  'OSV.dev knows no vulnerability for the checked packages.': '검사한 패키지에서 OSV.dev에 등록된 취약점이 없습니다.',
+  'No vulnerability was found in the checked part. The rest is unknown.':
+    '검사한 범위에서는 취약점이 없습니다. 나머지는 알 수 없습니다.',
+  'Not checked: no package from a supported lockfile was found.':
+    '미검사: 지원되는 락파일에서 조회할 패키지를 찾지 못했습니다.',
+  'Not checked (partial result)': '미검사(부분 결과)',
+  'Packages without an answer: {count}': '응답을 받지 못한 패키지: {count}개',
+  'Packages from Git, URLs, or other registries, never sent: {count}':
+    'Git·URL·다른 레지스트리에서 받아 전송하지 않은 패키지: {count}개',
+  'Could not be read': '읽을 수 없음',
+  'Unsupported lockfile': '지원되지 않는 락파일',
+  'No lockfile': '락파일 없음',
+  'Not inspected': '미검사',
+  'General vulnerability': '일반 취약점',
+  'The package is affected, but the details could not be loaded.':
+    '영향을 받는 패키지이지만 상세 정보를 불러오지 못했습니다.',
+  'Installed version': '설치 버전',
+  'Recommended patched version': '권장 패치 버전',
+  'No patched version is known': '알려진 패치 버전 없음',
+  'Affected projects': '영향받는 프로젝트',
+  'Official advisory': '공식 권고',
+  Critical: '심각',
+  High: '높음',
+  Medium: '보통',
+  Low: '낮음',
+  'Malicious code': '악성 코드',
+  'Remote code execution (RCE)': '원격 코드 실행(RCE)',
+  'Code execution': '코드 실행',
+  'Command injection': '명령어 삽입',
+  'Privilege escalation': '권한 상승',
+  'Authentication bypass': '인증 우회',
+  'Prototype pollution': '프로토타입 오염',
+  'Path traversal': '경로 탐색',
+  'SQL injection': 'SQL 삽입',
+  'Cross-site scripting (XSS)': '크로스 사이트 스크립팅(XSS)',
+  'Request forgery (CSRF/SSRF)': '요청 위조(CSRF/SSRF)',
+  'Unsafe deserialization': '안전하지 않은 역직렬화',
+  'Memory corruption': '메모리 손상',
+  'Information exposure': '정보 노출',
+  'Denial of service (DoS)': '서비스 거부(DoS)',
+  'Cryptographic weakness': '암호화 취약점',
+  'Open redirect': '오픈 리다이렉트',
+  'Unmaintained package': '유지보수 중단',
+
   // Folder view of a workspace
   Artifacts: '산출물',
   'Folder view': '폴더 보기',
@@ -314,10 +372,6 @@ export const ko: Record<string, string> = {
   'History views': '기록 화면',
 
   // Risk levels and findings
-  Critical: '심각',
-  High: '높음',
-  Medium: '중간',
-  Low: '낮음',
   None: '없음',
   'No finding': '발견 없음',
   'No findings': '발견 없음',
@@ -333,36 +387,34 @@ export const ko: Record<string, string> = {
   'Ready for an explicit scan': '스캔 준비 완료',
 
   // Supply chain
-  'Offline inspection of lifecycle scripts, dependency sources, and supported lockfiles. Scripts are never executed and no external service is contacted.':
-    '수명 주기 스크립트, 의존성 출처, 지원하는 잠금 파일을 오프라인으로 검사합니다. 스크립트를 실행하거나 외부 서비스에 연결하지 않습니다.',
   'Scan Supply Chain': '공급망 스캔',
   'The supply-chain scan failed.': '공급망 스캔에 실패했습니다.',
   'No supported lockfile format was inspected for this package manager; the result is partial.':
-    '이 패키지 관리자에서 지원하는 잠금 파일을 검사하지 못해 결과가 일부만 나왔습니다.',
+    '이 패키지 관리자에서 지원하는 락파일을 검사하지 못해 결과가 일부만 나왔습니다.',
   'Supply-chain scan summary': '공급망 스캔 요약',
   'Scan result': '스캔 결과',
   'No input': '검사 대상 없음',
   'Ecosystem / manager': '생태계 / 관리자',
   'Nothing was inspected.': '검사한 항목이 없습니다.',
-  'Lockfile status': '잠금 파일 상태',
-  Lockfile: '잠금 파일',
+  'Lockfile status': '락파일 상태',
+  Lockfile: '락파일',
   Format: '형식',
   '{count} checked': '{count}개 확인함',
   Clean: '변경 없음',
   Untracked: 'Git에서 추적하지 않음',
   'No supported lockfile was checked. Unsupported or not-applicable package managers are not reported as a missing npm lockfile.':
-    '지원하는 잠금 파일을 확인하지 않았습니다. 지원하지 않거나 해당하지 않는 패키지 관리자는 npm 잠금 파일 누락으로 표시하지 않습니다.',
-  'Lifecycle scripts': '수명 주기 스크립트',
+    '지원하는 락파일을 확인하지 않았습니다. 지원하지 않거나 해당하지 않는 패키지 관리자는 npm 락파일 누락으로 표시하지 않습니다.',
+  'Lifecycle scripts': '라이프사이클 스크립트',
   '{shown} of {count} hooks': '훅 {count}개 중 {shown}개',
   'Install and lifecycle hooks found in the workspace. A listed script is not itself a malicious finding.':
-    '작업 폴더에서 찾은 설치 및 수명 주기 훅입니다. 목록에 있다고 해서 악성은 아닙니다.',
+    '작업 폴더에서 찾은 설치 및 라이프사이클 훅입니다. 목록에 있다고 해서 악성은 아닙니다.',
   'Findings only': '발견 항목만',
-  'Filter lifecycle scripts': '수명 주기 스크립트 검색',
-  'No lifecycle scripts match the filter.': '필터와 일치하는 수명 주기 스크립트가 없습니다.',
-  'No supported lifecycle hooks were found.': '지원하는 수명 주기 훅을 찾지 못했습니다.',
+  'Filter lifecycle scripts': '라이프사이클 스크립트 검색',
+  'No lifecycle scripts match the filter.': '필터와 일치하는 라이프사이클 스크립트가 없습니다.',
+  'No supported lifecycle hooks were found.': '지원하는 라이프사이클 훅을 찾지 못했습니다.',
   'Core risk classification': '위험도 분류',
   'When it runs': '실행 조건',
-  'No security finding was reported for this lifecycle hook.': '이 수명 주기 훅에서는 보안 문제가 발견되지 않았습니다.',
+  'No security finding was reported for this lifecycle hook.': '이 라이프사이클 훅에서는 보안 문제가 발견되지 않았습니다.',
   'Threat type': '위협 유형',
   'When it applies': '적용 조건',
   'Affected versions': '영향받는 버전',
@@ -372,14 +424,14 @@ export const ko: Record<string, string> = {
   'Suspicious script': '의심스러운 스크립트',
   'Untrusted dependency': '신뢰할 수 없는 의존성',
   'Known malicious package': '알려진 악성 패키지',
-  'Missing lockfile': '잠금 파일 없음',
-  'Modified lockfile': '변경된 잠금 파일',
-  'Untracked lockfile': '추적하지 않는 잠금 파일',
+  'Missing lockfile': '락파일 없음',
+  'Modified lockfile': '변경된 락파일',
+  'Untracked lockfile': '추적하지 않는 락파일',
   'Choose Scan Supply Chain to inspect the selected workspace. Navigating here does not start a scan.':
     '공급망 스캔을 누르면 선택한 작업 폴더를 검사합니다. 이 화면을 여는 것만으로는 스캔하지 않습니다.',
   'Inspecting supply chain inputs': '공급망 검사 중',
   'DustFril is reading supported manifests and lockfiles and applying offline rules.':
-    '지원하는 매니페스트와 잠금 파일을 읽어 오프라인 규칙으로 검사하고 있습니다.',
+    '지원하는 매니페스트와 락파일을 읽어 오프라인 규칙으로 검사하고 있습니다.',
   'Supply-chain inspection failed': '공급망 검사 실패',
   'The required project input could not be inspected. Malformed or unreadable input is not treated as clean.':
     '필요한 프로젝트 파일을 검사하지 못했습니다. 형식이 잘못되었거나 읽을 수 없는 파일은 안전한 것으로 처리하지 않습니다.',
@@ -388,7 +440,7 @@ export const ko: Record<string, string> = {
     '보안 결과는 나왔지만 일부 범위는 직접 확인해야 합니다.',
   'No supported project input found': '지원하는 프로젝트 파일 없음',
   'No supported package manifest, lifecycle script, or lockfile was returned. This is not a clean security verdict.':
-    '지원하는 패키지 매니페스트, 수명 주기 스크립트, 잠금 파일이 없습니다. 안전하다는 뜻은 아닙니다.',
+    '지원하는 패키지 매니페스트, 라이프사이클 스크립트, 락파일이 없습니다. 안전하다는 뜻은 아닙니다.',
   'No findings in the analyzed inputs': '검사한 파일에서 발견된 문제 없음',
   'Scan completed with zero findings': '스캔 완료, 발견된 문제 없음',
   'The analyzed inputs produced no findings, but the warning above still needs review.':
@@ -397,7 +449,6 @@ export const ko: Record<string, string> = {
     '지원하는 오프라인 규칙으로 검사한 결과 문제가 없었습니다.',
 
   // Threat explanations
-  'Remote code execution (RCE)': '원격 코드 실행(RCE)',
   'File deletion': '파일 삭제',
   'Permission change': '권한 변경',
   'Past supply-chain compromise': '과거 공급망 침해',
@@ -414,14 +465,14 @@ export const ko: Record<string, string> = {
     '스크립트를 확인할 때까지 --ignore-scripts로 설치하세요.',
   'Read the command and every file it runs.': '명령과 명령이 실행하는 모든 파일을 확인하세요.',
   'Review the lockfile diff for unexpected packages, versions, and sources.':
-    '잠금 파일의 변경 내용에 예상하지 못한 패키지, 버전, 출처가 있는지 확인하세요.',
+    '락파일의 변경 내용에 예상하지 못한 패키지, 버전, 출처가 있는지 확인하세요.',
   'Confirm that the installed version is a safe one, and replace it if not.':
     '설치된 버전이 안전한지 확인하고, 아니라면 교체하세요.',
   'If an affected version was installed, replace the tokens and passwords used on this computer.':
     '영향받는 버전을 설치한 적이 있다면 이 컴퓨터에서 쓴 토큰과 비밀번호를 교체하세요.',
   'Pin the source to an exact revision, or use a registry release.':
     '출처를 정확한 리비전으로 고정하거나 레지스트리 릴리스를 사용하세요.',
-  'Create the lockfile and commit it to Git.': '잠금 파일을 만들어 Git에 커밋하세요.',
+  'Create the lockfile and commit it to Git.': '락파일을 만들어 Git에 커밋하세요.',
   'A download command is chained to local executable code.': '다운로드한 파일을 바로 로컬에서 실행합니다.',
   'Remote content is piped directly to a shell without verification.':
     '원격 콘텐츠를 검증하지 않고 바로 셸로 실행합니다.',
@@ -448,17 +499,17 @@ export const ko: Record<string, string> = {
   'A hijacked maintainer account published versions that installed a cryptocurrency miner and stole passwords (October 2021).':
     '탈취된 관리자 계정으로 암호화폐를 채굴하고 비밀번호를 훔치는 버전이 배포되었습니다(2021년 10월).',
   'Expected lockfile is missing; dependency resolution is not reproducible.':
-    '필요한 잠금 파일이 없어 의존성을 똑같이 다시 설치할 수 없습니다.',
+    '필요한 락파일이 없어 의존성을 똑같이 다시 설치할 수 없습니다.',
   'Lockfile differs from the committed Git state; review the dependency changes before installation.':
-    '잠금 파일이 Git에 커밋된 내용과 다릅니다. 설치하기 전에 의존성 변경을 검토하세요.',
+    '락파일이 Git에 커밋된 내용과 다릅니다. 설치하기 전에 의존성 변경을 검토하세요.',
   'Lockfile is not tracked by Git; dependency resolution can change without review.':
-    'Git이 잠금 파일을 추적하지 않아 의존성이 검토 없이 바뀔 수 있습니다.',
+    'Git이 락파일을 추적하지 않아 의존성이 검토 없이 바뀔 수 있습니다.',
   'Dependency lock entry resolves outside the supported public npm registries; review the artifact source.':
-    '잠금 파일의 의존성이 지원하는 공개 npm 레지스트리가 아닌 곳을 가리킵니다. 출처를 확인하세요.',
+    '락파일의 의존성이 지원하는 공개 npm 레지스트리가 아닌 곳을 가리킵니다. 출처를 확인하세요.',
   'Bun lock entry resolves outside the supported public npm registries; review the artifact source.':
-    'Bun 잠금 파일의 의존성이 지원하는 공개 npm 레지스트리가 아닌 곳을 가리킵니다. 출처를 확인하세요.',
+    'Bun 락파일의 의존성이 지원하는 공개 npm 레지스트리가 아닌 곳을 가리킵니다. 출처를 확인하세요.',
   'Cargo lock entry resolves outside crates.io; review the source and pinned revision.':
-    'Cargo 잠금 파일의 의존성이 crates.io가 아닌 곳을 가리킵니다. 출처와 고정된 리비전을 확인하세요.',
+    'Cargo 락파일의 의존성이 crates.io가 아닌 곳을 가리킵니다. 출처와 고정된 리비전을 확인하세요.',
   'Git or GitHub source': 'Git 또는 GitHub',
   'HTTP URL': 'HTTP 주소',
   'HTTPS URL': 'HTTPS 주소',
@@ -468,6 +519,12 @@ export const ko: Record<string, string> = {
   'local path': '로컬 경로',
   'URL source': 'URL',
   'alternate registry': '다른 레지스트리',
+  'Symbolic links are not followed; this project was not inspected.':
+    '심볼릭 링크는 따라가지 않으므로 이 프로젝트는 검사하지 않았습니다.',
+  'Yarn lockfiles are not supported.':
+    'Yarn 락파일은 지원하지 않습니다.',
+  'The binary bun.lockb format is not supported.':
+    '바이너리 형식인 bun.lockb는 지원하지 않습니다.',
 
   // GitHub Actions
   'GitHub Actions': 'GitHub Actions',
@@ -536,7 +593,7 @@ export const ko: Record<string, string> = {
 
   // Dependencies
   'Read-only manifest and lockfile inventory with explicit baseline comparison.':
-    '매니페스트와 잠금 파일의 의존성을 읽기 전용으로 보여 주고, 요청할 때 기준과 비교합니다.',
+    '매니페스트와 락파일의 의존성을 읽기 전용으로 보여 주고, 요청할 때 기준과 비교합니다.',
   'Load Inventory': '목록 불러오기',
   'Compare Baseline': '기준과 비교',
   'Accept Baseline': '기준으로 저장',
@@ -571,7 +628,7 @@ export const ko: Record<string, string> = {
   'No package context reported': '패키지 정보 없음',
   'No version reported': '버전 정보 없음',
   'Loading dependency inventory': '의존성 목록 불러오는 중',
-  'DustFril is reading supported manifests and lockfiles.': '지원하는 매니페스트와 잠금 파일을 읽고 있습니다.',
+  'DustFril is reading supported manifests and lockfiles.': '지원하는 매니페스트와 락파일을 읽고 있습니다.',
   'Dependency inventory failed': '의존성 목록을 불러오지 못함',
   'The inventory could not be read. A parse failure is not treated as zero dependencies.':
     '목록을 읽지 못했습니다. 읽기에 실패한 것을 의존성이 없는 것으로 처리하지 않습니다.',
@@ -603,10 +660,10 @@ export const ko: Record<string, string> = {
   'Cargo workspace dependency reporting is not supported yet; member manifests require a separate workspace-aware design.':
     'Cargo 워크스페이스의 의존성 보고는 아직 지원하지 않습니다.',
   'This lockfile records resolved packages but does not preserve enough graph context for a trustworthy direct/transitive split.':
-    '이 잠금 파일의 정보만으로는 직접 의존성과 간접 의존성을 정확히 구분할 수 없습니다.',
+    '이 락파일의 정보만으로는 직접 의존성과 간접 의존성을 정확히 구분할 수 없습니다.',
   'Legacy binary bun.lockb is not supported by the dependency report.':
     '이전 바이너리 형식인 bun.lockb는 지원하지 않습니다.',
-  'Yarn lockfiles are not supported by the dependency report.': 'Yarn 잠금 파일은 지원하지 않습니다.',
+  'Yarn lockfiles are not supported by the dependency report.': 'Yarn 락파일은 지원하지 않습니다.',
   'The package.json packageManager declares an unsupported package manager.':
     'package.json의 packageManager에 지원하지 않는 패키지 관리자가 지정되어 있습니다.',
   'the inventory is not complete': '목록이 완전하지 않음',
@@ -634,8 +691,8 @@ export const ko: Record<string, string> = {
   '{size} or more in {count} packages': '패키지 {count}개, {size} 이상',
   'Compared with {lockfile}: {extra} installed but not recorded, {absent} recorded but not installed (normal for other platforms).':
     '{lockfile}과(와) 비교: 설치되었지만 기록에 없음 {extra}개, 기록에 있지만 설치되지 않음 {absent}개(다른 플랫폼용이면 정상).',
-  'the lockfile': '잠금 파일',
-  'Not compared with a lockfile. {reason}': '잠금 파일과 비교하지 않았습니다. {reason}',
+  'the lockfile': '락파일',
+  'Not compared with a lockfile. {reason}': '락파일과 비교하지 않았습니다. {reason}',
   '{size} is shared with files outside this folder, such as a package store.':
     '{size}는 패키지 저장소처럼 이 폴더 밖에 있는 파일과 공유합니다.',
   '{count} links to other folders are not measured.': '다른 폴더로 연결된 링크 {count}개는 측정하지 않았습니다.',
@@ -644,20 +701,20 @@ export const ko: Record<string, string> = {
   'Packages installed more than once': '두 번 이상 설치된 패키지',
   '{count} copies': '{count}개 사본',
   'installed as {name}': '{name}(으)로 설치됨',
-  'not in the lockfile': '잠금 파일에 없음',
+  'not in the lockfile': '락파일에 없음',
   Notes: '비고',
   'Downloaded crates': '다운로드한 크레이트',
   '{size} in {count} crates': '크레이트 {count}개, {size}',
   'Shared by every project.': '모든 프로젝트가 공유합니다.',
   'Use is unknown, because not every scanned project has a readable lockfile.':
-    '스캔한 프로젝트 중 읽을 수 있는 잠금 파일이 없는 것이 있어 사용 여부를 알 수 없습니다.',
+    '스캔한 프로젝트 중 읽을 수 있는 락파일이 없는 것이 있어 사용 여부를 알 수 없습니다.',
   '{size} is not recorded in the {count} lockfiles of your workspaces. Projects elsewhere, installed tools, and offline builds may still need it.':
-    '{size}는 작업 폴더의 잠금 파일 {count}개에 기록되어 있지 않습니다. 다른 위치의 프로젝트, 설치된 도구, 오프라인 빌드에 필요할 수 있습니다.',
+    '{size}는 작업 폴더의 락파일 {count}개에 기록되어 있지 않습니다. 다른 위치의 프로젝트, 설치된 도구, 오프라인 빌드에 필요할 수 있습니다.',
   'Largest downloaded crates': '가장 큰 다운로드 크레이트',
   '{count} smaller crates take up {size}.': '더 작은 크레이트 {count}개가 {size}를 차지합니다.',
   Crate: '크레이트',
-  Lockfiles: '잠금 파일',
-  'In a lockfile': '잠금 파일에 있음',
+  Lockfiles: '락파일',
+  'In a lockfile': '락파일에 있음',
   'Not observed': '확인되지 않음',
 
   // Executable integrity
@@ -746,9 +803,9 @@ export const ko: Record<string, string> = {
   'Suspicious Script': '의심스러운 스크립트',
   'Untrusted Dependency': '신뢰할 수 없는 의존성',
   'Known Malicious Package': '알려진 악성 패키지',
-  'Missing Lockfile': '잠금 파일 없음',
-  'Modified Lockfile': '변경된 잠금 파일',
-  'Untracked Lockfile': '추적하지 않는 잠금 파일',
+  'Missing Lockfile': '락파일 없음',
+  'Modified Lockfile': '변경된 락파일',
+  'Untracked Lockfile': '추적하지 않는 락파일',
   'stdout / logging': '표준 출력 / 로그',
   'network request': '네트워크 요청',
 
@@ -982,13 +1039,13 @@ export const ko: Record<string, string> = {
   'The list below shows what was checked.': '아래 목록에서 확인한 항목을 볼 수 있습니다.',
 
   // Sentences Core composes, see `messageTemplates`
-  '{reason} Lifecycle hook: {hook}.': '{reason} 수명 주기 훅: {hook}.',
+  '{reason} Lifecycle hook: {hook}.': '{reason} 라이프사이클 훅: {hook}.',
   'Dependency uses a non-registry source ({source}); review and pin the source before installation.':
     '레지스트리가 아닌 출처({source})를 쓰는 의존성입니다. 설치하기 전에 출처를 확인하고 고정하세요.',
   'Cargo dependency uses a non-crates.io source ({source}); review the source and pin the revision.':
     'crates.io가 아닌 출처({source})를 쓰는 Cargo 의존성입니다. 출처를 확인하고 리비전을 고정하세요.',
   'Bun lock entry uses a non-registry source ({source}); review the resolved package.':
-    'Bun 잠금 파일의 의존성이 레지스트리가 아닌 출처({source})를 씁니다. 설치되는 패키지를 확인하세요.',
+    'Bun 락파일의 의존성이 레지스트리가 아닌 출처({source})를 씁니다. 설치되는 패키지를 확인하세요.',
   'Permission mapping contains an unsupported level or scope; effective write scope is unresolved ({detail})':
     '권한 설정에 지원하지 않는 수준이나 범위가 있어 쓰기 범위를 확인할 수 없습니다({detail})',
   'The workflow grants write access to multiple token scopes ({scopes}), broadening what a compromised step can modify.':
@@ -1220,6 +1277,64 @@ export const ja: Record<string, string> = {
   'Choose Folder…': 'フォルダを選択…',
   Incomplete: '一部のみ',
 
+  'Query Vulnerability DB (OSV)': '脆弱性DBを照会 (OSV)',
+  'Sends only package names and versions to OSV.dev (no code or paths).':
+    'パッケージ名とバージョンだけをOSV.devに送信します（コードとパスは送信しません）。',
+  'The supply-chain scan inspects lifecycle scripts, dependency sources, and lockfiles offline. It never runs scripts or contacts a service.':
+    'サプライチェーンのスキャンは、ライフサイクルスクリプト、依存関係の取得元、ロックファイルをオフラインで検査します。スクリプトの実行や外部サービスへの接続は行いません。',
+  'Known vulnerabilities (CVE / GHSA)': '既知の脆弱性 (CVE / GHSA)',
+  '{checked} of {total} packages checked': '{total}件中{checked}件のパッケージを確認',
+  'Reading lockfiles…': 'ロックファイルを読み込み中…',
+  'Asking OSV.dev about packages: {completed} of {total}':
+    'OSV.devにパッケージを照会中: {total}件中{completed}件',
+  'Loading advisories: {completed} of {total}': 'アドバイザリを読み込み中: {total}件中{completed}件',
+  'The lookup was stopped. No result was produced.': '照会を中止しました。結果はありません。',
+  'The vulnerability lookup failed. This is not a clean result.': '脆弱性の照会に失敗しました。安全という意味ではありません。',
+  'Showing the previous result.': '前回の結果を表示しています。',
+  'OSV.dev knows no vulnerability for the checked packages.':
+    '確認したパッケージについて、OSV.devに登録された脆弱性はありません。',
+  'No vulnerability was found in the checked part. The rest is unknown.':
+    '確認した範囲に脆弱性はありません。残りは不明です。',
+  'Not checked: no package from a supported lockfile was found.':
+    '未確認: 対応するロックファイルに照会できるパッケージがありません。',
+  'Not checked (partial result)': '未確認（一部のみの結果）',
+  'Packages without an answer: {count}': '応答がなかったパッケージ: {count}件',
+  'Packages from Git, URLs, or other registries, never sent: {count}':
+    'Git、URL、他のレジストリから取得したため送信しなかったパッケージ: {count}件',
+  'Could not be read': '読み取れません',
+  'Unsupported lockfile': '未対応のロックファイル',
+  'No lockfile': 'ロックファイルなし',
+  'Not inspected': '未検査',
+  'General vulnerability': '一般的な脆弱性',
+  'The package is affected, but the details could not be loaded.': '影響を受けるパッケージですが、詳細を読み込めませんでした。',
+  'Installed version': 'インストール済みバージョン',
+  'Recommended patched version': '推奨される修正バージョン',
+  'No patched version is known': '修正バージョンは不明です',
+  'Affected projects': '影響を受けるプロジェクト',
+  'Official advisory': '公式アドバイザリ',
+  Critical: '緊急',
+  High: '高',
+  Medium: '中',
+  Low: '低',
+  'Malicious code': '悪意のあるコード',
+  'Remote code execution (RCE)': 'リモートコード実行 (RCE)',
+  'Code execution': 'コード実行',
+  'Command injection': 'コマンドインジェクション',
+  'Privilege escalation': '権限昇格',
+  'Authentication bypass': '認証回避',
+  'Prototype pollution': 'プロトタイプ汚染',
+  'Path traversal': 'パストラバーサル',
+  'SQL injection': 'SQLインジェクション',
+  'Cross-site scripting (XSS)': 'クロスサイトスクリプティング (XSS)',
+  'Request forgery (CSRF/SSRF)': 'リクエストフォージェリ (CSRF/SSRF)',
+  'Unsafe deserialization': '安全でないデシリアライゼーション',
+  'Memory corruption': 'メモリ破損',
+  'Information exposure': '情報漏えい',
+  'Denial of service (DoS)': 'サービス拒否 (DoS)',
+  'Cryptographic weakness': '暗号の脆弱性',
+  'Open redirect': 'オープンリダイレクト',
+  'Unmaintained package': 'メンテナンス終了',
+
   // Folder view of a workspace
   Artifacts: '生成物',
   'Folder view': 'フォルダ表示',
@@ -1335,10 +1450,6 @@ export const ja: Record<string, string> = {
   'History views': '履歴の画面',
 
   // Risk levels and findings
-  Critical: '重大',
-  High: '高',
-  Medium: '中',
-  Low: '低',
   None: 'なし',
   'No finding': '検出なし',
   'No findings': '検出なし',
@@ -1354,8 +1465,6 @@ export const ja: Record<string, string> = {
   'Ready for an explicit scan': 'スキャンの準備ができました',
 
   // Supply chain
-  'Offline inspection of lifecycle scripts, dependency sources, and supported lockfiles. Scripts are never executed and no external service is contacted.':
-    'ライフサイクルスクリプト、依存関係の取得元、対応するロックファイルをオフラインで検査します。スクリプトの実行や外部サービスへの接続は行いません。',
   'Scan Supply Chain': 'サプライチェーンをスキャン',
   'The supply-chain scan failed.': 'サプライチェーンのスキャンに失敗しました。',
   'No supported lockfile format was inspected for this package manager; the result is partial.':
@@ -1419,7 +1528,6 @@ export const ja: Record<string, string> = {
     '対応するオフラインルールでは問題は検出されませんでした。',
 
   // Threat explanations
-  'Remote code execution (RCE)': 'リモートコード実行（RCE）',
   'File deletion': 'ファイルの削除',
   'Permission change': '権限の変更',
   'Past supply-chain compromise': '過去のサプライチェーン侵害',
@@ -1490,6 +1598,12 @@ export const ja: Record<string, string> = {
   'local path': 'ローカルパス',
   'URL source': 'URL',
   'alternate registry': '別のレジストリ',
+  'Symbolic links are not followed; this project was not inspected.':
+    'シンボリックリンクはたどらないため、このプロジェクトは検査していません。',
+  'Yarn lockfiles are not supported.':
+    'Yarnのロックファイルには対応していません。',
+  'The binary bun.lockb format is not supported.':
+    'バイナリ形式のbun.lockbには対応していません。',
 
   // GitHub Actions
   'GitHub Actions': 'GitHub Actions',

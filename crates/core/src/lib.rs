@@ -27,6 +27,7 @@ mod review;
 mod scanner;
 mod security;
 mod storage;
+mod vulnerability;
 mod workflow;
 mod workspace_scan;
 mod workspaces;

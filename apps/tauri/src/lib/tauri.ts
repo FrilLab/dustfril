@@ -39,6 +39,7 @@ import type {
   ExplorerProgress,
   ExplorerQuery,
 } from '../types/explorer';
+import type { VulnerabilityReport, VulnerabilityScanProgress } from '../types/vulnerability';
 import type {
   CacheScanRequest,
   CleanupProgress,
@@ -58,6 +59,7 @@ const commands = {
   analyzeWorkspace: 'analyze_workspace',
   audit: 'audit',
   securityScan: 'security_scan',
+  scanVulnerabilities: 'scan_vulnerabilities',
   integrityScan: 'integrity_scan',
   workflowScan: 'workflow_scan',
   suggestForGoal: 'suggest_for_goal',
@@ -234,6 +236,21 @@ export function auditScripts(options: RunOptions) {
 
 export function securityScan(options: RunOptions) {
   return invoke<SecurityScanResponse>(commands.securityScan, { options });
+}
+
+/** Sends package names and versions to OSV.dev. Call it only on request. */
+export function scanVulnerabilities(
+  options: RunOptions,
+  operationId: string,
+  onProgress: (progress: VulnerabilityScanProgress) => void,
+) {
+  const channel = new Channel<VulnerabilityScanProgress>();
+  channel.onmessage = onProgress;
+  return invoke<VulnerabilityReport>(commands.scanVulnerabilities, {
+    options,
+    operationId,
+    onProgress: channel,
+  });
 }
 
 export function scanExecutableIntegrity(options: IntegrityScanOptions) {

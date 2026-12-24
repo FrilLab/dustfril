@@ -186,9 +186,23 @@ Commands:
 `package-lock.json`, `pnpm-lock.yaml`, `bun.lock`, and `Cargo.lock`. It reports
 suspicious lifecycle scripts, dependencies sourced outside public registries,
 package names on a built-in list of historically compromised packages, and
-missing or changed lockfiles. Parse and read failures identify the relevant
-manifest or lockfile and fail the scan. It never runs detected commands,
+missing or changed lockfiles. Every project below the folder is inspected.
+`node_modules`, `target`, `build`, `dist`, hidden folders except `.github`, and
+folders you excluded hold no projects. A malformed or unreadable file directly
+in the folder fails the scan; in a project below it, the file is listed as not
+inspected and the result is partial. Members of a workspace are covered by its
+lockfile. The scan never runs detected commands,
 invokes a package manager, contacts the network, or modifies project files.
+
+The desktop app can also look up known vulnerabilities (CVE, GHSA, RustSec).
+**Query Vulnerability DB (OSV)** is the only action that does this. It sends the
+ecosystem, name, and exact version of locked packages to
+[OSV.dev](https://osv.dev), never code, paths, or environment variables.
+Packages that a lockfile resolves from Git, a URL, or another registry are not
+sent and are counted as unchecked. pnpm lockfiles do not record a registry set
+in `.npmrc`, so names of packages from such a registry can be sent. Failed
+requests and unsupported or missing lockfiles are shown as unchecked, never as
+clean.
 
 `security workflows` inspects only direct `.github/workflows/*.yml`
 and `*.yaml` files. It parses workflow, job, and step structure,

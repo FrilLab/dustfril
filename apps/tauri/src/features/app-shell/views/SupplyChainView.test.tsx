@@ -59,7 +59,78 @@ const report: SecurityScanResponse = {
   manifests: ['/workspace/package.json'],
 };
 
+const noLookup = {
+  vulnerabilities: {
+    review: null,
+    reviewed: null,
+    scannedAt: null,
+    progress: null,
+    running: false,
+    stopping: false,
+    error: null,
+    scan: vi.fn(),
+    stop: vi.fn(),
+    clear: vi.fn(),
+  },
+  onQueryVulnerabilities: vi.fn(),
+};
+
 describe('SupplyChainView', () => {
+  it('queries OSV only from its own button and lets the user stop', () => {
+    const onScan = vi.fn();
+    const onQueryVulnerabilities = vi.fn();
+    const stop = vi.fn();
+    const view = (running: boolean) => (
+      <SupplyChainView
+        root="/workspace"
+        operation={{ status: 'success', requestId: 1, data: report }}
+        canScan
+        onScan={onScan}
+        vulnerabilities={{ ...noLookup.vulnerabilities, running, stop }}
+        onQueryVulnerabilities={onQueryVulnerabilities}
+      />
+    );
+    const { rerender } = render(view(false));
+    expect(screen.getByText(/Sends only package names and versions/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Scan Supply Chain' }));
+    expect(onScan).toHaveBeenCalledOnce();
+    expect(onQueryVulnerabilities).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Query Vulnerability DB (OSV)' }));
+    expect(onQueryVulnerabilities).toHaveBeenCalledOnce();
+
+    rerender(view(true));
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(stop).toHaveBeenCalledOnce();
+  });
+
+  it('reports projects that were not inspected as a partial result', () => {
+    render(
+      <SupplyChainView
+        root="/workspace"
+        operation={{
+          status: 'success',
+          requestId: 1,
+          data: {
+            ...report,
+            findings: [],
+            notices: [
+              { path: '/workspace/bad/package.json', kind: 'unreadable', reason: 'malformed' },
+            ],
+          },
+        }}
+        canScan
+        onScan={vi.fn()}
+        {...noLookup}
+      />,
+    );
+    expect(screen.getByText('Not inspected: bad/package.json — malformed')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Scan completed with zero findings' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('requires an explicit scan and does not scan while rendering', () => {
     const onScan = vi.fn();
 
@@ -69,6 +140,7 @@ describe('SupplyChainView', () => {
         operation={{ status: 'idle', requestId: 0 }}
         canScan
         onScan={onScan}
+        {...noLookup}
       />,
     );
 
@@ -86,6 +158,7 @@ describe('SupplyChainView', () => {
         operation={{ status: 'success', requestId: 1, data: report }}
         canScan
         onScan={vi.fn()}
+        {...noLookup}
       />,
     );
 
@@ -134,6 +207,7 @@ describe('SupplyChainView', () => {
         }}
         canScan
         onScan={vi.fn()}
+        {...noLookup}
       />,
     );
 
@@ -153,6 +227,7 @@ describe('SupplyChainView', () => {
         }}
         canScan
         onScan={vi.fn()}
+        {...noLookup}
       />,
     );
 
@@ -165,6 +240,7 @@ describe('SupplyChainView', () => {
         operation={{ status: 'error', requestId: 2, error: 'package.json: malformed JSON' }}
         canScan
         onScan={vi.fn()}
+        {...noLookup}
       />,
     );
 
@@ -189,6 +265,7 @@ describe('SupplyChainView', () => {
         }}
         canScan
         onScan={vi.fn()}
+        {...noLookup}
       />,
     );
 
@@ -253,6 +330,7 @@ describe('SupplyChainView', () => {
           operation={{ status: 'success', requestId: 1, data: guided }}
           canScan
           onScan={vi.fn()}
+          {...noLookup}
         />
       </LanguageContext.Provider>,
     );
@@ -318,13 +396,13 @@ describe('SupplyChainView', () => {
 
     const findings = within(screen.getByRole('region', { name: '발견 항목' }));
     expect(
-      findings.getAllByText(/^(심각|높음|중간)$/).map((item) => item.textContent),
-    ).toEqual(['심각', '높음', '중간']);
+      findings.getAllByText(/^(심각|높음|보통)$/).map((item) => item.textContent),
+    ).toEqual(['심각', '높음', '보통']);
     expect(findings.getByText('알려진 악성 패키지')).toBeInTheDocument();
     expect(findings.getByText('과거 공급망 침해')).toBeInTheDocument();
     expect(findings.getByText(/암호화폐를 채굴/)).toBeInTheDocument();
     expect(findings.getByText(/침해 이력 목록/)).toBeInTheDocument();
-    expect(screen.getByRole('table', { name: '잠금 파일 상태' })).toHaveTextContent('수정됨');
+    expect(screen.getByRole('table', { name: '락파일 상태' })).toHaveTextContent('수정됨');
     expect(screen.getByRole('button', { name: '발견 항목만' })).toBeInTheDocument();
     expect(screen.queryByText('Findings')).not.toBeInTheDocument();
   });

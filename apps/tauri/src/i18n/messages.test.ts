@@ -16,7 +16,7 @@ describe('translateMessage', () => {
         korean,
         'The script recursively and forcibly deletes files. Lifecycle hook: postinstall.',
       ),
-    ).toBe('파일을 하위 폴더까지 강제로 삭제합니다. 수명 주기 훅: postinstall.');
+    ).toBe('파일을 하위 폴더까지 강제로 삭제합니다. 라이프사이클 훅: postinstall.');
     expect(
       translateMessage(
         korean,
@@ -28,7 +28,7 @@ describe('translateMessage', () => {
         korean,
         'Lockfile is not tracked by Git; dependency resolution can change without review. (bun.lock)',
       ),
-    ).toBe('Git이 잠금 파일을 추적하지 않아 의존성이 검토 없이 바뀔 수 있습니다. (bun.lock)');
+    ).toBe('Git이 락파일을 추적하지 않아 의존성이 검토 없이 바뀔 수 있습니다. (bun.lock)');
     // A name that is also a label stays a name.
     expect(translateMessage(korean, 'no PATH candidate found for Cache')).toBe(
       'PATH에서 Cache을(를) 찾지 못했습니다',

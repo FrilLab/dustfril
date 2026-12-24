@@ -1,9 +1,12 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::{
     audit_tool,
     error::DustResult,
-    models::{Ecosystem, LifecycleScript, SecurityReport, SecurityWarning},
+    models::{
+        Ecosystem, LifecycleScript, SecurityReport, SecurityWarning, effective_security_ecosystems,
+    },
+    operation::CancellationToken,
     security,
 };
 
@@ -27,9 +30,25 @@ pub fn security_scan(root: &Path, ecosystems: &[Ecosystem]) -> DustResult<Vec<Se
     audit_tool::security_scan(root)
 }
 
-/// Runs the complete read-only supply-chain security scan.
+/// Runs the complete read-only supply-chain security scan. It never uses the
+/// network.
 pub fn security_scan_report(root: &Path, ecosystems: &[Ecosystem]) -> DustResult<SecurityReport> {
-    security::scan(root, ecosystems)
+    security_scan_report_excluding(root, ecosystems, &[])
+}
+
+/// Like [`security_scan_report`], without entering the folders the user
+/// excluded from scans.
+pub fn security_scan_report_excluding(
+    root: &Path,
+    ecosystems: &[Ecosystem],
+    exclusions: &[PathBuf],
+) -> DustResult<SecurityReport> {
+    security::scan(&security::Scope {
+        root,
+        ecosystems: effective_security_ecosystems(ecosystems),
+        exclusions,
+        cancellation: &CancellationToken::default(),
+    })
 }
 
 #[cfg(test)]

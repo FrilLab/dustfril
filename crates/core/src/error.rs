@@ -51,6 +51,8 @@ pub enum DustError {
     Workflow(String),
     /// Indicates that a program the user allowed did not produce a report.
     Analyzer(String),
+    /// Indicates that the vulnerability database answered no request.
+    VulnerabilityLookup(String),
 }
 
 /// Standard result type used by the core crate.
@@ -117,6 +119,9 @@ impl fmt::Display for DustError {
                 write!(f, "Workflow inspection error: {message}")
             }
             DustError::Analyzer(message) => write!(f, "Analysis failed: {message}"),
+            DustError::VulnerabilityLookup(message) => {
+                write!(f, "Vulnerability lookup failed: {message}")
+            }
         }
     }
 }

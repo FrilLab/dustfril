@@ -9,8 +9,18 @@ pub fn print_security_scan_report(report: &SecurityReport) {
         report.lockfiles.len()
     );
 
+    if report.is_partial() {
+        println!(
+            "Partial result: {} input(s) not inspected",
+            report.notices.len()
+        );
+        for notice in &report.notices {
+            println!("  {}: {}", notice.path.display(), notice.reason);
+        }
+    }
+
     if report.findings.is_empty() {
-        println!("No security findings detected.");
+        println!("No security findings detected in the inspected files.");
         return;
     }
 

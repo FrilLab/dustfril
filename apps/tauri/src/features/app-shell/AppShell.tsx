@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { GoalSelect } from '../../components/GoalSelect';
 import { ReviewCleanupDialog } from '../../components/ReviewCleanupDialog/ReviewCleanupDialog';
 import { ScanProgressBar } from '../../components/ScanProgressBar/ScanProgressBar';
@@ -13,6 +13,7 @@ import {
   reviewDeveloperCaches,
   reviewRelated,
   scanDependencyStorage,
+  scanVulnerabilities,
 } from '../../lib/tauri';
 import {
   cleanupSubViews,
@@ -59,6 +60,9 @@ export function AppShell() {
   const docker = useReviewScan(inspectDocker);
   const toolStores = useReviewScan(listToolStores);
   const oldFiles = useReviewScan(listOldFiles);
+  const vulnerabilities = useReviewScan(scanVulnerabilities);
+  // A lookup belongs to one folder.
+  useEffect(() => vulnerabilities.clear(), [app.root]);
   const [dependencySubView, setDependencySubView] = useState<DependencySubView>('inventory');
   const [cleanupSubView, setCleanupSubView] = useState<CleanupSubView>('caches');
 
@@ -299,6 +303,10 @@ export function AppShell() {
                   operation={app.securityOperation}
                   canScan={app.canScanSecurity}
                   onScan={app.handleSecurityScan}
+                  vulnerabilities={vulnerabilities}
+                  onQueryVulnerabilities={() =>
+                    vulnerabilities.scan({ root: app.root, ecosystems: ['Node', 'Rust'] })
+                  }
                 />
               ) : null}
               {app.securitySubView === 'github-actions' ? (

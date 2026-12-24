@@ -21,7 +21,8 @@ This crate contains the filesystem scanners, analyzers, cleanup planner and exec
   returned as errors instead of being silently ignored
 - `api::history`: record and load versioned activity history, including cleanup-history migration and security scan summaries
 - `api::security_scan`: preserve the lifecycle-only security warnings API
-- `api::security_scan_report`: run the complete offline supply-chain scan
+- `api::security_scan_report`: run the complete offline supply-chain scan of every project below a folder
+- `api::vulnerability::scan`: look up locked packages at OSV.dev; the only API that uses the network
 - `api::dependency_report`: build structured dependency exposure/inventory reports
 - `api::dependency_changes`: compare a parsed inventory with an explicit local baseline
 - `api::accept_dependency_baseline`: explicitly replace selected workspace baseline data
@@ -120,10 +121,12 @@ partial cleanup failures. History writes use a process-wide append lock and
 atomic replacement; callers should report history errors without discarding a
 completed primary result.
 
-Malformed or unsupported manifests and lockfiles are returned as explicit
-errors. Lifecycle scanning honors an explicit `packageManager` declaration;
+Malformed or unsupported manifests and lockfiles directly in the scanned folder
+are returned as explicit errors. In projects below it they become
+`SecurityReport::notices`, which make the report partial. Lifecycle scanning honors an explicit `packageManager` declaration;
 otherwise it uses the nearest applicable lockfile. All security behavior is
-offline and read-only, and belongs to this Core crate; CLI and Tauri only
+read-only, and everything except the explicit `api::vulnerability::scan` is
+offline. It belongs to this Core crate; CLI and Tauri only
 invoke the public API and format its results.
 
 Lockfile checks report `Missing`, `Modified`, `Untracked`, or `Clean`. Git

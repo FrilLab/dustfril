@@ -15,6 +15,7 @@ pub mod lockfile;
 pub mod review;
 pub mod scan;
 pub mod storage;
+pub mod vulnerability;
 pub mod workflow;
 pub mod workspaces;
 

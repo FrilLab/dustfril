@@ -4,7 +4,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use super::LockfileCheck;
+use super::{LockfileCheck, ResolvedPackage, SecurityNotice};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LifecycleScript {
@@ -244,6 +244,20 @@ pub struct SecurityReport {
     pub lockfiles: Vec<LockfileCheck>,
     /// Manifests successfully inspected by the report.
     pub manifests: Vec<PathBuf>,
+    /// Exact versions that the inspected lockfiles resolve from the public
+    /// registries, without duplicates.
+    #[serde(default)]
+    pub packages: Vec<ResolvedPackage>,
+    /// Inputs that were not inspected. Any entry makes the report partial.
+    #[serde(default)]
+    pub notices: Vec<SecurityNotice>,
+}
+
+impl SecurityReport {
+    /// Whether a report without findings would still not be a clean result.
+    pub fn is_partial(&self) -> bool {
+        !self.notices.is_empty()
+    }
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
