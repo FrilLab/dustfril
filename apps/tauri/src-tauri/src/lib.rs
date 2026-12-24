@@ -5,15 +5,10 @@ mod explorer;
 mod history;
 mod inventory;
 mod operations;
+mod paths;
 mod workspaces;
 
-use std::{
-    env,
-    fmt::Display,
-    fs,
-    io::ErrorKind,
-    path::{Path, PathBuf},
-};
+use std::{fmt::Display, path::Path};
 
 use contract::{
     artifact_analysis_to_dto, artifact_path, artifact_snapshot_history_to_dto,
@@ -28,6 +23,7 @@ use dustfril_core::{
     error::DustError,
     models::{AnalysisResult, DependencyReport, Ecosystem},
 };
+use paths::resolve_root;
 
 /// Offers the analysis for review. Recommendations stay visible on every
 /// candidate, but Core decides what is selected by default.
@@ -63,43 +59,6 @@ fn cleanup_plan_response(
         candidates,
         review_id: review.id,
     })
-}
-
-fn resolve_root(root: Option<String>) -> Result<PathBuf, String> {
-    match root.map(|value| value.trim().to_string()) {
-        Some(value) if !value.is_empty() => {
-            let path = PathBuf::from(value);
-            match fs::symlink_metadata(&path) {
-                Ok(metadata) if metadata.file_type().is_symlink() => Err(format!(
-                    "Path must not be a symbolic link: {}",
-                    path.display()
-                )),
-                Ok(metadata) if metadata.is_dir() => Ok(path),
-                Ok(_) => Err(format!("Path is not a directory: {}", path.display())),
-                Err(error) if error.kind() == ErrorKind::NotFound => {
-                    Err(format!("Path does not exist: {}", path.display()))
-                }
-                Err(error) => Err(format!("Cannot access path {}: {error}", path.display())),
-            }
-        }
-        _ => default_root_path(),
-    }
-}
-
-fn discover_workspace_root(start: &Path) -> Option<PathBuf> {
-    start
-        .ancestors()
-        .find(|path| path.join(".git").exists())
-        .map(Path::to_path_buf)
-}
-
-/// The project the app was started in. An app opened from Finder has none, so
-/// the user chooses a folder instead of the app suggesting the whole disk.
-fn default_root_path() -> Result<PathBuf, String> {
-    env::current_dir()
-        .ok()
-        .and_then(|directory| discover_workspace_root(&directory))
-        .ok_or_else(|| "Choose a workspace folder first.".to_owned())
 }
 
 fn verify_dependency_inventory_fingerprint(
@@ -161,17 +120,6 @@ fn record_artifact_snapshot_if_enabled(
             (None, Some(warning))
         }
     }
-}
-
-#[tauri::command]
-async fn default_root() -> Result<Option<String>, String> {
-    tokio::task::spawn_blocking(|| {
-        default_root_path()
-            .ok()
-            .map(|path| path.display().to_string())
-    })
-    .await
-    .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -524,7 +472,9 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
-            default_root,
+            paths::default_root,
+            paths::resolve_workspace_path,
+            paths::suggest_directories,
             scan,
             analyze,
             dependency_storage::scan_dependency_storage,
@@ -567,6 +517,8 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use super::*;
 
     #[test]

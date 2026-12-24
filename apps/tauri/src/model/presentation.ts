@@ -173,6 +173,15 @@ export function leafName(path: string) {
   return parts.length ? parts[parts.length - 1] : path;
 }
 
+/** Shows the home folder as `~`. The backend accepts the same notation. */
+export function abbreviateHome(path: string, home: string | null) {
+  if (!home || !path.startsWith(home)) {
+    return path;
+  }
+  const rest = path.slice(home.length);
+  return !rest || /^[\\/]/.test(rest) ? `~${rest}` : path;
+}
+
 export function pathBreadcrumb(path: string) {
   return path.split(/[\\/]/).filter(Boolean);
 }

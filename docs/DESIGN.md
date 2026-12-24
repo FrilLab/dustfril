@@ -71,7 +71,10 @@ DustFril uses a compact two-column desktop shell:
     7. **History** — Tabbed sub-navigation for **Activity** and **Artifact History**.
   - Footer theme switcher (`Light` / `Dark` / `Auto`).
 - **Top bar** (`44px`):
-  - Saved-workspace selector (with **All saved workspaces** on `Overview` and `Workspace`), `Add Workspace`, and live busy indicator.
+  - Editable path field for the open folder. It accepts `~`, suggests folders while typing, and lists the saved workspaces (with **All saved workspaces** on `Overview` and `Workspace`) and the home folder. An invalid path keeps the open folder and is explained below the field.
+  - `Open Folder…` opens the system dialog without saving. `Add Workspace` saves the open folder and appears only while it is not saved.
+  - Without a saved workspace the app opens on the home folder. Opening a folder never starts a scan.
+  - Live busy indicator.
   - Contextual primary action (`Analyze Workspace` or `Analyze All`) shown only on `Overview` and `Workspace`.
 - **Status bar** (`28px`):
   - Active workspace path breadcrumb (displayed once rather than repeated in every view header) and analyzed artifact summary.

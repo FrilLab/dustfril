@@ -979,7 +979,10 @@ dependencies = [
 name = "dustfril-tauri"
 version = "0.1.0"
 dependencies = [
+ "directories",
  "dustfril-core",
+ "icu_normalizer",
+ "rustix",
  "serde",
  "serde_json",
  "tauri",

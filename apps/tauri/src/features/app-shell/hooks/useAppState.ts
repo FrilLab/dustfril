@@ -14,6 +14,7 @@ import {
   loadPreferences,
   loadVolumes,
   refreshStorageVolume,
+  resolveWorkspacePath,
   securityScan,
   workflowSecurityScan,
 } from '../../../lib/tauri';
@@ -75,6 +76,7 @@ export type EcosystemFilter = Ecosystem | 'All';
 
 export function useAppState() {
   const [root, setRoot] = useState('');
+  const [home, setHome] = useState<string | null>(null);
   const [preferences, setPreferences] = useState<Preferences>(emptyPreferences);
   const [volumes, setVolumes] = useState<MountedVolume[]>([]);
   const [allWorkspaces, setAllWorkspaces] = useState(false);
@@ -130,15 +132,20 @@ export function useAppState() {
   const workflowRequestRef = useRef(0);
   const actionRequestRef = useRef(0);
   const artifactHistoryRequestRef = useRef(0);
+  const pathRequestRef = useRef(0);
+  const busyRef = useRef(false);
+  busyRef.current = busyAction !== null;
   const [artifactHistoryRefreshToken, setArtifactHistoryRefreshToken] = useState(0);
 
   useEffect(() => {
     Promise.all([defaultRoot(), loadPreferences()])
-      .then(([startedIn, saved]) => {
+      .then(([homeFolder, saved]) => {
         setPreferences(saved);
-        // The app opens on the saved scope; a project it was started in wins.
-        setRoot((current) => current || startedIn || saved.workspaces[0]?.path || '');
-        setAllWorkspaces(!startedIn && saved.workspaces.length > 1);
+        setHome(homeFolder);
+        // The app opens on the saved scope, or on the home folder. It is only
+        // shown: a scan always needs an explicit request.
+        setRoot((current) => current || saved.workspaces[0]?.path || homeFolder || '');
+        setAllWorkspaces(saved.workspaces.length > 1);
       })
       .catch((invokeError) => setError(String(invokeError)));
 
@@ -333,7 +340,34 @@ export function useAppState() {
     }
   }
 
+  /** Opens a typed path. Rejects, and keeps the open folder, if it is invalid. */
+  async function handleOpenPath(path: string) {
+    if (busyRef.current) {
+      return;
+    }
+    const requestId = ++pathRequestRef.current;
+    const resolved = await resolveWorkspacePath(path);
+    // Another folder or an operation may have started in the meantime.
+    if (requestId === pathRequestRef.current && !busyRef.current) {
+      handleRootChange(resolved);
+    }
+  }
+
+  async function handleBrowse() {
+    const selected = await chooseWorkspaceFolder(root || undefined);
+    if (selected) {
+      await handleOpenPath(selected);
+    }
+  }
+
+  async function handleSaveWorkspace() {
+    if (busyAction === null && root) {
+      await handlePreferenceChange({ type: 'addWorkspace', path: root });
+    }
+  }
+
   function resetWorkspaceState(nextRoot: string) {
+    pathRequestRef.current += 1;
     setCoverage(null);
     setLiveArtifacts([]);
     setScanProgress(null);
@@ -899,6 +933,7 @@ export function useAppState() {
 
   return {
     root,
+    home,
     search,
     activeCategory,
     ecosystemFilter,
@@ -957,6 +992,9 @@ export function useAppState() {
     openActivityHistory,
     handleRootChange,
     handleSelectScope,
+    handleOpenPath,
+    handleBrowse,
+    handleSaveWorkspace,
     handleAddFolder,
     handlePreferenceChange,
     refreshVolumes,

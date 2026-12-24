@@ -80,6 +80,7 @@ export function AppShell() {
       <div className="app-main-column">
         <AppHeader
           root={app.root}
+          home={app.home}
           busy={app.busyAction !== null}
           busyLabel={busyLabel}
           showAnalyzeAction={showAnalyzeAction}
@@ -88,7 +89,9 @@ export function AppShell() {
           allWorkspaces={app.allWorkspaces}
           allowAll={showAnalyzeAction}
           onSelectScope={app.handleSelectScope}
-          onAddWorkspace={() => app.handleAddFolder('addWorkspace')}
+          onOpenPath={app.handleOpenPath}
+          onBrowse={app.handleBrowse}
+          onSaveWorkspace={app.handleSaveWorkspace}
           onAnalyzeWorkspace={app.handleAnalyzeWorkspace}
         />
 
