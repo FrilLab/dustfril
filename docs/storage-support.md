@@ -115,6 +115,29 @@ Explorer, and its results cannot be selected.
   and Keychain.
 - On Windows and Linux, applications are reported as not supported.
 
+## Leftovers of applications
+
+`dfr leftovers` lists items on macOS that no installed application claims. The
+search is offline and reads fixed folders only.
+
+| Looked at | Listed when |
+| --- | --- |
+| `Caches`, `HTTPStorages`, `Logs`, `WebKit`, `Cookies`, `Preferences`, and `Saved Application State` in `~/Library` | The entry is named after an identifier that no installed application has |
+| `Application Support` in `~/Library` and `/Library` | No installed application or its maker has the name |
+| `LaunchAgents` and `LaunchDaemons` in `~/Library` and `/Library` | The link or the program it starts is gone |
+
+| Evidence | Source | Limits |
+| --- | --- | --- |
+| Owner | Metadata of applications in the Applications folders and in the Spotlight index | Without Spotlight, the owner is unknown. Applications on a disk that is not connected are not seen |
+| Install date and files left | Records of the macOS installer (`pkgutil`) | Applications that were moved or updated leave no files at the old place, so a low number alone proves nothing |
+| Maker | Signature of a program inside the folder, when macOS accepts it (`codesign`) | Only the first application or library is asked |
+| Empty folder | Every folder inside was read and none holds a file | A folder that cannot be read is listed as not checked |
+
+- An item that an installed application may use is left out, also when only one
+  part of an identifier matches its name.
+- Items of macOS are left out.
+- On Windows and Linux, the search is reported as not supported.
+
 ## Reports without cleanup
 
 These storage areas are only listed, under `Cleanup` or with `dfr inventory`.
@@ -201,6 +224,7 @@ Results and gaps are in [v0.2 validation](v0.2-validation.md).
 | Sizes | File system metadata | Not applicable | `fs/measure.rs`, `workspace_scan.rs`, `storage.rs` |
 | Tool caches | Documented location and its layout | Never when shared | `caches/tests.rs` |
 | Related files | Exact identifiers, or exact application names as weaker evidence | Generated output and own caches only | `related/tests.rs` |
+| Leftovers of applications | Identifiers and names without an installed application | No removal | `leftovers/tests.rs` |
 | Review and removal | The reviewed identity and content | Not applicable | `review/tests.rs`, `review/policy.rs`, `active_use.rs` |
 | Dependencies | Lockfiles and installed manifests | No removal | `dependency_storage/tests.rs` |
 | Docker, models, browsers, old files | Own metadata of each tool | No removal | `inventory/` |

@@ -288,14 +288,18 @@ const NAMED_LOCATIONS: &[Location] = &[
 
 /// Identity read from the bundle. The application is never started.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Bundle {
-    pub(super) identifier: String,
+pub(crate) struct Bundle {
+    pub(crate) identifier: String,
     /// The display name, then the short name when it differs.
     names: Vec<String>,
     pub(super) version: Option<String>,
 }
 
 impl Bundle {
+    pub(crate) fn names(&self) -> &[String] {
+        &self.names
+    }
+
     pub(super) fn name(&self) -> Option<&str> {
         self.names.first().map(String::as_str)
     }
@@ -526,7 +530,7 @@ fn is_distinctive(name: &str) -> bool {
         && !AMBIGUOUS_NAMES.contains(&name.to_lowercase().as_str())
 }
 
-pub(super) fn read(path: &Path) -> Result<Bundle, String> {
+pub(crate) fn read(path: &Path) -> Result<Bundle, String> {
     let file = path.join("Contents/Info.plist");
     let metadata = fs::symlink_metadata(&file)
         .map_err(|_| "It has no application metadata (Contents/Info.plist).".to_owned())?;

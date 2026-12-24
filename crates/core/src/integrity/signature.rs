@@ -33,6 +33,24 @@ pub fn verify(path: &Path) -> SignatureReport {
     }
 }
 
+/// Name in the signature of a program, when macOS accepts the signature and it
+/// goes back to Apple. The program is not started.
+pub(crate) fn maker(
+    path: &Path,
+    cancellation: &crate::operation::CancellationToken,
+) -> Option<String> {
+    #[cfg(target_os = "macos")]
+    {
+        macos::maker(path, cancellation)
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (path, cancellation);
+        None
+    }
+}
+
 pub(crate) fn target_changed_report(
     previous: &SignatureReport,
     message: impl Into<String>,

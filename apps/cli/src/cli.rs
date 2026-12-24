@@ -33,6 +33,9 @@ pub enum Commands {
     /// List what belongs to a file, project, tool cache, or application
     Related(RelatedArgs),
 
+    /// List what removed applications left behind on macOS without changing it
+    Leftovers,
+
     /// Show the largest folders and files of a folder without changing it
     Explore(ExploreArgs),
 

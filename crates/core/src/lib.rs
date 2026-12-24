@@ -18,6 +18,7 @@ mod fs;
 mod history;
 mod integrity;
 mod inventory;
+mod leftovers;
 mod lockfile;
 pub mod operation;
 mod persist;

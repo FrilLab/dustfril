@@ -4,7 +4,7 @@
 //! than a similar name. Something that is missed can be reviewed by hand;
 //! something offered by mistake could be deleted.
 
-mod application;
+pub(crate) mod application;
 mod folder;
 pub(crate) mod installed;
 mod sidecar;
@@ -287,7 +287,7 @@ fn changed(reason: &str) -> CleanupFailureReason {
 }
 
 /// Whether an entry exists, without following a link.
-fn exists(path: &Path) -> bool {
+pub(crate) fn exists(path: &Path) -> bool {
     !matches!(fs::symlink_metadata(path), Err(error) if error.kind() == io::ErrorKind::NotFound)
 }
 
