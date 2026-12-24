@@ -3,15 +3,17 @@ use std::{collections::BTreeMap, fs, path::Path};
 use serde::Deserialize;
 
 use crate::{
-    audit_tool::{self, package_manager},
+    audit_tool::{package_manager, risk},
     error::{DustError, DustResult},
     fs::walk_dirs,
-    models::{LifecycleScript, ScriptType},
+    models::{LifecycleScript, ScriptContext, ScriptType},
 };
 
 #[derive(Debug, Deserialize)]
 struct PackageJson {
     name: Option<String>,
+    /// Kept as any value, so that an unusual version never fails the scan.
+    version: Option<serde_json::Value>,
     scripts: Option<BTreeMap<String, String>>,
 }
 
@@ -83,17 +85,27 @@ fn lifecycle_scripts(
     };
 
     let package_name = package.name.unwrap_or_else(|| "<unknown>".into());
+    let version = package
+        .version
+        .as_ref()
+        .and_then(serde_json::Value::as_str)
+        .map(str::trim)
+        .filter(|version| !version.is_empty())
+        .map(str::to_owned);
 
     result.extend(scripts.into_iter().filter_map(|(name, command)| {
         let script_type = ScriptType::from_script_name(&name)?;
+        let context = ScriptContext::new(script_type, manifest_path);
 
         Some(LifecycleScript {
             package: package_name.clone(),
             manifest_path: manifest_path.to_path_buf(),
             package_manager,
             script_type,
-            risk_level: audit_tool::classify(&command),
+            risk_level: risk::classify_in_context(&command, context),
             command,
+            version: version.clone(),
+            context: Some(context),
         })
     }));
 

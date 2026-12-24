@@ -415,7 +415,7 @@ function LastCleanupSummary({ entry }: { entry: ActivityRecord }) {
         {artifactCount(itemCount, t)} · {formatBytes(cleanupBytes(details))}
       </span>
       <span>
-        {cleanupModeLabel(details.mode)} · {status}
+        {t(cleanupModeLabel(details.mode))} · {t(status)}
       </span>
     </div>
   );

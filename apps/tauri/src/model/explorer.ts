@@ -1,3 +1,4 @@
+import { english, type Translate } from '../i18n/language';
 import { formatCount } from '../lib/format';
 import type { Exploration, ExplorerLabel } from '../types/explorer';
 
@@ -24,14 +25,14 @@ export function trail(root: string, path: string) {
 }
 
 /** Explains what an exploration does not include, or returns null. */
-export function gapNotice(exploration: Exploration) {
+export function gapNotice(exploration: Exploration, t: Translate = english) {
   const { gaps } = exploration;
   const parts = [
-    exploration.cancelled ? 'The scan was stopped, so sizes are minimums.' : null,
-    gaps.unreadable ? `${formatCount(gaps.unreadable)} items could not be read.` : null,
-    gaps.otherVolumes ? `${formatCount(gaps.otherVolumes)} other volumes were not entered.` : null,
-    gaps.inCloud ? `${formatCount(gaps.inCloud)} items are stored in the cloud.` : null,
-    gaps.excluded ? `${formatCount(gaps.excluded)} folders are excluded.` : null,
+    exploration.cancelled ? t('The scan was stopped, so sizes are minimums.') : null,
+    gaps.unreadable ? t('{count} items could not be read.', { count: formatCount(gaps.unreadable) }) : null,
+    gaps.otherVolumes ? t('{count} other volumes were not entered.', { count: formatCount(gaps.otherVolumes) }) : null,
+    gaps.inCloud ? t('{count} items are stored in the cloud.', { count: formatCount(gaps.inCloud) }) : null,
+    gaps.excluded ? t('{count} folders are excluded.', { count: formatCount(gaps.excluded) }) : null,
   ].filter((part) => part !== null);
   return parts.length ? parts.join(' ') : null;
 }

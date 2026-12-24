@@ -39,11 +39,12 @@ export const targetKindLabels: Record<RelatedTarget['kind'], string> = {
 };
 
 /** Measured size, or that there is none. A missing size is never zero. */
-export function sizeLabel({ footprint }: ReviewCandidate) {
+export function sizeLabel({ footprint }: ReviewCandidate, t: Translate = english) {
   if (footprint.partial && !footprint.logicalBytes) {
-    return 'Not measured';
+    return t('Not measured');
   }
-  return `${formatBytes(footprint.logicalBytes)}${footprint.partial ? ' or more' : ''}`;
+  const size = formatBytes(footprint.logicalBytes);
+  return footprint.partial ? t('{size} or more', { size }) : size;
 }
 
 /** Total of a selection, counting items inside a selected folder once. */

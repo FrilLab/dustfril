@@ -4,6 +4,8 @@ import { PathActions } from '../../../components/PathActions';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
+import { useTranslate } from '../../../i18n/language';
+import { translateMessage } from '../../../i18n/messages';
 import { formatBytes, formatCount, formatDate } from '../../../lib/format';
 import { explorerLabels, gapNotice, trail } from '../../../model/explorer';
 import { leafName } from '../../../model/presentation';
@@ -28,6 +30,7 @@ type ExplorerViewProps = {
 };
 
 export function ExplorerView({ explorer, folders, busy }: ExplorerViewProps) {
+  const t = useTranslate();
   const [filter, setFilter] = useState<ExplorerFilter | 'browse'>(
     explorer.initialSearch ? 'all' : 'browse',
   );
@@ -66,15 +69,17 @@ export function ExplorerView({ explorer, folders, busy }: ExplorerViewProps) {
 
   const browsing = explorer.results === null;
   const entries = explorer.results ?? listing?.entries ?? [];
-  const notice = exploration ? gapNotice(exploration) : null;
+  const notice = exploration ? gapNotice(exploration, t) : null;
 
   return (
     <section className="view-scroll" aria-labelledby="explorer-title">
       <header className="view-header">
         <div className="view-header-copy">
-          <h1 id="explorer-title">Storage explorer</h1>
+          <h1 id="explorer-title">{t('Storage explorer')}</h1>
           <p className="view-subtitle">
-            Shows what takes up space in a folder you choose. It never selects or removes anything.
+            {t(
+              'Shows what takes up space in a folder you choose. It never selects or removes anything.',
+            )}
           </p>
         </div>
         <div className="view-header-actions">
@@ -85,7 +90,7 @@ export function ExplorerView({ explorer, folders, busy }: ExplorerViewProps) {
               onClick={explorer.stop}
               disabled={explorer.stopping}
             >
-              {explorer.stopping ? 'Stopping…' : 'Stop'}
+              {t(explorer.stopping ? 'Stopping…' : 'Stop')}
             </Button>
           ) : (
             <>
@@ -96,7 +101,7 @@ export function ExplorerView({ explorer, folders, busy }: ExplorerViewProps) {
                   disabled={busy}
                   onClick={() => void explorer.explore(exploration.root.path)}
                 >
-                  Scan again
+                  {t('Scan again')}
                 </Button>
               ) : null}
               <Button
@@ -105,7 +110,7 @@ export function ExplorerView({ explorer, folders, busy }: ExplorerViewProps) {
                 disabled={busy}
                 onClick={() => void explorer.chooseAndExplore()}
               >
-                Choose Folder
+                {t('Choose Folder')}
               </Button>
             </>
           )}
@@ -114,14 +119,22 @@ export function ExplorerView({ explorer, folders, busy }: ExplorerViewProps) {
 
       {explorer.error ? (
         <StatusBanner tone="danger" role="alert">
-          {explorer.error}
+          {translateMessage(t, explorer.error)}
         </StatusBanner>
       ) : null}
       {explorer.running ? (
         <StatusBanner tone="neutral" role="status">
           {explorer.progress
-            ? `${formatCount(explorer.progress.files)} files · ${formatBytes(explorer.progress.logicalBytes)}${explorer.progress.current ? ` · reading ${explorer.progress.current}` : ''}`
-            : 'Reading the folder…'}
+            ? [
+                t('{count} files', { count: formatCount(explorer.progress.files) }),
+                formatBytes(explorer.progress.logicalBytes),
+                explorer.progress.current
+                  ? t('reading {path}', { path: explorer.progress.current })
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            : t('Reading the folder…')}
         </StatusBanner>
       ) : null}
 
@@ -130,10 +143,15 @@ export function ExplorerView({ explorer, folders, busy }: ExplorerViewProps) {
           <AsyncStatePanel
             status="empty"
             title="Choose a folder to explore"
-            description={`${text ? `Then its contents are searched for “${text}”. ` : ''}Only file names and sizes are read. macOS may ask for access to protected folders.`}
+            description={[
+              text ? t('Then its contents are searched for “{text}”.', { text }) : null,
+              t('Only file names and sizes are read. macOS may ask for access to protected folders.'),
+            ]
+              .filter(Boolean)
+              .join(' ')}
           />
           {folders.length ? (
-            <ul className="scope-list" aria-label="Saved folders">
+            <ul className="scope-list" aria-label={t('Saved folders')}>
               {folders.map((path) => (
                 <li key={path}>
                   <button
@@ -160,7 +178,7 @@ export function ExplorerView({ explorer, folders, busy }: ExplorerViewProps) {
             </StatusBanner>
           ) : null}
           <div className="explorer-toolbar">
-            <div className="workspace-filters" role="group" aria-label="Show">
+            <div className="workspace-filters" role="group" aria-label={t('Show')}>
               {filters.map((option) => (
                 <button
                   key={option.id}
@@ -169,7 +187,7 @@ export function ExplorerView({ explorer, folders, busy }: ExplorerViewProps) {
                   aria-pressed={filter === option.id}
                   onClick={() => setFilter(option.id)}
                 >
-                  {option.label}
+                  {t(option.label)}
                 </button>
               ))}
             </div>
@@ -177,41 +195,41 @@ export function ExplorerView({ explorer, folders, busy }: ExplorerViewProps) {
               <input
                 value={text}
                 onChange={(event) => setText(event.currentTarget.value)}
-                placeholder="Search names"
-                aria-label="Search names"
+                placeholder={t('Search names')}
+                aria-label={t('Search names')}
                 spellCheck={false}
               />
             </label>
             <label className="cleanup-age-control">
-              <span>Size</span>
+              <span>{t('Size')}</span>
               <select
-                aria-label="Minimum size"
+                aria-label={t('Minimum size')}
                 value={minimumMib}
                 disabled={browsing}
                 onChange={(event) => setMinimumMib(Number(event.currentTarget.value))}
               >
-                <option value={0}>Any</option>
-                <option value={100}>100 MB or more</option>
-                <option value={1024}>1 GB or more</option>
+                <option value={0}>{t('Any')}</option>
+                <option value={100}>{t('{size} or more', { size: '100 MB' })}</option>
+                <option value={1024}>{t('{size} or more', { size: '1 GB' })}</option>
               </select>
             </label>
             <label className="cleanup-age-control">
-              <span>Unchanged</span>
+              <span>{t('Unchanged')}</span>
               <select
-                aria-label="Unchanged for"
+                aria-label={t('Unchanged for')}
                 value={unchangedForDays}
                 disabled={browsing}
                 onChange={(event) => setUnchangedForDays(Number(event.currentTarget.value))}
               >
-                <option value={0}>Any time</option>
-                <option value={90}>90 days</option>
-                <option value={365}>1 year</option>
+                <option value={0}>{t('Any time')}</option>
+                <option value={90}>{t('{count} days', { count: 90 })}</option>
+                <option value={365}>{t('1 year')}</option>
               </select>
             </label>
           </div>
 
           {browsing ? (
-            <nav className="explorer-trail" aria-label="Folder">
+            <nav className="explorer-trail" aria-label={t('Folder')}>
               {trail(exploration.root.path, listing.folder.path).map((path, index, steps) => (
                 <span key={path}>
                   {index ? <span className="breadcrumb-separator">/</span> : null}
@@ -225,18 +243,22 @@ export function ExplorerView({ explorer, folders, busy }: ExplorerViewProps) {
                 </span>
               ))}
               <span className="scope-meta">
-                {formatBytes(listing.folder.logicalBytes)} in {formatCount(listing.folder.files)}{' '}
-                files
+                {t('{size} in {count} files', {
+                  size: formatBytes(listing.folder.logicalBytes),
+                  count: formatCount(listing.folder.files),
+                })}
               </span>
             </nav>
           ) : (
             <p className="muted-copy">
-              Up to {200} of the largest matches. Age and size are hints for your review, not
-              reasons to delete.
+              {t(
+                'Up to {count} of the largest matches. Age and size are hints for your review, not reasons to delete.',
+                { count: 200 },
+              )}
             </p>
           )}
 
-          <ul className="explorer-list" aria-label={browsing ? 'Folder contents' : 'Matches'}>
+          <ul className="explorer-list" aria-label={t(browsing ? 'Folder contents' : 'Matches')}>
             {entries.map((entry) => (
               <EntryRow
                 key={entry.path}
@@ -251,11 +273,13 @@ export function ExplorerView({ explorer, folders, busy }: ExplorerViewProps) {
               />
             ))}
           </ul>
-          {!entries.length ? <p className="muted-copy">Nothing to show.</p> : null}
+          {!entries.length ? <p className="muted-copy">{t('Nothing to show.')}</p> : null}
           {browsing && listing.omitted ? (
             <p className="muted-copy">
-              {formatCount(listing.omitted)} smaller items take up{' '}
-              {formatBytes(listing.omittedBytes)}.
+              {t('{count} smaller items take up {size}.', {
+                count: formatCount(listing.omitted),
+                size: formatBytes(listing.omittedBytes),
+              })}
             </p>
           ) : null}
         </>
@@ -275,14 +299,17 @@ function EntryRow({
   showLocation: boolean;
   onOpen: () => void;
 }) {
+  const t = useTranslate();
   const share = total ? Math.min(100, (entry.logicalBytes / total) * 100) : 0;
   const name = (
     <>
       <strong>{entry.name}</strong>
       <small title={entry.path}>
         {showLocation ? `${entry.path} · ` : ''}
-        {entry.kind === 'file' ? '' : `${formatCount(entry.files)} files · `}
-        changed {formatDate(entry.modifiedMs)}
+        {entry.kind === 'file'
+          ? ''
+          : `${t('{count} files', { count: formatCount(entry.files) })} · `}
+        {t('changed {date}', { date: formatDate(entry.modifiedMs, t) })}
       </small>
     </>
   );
@@ -296,7 +323,7 @@ function EntryRow({
         <button
           type="button"
           className="scope-open"
-          aria-label={`Open ${entry.name}`}
+          aria-label={t('Open {name}', { name: entry.name })}
           onClick={onOpen}
         >
           {name}
@@ -304,7 +331,7 @@ function EntryRow({
       ) : (
         <span className="scope-open">{name}</span>
       )}
-      {entry.label ? <Badge tone="neutral">{explorerLabels[entry.label]}</Badge> : null}
+      {entry.label ? <Badge tone="neutral">{t(explorerLabels[entry.label])}</Badge> : null}
       <PathActions path={entry.path} />
       <strong className="cache-row-size">{formatBytes(entry.logicalBytes)}</strong>
     </li>

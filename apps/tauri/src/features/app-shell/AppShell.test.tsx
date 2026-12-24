@@ -21,6 +21,7 @@ import {
   suggestDirectories,
   scanExecutableIntegrity,
   workflowSecurityScan,
+  listFolder,
 } from '../../lib/tauri';
 import type {
   ArtifactSnapshotHistory,
@@ -51,6 +52,10 @@ vi.mock('../../lib/tauri', () => ({
   inspectDocker: vi.fn(),
   listToolStores: vi.fn(),
   listOldFiles: vi.fn(),
+  listFolder: vi.fn((path: string | null) =>
+    Promise.resolve({ path, parent: '/', entries: [], unreadable: 0 }),
+  ),
+  measureFolder: vi.fn().mockResolvedValue({ cancelled: false, footprint: {} }),
   listAnalyzers: vi.fn().mockResolvedValue([]),
   reviewDeveloperCaches: vi
     .fn()
@@ -150,6 +155,34 @@ describe('AppShell navigation and workflows', () => {
     );
     expect(workflowSecurityScan).toHaveBeenCalledWith({ root: '/workspace', ecosystems: [] });
     expect(loadActivityHistory).toHaveBeenCalledOnce();
+  });
+
+  it('moves the open folder when a folder in the workspace is clicked', async () => {
+    vi.mocked(listFolder).mockResolvedValueOnce({
+      path: '/workspace',
+      parent: '/',
+      entries: [
+        {
+          name: 'web',
+          path: '/workspace/web',
+          kind: 'directory',
+          hidden: false,
+          modifiedMs: null,
+          sizeBytes: null,
+        },
+      ],
+      unreadable: 0,
+    });
+    render(<AppShell />);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Workspace' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Open web' }));
+
+    await waitFor(() => expect(listFolder).toHaveBeenLastCalledWith('/workspace/web'));
+    expect(screen.getByRole('combobox', { name: 'Workspace' })).toHaveValue('~/web');
+    expect(analyzeWorkspace).not.toHaveBeenCalled();
   });
 
   it('shows volume capacity on launch without scanning', async () => {

@@ -1,3 +1,5 @@
+import { english, type Translate } from '../i18n/language';
+import { translateMessage } from '../i18n/messages';
 import type { MountedVolume, Preferences, ScanCoverage } from '../types/workspaces';
 
 /** Scope value for scanning every saved workspace together. */
@@ -21,17 +23,23 @@ export function lowVolumes(volumes: MountedVolume[], preferences: Preferences) {
 }
 
 /** Explains what a result does not cover, or returns null when it is complete. */
-export function coverageNotice(coverage: ScanCoverage | null | undefined) {
+export function coverageNotice(
+  coverage: ScanCoverage | null | undefined,
+  t: Translate = english,
+) {
   if (!coverage) {
     return null;
   }
   const missing = coverage.skipped
     .filter((root) => !root.covered)
-    .map((root) => `${root.path} was not scanned: ${root.reason}`);
+    .map((root) => t('{path} was not scanned: {reason}', {
+        path: root.path,
+        reason: translateMessage(t, root.reason),
+      }));
   if (coverage.cancelled) {
-    missing.unshift('The scan was stopped. Only the items measured until then are shown.');
+    missing.unshift(t('The scan was stopped. Only the items measured until then are shown.'));
   } else if (coverage.partial && !missing.length) {
-    missing.push('Some folders could not be read, so sizes are minimums.');
+    missing.push(t('Some folders could not be read, so sizes are minimums.'));
   }
   return missing.length ? missing.join(' ') : null;
 }

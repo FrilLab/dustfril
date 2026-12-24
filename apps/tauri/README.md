@@ -28,6 +28,8 @@ case-sensitive.
 | Command | Request | Response |
 | --- | --- | --- |
 | `default_root` | none | path string |
+| `list_folder` | `{ path }`; `null` lists the saved workspaces | `FolderListing` (direct children, without folder sizes) |
+| `measure_folder` | `{ path, operationId, onMeasured }` | `FolderTotal`; each measured folder is sent over the `onMeasured` channel, and `cancel_operation` stops it |
 | `scan` | `{ options: RunOptions }` | `ScanResponse` (may include additive `historyWarning`, `artifactSnapshot`, or `artifactSnapshotWarning`) |
 | `analyze` | `{ options: RunOptions }` | `AnalysisResponse` |
 | `analyze_workspace` | `{ options: RunOptions }` | `WorkspaceAnalysisResponse` (analysis and cleanup plan from one scan) |

@@ -7,6 +7,7 @@ pub mod dependency_storage;
 pub mod developer_cache;
 pub mod explorer;
 pub mod export;
+pub mod folder;
 pub mod history;
 pub mod integrity;
 pub mod inventory;

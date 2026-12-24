@@ -13,11 +13,11 @@ use dustfril_core::models::{
     Ecosystem, ExecutableObservation, IntegrityCheck, IntegrityFailure, IntegrityFailureKind,
     IntegrityReport, IntegrityStatus, LifecycleScript, LockfileCheck, LockfileKind, LockfileStatus,
     PackageManager, ProjectIdentity, ProjectTechnology, RecommendationPolicy, RiskLevel,
-    ScriptType, SecurityFinding, SecurityNoticeKind, SecurityReport, SecurityWarning,
-    SignatureFailure, SignatureFailureKind, SignaturePlatform, SignatureReport, SignatureStatus,
-    StorageFootprint, StorageSummary, TechnologyEvidence, ToolSpec, VolumeObservation,
-    VolumeStorage, Workflow, WorkflowExposureSink, WorkflowFinding, WorkflowFindingCategory,
-    WorkflowScanNotice, WorkflowScanReport, DEFAULT_CLEANUP_AGE_DAYS,
+    ScriptContext, ScriptType, SecurityFinding, SecurityGuidance, SecurityNoticeKind,
+    SecurityReport, SecurityWarning, SignatureFailure, SignatureFailureKind, SignaturePlatform,
+    SignatureReport, SignatureStatus, StorageFootprint, StorageSummary, TechnologyEvidence,
+    ToolSpec, VolumeObservation, VolumeStorage, Workflow, WorkflowExposureSink, WorkflowFinding,
+    WorkflowFindingCategory, WorkflowScanNotice, WorkflowScanReport, DEFAULT_CLEANUP_AGE_DAYS,
     MAX_ARTIFACT_SNAPSHOTS_PER_WORKSPACE,
 };
 use serde::{Deserialize, Serialize};
@@ -477,6 +477,10 @@ pub(crate) struct LifecycleScriptDto {
     pub(crate) script_type: ScriptTypeDto,
     pub(crate) command: String,
     pub(crate) risk_level: RiskLevelDto,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) context: Option<ScriptContext>,
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -679,6 +683,10 @@ pub(crate) struct SecurityFindingDto {
     pub(crate) risk_level: RiskLevelDto,
     pub(crate) evidence: Option<String>,
     pub(crate) reason: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) guidance: Option<SecurityGuidance>,
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -1040,6 +1048,8 @@ impl From<LifecycleScript> for LifecycleScriptDto {
             script_type: script.script_type.into(),
             command: script.command,
             risk_level: script.risk_level.into(),
+            version: script.version,
+            context: script.context,
         }
     }
 }
@@ -1256,6 +1266,8 @@ impl From<SecurityFinding> for SecurityFindingDto {
             risk_level: finding.risk_level.into(),
             evidence: finding.evidence,
             reason: finding.reason,
+            version: finding.version,
+            guidance: finding.guidance,
         }
     }
 }
@@ -1478,6 +1490,9 @@ mod tests {
     use dustfril_core::models::{
         AnalysisResult, DeveloperCache, DeveloperCacheDiscovery, DeveloperCacheKind,
         DeveloperCacheScope, DeveloperCacheSupportState,
+    };
+    use dustfril_core::models::{
+        ExecutionCondition, PackageIncident, RecommendedAction, ThreatImpact,
     };
     use serde_json::json;
     use tempfile::TempDir;
@@ -1879,6 +1894,8 @@ mod tests {
             script_type: ScriptTypeDto::PrepublishOnly,
             command: "node publish.js".to_string(),
             risk_level: RiskLevelDto::High,
+            version: None,
+            context: None,
         };
 
         assert_eq!(
@@ -1903,6 +1920,11 @@ mod tests {
             script_type: ScriptTypeDto::Postinstall,
             command: "curl payload && ./payload".to_string(),
             risk_level: RiskLevelDto::Critical,
+            version: Some("1.0.0".to_string()),
+            context: Some(ScriptContext::new(
+                ScriptType::Postinstall,
+                Path::new("/workspace/node_modules/demo/package.json"),
+            )),
         };
 
         assert_eq!(
@@ -1913,7 +1935,9 @@ mod tests {
                 "packageManager": "npm",
                 "scriptType": "postinstall",
                 "command": "curl payload && ./payload",
-                "riskLevel": "Critical"
+                "riskLevel": "Critical",
+                "version": "1.0.0",
+                "context": {"condition": "dependencyInstall", "inNodeModules": true}
             })
         );
     }
@@ -2172,6 +2196,8 @@ mod tests {
                 script_type: ScriptType::Postinstall,
                 command: "curl payload | bash".to_owned(),
                 risk_level: RiskLevel::High,
+                version: None,
+                context: None,
             }],
             notices: vec![dustfril_core::models::SecurityNotice {
                 path: "/workspace/app/yarn.lock".into(),
@@ -2210,6 +2236,41 @@ mod tests {
         assert_eq!(
             wire["lifecycleScripts"][0]["manifestPath"],
             "/workspace/node_modules/demo/package.json"
+        );
+    }
+
+    #[test]
+    fn security_finding_version_and_guidance_are_additive() {
+        let finding = SecurityFinding::new(
+            "/workspace/package-lock.json".into(),
+            dustfril_core::models::SecurityFindingKind::KnownMaliciousPackage,
+            Some("rc".to_owned()),
+            RiskLevel::Critical,
+            None,
+            "Known package.",
+        )
+        .with_version(Some("1.2.9".to_owned()))
+        .with_guidance(SecurityGuidance {
+            impact: ThreatImpact::SupplyChainCompromise,
+            condition: ExecutionCondition::PackageUse,
+            actions: vec![RecommendedAction::VerifySafeVersion],
+            incident: Some(PackageIncident {
+                affected_versions: vec!["1.2.9".to_owned()],
+                summary: "Hijacked.".to_owned(),
+            }),
+        });
+
+        let wire = serde_json::to_value(SecurityFindingDto::from(finding)).unwrap();
+
+        assert_eq!(wire["version"], "1.2.9");
+        assert_eq!(
+            wire["guidance"],
+            json!({
+                "impact": "supplyChainCompromise",
+                "condition": "packageUse",
+                "actions": ["verifySafeVersion"],
+                "incident": {"affectedVersions": ["1.2.9"], "summary": "Hijacked."}
+            })
         );
     }
 

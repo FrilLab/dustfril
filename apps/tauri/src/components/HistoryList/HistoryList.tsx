@@ -10,6 +10,8 @@ import type {
   ScanAccessSummary,
   SecurityActivityFinding,
 } from '../../types/workflow';
+import { useTranslate } from '../../i18n/language';
+import { translateMessage } from '../../i18n/messages';
 import { formatBytes, formatDate, formatSignedBytes } from '../../lib/format';
 import {
   cleanupBytes,
@@ -34,6 +36,7 @@ type HistoryListProps = {
 };
 
 export function HistoryList(props: HistoryListProps) {
+  const t = useTranslate();
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
   const [sort, setSort] = useState<HistorySortState>({ column: 'time', direction: 'desc' });
   const selectedEntry = props.entries.find((entry) => entry.id === selectedEntryId) ?? null;
@@ -73,8 +76,8 @@ export function HistoryList(props: HistoryListProps) {
   if (!props.entries.length) {
     return (
       <div className="empty-state" aria-live="polite">
-        <p>No activity yet</p>
-        <p>Scans and cleanup operations will appear here.</p>
+        <p>{t('No activity yet')}</p>
+        <p>{t('Scans and cleanup operations will appear here.')}</p>
       </div>
     );
   }
@@ -84,7 +87,7 @@ export function HistoryList(props: HistoryListProps) {
       className={`history-list-layout${selectedEntry ? ' history-list-layout-with-drawer' : ''}`}
     >
       <div className="history-list-scroll">
-        <div className="history-table" role="table" aria-label="Activity history">
+        <div className="history-table" role="table" aria-label={t('Activity history')}>
           <div className="history-row history-row-header" role="row">
             <SortableHeader
               label="Time"
@@ -147,7 +150,11 @@ function HistoryRow({
   selected: boolean;
   onSelect: () => void;
 }) {
+  const t = useTranslate();
   const status = historyStatusLabel(entry);
+  const label = historyTargetLabel(entry);
+  const target = label === 'Unknown' ? t(label) : label;
+  const result = historyResultLabel(entry, t);
 
   return (
     <div
@@ -161,20 +168,20 @@ function HistoryRow({
           onSelect();
         }
       }}
-      aria-label={`Inspect ${entry.kind} activity for ${historyTargetLabel(entry)}`}
+      aria-label={t('Inspect {kind} activity for {target}', { kind: t(entry.kind), target })}
     >
       <span className="history-time" role="cell">
         {formatHistoryDate(entry.timestampMs)}
       </span>
-      <span role="cell">{entry.kind}</span>
-      <span role="cell" title={historyTargetLabel(entry)}>
-        {historyTargetLabel(entry)}
+      <span role="cell">{t(entry.kind)}</span>
+      <span role="cell" title={target}>
+        {target}
       </span>
-      <span className="history-result" role="cell" title={historyResultLabel(entry)}>
-        {historyResultLabel(entry)}
+      <span className="history-result" role="cell" title={result}>
+        {result}
       </span>
       <span role="cell">
-        <Badge tone={historyStatusTone(status)}>{status}</Badge>
+        <Badge tone={historyStatusTone(status)}>{t(status)}</Badge>
       </span>
       <span className="history-chevron" role="cell" aria-hidden="true">
         ›
@@ -190,14 +197,15 @@ function HistoryDetailsDrawer({
   entry: ActivityRecord;
   onClose: () => void;
 }) {
-  const title = `${entry.kind} details`;
+  const t = useTranslate();
+  const title = t('{kind} details', { kind: t(entry.kind) });
   const status = historyStatusLabel(entry);
 
   return (
-    <aside className="inspector-pane" aria-label="History details">
+    <aside className="inspector-pane" aria-label={t('History details')}>
       <div className="inspector-header">
-        <span className="inspector-header-title">History details</span>
-        <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close history details">
+        <span className="inspector-header-title">{t('History details')}</span>
+        <Button variant="ghost" size="icon" onClick={onClose} aria-label={t('Close history details')}>
           ×
         </Button>
       </div>
@@ -207,7 +215,7 @@ function HistoryDetailsDrawer({
             {title}
           </h2>
           <span className="inspector-subtitle">{formatDate(entry.timestampMs)}</span>
-          <Badge tone={historyStatusTone(status)}>{status}</Badge>
+          <Badge tone={historyStatusTone(status)}>{t(status)}</Badge>
         </div>
 
         {entry.kind === 'Scan' ? <ScanDetails details={entry.result.details} /> : null}
@@ -219,12 +227,13 @@ function HistoryDetailsDrawer({
 }
 
 function ScanDetails({ details }: { details: ActivityDetails }) {
+  const t = useTranslate();
   const summary = details.accessSummary;
 
   return (
     <>
       <dl className="inspector-details">
-        <Detail label="Target" value={details.path ?? 'Unknown'} />
+        <Detail label="Target" value={details.path ?? t('Unknown')} />
         <Detail label="Artifacts" value={String(details.artifacts ?? 0)} />
         <Detail label="Total size" value={formatBytes(details.size ?? 0)} />
       </dl>
@@ -235,9 +244,10 @@ function ScanDetails({ details }: { details: ActivityDetails }) {
 }
 
 function ScanAccessDetails({ summary }: { summary: ScanAccessSummary }) {
+  const t = useTranslate();
   return (
     <section className="history-drawer-section" aria-labelledby="scan-access-heading">
-      <h3 id="scan-access-heading">Scan access</h3>
+      <h3 id="scan-access-heading">{t('Scan access')}</h3>
       <dl className="inspector-details">
         <Detail label="Directories" value={String(summary.directoriesVisited)} />
         <Detail label="Files inspected" value={String(summary.filesInspected)} />
@@ -249,7 +259,7 @@ function ScanAccessDetails({ summary }: { summary: ScanAccessSummary }) {
       {summary.failureSamples.length ? (
         <FailureList
           label="Representative failures"
-          items={summary.failureSamples.map((failure) => `${failure.path}: ${failure.reason}`)}
+          items={summary.failureSamples.map((failure) => `${failure.path}: ${translateMessage(t, failure.reason)}`)}
         />
       ) : null}
     </section>
@@ -257,6 +267,7 @@ function ScanAccessDetails({ summary }: { summary: ScanAccessSummary }) {
 }
 
 function CleanupDetails({ details }: { details: ActivityDetails }) {
+  const t = useTranslate();
   const items = cleanupItems(details);
   const succeededCount = items.filter((item) => item.status === 'succeeded').length;
   const failedCount = items.filter((item) => item.status === 'failed').length;
@@ -267,7 +278,7 @@ function CleanupDetails({ details }: { details: ActivityDetails }) {
     <>
       <dl className="inspector-details">
         {details.target ? <Detail label="Target / workspace" value={details.target} /> : null}
-        <Detail label="Mode" value={cleanupModeLabel(details.mode)} />
+        <Detail label="Mode" value={t(cleanupModeLabel(details.mode))} />
         <Detail label="Items" value={String(affectedCount)} />
         <Detail
           label={details.mode === 'trash' ? 'Moved to Trash' : 'Deleted size'}
@@ -276,12 +287,18 @@ function CleanupDetails({ details }: { details: ActivityDetails }) {
         {volumeChange !== null ? (
           <Detail label="Observed free space change" value={formatSignedBytes(volumeChange)} />
         ) : null}
-        <Detail label="Result" value={`${succeededCount} succeeded · ${failedCount} failed`} />
+        <Detail
+          label="Result"
+          value={[
+            t('{count} succeeded', { count: succeededCount }),
+            t('{count} failed', { count: failedCount }),
+          ].join(' · ')}
+        />
       </dl>
 
       {items.length ? (
         <section className="history-drawer-section" aria-labelledby="cleanup-items-heading">
-          <h3 id="cleanup-items-heading">Affected targets</h3>
+          <h3 id="cleanup-items-heading">{t('Affected targets')}</h3>
           {items.map((item, index) => (
             <CleanupItem item={item} mode={details.mode} key={`${item.path}-${index}`} />
           ))}
@@ -300,12 +317,15 @@ function CleanupItem({
   item: CleanupActivityItem;
   mode: ActivityDetails['mode'];
 }) {
+  const t = useTranslate();
   const outcome =
     item.status === 'succeeded'
       ? mode === 'trash'
-        ? 'Moved to Trash'
-        : 'Deleted permanently'
-      : `Failed${item.reason ? `: ${item.reason}` : ''}`;
+        ? t('Moved to Trash')
+        : t('Deleted permanently')
+      : item.reason
+        ? t('Failed: {reason}', { reason: translateMessage(t, item.reason) })
+        : t('Failed');
 
   return (
     <div className="history-cleanup-item">
@@ -322,15 +342,16 @@ function CleanupItem({
 }
 
 function SecurityDetails({ details }: { details: ActivityDetails }) {
+  const t = useTranslate();
   const findings = details.findings ?? [];
 
   return (
     <>
       <dl className="inspector-details">
-        <Detail label="Target" value={details.path ?? 'Unknown'} />
-        <Detail label="Ecosystems" value={securityEcosystemLabel(details.ecosystems)} />
+        <Detail label="Target" value={details.path ?? t('Unknown')} />
+        <Detail label="Ecosystems" value={t(securityEcosystemLabel(details.ecosystems))} />
         <Detail label="Findings" value={String(details.findingCount ?? findings.length)} />
-        <Detail label="Highest risk" value={details.highestRisk ?? 'None'} />
+        <Detail label="Highest risk" value={t(details.highestRisk ?? 'None')} />
       </dl>
 
       {details.reason ? <FailureReason value={details.reason} /> : null}
@@ -340,16 +361,17 @@ function SecurityDetails({ details }: { details: ActivityDetails }) {
 }
 
 function SecurityFindingList({ findings }: { findings: SecurityActivityFinding[] }) {
+  const t = useTranslate();
   return (
     <section className="history-drawer-section" aria-labelledby="history-findings-heading">
-      <h3 id="history-findings-heading">Findings</h3>
+      <h3 id="history-findings-heading">{t('Findings')}</h3>
       {findings.map((finding, index) => (
         <div key={`${finding.rule}-${finding.source}-${index}`} className="history-cleanup-item">
           <strong>
-            {finding.rule} · {finding.risk}
+            {t(finding.rule)} · {t(finding.risk)}
           </strong>
           <span className="history-cleanup-item-path">{finding.source}</span>
-          <span className="muted-copy">{finding.reason}</span>
+          <span className="muted-copy">{translateMessage(t, finding.reason)}</span>
         </div>
       ))}
     </section>
@@ -357,9 +379,10 @@ function SecurityFindingList({ findings }: { findings: SecurityActivityFinding[]
 }
 
 function FailureList({ label, items }: { label: string; items: string[] }) {
+  const t = useTranslate();
   return (
     <div className="history-drawer-section">
-      <h3>{label}</h3>
+      <h3>{t(label)}</h3>
       <ul className="warning-list">
         {items.map((item, index) => (
           <li key={`${item}-${index}`}>{item}</li>
@@ -370,13 +393,15 @@ function FailureList({ label, items }: { label: string; items: string[] }) {
 }
 
 function FailureReason({ value }: { value: string }) {
-  return <StatusBanner tone="danger">{value}</StatusBanner>;
+  const t = useTranslate();
+  return <StatusBanner tone="danger">{translateMessage(t, value)}</StatusBanner>;
 }
 
 function Detail({ label, value }: { label: string; value: string }) {
+  const t = useTranslate();
   return (
     <div>
-      <dt>{label}</dt>
+      <dt>{t(label)}</dt>
       <dd title={value}>{value}</dd>
     </div>
   );

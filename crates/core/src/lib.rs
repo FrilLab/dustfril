@@ -13,6 +13,7 @@ mod dependency_baseline;
 mod dependency_storage;
 mod developer_cache;
 mod explorer;
+mod folder;
 mod fs;
 mod history;
 mod integrity;

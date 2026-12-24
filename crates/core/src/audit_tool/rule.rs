@@ -1,4 +1,6 @@
-use crate::models::RiskLevel;
+use crate::models::{
+    ExecutionCondition, RecommendedAction, RiskLevel, ScriptContext, SecurityGuidance, ThreatImpact,
+};
 
 use super::command::{self, Segment, Separator};
 
@@ -9,8 +11,36 @@ pub struct SecurityRule {
     pub id: &'static str,
     pub risk_level: RiskLevel,
     pub reason: &'static str,
+    pub impact: ThreatImpact,
+    pub actions: &'static [RecommendedAction],
+    /// Reported even for a hook that never runs, because legitimate packages
+    /// have no use for the pattern. Other rules match ordinary build steps.
+    pub always_reported: bool,
     pub matcher: fn(&[Segment]) -> bool,
 }
+
+impl SecurityRule {
+    /// Explains the rule for a hook that runs under `condition`.
+    pub fn guidance(&self, condition: ExecutionCondition) -> SecurityGuidance {
+        SecurityGuidance {
+            impact: self.impact,
+            condition,
+            actions: self.actions.to_vec(),
+            incident: None,
+        }
+    }
+}
+
+const REMOTE_CODE_ACTIONS: &[RecommendedAction] = &[
+    RecommendedAction::IgnoreScripts,
+    RecommendedAction::InspectScript,
+    RecommendedAction::ReviewLockfileDiff,
+    RecommendedAction::VerifySafeVersion,
+];
+const LOCAL_CHANGE_ACTIONS: &[RecommendedAction] = &[
+    RecommendedAction::InspectScript,
+    RecommendedAction::IgnoreScripts,
+];
 
 /// Rules are ordered from the most specific/highest-impact pattern to the
 /// broadest one. The first matching rule is the reported finding.
@@ -19,38 +49,66 @@ pub static SECURITY_RULES: &[SecurityRule] = &[
         id: "download-and-execute",
         risk_level: RiskLevel::Critical,
         reason: "A download command is chained to local executable code.",
+        impact: ThreatImpact::RemoteCodeExecution,
+        actions: REMOTE_CODE_ACTIONS,
+        always_reported: true,
         matcher: matches_download_and_execute,
     },
     SecurityRule {
         id: "remote-script-pipe",
         risk_level: RiskLevel::High,
         reason: "Remote content is piped directly to a shell without verification.",
+        impact: ThreatImpact::RemoteCodeExecution,
+        actions: REMOTE_CODE_ACTIONS,
+        always_reported: true,
         matcher: matches_remote_script_pipe,
     },
     SecurityRule {
         id: "powershell-execution",
         risk_level: RiskLevel::High,
         reason: "PowerShell or a dynamic PowerShell expression can execute untrusted code.",
+        impact: ThreatImpact::RemoteCodeExecution,
+        actions: REMOTE_CODE_ACTIONS,
+        always_reported: true,
         matcher: matches_powershell_execution,
     },
     SecurityRule {
         id: "permission-modification",
         risk_level: RiskLevel::Medium,
         reason: "The script changes file ownership or executable permissions.",
+        impact: ThreatImpact::PermissionChange,
+        actions: LOCAL_CHANGE_ACTIONS,
+        always_reported: false,
         matcher: matches_permission_modification,
     },
     SecurityRule {
         id: "destructive-delete",
         risk_level: RiskLevel::High,
         reason: "The script recursively and forcibly deletes files.",
+        impact: ThreatImpact::FileDeletion,
+        actions: LOCAL_CHANGE_ACTIONS,
+        always_reported: false,
         matcher: matches_destructive_delete,
     },
 ];
 
 pub fn find(command: &str) -> Option<&'static SecurityRule> {
+    matching(command, false)
+}
+
+/// Finds the rule to report for a lifecycle hook. A publish-only hook of an
+/// installed package never runs, so cleaning its own build output is no risk.
+pub fn find_in_context(command: &str, context: ScriptContext) -> Option<&'static SecurityRule> {
+    matching(command, context.is_dormant())
+}
+
+fn matching(command: &str, dormant: bool) -> Option<&'static SecurityRule> {
     let segments = command::parse(command);
 
-    SECURITY_RULES.iter().find(|rule| (rule.matcher)(&segments))
+    SECURITY_RULES
+        .iter()
+        .filter(|rule| rule.always_reported || !dormant)
+        .find(|rule| (rule.matcher)(&segments))
 }
 
 fn matches_download_and_execute(segments: &[Segment]) -> bool {
@@ -188,6 +246,36 @@ mod tests {
         assert_eq!(
             find("chmod +x install.sh").unwrap().id,
             "permission-modification"
+        );
+    }
+
+    #[test]
+    fn every_rule_explains_its_impact_and_what_to_do() {
+        for rule in SECURITY_RULES {
+            let guidance = rule.guidance(ExecutionCondition::DependencyInstall);
+
+            assert_eq!(guidance.condition, ExecutionCondition::DependencyInstall);
+            assert!(!guidance.actions.is_empty(), "{}", rule.id);
+            assert!(
+                guidance.actions.contains(&RecommendedAction::IgnoreScripts),
+                "{}",
+                rule.id
+            );
+            // Remote code is never excused by the place it was found in.
+            assert_eq!(
+                rule.always_reported,
+                rule.impact == ThreatImpact::RemoteCodeExecution,
+                "{}",
+                rule.id
+            );
+        }
+        assert_eq!(
+            find("rm -rf dist").unwrap().impact,
+            ThreatImpact::FileDeletion
+        );
+        assert_eq!(
+            find("chmod +x run.sh").unwrap().impact,
+            ThreatImpact::PermissionChange
         );
     }
 

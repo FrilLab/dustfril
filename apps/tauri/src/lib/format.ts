@@ -1,3 +1,4 @@
+import { english, type Translate } from '../i18n/language';
 import type { Recommendation, RiskLevel, StorageFootprint } from '../types/workflow';
 
 const numberFormatter = new Intl.NumberFormat('en-US');
@@ -37,17 +38,17 @@ export function formatSignedBytes(bytes: number) {
   return `${bytes > 0 ? '+' : '-'}${numberFormatter.format(Math.abs(bytes))} bytes`;
 }
 
-export function formatAge(days: number | null) {
+export function formatAge(days: number | null, t: Translate = english) {
   if (days === null) {
-    return 'Unknown';
+    return t('Unknown');
   }
 
-  return `${numberFormatter.format(days)} day(s)`;
+  return t('{days} day(s)', { days: numberFormatter.format(days) });
 }
 
-export function formatDate(timestamp: number | null) {
+export function formatDate(timestamp: number | null, t: Translate = english) {
   if (timestamp === null) {
-    return 'Unknown';
+    return t('Unknown');
   }
 
   return new Date(timestamp).toLocaleString();

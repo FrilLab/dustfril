@@ -30,6 +30,7 @@ import type {
   AnalyzerReport,
   DependencyStorage,
 } from '../types/dependencyStorage';
+import type { FolderListing, FolderMeasurement, FolderTotal } from '../types/folder';
 import type { DockerReport, OldFiles, ToolStores } from '../types/inventory';
 import type {
   Exploration,
@@ -77,6 +78,8 @@ const commands = {
   runAnalyzer: 'run_analyzer',
   exportReport: 'export_report',
   reviewRelated: 'review_related',
+  listFolder: 'list_folder',
+  measureFolder: 'measure_folder',
   exploreFolder: 'explore_folder',
   listExploredFolder: 'list_explored_folder',
   searchExplored: 'search_explored',
@@ -326,6 +329,22 @@ export function reviewDeveloperCaches(
     operationId,
     onProgress: channel,
   });
+}
+
+/** Lists one folder, or the saved workspaces for `null`. Nothing is measured. */
+export function listFolder(path: string | null) {
+  return invoke<FolderListing>(commands.listFolder, { path });
+}
+
+/** Measures the folders `listFolder` returns and reports each finished one. */
+export function measureFolder(
+  path: string | null,
+  operationId: string,
+  onMeasured: (measurement: FolderMeasurement) => void,
+) {
+  const channel = new Channel<FolderMeasurement>();
+  channel.onmessage = onMeasured;
+  return invoke<FolderTotal>(commands.measureFolder, { path, operationId, onMeasured: channel });
 }
 
 /** Measures a folder the user chose. The size tree stays in Core. */

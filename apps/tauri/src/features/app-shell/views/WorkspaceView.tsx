@@ -8,7 +8,9 @@ import { SortableHeader } from '../../../components/SortableHeader/SortableHeade
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
-import { useTranslate } from '../../../i18n/language';
+import { SubNavTabs } from '../../../components/ui/SubNavTabs';
+import { countLabel, useTranslate } from '../../../i18n/language';
+import { translateMessage } from '../../../i18n/messages';
 import { DiskSize } from '../../../components/DiskSize';
 import { formatAge, formatBytes, formatCount, formatDate } from '../../../lib/format';
 import {
@@ -35,6 +37,13 @@ import {
   type WorkspaceSortState,
 } from '../../../model/sorting';
 import type { EcosystemFilter } from '../hooks/useAppState';
+
+type WorkspaceMode = 'artifacts' | 'folders';
+
+const workspaceModes: ReadonlyArray<{ id: WorkspaceMode; label: string }> = [
+  { id: 'artifacts', label: 'Artifacts' },
+  { id: 'folders', label: 'Folder view' },
+];
 
 type WorkspaceViewProps = {
   allArtifacts?: ArtifactAnalysis[];
@@ -64,11 +73,31 @@ type WorkspaceViewProps = {
   onRequestCleanup: (paths: string[]) => void;
   /** Selects items for a wanted amount of space. */
   goal?: ReactNode;
+  /** Contents of the open folder, shown until there are artifacts to show. */
+  folders?: ReactNode;
+  /** Identifies what is open. Another scope starts with its own default view. */
+  scope?: string;
 };
 
 export function WorkspaceView(props: WorkspaceViewProps) {
   const t = useTranslate();
   const [sort, setSort] = useState<WorkspaceSortState>({ column: 'size', direction: 'desc' });
+  const status = props.operationStatus ?? 'idle';
+  /** Null follows the analysis: folders first, artifacts once it starts. */
+  const [choice, setChoice] = useState<WorkspaceMode | null>(null);
+  const [shown, setShown] = useState({ scope: props.scope, status });
+  if (shown.scope !== props.scope || shown.status !== status) {
+    setShown({ scope: props.scope, status });
+    if (shown.scope !== props.scope || status === 'loading') {
+      setChoice(null);
+    }
+  }
+  const mode: WorkspaceMode = !props.folders
+    ? 'artifacts'
+    : (choice ??
+      (props.analysisReady || status === 'loading' || status === 'error'
+        ? 'artifacts'
+        : 'folders'));
   const activeFilter: EcosystemFilter = props.ecosystemFilter ?? 'All';
   const sourceForEcosystemCounts = props.allArtifacts ?? props.artifacts;
 
@@ -143,17 +172,44 @@ export function WorkspaceView(props: WorkspaceViewProps) {
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [props.onCloseInspector, selectedArtifact]);
 
+  const modeTabs = props.folders ? (
+    <SubNavTabs
+      label="Workspace views"
+      options={workspaceModes}
+      value={mode}
+      onChange={setChoice}
+    />
+  ) : null;
+  const errorBanner = props.error ? (
+    <div className="workspace-banner-wrap">
+      <StatusBanner tone="warning" role="status">
+        {translateMessage(t, props.error)}
+      </StatusBanner>
+    </div>
+  ) : null;
+
+  if (mode === 'folders') {
+    return (
+      <div className="workspace-view">
+        {modeTabs}
+        {errorBanner}
+        {props.folders}
+      </div>
+    );
+  }
+
   return (
     <div className="workspace-view">
+      {modeTabs}
       <div className="workspace-toolbar">
-        <div className="workspace-filters" role="group" aria-label="Ecosystem filters">
+        <div className="workspace-filters" role="group" aria-label={t('Ecosystem filters')}>
           <button
             type="button"
             className={`filter-pill${activeFilter === 'All' ? ' filter-pill-active' : ''}`}
             aria-pressed={activeFilter === 'All'}
             onClick={() => props.onEcosystemFilterChange?.('All')}
           >
-            <span>All</span>
+            <span>{t('All')}</span>
             {props.analysisReady ? (
               <span className="filter-pill-count">{formatCount(sourceForEcosystemCounts.length)}</span>
             ) : null}
@@ -182,8 +238,8 @@ export function WorkspaceView(props: WorkspaceViewProps) {
               <input
                 value={props.search ?? ''}
                 onChange={(event) => props.onSearchChange?.(event.currentTarget.value)}
-                placeholder="Filter artifacts"
-                aria-label="Filter workspace artifacts"
+                placeholder={t('Filter artifacts')}
+                aria-label={t('Filter workspace artifacts')}
                 spellCheck={false}
               />
               {props.search ? (
@@ -191,7 +247,7 @@ export function WorkspaceView(props: WorkspaceViewProps) {
                   type="button"
                   className="search-clear"
                   onClick={() => props.onSearchChange?.('')}
-                  aria-label="Clear filter"
+                  aria-label={t('Clear filter')}
                 >
                   ×
                 </button>
@@ -200,16 +256,16 @@ export function WorkspaceView(props: WorkspaceViewProps) {
           ) : null}
 
           <label className="cleanup-age-control">
-            <span>Age</span>
+            <span>{t('Age')}</span>
             <select
               value={props.cleanupAgeDays}
               onChange={(event) => void props.onCleanupAgeChange(Number(event.currentTarget.value))}
               disabled={props.busy}
-              aria-label="AGE"
+              aria-label={t('AGE')}
             >
               {cleanupAgeOptions.map((days) => (
                 <option key={days} value={days}>
-                  {days} days
+                  {t('{count} days', { count: days })}
                 </option>
               ))}
             </select>
@@ -220,9 +276,9 @@ export function WorkspaceView(props: WorkspaceViewProps) {
       <div className="workspace-summary-strip" aria-live="polite">
         <span>
           <strong>
-            {formatCount(visibleArtifacts.length)} artifact{visibleArtifacts.length === 1 ? '' : 's'}
+            {countLabel(t, visibleArtifacts.length, '{count} artifact', '{count} artifacts')}
           </strong>{' '}
-          · <strong>{formatBytes(visibleTotalSizeBytes)}</strong> total
+          · <strong>{t('{size} total', { size: formatBytes(visibleTotalSizeBytes) })}</strong>
         </span>
         {props.analysisReady && visibleArtifacts.length ? (
           <ExportReport
@@ -232,18 +288,12 @@ export function WorkspaceView(props: WorkspaceViewProps) {
         ) : null}
       </div>
 
-      {props.error ? (
-        <div className="workspace-banner-wrap">
-          <StatusBanner tone="warning" role="status">
-            {props.error}
-          </StatusBanner>
-        </div>
-      ) : null}
+      {errorBanner}
 
       <div
         className={`workspace-layout${selectedArtifact ? ' workspace-layout-with-inspector' : ''}`}
       >
-        <section className="results-pane" aria-label="Workspace artifacts">
+        <section className="results-pane" aria-label={t('Workspace artifacts')}>
           <WorkspaceResults
             artifacts={sortedArtifacts}
             candidatesByPath={candidatesByPath}
@@ -261,7 +311,7 @@ export function WorkspaceView(props: WorkspaceViewProps) {
           <div className="workspace-controls">
             <div className="cleanup-mode-control">
               <span className="control-label">{t('Mode')}</span>
-              <div className="mode-toggle" role="group" aria-label="MODE">
+              <div className="mode-toggle" role="group" aria-label={t('MODE')}>
                 {props.deleteModes.map((mode) => {
                   const active = props.deleteMode === mode;
                   const activeClass = active
@@ -328,6 +378,7 @@ type WorkspaceResultsProps = {
 };
 
 function WorkspaceResults(props: WorkspaceResultsProps) {
+  const t = useTranslate();
   if (props.operationStatus === 'loading' && !props.analysisReady) {
     return (
       <div className="view-scroll">
@@ -370,9 +421,8 @@ function WorkspaceResults(props: WorkspaceResultsProps) {
     );
   }
 
-  const t = useTranslate();
   return (
-    <div className="workspace-table" role="table" aria-label="Workspace artifacts">
+    <div className="workspace-table" role="table" aria-label={t('Workspace artifacts')}>
       <div className="result-row result-row-header" role="row">
         <span aria-hidden="true" />
         <SortableHeader
@@ -441,11 +491,14 @@ function WorkspaceResults(props: WorkspaceResultsProps) {
                     type="checkbox"
                     checked={selected}
                     disabled={Boolean(candidate.blocked)}
-                    title={candidate.blocked}
+                    title={candidate.blocked && translateMessage(t, candidate.blocked)}
                     onChange={() => props.onTogglePath(candidate.path)}
                     onClick={(event) => event.stopPropagation()}
                     onKeyDown={(event) => event.stopPropagation()}
-                    aria-label={`Select ${artifactLabel(artifact)} in ${artifact.project.displayName} for cleanup`}
+                    aria-label={t('Select {artifact} in {project} for cleanup', {
+                      artifact: artifactLabel(artifact),
+                      project: artifact.project.displayName,
+                    })}
                   />
                 ) : (
                   <span aria-hidden="true" />
@@ -469,26 +522,29 @@ function WorkspaceResults(props: WorkspaceResultsProps) {
                 className="result-modified modified-column"
                 title={
                   artifact.lastModifiedMs === null
-                    ? formatAge(artifact.ageDays)
+                    ? formatAge(artifact.ageDays, t)
                     : formatDate(artifact.lastModifiedMs)
                 }
               >
                 {artifact.lastModifiedMs === null
-                  ? formatAge(artifact.ageDays)
+                  ? formatAge(artifact.ageDays, t)
                   : formatShortDate(artifact.lastModifiedMs)}
               </span>
               <span role="cell" className="result-status-cell">
                 <Badge tone={recommendationTone(artifact.recommendation)}>
-                  {recommendationLabel(artifact.recommendation)}
+                  {t(recommendationLabel(artifact.recommendation))}
                 </Badge>
                 {candidate?.blocked ? (
-                  <small className="recommendation-guidance" title={candidate.blocked}>
+                  <small
+                    className="recommendation-guidance"
+                    title={translateMessage(t, candidate.blocked)}
+                  >
                     {t('Protected')}
                   </small>
                 ) : null}
                 {selected && artifact.recommendation !== 'SafeToClean' ? (
                   <small className="recommendation-guidance">
-                    {recommendationGuidance(artifact.recommendation)}
+                    {t(recommendationGuidance(artifact.recommendation))}
                   </small>
                 ) : null}
               </span>
@@ -519,14 +575,14 @@ function Inspector({
   }
 
   return (
-    <aside className="inspector-pane" aria-label="Artifact inspector">
+    <aside className="inspector-pane" aria-label={t('Artifact inspector')}>
       <div className="inspector-header">
-        <span className="inspector-header-title">Inspector</span>
+        <span className="inspector-header-title">{t('Inspector')}</span>
         <Button
           variant="ghost"
           size="icon"
           onClick={onClose}
-          aria-label="Close inspector"
+          aria-label={t('Close inspector')}
         >
           ×
         </Button>
@@ -536,14 +592,14 @@ function Inspector({
         selectedPaths.includes(candidate.path) &&
         artifact.recommendation !== 'SafeToClean' ? (
           <StatusBanner tone="warning" role="status">
-            {recommendationGuidance(artifact.recommendation)}
+            {t(recommendationGuidance(artifact.recommendation))}
           </StatusBanner>
         ) : null}
         <div className="inspector-title-block">
           <strong className="inspector-title">{artifact.project.displayName}</strong>
           <span className="inspector-subtitle">{artifactLabel(artifact)}</span>
           <Badge tone={recommendationTone(artifact.recommendation)}>
-            {recommendationLabel(artifact.recommendation)}
+            {t(recommendationLabel(artifact.recommendation))}
           </Badge>
         </div>
         <dl className="inspector-details">
@@ -551,6 +607,7 @@ function Inspector({
             artifact,
             candidate,
             candidate ? selectedPaths.includes(candidate.path) : false,
+            t,
           ).map(([label, value]) => (
             <div key={label}>
               <dt>{label}</dt>
@@ -559,12 +616,14 @@ function Inspector({
           ))}
         </dl>
         {candidate?.blocked ? (
-          <StatusBanner>{t('Protected: {reason}', { reason: candidate.blocked })}</StatusBanner>
+          <StatusBanner>
+            {t('Protected: {reason}', { reason: translateMessage(t, candidate.blocked) })}
+          </StatusBanner>
         ) : null}
         <PathActions path={artifact.path} />
         {onKeep && candidate && !candidate.blocked ? (
           <Button variant="secondary" size="sm" onClick={() => onKeep(artifact.project.root)}>
-            Keep this project
+            {t('Keep this project')}
           </Button>
         ) : null}
       </div>

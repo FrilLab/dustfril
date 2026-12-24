@@ -33,7 +33,8 @@ export function translate(
   text: string,
   values: Record<string, string | number> = {},
 ) {
-  const template = dictionaries[language][text] ?? text;
+  const dictionary = dictionaries[language];
+  const template = Object.prototype.hasOwnProperty.call(dictionary, text) ? dictionary[text] : text;
   return template.replace(/\{(\w+)\}/g, (match, name: string) => String(values[name] ?? match));
 }
 
@@ -59,4 +60,9 @@ export function useLanguage() {
 
 export function useTranslate(): Translate {
   return useLanguage().t;
+}
+
+/** Labels a count. English needs both forms, other languages can share one. */
+export function countLabel(t: Translate, count: number, one: string, many: string) {
+  return t(count === 1 ? one : many, { count: count.toLocaleString('en-US') });
 }

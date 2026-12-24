@@ -1,15 +1,29 @@
+import { useMemo, useState, type ReactNode } from 'react';
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
+import { SearchIcon } from '../../../components/icons';
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
-import { useTranslate } from '../../../i18n/language';
-import { relativePath } from '../../../model/presentation';
+import { countLabel, useTranslate } from '../../../i18n/language';
+import { translateMessage } from '../../../i18n/messages';
 import type { AsyncOperationState } from '../../../model/async';
+import { relativePath } from '../../../model/presentation';
+import {
+  actionLabels,
+  conditionLabels,
+  highestRiskLevel,
+  impactLabels,
+  lockfileRisk,
+  packageLabel,
+  riskBadgeTone,
+  riskRank,
+  sortByRisk,
+} from '../../../model/security';
 import type {
   LifecycleScript,
   LockfileCheck,
-  RiskLevel,
   SecurityFinding,
+  SecurityGuidance,
   SecurityScanResponse,
 } from '../../../types/workflow';
 import { KnownVulnerabilities, type VulnerabilityLookup } from './KnownVulnerabilities';
@@ -34,7 +48,7 @@ export function SupplyChainView(props: SupplyChainViewProps) {
     <div className="view-scroll supply-chain-view">
       <header className="view-header">
         <div className="view-header-copy">
-          <h1>Supply Chain</h1>
+          <h1>{t('Supply Chain')}</h1>
           <p className="view-subtitle">
             {t(
               'The supply-chain scan inspects lifecycle scripts, dependency sources, and lockfiles offline. It never runs scripts or contacts a service.',
@@ -66,7 +80,7 @@ export function SupplyChainView(props: SupplyChainViewProps) {
             onClick={() => void props.onScan()}
             disabled={!props.canScan}
           >
-            Scan Supply Chain
+            {t('Scan Supply Chain')}
           </Button>
         </div>
       </header>
@@ -94,7 +108,7 @@ export function SupplyChainView(props: SupplyChainViewProps) {
           status="error"
           title="Supply-chain inspection failed"
           description="The required project input could not be inspected. Malformed or unreadable input is not treated as clean."
-          error={error ?? 'The supply-chain scan failed.'}
+          error={error ?? t('The supply-chain scan failed.')}
         />
       ) : null}
 
@@ -121,14 +135,18 @@ function SupplyChainResults({
   staleError: string | null;
   partial: boolean;
 }) {
+  const t = useTranslate();
   const lifecycleScripts = report.lifecycleScripts ?? [];
-  const findings = report.findings ?? [];
-  const lifecycleFindings = findings.filter((finding) => finding.rule === 'suspicious-script');
-  const dependencyFindings = findings.filter((finding) => finding.rule !== 'suspicious-script');
-  const highestRisk = highestRiskLevel(findings, lifecycleScripts);
+  const findings = useMemo(
+    () => sortByRisk(report.findings ?? [], (finding) => finding.riskLevel),
+    [report],
+  );
+  const lockfiles = sortByRisk(report.lockfiles, (lockfile) => lockfileRisk(lockfile.status));
+  const highestRisk = highestRiskLevel(
+    [...findings, ...lifecycleScripts].map(({ riskLevel }) => riskLevel),
+  );
   const hasSupportedInput =
     report.manifests.length > 0 || report.lockfiles.length > 0 || lifecycleScripts.length > 0;
-  const t = useTranslate();
   const notices = report.notices ?? [];
   const hasUnsupportedScope =
     notices.length === 0 &&
@@ -138,11 +156,13 @@ function SupplyChainResults({
   const warnings = [
     report.historyWarning,
     hasUnsupportedScope
-      ? 'No supported lockfile format was inspected for this package manager; the result is partial.'
+      ? t(
+          'No supported lockfile format was inspected for this package manager; the result is partial.',
+        )
       : undefined,
     ...notices.map(
       (notice) =>
-        `${t('Not inspected')}: ${relativePath(root, notice.path)} — ${notice.reason}`,
+        `${t('Not inspected')}: ${relativePath(root, notice.path)} — ${translateMessage(t, notice.reason)}`,
     ),
   ].filter((warning): warning is string => Boolean(warning));
   const context = scanContext(report, lifecycleScripts);
@@ -151,8 +171,10 @@ function SupplyChainResults({
     <>
       {staleError ? (
         <StatusBanner tone="danger" role="status">
-          The latest scan failed: {staleError}. Showing the previous result until another scan
-          completes.
+          {t(
+            'The latest scan failed: {error}. Showing the previous result until another scan completes.',
+            { error: staleError },
+          )}
         </StatusBanner>
       ) : null}
 
@@ -165,33 +187,23 @@ function SupplyChainResults({
         />
       ) : null}
 
-      <section className="summary-strip" aria-label="Supply-chain scan summary">
-        <div className="summary-cell">
-          <span className="summary-cell-label">Scan result</span>
-          <strong className="summary-cell-value">
-            {!hasSupportedInput
+      <section className="summary-strip" aria-label={t('Supply-chain scan summary')}>
+        <SummaryCell label={t('Scan result')}>
+          {t(
+            !hasSupportedInput
               ? 'No input'
               : findings.length
                 ? 'Findings'
                 : hasWarnings
                   ? 'Partial'
-                  : 'No findings'}
-          </strong>
-        </div>
-        <div className="summary-cell">
-          <span className="summary-cell-label">Findings</span>
-          <strong className="summary-cell-value">{findings.length}</strong>
-        </div>
-        <div className="summary-cell">
-          <span className="summary-cell-label">Highest risk</span>
-          <strong className="summary-cell-value">{highestRisk ?? 'None'}</strong>
-        </div>
-        <div className="summary-cell">
-          <span className="summary-cell-label">Ecosystem / manager</span>
-          <strong className="summary-cell-value" title={context.join(' · ') || 'Unknown'}>
-            {context.join(' · ') || 'Unknown'}
-          </strong>
-        </div>
+                  : 'No findings',
+          )}
+        </SummaryCell>
+        <SummaryCell label={t('Findings')}>{findings.length}</SummaryCell>
+        <SummaryCell label={t('Highest risk')}>{t(highestRisk ?? 'None')}</SummaryCell>
+        <SummaryCell label={t('Ecosystem / manager')} title={context.join(' · ')}>
+          {context.join(' · ') || t('Unknown')}
+        </SummaryCell>
       </section>
 
       {!hasSupportedInput ? (
@@ -202,43 +214,53 @@ function SupplyChainResults({
         />
       ) : null}
 
-      <section className="view-section" aria-labelledby="lifecycle-scripts-heading">
+      <section className="view-section" aria-labelledby="security-findings-heading">
         <div className="view-section-header">
-          <h2 id="lifecycle-scripts-heading">Lifecycle scripts</h2>
-          <span className="view-section-meta">{lifecycleScripts.length} hooks</span>
+          <h2 id="security-findings-heading">{t('Findings')}</h2>
+          <span className="view-section-meta">
+            {countLabel(t, findings.length, '{count} finding', '{count} findings')}
+          </span>
         </div>
-        <p className="section-caption">
-          Core-discovered install and lifecycle hooks. A listed script is not itself a malicious
-          finding.
-        </p>
-        {lifecycleScripts.length ? (
+        {findings.length ? (
           <div className="disclosure-list">
-            {lifecycleScripts.map((script, index) => (
-              <LifecycleScriptRow
-                key={`${script.package}-${script.scriptType}-${index}`}
-                script={script}
-                finding={findLifecycleFinding(script, lifecycleFindings)}
-              />
+            {findings.map((finding, index) => (
+              <FindingRow finding={finding} key={`${finding.path}-${finding.rule}-${index}`} />
             ))}
           </div>
+        ) : hasSupportedInput ? (
+          <AsyncStatePanel
+            status={hasWarnings ? 'partial' : 'success'}
+            title={
+              hasWarnings
+                ? 'No findings in the analyzed inputs'
+                : 'Scan completed with zero findings'
+            }
+            description={
+              hasWarnings
+                ? 'The analyzed inputs produced no findings, but the warning above still needs review.'
+                : 'The inspected inputs produced no findings from the supported offline rules.'
+            }
+          />
         ) : (
-          <p className="muted-copy">No supported lifecycle hooks were found.</p>
+          <p className="muted-copy">{t('Nothing was inspected.')}</p>
         )}
       </section>
 
       <section className="view-section" aria-labelledby="lockfile-status-heading">
         <div className="view-section-header">
-          <h2 id="lockfile-status-heading">Lockfile status</h2>
-          <span className="view-section-meta">{report.lockfiles.length} checked</span>
+          <h2 id="lockfile-status-heading">{t('Lockfile status')}</h2>
+          <span className="view-section-meta">
+            {t('{count} checked', { count: lockfiles.length })}
+          </span>
         </div>
-        {report.lockfiles.length ? (
-          <div className="lockfile-table" role="table" aria-label="Lockfile status">
+        {lockfiles.length ? (
+          <div className="lockfile-table" role="table" aria-label={t('Lockfile status')}>
             <div className="lockfile-row lockfile-row-header" role="row">
-              <span role="columnheader">Lockfile</span>
-              <span role="columnheader">Format</span>
-              <span role="columnheader">Status</span>
+              <span role="columnheader">{t('Lockfile')}</span>
+              <span role="columnheader">{t('Format')}</span>
+              <span role="columnheader">{t('Status')}</span>
             </div>
-            {report.lockfiles.map((lockfile) => (
+            {lockfiles.map((lockfile) => (
               <LockfileRow
                 key={`${lockfile.path}-${lockfile.kind}`}
                 root={root}
@@ -248,43 +270,142 @@ function SupplyChainResults({
           </div>
         ) : (
           <p className="muted-copy">
-            No supported lockfile was checked. Unsupported or not-applicable package managers are
-            not reported as a missing npm lockfile.
+            {t(
+              'No supported lockfile was checked. Unsupported or not-applicable package managers are not reported as a missing npm lockfile.',
+            )}
           </p>
         )}
       </section>
 
-      <section className="view-section" aria-labelledby="dependency-findings-heading">
-        <div className="view-section-header">
-          <h2 id="dependency-findings-heading">Dependency source findings</h2>
-          <span className="view-section-meta">{dependencyFindings.length} findings</span>
-        </div>
-        {dependencyFindings.length ? (
-          <div className="disclosure-list">
-            {dependencyFindings.map((finding, index) => (
-              <FindingRow finding={finding} key={`${finding.path}-${finding.rule}-${index}`} />
-            ))}
-          </div>
-        ) : (
-          <p className="muted-copy">No dependency source or lockfile findings.</p>
-        )}
-      </section>
-
-      {!findings.length && hasSupportedInput ? (
-        <AsyncStatePanel
-          status={hasWarnings ? 'partial' : 'success'}
-          title={
-            hasWarnings ? 'No findings in the analyzed inputs' : 'Scan completed with zero findings'
-          }
-          description={
-            hasWarnings
-              ? 'The analyzed inputs produced no findings, but the warning above still needs review.'
-              : 'The inspected inputs produced no findings from the supported offline rules.'
-          }
-        />
-      ) : null}
+      <LifecycleSection scripts={lifecycleScripts} findings={findings} />
     </>
   );
+}
+
+function SummaryCell({
+  label,
+  title,
+  children,
+}: {
+  label: string;
+  title?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="summary-cell">
+      <span className="summary-cell-label">{label}</span>
+      <strong className="summary-cell-value" title={title}>
+        {children}
+      </strong>
+    </div>
+  );
+}
+
+function LifecycleSection({
+  scripts,
+  findings,
+}: {
+  scripts: LifecycleScript[];
+  findings: SecurityFinding[];
+}) {
+  const t = useTranslate();
+  const [text, setText] = useState('');
+  /** Null until the user decides. */
+  const [choice, setChoice] = useState<boolean | null>(null);
+
+  const rows = useMemo(() => {
+    const reported = new Map(
+      findings
+        .filter((finding) => finding.rule === 'suspicious-script')
+        .map((finding) => [
+          hookKey(finding.path, finding.riskLevel, finding.evidence ?? ''),
+          finding,
+        ]),
+    );
+    return scripts
+      .map((script) => ({
+        script,
+        finding: reported.get(hookKey(script.manifestPath, script.riskLevel, script.command)),
+      }))
+      .sort(
+        (left, right) =>
+          Number(Boolean(right.finding)) - Number(Boolean(left.finding)) ||
+          riskRank(right.script.riskLevel) - riskRank(left.script.riskLevel),
+      );
+  }, [scripts, findings]);
+
+  const findingsOnly = choice ?? rows.some(({ finding }) => finding);
+  const query = text.trim().toLowerCase();
+  const visible = rows.filter(
+    ({ script, finding }) =>
+      (!findingsOnly || finding) &&
+      [
+        packageLabel(script.package, script.version),
+        script.scriptType,
+        script.command,
+        script.manifestPath,
+      ].some((value) => value.toLowerCase().includes(query)),
+  );
+
+  return (
+    <section className="view-section" aria-labelledby="lifecycle-scripts-heading">
+      <div className="view-section-header">
+        <h2 id="lifecycle-scripts-heading">{t('Lifecycle scripts')}</h2>
+        <span className="view-section-meta">
+          {t('{shown} of {count} hooks', { shown: visible.length, count: scripts.length })}
+        </span>
+      </div>
+      <p className="section-caption">
+        {t(
+          'Install and lifecycle hooks found in the workspace. A listed script is not itself a malicious finding.',
+        )}
+      </p>
+      {scripts.length ? (
+        <>
+          <div className="explorer-toolbar">
+            <button
+              type="button"
+              className={`filter-pill${findingsOnly ? ' filter-pill-active' : ''}`}
+              aria-pressed={findingsOnly}
+              onClick={() => setChoice(!findingsOnly)}
+            >
+              {t('Findings only')}
+            </button>
+            <label className="workspace-search">
+              <SearchIcon />
+              <input
+                value={text}
+                onChange={(event) => setText(event.currentTarget.value)}
+                placeholder={t('Filter lifecycle scripts')}
+                aria-label={t('Filter lifecycle scripts')}
+                spellCheck={false}
+              />
+            </label>
+          </div>
+          {visible.length ? (
+            <div className="disclosure-list">
+              {visible.map(({ script, finding }, index) => (
+                <LifecycleScriptRow
+                  key={`${script.manifestPath}-${script.scriptType}-${index}`}
+                  script={script}
+                  finding={finding}
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="muted-copy">{t('No lifecycle scripts match the filter.')}</p>
+          )}
+        </>
+      ) : (
+        <p className="muted-copy">{t('No supported lifecycle hooks were found.')}</p>
+      )}
+    </section>
+  );
+}
+
+/** Core reports a hook with its manifest, risk, and command. */
+function hookKey(path: string, risk: string, command: string) {
+  return JSON.stringify([path, risk, command]);
 }
 
 function LifecycleScriptRow({
@@ -294,19 +415,19 @@ function LifecycleScriptRow({
   script: LifecycleScript;
   finding: SecurityFinding | undefined;
 }) {
-  const risk = finding?.riskLevel ?? script.riskLevel;
+  const t = useTranslate();
 
   return (
-    <details className="disclosure-item" open={Boolean(finding)}>
+    <details className="disclosure-item">
       <summary className="disclosure-summary">
         <span className="disclosure-summary-main">
-          <strong>{script.package}</strong>
+          <strong>{packageLabel(script.package, script.version)}</strong>
           <span className="disclosure-summary-sub mono">{script.scriptType}</span>
           <span className="disclosure-summary-sub">{script.packageManager}</span>
         </span>
         <span className="disclosure-summary-meta">
-          <Badge tone={finding ? riskBadgeTone(risk) : 'neutral'}>
-            {finding ? risk : 'No finding'}
+          <Badge tone={finding ? riskBadgeTone(finding.riskLevel) : 'neutral'}>
+            {t(finding ? finding.riskLevel : 'No finding')}
           </Badge>
           <span className="disclosure-chevron" aria-hidden="true">
             ›
@@ -315,31 +436,37 @@ function LifecycleScriptRow({
       </summary>
       <div className="disclosure-body">
         <dl className="kv-grid">
-          <div className="kv-item">
-            <dt>Package manager</dt>
-            <dd>{script.packageManager}</dd>
-          </div>
-          <div className="kv-item">
-            <dt>Core risk classification</dt>
-            <dd>{script.riskLevel}</dd>
-          </div>
-          <div className="kv-item">
-            <dt>Source</dt>
-            <dd className="mono" title={script.manifestPath}>
-              {script.manifestPath}
-            </dd>
-          </div>
+          <Fact label={t('Package manager')}>{script.packageManager}</Fact>
+          <Fact label={t('Core risk classification')}>{t(script.riskLevel)}</Fact>
+          {script.context ? (
+            <Fact label={t('When it runs')}>{t(conditionLabels[script.context.condition])}</Fact>
+          ) : null}
+          <Fact label={t('Source')} mono>
+            {script.manifestPath}
+          </Fact>
         </dl>
         <code className="evidence-code">{script.command}</code>
         <p className="muted-copy">
-          {finding?.reason ?? 'No security finding was reported for this lifecycle hook.'}
+          {finding
+            ? translateMessage(t, finding.reason)
+            : t('No security finding was reported for this lifecycle hook.')}
         </p>
       </div>
     </details>
   );
 }
 
+function Fact({ label, mono, children }: { label: string; mono?: boolean; children: ReactNode }) {
+  return (
+    <div className="kv-item">
+      <dt>{label}</dt>
+      <dd className={mono ? 'mono' : undefined}>{children}</dd>
+    </div>
+  );
+}
+
 function LockfileRow({ root, lockfile }: { root: string; lockfile: LockfileCheck }) {
+  const t = useTranslate();
   return (
     <div className="lockfile-row" role="row">
       <span className="mono" title={lockfile.path}>
@@ -347,55 +474,75 @@ function LockfileRow({ root, lockfile }: { root: string; lockfile: LockfileCheck
       </span>
       <span>{lockfileFormatLabel(lockfile.kind)}</span>
       <span>
-        <Badge tone={lockfileStatusTone(lockfile.status)}>{lockfile.status}</Badge>
+        <Badge tone={lockfileStatusTone(lockfile.status)}>{t(lockfile.status)}</Badge>
       </span>
     </div>
   );
 }
 
 function FindingRow({ finding }: { finding: SecurityFinding }) {
+  const t = useTranslate();
+
   return (
-    <details className="disclosure-item" open>
+    <details className="disclosure-item" open={riskRank(finding.riskLevel) >= riskRank('High')}>
       <summary className="disclosure-summary">
         <span className="disclosure-summary-main">
-          <strong>{finding.package ?? 'Workspace input'}</strong>
-          <span className="disclosure-summary-sub">{findingLabel(finding.rule)}</span>
+          <strong>
+            {finding.package
+              ? packageLabel(finding.package, finding.version)
+              : fileName(finding.path)}
+          </strong>
+          <span className="disclosure-summary-sub">{t(findingLabel(finding.rule))}</span>
         </span>
         <span className="disclosure-summary-meta">
-          <Badge tone={riskBadgeTone(finding.riskLevel)}>{finding.riskLevel}</Badge>
+          <Badge tone={riskBadgeTone(finding.riskLevel)}>{t(finding.riskLevel)}</Badge>
           <span className="disclosure-chevron" aria-hidden="true">
             ›
           </span>
         </span>
       </summary>
       <div className="disclosure-body">
-        <dl className="kv-grid">
-          <div className="kv-item">
-            <dt>Source</dt>
-            <dd className="mono" title={finding.path}>
-              {finding.path}
-            </dd>
-          </div>
-        </dl>
+        <p className="muted-copy">{translateMessage(t, finding.reason)}</p>
         {finding.evidence ? <code className="evidence-code">{finding.evidence}</code> : null}
-        <p className="muted-copy">{finding.reason}</p>
+        {finding.guidance ? <Guidance guidance={finding.guidance} /> : null}
+        <dl className="kv-grid">
+          <Fact label={t('Source')} mono>
+            {finding.path}
+          </Fact>
+        </dl>
       </div>
     </details>
   );
 }
 
-function riskBadgeTone(risk: RiskLevel): BadgeTone {
-  switch (risk) {
-    case 'Critical':
-    case 'High':
-      return 'danger';
-    case 'Medium':
-      return 'warning';
-    case 'Low':
-      return 'info';
-    case 'None':
-      return 'neutral';
-  }
+function Guidance({ guidance }: { guidance: SecurityGuidance }) {
+  const t = useTranslate();
+  const { incident } = guidance;
+
+  return (
+    <>
+      <dl className="kv-grid">
+        <Fact label={t('Threat type')}>{t(impactLabels[guidance.impact])}</Fact>
+        <Fact label={t('When it applies')}>{t(conditionLabels[guidance.condition])}</Fact>
+        {incident ? (
+          <>
+            <Fact label={t('Affected versions')}>
+              {incident.affectedVersions.join(', ') || t('All versions')}
+            </Fact>
+            <Fact label={t('Known incident')}>{t(incident.summary)}</Fact>
+          </>
+        ) : null}
+      </dl>
+      <div>
+        <span className="control-label">{t('What to do')}</span>
+        <ul className="guidance-list">
+          {guidance.actions.map((action) => (
+            <li key={action}>{t(actionLabels[action])}</li>
+          ))}
+        </ul>
+      </div>
+    </>
+  );
 }
 
 function lockfileStatusTone(status: LockfileCheck['status']): BadgeTone {
@@ -422,15 +569,6 @@ function reportFromOperation(
     : undefined;
 }
 
-function findLifecycleFinding(script: LifecycleScript, findings: SecurityFinding[]) {
-  return findings.find(
-    (finding) =>
-      finding.package === script.package &&
-      finding.riskLevel === script.riskLevel &&
-      finding.evidence === script.command,
-  );
-}
-
 function scanContext(report: SecurityScanResponse, scripts: LifecycleScript[]) {
   const context = new Set<string>();
   if (report.manifests.some((path) => fileName(path) === 'package.json') || scripts.length) {
@@ -449,19 +587,6 @@ function scanContext(report: SecurityScanResponse, scripts: LifecycleScript[]) {
     if (lockfile.kind === 'CargoLock') context.add('Cargo');
   }
   return [...context];
-}
-
-function highestRiskLevel(findings: SecurityFinding[], scripts: LifecycleScript[]): RiskLevel | null {
-  const order: RiskLevel[] = ['None', 'Low', 'Medium', 'High', 'Critical'];
-  return [
-    ...findings.map((finding) => finding.riskLevel),
-    ...scripts.map((script) => script.riskLevel),
-  ].reduce<RiskLevel | null>((highest, risk) => {
-    if (!highest || order.indexOf(risk) > order.indexOf(highest)) {
-      return risk;
-    }
-    return highest;
-  }, null);
 }
 
 function findingLabel(rule: string) {

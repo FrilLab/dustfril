@@ -5,6 +5,8 @@ import { PathActions } from '../../../components/PathActions';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
+import { useTranslate } from '../../../i18n/language';
+import { translateMessage } from '../../../i18n/messages';
 import { formatBytes, formatCount, formatDate } from '../../../lib/format';
 import type {
   CachedCrate,
@@ -22,22 +24,24 @@ type DependencyStorageViewProps = {
 };
 
 export function DependencyStorageView({ scan, workspaces, busy }: DependencyStorageViewProps) {
+  const t = useTranslate();
   const storage = scan.review;
 
   return (
     <section className="view-scroll" aria-labelledby="dependency-storage-title">
       <header className="view-header">
         <div className="view-header-copy">
-          <h1 id="dependency-storage-title">Installed size</h1>
+          <h1 id="dependency-storage-title">{t('Installed size')}</h1>
           <p className="view-subtitle">
-            Packages in your workspaces, crates Cargo downloaded, and global packages. This page
-            only reports. To free space, use Workspace or Cleanup.
-            {scan.scannedAt ? ` Scanned ${formatDate(scan.scannedAt)}.` : ''}
+            {t(
+              'Packages in your workspaces, crates Cargo downloaded, and global packages. This page only reports. To free space, use Workspace or Cleanup.',
+            )}
+            {scan.scannedAt ? ` ${t('Scanned {date}.', { date: formatDate(scan.scannedAt) })}` : ''}
           </p>
         </div>
         {scan.running ? (
           <Button variant="secondary" size="sm" onClick={scan.stop} disabled={scan.stopping}>
-            {scan.stopping ? 'Stopping…' : 'Stop'}
+            {t(scan.stopping ? 'Stopping…' : 'Stop')}
           </Button>
         ) : (
           <Button
@@ -46,21 +50,24 @@ export function DependencyStorageView({ scan, workspaces, busy }: DependencyStor
             disabled={busy || !workspaces.length}
             onClick={() => void scan.scan({ workspaces })}
           >
-            {storage ? 'Scan again' : 'Measure Dependencies'}
+            {t(storage ? 'Scan again' : 'Measure Dependencies')}
           </Button>
         )}
       </header>
 
       {scan.error ? (
         <StatusBanner tone="danger" role="alert">
-          {scan.error}
+          {translateMessage(t, scan.error)}
         </StatusBanner>
       ) : null}
       {scan.running ? (
         <StatusBanner tone="neutral" role="status">
           {scan.progress?.total
-            ? `Measured ${formatCount(scan.progress.measured)} of ${formatCount(scan.progress.total)} packages…`
-            : 'Looking for installed packages…'}
+            ? t('Measured {measured} of {total} packages…', {
+                measured: formatCount(scan.progress.measured),
+                total: formatCount(scan.progress.total),
+              })
+            : t('Looking for installed packages…')}
         </StatusBanner>
       ) : null}
 
@@ -76,12 +83,12 @@ export function DependencyStorageView({ scan, workspaces, busy }: DependencyStor
         <>
           {storage.cancelled ? (
             <StatusBanner tone="warning" role="status">
-              The scan was stopped, so sizes are minimums.
+              {t('The scan was stopped, so sizes are minimums.')}
             </StatusBanner>
           ) : null}
           {storage.warnings.map((warning) => (
             <StatusBanner tone="warning" role="status" key={warning}>
-              {warning}
+              {translateMessage(t, warning)}
             </StatusBanner>
           ))}
           <ExportReport fileName="dustfril-dependencies.json" report={storage} />
@@ -89,19 +96,24 @@ export function DependencyStorageView({ scan, workspaces, busy }: DependencyStor
             <Installation key={installation.path} installation={installation} />
           ))}
           {!storage.installations.length ? (
-            <p className="muted-copy">No installed Node.js packages were found.</p>
+            <p className="muted-copy">{t('No installed Node.js packages were found.')}</p>
           ) : null}
           <Crates crates={storage.crates} />
           {storage.globals.map((globals) => (
             <section className="view-section" key={globals.manager}>
               <div className="view-section-header">
-                <h2>Global {globals.manager} packages</h2>
+                <h2>{t('Global {manager} packages', { manager: globals.manager })}</h2>
               </div>
               <p className="section-caption">
-                DustFril cannot tell whether you still use these and never removes them. To remove
-                one yourself: <code>{globals.removeCommand}</code>
+                {t(
+                  'DustFril cannot tell whether you still use these and never removes them. To remove one yourself:',
+                )}{' '}
+                <code>{globals.removeCommand}</code>
               </p>
-              <PackageTable label={`Global ${globals.manager} packages`} packages={globals.packages} />
+              <PackageTable
+                label={t('Global {manager} packages', { manager: globals.manager })}
+                packages={globals.packages}
+              />
             </section>
           ))}
         </>
@@ -117,47 +129,70 @@ const lockfileNames: Record<string, string> = {
 };
 
 function Installation({ installation }: { installation: NodeInstallation }) {
+  const t = useTranslate();
   const { footprint, lockfile } = installation;
   return (
-    <section className="view-section" aria-label={`Packages of ${installation.project}`}>
+    <section className="view-section" aria-label={t('Packages of {project}', { project: installation.project })}>
       <div className="view-section-header">
         <h2>{installation.project}</h2>
         <span className="view-section-meta">
-          {formatBytes(footprint.logicalBytes)}
-          {installation.partial ? ' or more' : ''} in {formatCount(installation.packageCount)}{' '}
-          packages
+          {t(installation.partial ? '{size} or more in {count} packages' : '{size} in {count} packages', {
+            size: formatBytes(footprint.logicalBytes),
+            count: formatCount(installation.packageCount),
+          })}
         </span>
       </div>
       <p className="section-caption">
-        {lockfile.state === 'compared'
-          ? `Compared with ${lockfileNames[lockfile.detail.kind] ?? 'the lockfile'}: ${formatCount(lockfile.detail.notInLockfile)} installed but not recorded, ${formatCount(lockfile.detail.notInstalled)} recorded but not installed (normal for other platforms).`
-          : `Not compared with a lockfile. ${lockfile.detail}`}
-        {footprint.externallyLinkedBytes
-          ? ` ${formatBytes(footprint.externallyLinkedBytes)} is shared with files outside this folder, such as a package store.`
-          : ''}
-        {installation.externalLinks
-          ? ` ${formatCount(installation.externalLinks)} links to other folders are not measured.`
-          : ''}
-        {installation.unidentified
-          ? ` ${formatCount(installation.unidentified)} folders have no readable package metadata.`
-          : ''}
+        {[
+          lockfile.state === 'compared'
+            ? t(
+                'Compared with {lockfile}: {extra} installed but not recorded, {absent} recorded but not installed (normal for other platforms).',
+                {
+                  lockfile: lockfileNames[lockfile.detail.kind] ?? t('the lockfile'),
+                  extra: formatCount(lockfile.detail.notInLockfile),
+                  absent: formatCount(lockfile.detail.notInstalled),
+                },
+              )
+            : t('Not compared with a lockfile. {reason}', {
+                reason: translateMessage(t, lockfile.detail),
+              }),
+          footprint.externallyLinkedBytes
+            ? t('{size} is shared with files outside this folder, such as a package store.', {
+                size: formatBytes(footprint.externallyLinkedBytes),
+              })
+            : null,
+          installation.externalLinks
+            ? t('{count} links to other folders are not measured.', {
+                count: formatCount(installation.externalLinks),
+              })
+            : null,
+          installation.unidentified
+            ? t('{count} folders have no readable package metadata.', {
+                count: formatCount(installation.unidentified),
+              })
+            : null,
+        ]
+          .filter(Boolean)
+          .join(' ')}
       </p>
       <PathActions path={installation.path} />
       <PackageTable
-        label={`Largest packages of ${installation.project}`}
+        label={t('Largest packages of {project}', { project: installation.project })}
         packages={installation.packages}
       />
       {installation.omitted ? (
         <p className="muted-copy">
-          {formatCount(installation.omitted)} smaller packages take up{' '}
-          {formatBytes(installation.omittedBytes)}.
+          {t('{count} smaller packages take up {size}.', {
+            count: formatCount(installation.omitted),
+            size: formatBytes(installation.omittedBytes),
+          })}
         </p>
       ) : null}
       {installation.duplicates.length ? (
         <details className="disclosure-item">
           <summary className="disclosure-summary">
             <span className="disclosure-summary-main">
-              <strong>Packages installed more than once</strong>
+              <strong>{t('Packages installed more than once')}</strong>
             </span>
             <span className="view-section-meta">{formatCount(installation.duplicates.length)}</span>
           </summary>
@@ -166,7 +201,8 @@ function Installation({ installation }: { installation: NodeInstallation }) {
               <div className="dependency-change-row" key={duplicate.name}>
                 <strong className="mono">{duplicate.name}</strong>
                 <span className="mono">
-                  {duplicate.versions.join(' · ')} · {duplicate.copies} copies ·{' '}
+                  {duplicate.versions.join(' · ')} ·{' '}
+                  {t('{count} copies', { count: duplicate.copies })} ·{' '}
                   {formatBytes(duplicate.logicalBytes)}
                 </span>
               </div>
@@ -179,6 +215,7 @@ function Installation({ installation }: { installation: NodeInstallation }) {
 }
 
 function PackageTable({ label, packages }: { label: string; packages: InstalledPackage[] }) {
+  const t = useTranslate();
   return (
     <Table label={label} columns={['Package', 'Version', 'Size', 'Notes']}>
       {packages.map((item) => (
@@ -192,9 +229,9 @@ function PackageTable({ label, packages }: { label: string; packages: InstalledP
           <span role="cell">{formatBytes(item.footprint.logicalBytes)}</span>
           <span role="cell">
             {[
-              item.scope === 'unknown' ? null : item.scope === 'direct' ? 'Direct' : 'Transitive',
-              item.alias ? `installed as ${item.alias}` : null,
-              item.inLockfile === false ? 'not in the lockfile' : null,
+              item.scope === 'unknown' ? null : t(item.scope === 'direct' ? 'Direct' : 'Transitive'),
+              item.alias ? t('installed as {name}', { name: item.alias }) : null,
+              item.inLockfile === false ? t('not in the lockfile') : null,
               item.source ?? null,
             ]
               .filter(Boolean)
@@ -213,24 +250,34 @@ const referenceLabels: Record<CachedCrate['reference'], string> = {
 };
 
 function Crates({ crates }: { crates: DependencyStorage['crates'] }) {
+  const t = useTranslate();
   if (!crates.crateCount) {
     return null;
   }
   return (
-    <section className="view-section" aria-label="Downloaded crates">
+    <section className="view-section" aria-label={t('Downloaded crates')}>
       <div className="view-section-header">
-        <h2>Downloaded crates</h2>
+        <h2>{t('Downloaded crates')}</h2>
         <span className="view-section-meta">
-          {formatBytes(crates.logicalBytes)} in {formatCount(crates.crateCount)} crates
+          {t('{size} in {count} crates', {
+            size: formatBytes(crates.logicalBytes),
+            count: formatCount(crates.crateCount),
+          })}
         </span>
       </div>
       <p className="section-caption">
-        Shared by every project.{' '}
+        {t('Shared by every project.')}{' '}
         {crates.notObservedBytes === null
-          ? 'Use is unknown, because not every scanned project has a readable lockfile.'
-          : `${formatBytes(crates.notObservedBytes)} is not recorded in the ${formatCount(crates.lockfilesRead)} lockfiles of your workspaces. Projects elsewhere, installed tools, and offline builds may still need it.`}
+          ? t('Use is unknown, because not every scanned project has a readable lockfile.')
+          : t(
+              '{size} is not recorded in the {count} lockfiles of your workspaces. Projects elsewhere, installed tools, and offline builds may still need it.',
+              {
+                size: formatBytes(crates.notObservedBytes),
+                count: formatCount(crates.lockfilesRead),
+              },
+            )}
       </p>
-      <Table label="Largest downloaded crates" columns={['Crate', 'Version', 'Size', 'Lockfiles']}>
+      <Table label={t('Largest downloaded crates')} columns={['Crate', 'Version', 'Size', 'Lockfiles']}>
         {crates.crates.map((item) => (
           <div
             className="dependency-entry-row"
@@ -245,14 +292,17 @@ function Crates({ crates }: { crates: DependencyStorage['crates'] }) {
             </span>
             <span role="cell">{formatBytes(item.archiveBytes + item.unpackedBytes)}</span>
             <span role="cell">
-              <Badge tone="neutral">{referenceLabels[item.reference]}</Badge> {item.source}
+              <Badge tone="neutral">{t(referenceLabels[item.reference])}</Badge> {item.source}
             </span>
           </div>
         ))}
       </Table>
       {crates.omitted ? (
         <p className="muted-copy">
-          {formatCount(crates.omitted)} smaller crates take up {formatBytes(crates.omittedBytes)}.
+          {t('{count} smaller crates take up {size}.', {
+            count: formatCount(crates.omitted),
+            size: formatBytes(crates.omittedBytes),
+          })}
         </p>
       ) : null}
     </section>
@@ -268,12 +318,13 @@ function Table({
   columns: string[];
   children: ReactNode;
 }) {
+  const t = useTranslate();
   return (
     <div className="dependency-entry-list" role="table" aria-label={label}>
       <div className="dependency-entry-row dependency-entry-header" role="row">
         {columns.map((column) => (
           <span role="columnheader" key={column}>
-            {column}
+            {t(column)}
           </span>
         ))}
       </div>

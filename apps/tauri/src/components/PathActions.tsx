@@ -22,7 +22,7 @@ export function PathActions({ path }: { path: string }) {
       <Button
         variant="ghost"
         size="xs"
-        aria-label={`Reveal ${path}`}
+        aria-label={`${t('Reveal')} ${path}`}
         onClick={() => void run(() => revealInFileManager(path), null)}
       >
         {t('Reveal')}
@@ -30,7 +30,7 @@ export function PathActions({ path }: { path: string }) {
       <Button
         variant="ghost"
         size="xs"
-        aria-label={`Copy path ${path}`}
+        aria-label={`${t('Copy path')} ${path}`}
         onClick={() => void run(() => navigator.clipboard.writeText(path), t('Copied'))}
       >
         {t('Copy path')}

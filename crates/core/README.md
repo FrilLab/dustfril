@@ -15,6 +15,8 @@ This crate contains the filesystem scanners, analyzers, cleanup planner and exec
 - `api::clean::build_plan_from_analysis_with_selection`: validate explicit
   selections against an analyzed scanner-owned artifact set
 - `api::clean::execute`: execute cleanup in Trash or permanent mode
+- `api::folder`: list the direct children of a folder or the saved workspaces, and
+  measure them one by one with cancellation and the user's exclusions
 - `api::audit`: inspect supported lifecycle scripts; malformed manifests are
   returned as errors instead of being silently ignored
 - `api::history`: record and load versioned activity history, including cleanup-history migration and security scan summaries
@@ -73,7 +75,7 @@ discovered settings root when one is available.
 - Node.js: `node_modules/`
 - Java: `build/`
 - Audit: Node lifecycle scripts for npm, pnpm, yarn, and bun
-- Security rules: suspicious lifecycle commands, non-registry dependency sources, historically compromised package names, and lockfile issues
+- Security rules: suspicious lifecycle commands, non-registry dependency sources, historically compromised package names, and lockfile issues. Findings carry offline guidance. Publish-only hooks in `node_modules` are reported only for clearly malicious patterns
 - Lockfile integrity: `package-lock.json`, `pnpm-lock.yaml`, `bun.lock`, and `Cargo.lock`
 
 Executable-integrity scans support `node`, `bun`, `cargo`, `rustc`, `git`,

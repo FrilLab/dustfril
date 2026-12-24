@@ -25,7 +25,7 @@ export function SubNavTabs<T extends string>({
   const t = useTranslate();
   return (
     <div className="subnav-bar">
-      <div className="subnav-tabs" role="tablist" aria-label={label}>
+      <div className="subnav-tabs" role="tablist" aria-label={t(label)}>
         {options.map((option) => {
           const selected = option.id === value;
           return (
