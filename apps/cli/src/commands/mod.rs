@@ -8,6 +8,7 @@ pub mod explore;
 pub mod history;
 pub mod integrity;
 pub mod inventory;
+pub mod leftovers;
 pub mod related;
 pub mod scan;
 pub mod security;

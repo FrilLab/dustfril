@@ -26,6 +26,35 @@ pub fn verify(path: &Path) -> SignatureReport {
     }
 }
 
+pub(super) fn maker(
+    path: &Path,
+    cancellation: &crate::operation::CancellationToken,
+) -> Option<String> {
+    let codesign = |arguments: &[&str]| {
+        crate::process::run(
+            Command::new(CODESIGN_PATH).args(arguments).arg(path),
+            &crate::process::Limits {
+                timeout: std::time::Duration::from_secs(10),
+                output_bytes: 1024 * 1024,
+            },
+            cancellation,
+        )
+        .ok()
+        .filter(|finished| finished.status.success())
+    };
+    // Anyone can sign with a certificate that carries another name.
+    codesign(&["--verify", "-R=anchor apple generic"])?;
+    let details = parse_codesign_details(&codesign(&["-d", "--verbose=4"])?.stderr);
+    maker_name(&details.signer?)
+}
+
+/// `Developer ID Application: Example (TEAM123)` without the parts around it.
+fn maker_name(signer: &str) -> Option<String> {
+    let name = signer.split_once(": ")?.1;
+    let name = name.rsplit_once(" (").map_or(name, |(name, _)| name);
+    (!name.is_empty()).then(|| name.to_owned())
+}
+
 fn report_from_output(
     path: &Path,
     exit_code: Option<i32>,
@@ -184,6 +213,15 @@ fn combined_output(output: &std::process::Output) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_maker_is_named_without_the_certificate_around_it() {
+        assert_eq!(
+            maker_name("Developer ID Application: Example Co., Ltd. (TEAM123)").as_deref(),
+            Some("Example Co., Ltd.")
+        );
+        assert_eq!(maker_name("Software Signing"), None);
+    }
 
     #[test]
     fn maps_codesign_unsigned_output_without_treating_it_as_verifier_failure() {

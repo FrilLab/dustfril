@@ -10,6 +10,7 @@ mod hasher;
 pub(crate) use hasher::to_lower_hex;
 mod resolver;
 mod signature;
+pub(crate) use signature::maker;
 
 pub use baseline::BaselineStore;
 pub use resolver::{ResolvedExecutable, ToolResolver};

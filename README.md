@@ -162,6 +162,7 @@ dfr clean ~/projects --free 10GB       # select just enough
 dfr caches list
 dfr caches clean <path> --dry-run
 dfr related ~/projects/old-app
+dfr leftovers
 dfr explore ~/Downloads --installers
 dfr inventory docker
 dfr dependencies ~/projects/web --storage
@@ -174,6 +175,7 @@ Commands:
 - `workspaces list|add|remove|exclude|include|keep|unkeep|scan`
 - `caches list|clean`
 - `related <target> [--clean <number>] [--dry-run] [--permanent]`
+- `leftovers` (macOS)
 - `explore [path] [--top <n>] [--installers] [--artifacts] [--search <text>] [--min-mb <n>] [--older-than-days <n>]`
 - `inventory docker|models|files [--json <file>] [--include-paths]`
 - `dependencies [path] [--compare] [--accept-baseline] [--storage] [--json <file>]`
