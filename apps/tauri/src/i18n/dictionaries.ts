@@ -1279,6 +1279,14 @@ export const ko: Record<string, string> = {
     'Firefox가 저장한 모든 정보입니다. 웹사이트가 로그인 상태와 설정을 기억해 두는 쿠키도 들어 있습니다.',
   'Every website that you open in Firefox.': 'Firefox로 여는 모든 웹사이트에 쓰입니다.',
 
+  // Web search for an unknown item
+  'Look it up on the web…': '웹에서 찾아보기…',
+  'Search words': '검색어',
+  'Search in the browser': '브라우저에서 검색',
+  'Your browser sends only these words to DuckDuckGo. Remove anything personal first. Results can be wrong, so check who wrote them.':
+    '브라우저가 이 검색어만 DuckDuckGo로 보냅니다. 개인 정보가 있으면 먼저 지우세요. 검색 결과가 틀릴 수 있으니 누가 쓴 글인지 확인하세요.',
+  'The browser could not be opened.': '브라우저를 열지 못했습니다.',
+
   // Sentences Core composes, see `messageTemplates`
   '{reason} Lifecycle hook: {hook}.': '{reason} 라이프사이클 훅: {hook}.',
   'Dependency uses a non-registry source ({source}); review and pin the source before installation.':
@@ -2597,6 +2605,14 @@ export const ja: Record<string, string> = {
   'Everything that Firefox saved for you. It includes cookies, in which websites remember your sign-ins and settings.':
     'Firefoxが保存したすべての情報です。ウェブサイトがサインイン状態や設定を記憶するCookieも含まれます。',
   'Every website that you open in Firefox.': 'Firefoxで開くすべてのウェブサイトで使われます。',
+
+  // Web search for an unknown item
+  'Look it up on the web…': 'ウェブで調べる…',
+  'Search words': '検索する言葉',
+  'Search in the browser': 'ブラウザで検索',
+  'Your browser sends only these words to DuckDuckGo. Remove anything personal first. Results can be wrong, so check who wrote them.':
+    'ブラウザはこの言葉だけをDuckDuckGoに送信します。個人情報があれば先に消してください。検索結果は誤っていることがあるため、誰が書いたものか確認してください。',
+  'The browser could not be opened.': 'ブラウザを開けませんでした。',
 
   // Sentences Core composes, see `messageTemplates`
   '{reason} Lifecycle hook: {hook}.': '{reason} ライフサイクルフック: {hook}。',

@@ -148,6 +148,10 @@ DustFril uses a compact two-column desktop shell:
   used for, what happens after removing it, and how to remove it. It names its
   source and says when only the name matches.
 
+- A web search is offered only without a clear verdict and an explanation. Show
+  the words in an editable field and say who receives them before anything is
+  sent.
+
 ### Security and Integrity
 
 - Require explicit user triggers for every security scan; navigating between views

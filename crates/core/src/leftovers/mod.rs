@@ -9,6 +9,7 @@ mod launch;
 mod offer;
 mod owners;
 mod receipts;
+mod search;
 #[cfg(test)]
 mod tests;
 
@@ -349,7 +350,10 @@ fn find(
         now: sources.now,
     };
     for item in &mut report.items {
-        item.judgement = evidence.judge(item);
+        item.judgement = Judgement {
+            search_words: search::words(item, &environment.home),
+            ..evidence.judge(item)
+        };
     }
     report
         .items
@@ -497,6 +501,7 @@ fn leftover(
             kind,
             verdict: Verdict::Unknown,
             reason: String::new(),
+            search_words: None,
         },
     }
 }

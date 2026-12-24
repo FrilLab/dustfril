@@ -79,6 +79,6 @@ export function documentationFor(candidate: ReviewCandidate): Documentation | nu
   }
 }
 
-export function searchUrl({ query }: Documentation) {
+export function searchUrl({ query }: Pick<Documentation, 'query'>) {
   return `https://duckduckgo.com/?q=${encodeURIComponent(query)}`;
 }

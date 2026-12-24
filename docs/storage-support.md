@@ -176,6 +176,17 @@ offline and appears in Leftovers, in Related Files, and in `dfr leftovers`.
 - To add an entry, add its source and date, and the Korean and Japanese texts in
   `apps/tauri/src/i18n/dictionaries.ts`. Tests fail when one is missing.
 
+### Looking an item up on the web
+
+An item without a clear verdict and without an explanation has a button for a
+web search. It shows the search words first, and you can change them. Only then
+your browser opens DuckDuckGo with these words. DustFril itself sends nothing.
+
+The suggested words are the product or its identifier, the maker from a valid
+signature, and `macOS`. A path is never part of them. Nothing is suggested when
+the name contains your user name or an address, or is only a number or a random
+identifier.
+
 ## Reports without cleanup
 
 These storage areas are only listed, under `Cleanup` or with `dfr inventory`.
