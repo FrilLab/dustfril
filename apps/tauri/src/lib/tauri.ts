@@ -46,6 +46,7 @@ import type {
   CacheScanRequest,
   CleanupProgress,
   CleanupRequest,
+  LeftoverReview,
   Review,
   ReviewPlan,
   ReviewScanProgress,
@@ -95,6 +96,7 @@ const commands = {
   compareDependencyBaseline: 'compare_dependency_baseline',
   acceptDependencyBaseline: 'accept_dependency_baseline',
   reviewDeveloperCaches: 'review_developer_caches',
+  reviewLeftovers: 'review_leftovers',
 } as const;
 
 /** The home folder, which the app opens on when no workspace is saved. */
@@ -355,6 +357,11 @@ export function reviewDeveloperCaches(
   });
 }
 
+/** Looks for what removed applications left behind. Nothing is changed. */
+export function reviewLeftovers(_request: void, operationId: string) {
+  return invoke<LeftoverReview>(commands.reviewLeftovers, { operationId });
+}
+
 /** Lists one folder, or the saved workspaces for `null`. Nothing is measured. */
 export function listFolder(path: string | null) {
   return invoke<FolderListing>(commands.listFolder, { path });
@@ -391,6 +398,15 @@ export function searchExplored(id: string, query: ExplorerQuery) {
 }
 
 /** Shows an item in Finder or the platform's file manager. */
-export function revealInFileManager(path: string) {
-  return revealItemInDir(path);
+/** Selects the item in Finder, or its folder when it is a link to nothing. */
+export async function revealInFileManager(path: string) {
+  try {
+    await revealItemInDir(path);
+  } catch (error) {
+    const parent = path.replace(/[\\/][^\\/]+[\\/]?$/, '');
+    if (!parent || parent === path) {
+      throw error;
+    }
+    await revealItemInDir(parent);
+  }
 }

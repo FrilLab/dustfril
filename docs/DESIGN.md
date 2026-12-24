@@ -66,7 +66,7 @@ DustFril uses a compact two-column desktop shell:
     2. **Workspace** — Primary artifact table, ecosystem filters, search, age policy, cleanup bar, and on-demand inspector. A read-only **Folder view** lists what is directly in the open folder.
     3. **Explorer** — Largest folders and files of a folder the user chooses. Read-only.
     4. **Dependencies** — Three views. **Inventory**: lockfile inventory and explicit baseline. **Installed Size**: packages, crates, and global packages on disk. **Possibly Unused**: opt-in analyzers.
-    5. **Cleanup** — Five views. **Caches**: tool and project caches, scanned only on request. **Related Files**: installed applications to pick from, drag and drop, and what belongs to one project, file, folder, tool cache, or application. Docker, Models & Browsers, and Old Files are reports without selection or removal.
+    5. **Cleanup** — Six views. **Caches**: tool and project caches, scanned only on request. **Related Files**: installed applications to pick from, drag and drop, and what belongs to one project, file, folder, tool cache, or application. **Leftovers**: what removed applications left behind, grouped by whether it can go. Docker, Models & Browsers, and Old Files are reports without selection or removal.
     6. **Security** — Tabbed sub-navigation for **Supply Chain**, **GitHub Actions**, and **Executable Integrity**.
     7. **History** — Tabbed sub-navigation for **Activity** and **Artifact History**.
   - Footer theme switcher (`Light` / `Dark` / `Auto`).
@@ -135,6 +135,15 @@ DustFril uses a compact two-column desktop shell:
   as signing in again, on the item, when it is selected, and in the
   confirmation. Say also what is not affected.
 - Pages that list files offer **Review related files**, which opens this view.
+
+### Leftovers
+
+- Looked for only on request, without a network connection.
+- Groups in this order: **Safe to remove**, **Check first**, **Unknown**, **Keep**.
+  Each group says what it means, and each item gives the reason for its verdict.
+- Only **Safe to remove** is selected at first. Items that only an administrator
+  can remove have no active checkbox and explain what to do in Finder.
+- Folders that could not be read are listed as **Not checked**, never as empty.
 
 ### Security and Integrity
 

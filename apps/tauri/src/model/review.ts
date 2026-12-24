@@ -3,9 +3,11 @@ import type {
   CandidateCategory,
   Confidence,
   Consequence,
+  LeftoverKind,
   RelatedTarget,
   ReviewCandidate,
   ReviewPlan,
+  Verdict,
 } from '../types/review';
 import type { BadgeTone } from '../components/ui/Badge';
 import { english, type Translate } from '../i18n/language';
@@ -29,6 +31,8 @@ export function categoryLabel(category: CandidateCategory) {
       return 'DustFril state';
     case 'userData':
       return 'User data';
+    case 'leftover':
+      return 'Leftover';
   }
 }
 
@@ -38,11 +42,51 @@ export const confidenceLabels: Record<Confidence, string> = {
   low: 'Low confidence',
 };
 
+const leftoverLabels: Record<LeftoverKind, string> = {
+  emptyFolder: 'Empty folder',
+  brokenLink: 'Broken link',
+  missingProgram: 'Background item without its program',
+  cache: 'Cache',
+  log: 'Logs',
+  savedState: 'Saved windows',
+  cookies: 'Cookies',
+  webData: 'Web content data',
+  settings: 'Settings',
+  support: 'Application support',
+};
+
+/** Verdicts in the order they are shown, with what they mean. */
+export const verdicts: ReadonlyArray<{ verdict: Verdict; title: string; detail: string }> = [
+  {
+    verdict: 'safe',
+    title: 'Safe to remove',
+    detail: 'Nothing uses these, and nothing of value is lost.',
+  },
+  {
+    verdict: 'checkFirst',
+    title: 'Check first',
+    detail: 'These belong to something that is gone, but may hold something you want to keep.',
+  },
+  {
+    verdict: 'unknown',
+    title: 'Unknown',
+    detail: 'There is not enough evidence. Leave these alone unless you know what they are.',
+  },
+  {
+    verdict: 'keep',
+    title: 'Keep',
+    detail: 'Something uses these now.',
+  },
+];
+
 /** What the item is, more exactly than its category where that matters. */
 export function kindLabel(
-  candidate: Pick<ReviewCandidate, 'category' | 'provider'>,
+  candidate: Pick<ReviewCandidate, 'category' | 'provider' | 'judgement'>,
   target?: RelatedTarget['kind'],
 ) {
+  if (candidate.judgement) {
+    return leftoverLabels[candidate.judgement.kind];
+  }
   if (candidate.provider === 'applicationLaunchAgents') {
     return 'LaunchAgent';
   }

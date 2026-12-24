@@ -1,14 +1,22 @@
-use chrono::{DateTime, Local};
 use dustfril_core::{
     api,
-    models::{InstallRecord, Leftover, LeftoverKind, LeftoverReport, OwnerState},
+    models::{LeftoverKind, LeftoverReview, ReviewCandidate, Verdict},
     operation::CancellationToken,
 };
 
+use crate::format::format_size;
+
+const GROUPS: [(Verdict, &str); 4] = [
+    (Verdict::Safe, "Safe to remove"),
+    (Verdict::CheckFirst, "Check first"),
+    (Verdict::Unknown, "Unknown"),
+    (Verdict::Keep, "Keep"),
+];
+
 pub fn execute() -> bool {
-    match api::leftovers::find(&CancellationToken::default()) {
-        Ok(report) => {
-            print_report(&report);
+    match api::leftovers::review(&CancellationToken::default()) {
+        Ok(review) => {
+            print_review(&review);
             true
         }
         Err(error) => {
@@ -18,66 +26,61 @@ pub fn execute() -> bool {
     }
 }
 
-fn print_report(report: &LeftoverReport) {
-    if !report.supported {
+fn print_review(result: &LeftoverReview) {
+    if !result.supported {
         println!("Leftovers can only be looked for on macOS.");
         return;
     }
-    for warning in &report.warnings {
+    let candidates = &result.review.candidates;
+    for warning in &result.review.warnings {
         println!("{warning}");
     }
     println!(
         "{} items that no installed application claims. Nothing was changed.",
-        report.items.len()
+        candidates.len()
     );
-    for item in &report.items {
-        print_item(item);
+    for (verdict, title) in GROUPS {
+        let group = candidates
+            .iter()
+            .filter(|candidate| {
+                candidate
+                    .judgement
+                    .as_ref()
+                    .is_some_and(|judgement| judgement.verdict == verdict)
+            })
+            .collect::<Vec<_>>();
+        if !group.is_empty() {
+            println!("\n== {title} ({}) ==", group.len());
+            group.into_iter().for_each(print_candidate);
+        }
     }
-    if !report.unreadable.is_empty() {
+    if !result.unreadable.is_empty() {
         println!("\nNot checked, because they could not be read:");
-        for path in &report.unreadable {
+        for path in &result.unreadable {
             println!("  {}", path.display());
         }
     }
 }
 
-fn print_item(item: &Leftover) {
-    println!("\n{}  {}", kind(item.kind), item.path.display());
-    if let Some(maker) = &item.maker {
-        println!("  Signed by {maker}");
-    }
-    if let Some(program) = &item.program {
-        println!("  Contains {}", program.display());
-    }
-    for record in &item.records {
-        println!("  {}", describe(record));
-    }
-    if let Some(target) = &item.target {
-        println!("  Points to {}, which is gone", target.display());
-    }
+fn print_candidate(candidate: &ReviewCandidate) {
+    let Some(judgement) = &candidate.judgement else {
+        return;
+    };
     println!(
-        "  {}",
-        match item.owner {
-            OwnerState::NotFound => "No installed application has this identifier",
-            OwnerState::MakerInstalled => "Another application of the same maker is installed",
-            OwnerState::Unknown => "Its owner is not known",
-        }
+        "\n{}  {}  {}",
+        kind(judgement.kind),
+        candidate.path.display(),
+        format_size(candidate.footprint.logical_bytes)
     );
-    if item.needs_administrator {
-        println!("  Only an administrator can remove it");
+    println!("  {}", judgement.reason);
+    for evidence in &candidate.evidence {
+        println!("  - {}", evidence.detail);
     }
-}
-
-fn describe(record: &InstallRecord) -> String {
-    let date = record
-        .installed_ms
-        .and_then(|time| DateTime::from_timestamp_millis(i64::try_from(time).ok()?))
-        .map(|time| format!(" on {}", time.with_timezone(&Local).format("%Y-%m-%d")))
-        .unwrap_or_default();
-    format!(
-        "Installed by {}{date}, {} of {} files left",
-        record.package, record.present, record.files
-    )
+    if let Some(guidance) = &candidate.manual_action {
+        println!("  DustFril does not remove it. {guidance}");
+    } else if let Some(blocked) = &candidate.blocked {
+        println!("  DustFril does not remove it: {blocked}");
+    }
 }
 
 fn kind(kind: LeftoverKind) -> &'static str {

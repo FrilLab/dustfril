@@ -28,8 +28,8 @@ use crate::{
     models::{
         ActionPolicy, ActivityRecord, CandidateCategory, CleanupFailure, CleanupFailureReason,
         CleanupItemOutcome, CleanupItemStatus, CleanupResult, Confidence, Consequence, DeleteMode,
-        Evidence, EvidenceKind, GoalSelection, PlanItem, Review, ReviewCandidate, ReviewExecution,
-        ReviewPlan, StorageFootprint, TargetType, UseState, VolumeObservation,
+        Evidence, EvidenceKind, GoalSelection, Judgement, PlanItem, Review, ReviewCandidate,
+        ReviewExecution, ReviewPlan, StorageFootprint, TargetType, UseState, VolumeObservation,
     },
     operation::CancellationToken,
 };
@@ -86,6 +86,8 @@ pub(crate) struct CandidateDraft {
     pub used_by: Option<PathBuf>,
     /// Set when the item is saved DustFril state instead of a path.
     pub record: Option<StateRecord>,
+    /// Set for a leftover of an application.
+    pub judgement: Option<Judgement>,
 }
 
 #[derive(Clone)]
@@ -727,6 +729,7 @@ impl Entry {
                 .and_then(|elapsed| u64::try_from(elapsed.as_millis()).ok()),
             contained_in: Vec::new(),
             blocked,
+            judgement: draft.judgement,
         };
         Self {
             candidate,
@@ -779,6 +782,7 @@ impl Entry {
             return Some(Failure::blocked(reason));
         }
         let generated = !self.candidate.category.needs_acknowledgement()
+            && self.candidate.category != CandidateCategory::Leftover
             && self.candidate.confidence == Confidence::High;
         if mode == DeleteMode::Permanent
             && !generated

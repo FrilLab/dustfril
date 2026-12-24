@@ -505,6 +505,7 @@ pub fn run() {
             cleanup::execute_cleanup,
             cleanup::review_developer_caches,
             cleanup::review_related,
+            cleanup::review_leftovers,
             applications::list_installed_applications,
             applications::measure_installed_applications,
             operations::cancel_operation,

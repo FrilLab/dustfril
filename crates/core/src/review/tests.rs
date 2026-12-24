@@ -82,6 +82,7 @@ impl Fixture {
             tools: &[],
             used_by: None,
             record: None,
+            judgement: None,
         }
     }
 

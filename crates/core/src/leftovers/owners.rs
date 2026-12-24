@@ -4,17 +4,19 @@ use std::{
     collections::HashSet,
     path::{Path, PathBuf},
     process::Command,
-    time::Duration,
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
 };
 
 use walkdir::WalkDir;
 
 use crate::{
-    models::OwnerState,
     operation::CancellationToken,
     process::{self, Limits},
     related::application,
 };
+
+use super::OwnerState;
 
 const LIMITS: Limits = Limits {
     timeout: Duration::from_secs(20),
@@ -30,6 +32,54 @@ struct Application {
     path: PathBuf,
     identifier: Option<String>,
     names: Vec<String>,
+}
+
+type Index = dyn Fn() -> Result<Vec<PathBuf>, String> + Send + Sync;
+
+/// How long one reading of the installed applications is used. Checking many
+/// items one after the other should not read them again for each.
+const FRESH: Duration = Duration::from_secs(5);
+
+/// The installed applications, read again when they are asked for later.
+#[derive(Clone)]
+pub(super) struct Installed {
+    folders: Arc<Vec<PathBuf>>,
+    index: Arc<Index>,
+    last: Arc<Mutex<(Instant, Arc<Owners>)>>,
+    fresh: Duration,
+}
+
+impl Installed {
+    pub(super) fn read(
+        folders: Vec<PathBuf>,
+        index: impl Fn() -> Result<Vec<PathBuf>, String> + Send + Sync + 'static,
+    ) -> Self {
+        let owners = Arc::new(Owners::read(&folders, index()));
+        Self {
+            folders: Arc::new(folders),
+            index: Arc::new(index),
+            last: Arc::new(Mutex::new((Instant::now(), owners))),
+            fresh: FRESH,
+        }
+    }
+
+    /// Never uses an earlier reading.
+    #[cfg(test)]
+    pub(super) fn always_read(self) -> Self {
+        Self {
+            fresh: Duration::ZERO,
+            ..self
+        }
+    }
+
+    pub(super) fn owners(&self) -> Arc<Owners> {
+        let mut last = self.last.lock().unwrap_or_else(|error| error.into_inner());
+        if last.0.elapsed() >= self.fresh {
+            let owners = Owners::read(&self.folders, (self.index)());
+            *last = (Instant::now(), Arc::new(owners));
+        }
+        Arc::clone(&last.1)
+    }
 }
 
 #[derive(Debug, Clone, Default)]

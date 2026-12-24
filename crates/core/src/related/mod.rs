@@ -246,6 +246,7 @@ fn primary(path: &Path, impact: &str, cancellation: &CancellationToken) -> Candi
         tools: &[],
         used_by: None,
         record: None,
+        judgement: None,
     }
 }
 

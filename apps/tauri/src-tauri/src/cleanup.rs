@@ -4,7 +4,9 @@ use std::path::PathBuf;
 
 use dustfril_core::{
     api,
-    models::{CacheScanProgress, CacheScanRequest, GoalSelection, Review, ReviewPlan},
+    models::{
+        CacheScanProgress, CacheScanRequest, GoalSelection, LeftoverReview, Review, ReviewPlan,
+    },
 };
 use serde::Serialize;
 use tauri::ipc::Channel;
@@ -62,6 +64,16 @@ pub(crate) async fn review_related(path: PathBuf, operation_id: String) -> Resul
             .exclusions;
         api::review::review_related(&path, &exclusions, &operation.cancellation)
             .map_err(|error| error.to_string())
+    })
+    .await
+}
+
+/// Finds what removed applications left behind and decides what can go.
+#[tauri::command]
+pub(crate) async fn review_leftovers(operation_id: String) -> Result<LeftoverReview, String> {
+    blocking(move || {
+        let operation = Operation::start(operation_id);
+        api::leftovers::review(&operation.cancellation).map_err(|error| error.to_string())
     })
     .await
 }

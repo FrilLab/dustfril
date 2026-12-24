@@ -361,5 +361,6 @@ fn draft(
         tools: cache.tools,
         used_by: None,
         record: None,
+        judgement: None,
     }
 }

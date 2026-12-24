@@ -10,8 +10,8 @@ use std::{
 
 use rayon::prelude::*;
 
+use super::InstallRecord;
 use crate::{
-    models::InstallRecord,
     operation::CancellationToken,
     process::{self, Limits},
 };

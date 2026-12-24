@@ -468,7 +468,7 @@ fn item(
 
 /// Whether the folder has a cookie file in a known place. Its content is not
 /// read. Finding none does not prove that the folder holds no sign-ins.
-fn holds_cookies(folder: &Path) -> bool {
+pub(crate) fn holds_cookies(folder: &Path) -> bool {
     EMBEDDED_COOKIES.iter().any(|cookies| {
         fs::symlink_metadata(folder.join(cookies)).is_ok_and(|metadata| metadata.is_file())
     })
