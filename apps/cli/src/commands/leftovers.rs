@@ -73,6 +73,20 @@ fn print_candidate(candidate: &ReviewCandidate) {
         format_size(candidate.footprint.logical_bytes)
     );
     println!("  {}", judgement.reason);
+    for explanation in &candidate.explanations {
+        println!(
+            "  {} by {}{}: {} {}",
+            explanation.name,
+            explanation.maker,
+            if explanation.name_only {
+                " (only the name matches)"
+            } else {
+                ""
+            },
+            explanation.what,
+            explanation.how_to_remove
+        );
+    }
     for evidence in &candidate.evidence {
         println!("  - {}", evidence.detail);
     }

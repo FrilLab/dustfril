@@ -2209,6 +2209,42 @@
   margin-top: 8px;
 }
 
+.item-explanation {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 10px 12px;
+  border-left: 2px solid var(--border-subtle);
+  font-size: 12px;
+}
+
+.item-explanation-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.item-explanation dl {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.item-explanation dl > div {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.item-explanation dt {
+  color: var(--text-muted);
+}
+
+.item-explanation dd {
+  margin: 0;
+}
+
 .review-list-controls {
   position: sticky;
   bottom: 0;

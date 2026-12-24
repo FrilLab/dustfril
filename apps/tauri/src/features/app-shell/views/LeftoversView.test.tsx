@@ -127,6 +127,9 @@ describe('LeftoversView', () => {
       expect(screen.getByRole('checkbox', { name })).toBeDisabled();
     }
     expect(screen.getByText(/macOS asks for an administrator/)).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Reveal /Library/Application Support/maker' }),
+    ).toBeVisible();
 
     fireEvent.click(screen.getByRole('button', { name: 'Review cleanup' }));
     await waitFor(() =>
@@ -153,6 +156,45 @@ describe('LeftoversView', () => {
       expect(screen.getByText(text)).toBeInTheDocument();
     }
     vi.unstubAllGlobals();
+  });
+
+  it('explains what it knows and says so when it knows nothing', async () => {
+    const judgement = {
+      kind: 'support' as const,
+      verdict: 'unknown' as const,
+      reason: 'Only its name is known, and that does not tell what it belongs to.',
+    };
+    vi.mocked(reviewLeftovers).mockResolvedValue({
+      ...result,
+      review: {
+        ...result.review,
+        candidates: [
+          leftover('Something', { judgement }),
+          leftover('Veraport', {
+            judgement,
+            explanations: [
+              {
+                name: 'Veraport',
+                maker: 'Wizvera',
+                what: 'Installs and manages the security programs that a bank asks for.',
+                usedFor: 'Websites of Korean banks and public offices.',
+                afterRemoval: 'A website that needs it asks you to install it again.',
+                howToRemove: 'Look for an uninstaller from its maker in Applications.',
+                source: 'https://example.com/',
+                checked: '2026-12-25',
+                nameOnly: true,
+              },
+            ],
+          }),
+        ],
+      },
+    });
+    render(<View />);
+    fireEvent.click(screen.getByRole('button', { name: 'Look for leftovers' }));
+
+    expect(await screen.findByRole('region', { name: 'About Veraport' })).toBeVisible();
+    expect(screen.getAllByText('DustFril has no explanation for this item.')).toHaveLength(1);
+    expect(screen.getByRole('checkbox', { name: /Veraport/ })).not.toBeChecked();
   });
 
   it('says so where leftovers cannot be looked for', async () => {

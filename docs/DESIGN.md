@@ -144,6 +144,9 @@ DustFril uses a compact two-column desktop shell:
 - Only **Safe to remove** is selected at first. Items that only an administrator
   can remove have no active checkbox and explain what to do in Finder.
 - Folders that could not be read are listed as **Not checked**, never as empty.
+- An explanation answers four questions in the same order: what it is, what it is
+  used for, what happens after removing it, and how to remove it. It names its
+  source and says when only the name matches.
 
 ### Security and Integrity
 

@@ -775,3 +775,29 @@ fn shared_items_and_links_are_explained_but_not_selectable() {
         Verdict::Safe
     );
 }
+
+#[test]
+fn an_explanation_changes_no_verdict() {
+    let fixture = Fixture::new();
+    let known = fixture.file(
+        "home/Library/Application Support/raonsecure/TouchEn nxKey/a",
+        "x",
+    );
+    let unknown = fixture.file("home/Library/Application Support/Something/a/b", "x");
+    let [known, unknown] = [&known, &unknown].map(|file| file.ancestors().nth(2).unwrap());
+
+    let review = fixture.review(&fixture.engine());
+
+    let explained = candidate(&review, known);
+    assert_eq!(explained.explanations[0].name, "TouchEn nxKey");
+    assert!(explained.explanations[0].name_only);
+    let unexplained = candidate(&review, unknown);
+    assert!(unexplained.explanations.is_empty());
+    for candidate in [explained, unexplained] {
+        assert_eq!(
+            candidate.judgement.as_ref().unwrap().verdict,
+            Verdict::Unknown
+        );
+        assert!(!candidate.selected_by_default);
+    }
+}

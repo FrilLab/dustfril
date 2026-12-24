@@ -162,6 +162,28 @@ pub struct ReviewCandidate {
     /// Whether it can be removed, for a leftover of an application.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub judgement: Option<Judgement>,
+    /// What the item is, when DustFril knows it. It says nothing about whether
+    /// removal is safe.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub explanations: Vec<Explanation>,
+}
+
+/// An entry of the offline dictionary that fits an item.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Explanation {
+    pub name: String,
+    pub maker: String,
+    pub what: String,
+    pub used_for: String,
+    pub after_removal: String,
+    pub how_to_remove: String,
+    /// Page that confirms what the program does, and the day it was read.
+    pub source: String,
+    pub checked: String,
+    /// Only a name matches, so the item could be something else.
+    #[serde(default)]
+    pub name_only: bool,
 }
 
 /// Candidates offered together. The identity is process-local and expires.

@@ -362,5 +362,6 @@ fn draft(
         used_by: None,
         record: None,
         judgement: None,
+        explanations: Vec::new(),
     }
 }

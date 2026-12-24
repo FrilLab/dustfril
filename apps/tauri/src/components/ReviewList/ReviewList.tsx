@@ -25,6 +25,7 @@ import type {
 } from '../../types/review';
 import type { CleanupResultResponse, DeleteMode } from '../../types/workflow';
 import { ReviewCleanupDialog } from '../ReviewCleanupDialog/ReviewCleanupDialog';
+import { ItemExplanation } from '../ItemExplanation/ItemExplanation';
 import { DiskSize } from '../DiskSize';
 import { PathActions } from '../PathActions';
 import { Badge } from '../ui/Badge';
@@ -245,6 +246,8 @@ function CandidateRow({
   const t = useTranslate();
   const reviewOnly = candidate.action === 'reviewOnly';
   const consequences = candidate.consequences ?? [];
+  /** What the user can do in Finder, because DustFril does not remove the item. */
+  const guidance = candidate.judgement ? candidate.manualAction : undefined;
 
   return (
     <article className="cache-row">
@@ -300,11 +303,19 @@ function CandidateRow({
           <Detail label={t('Expected to free')} value={reclaimLabel(candidate.reclaimableBytes, t)} />
           <Detail label={t('Last changed')} value={formatDate(candidate.lastModifiedMs, t)} />
         </dl>
-        {candidate.category === 'dustFrilState' ? null : <PathActions path={candidate.path} />}
+        {candidate.category === 'dustFrilState' || guidance ? null : (
+          <PathActions path={candidate.path} />
+        )}
         <DocumentationLinks candidate={candidate} />
       </details>
       {candidate.judgement ? <p>{translateMessage(t, candidate.judgement.reason)}</p> : null}
       <p className="muted-copy">{translateMessage(t, candidate.impact)}</p>
+      {candidate.explanations?.map((explanation) => (
+        <ItemExplanation key={explanation.name} explanation={explanation} />
+      ))}
+      {candidate.judgement?.verdict === 'unknown' && !candidate.explanations?.length ? (
+        <p className="muted-copy">{t('DustFril has no explanation for this item.')}</p>
+      ) : null}
       {selected && consequences.length ? (
         <StatusBanner tone="warning">
           {consequences.map((consequence) => (
@@ -312,16 +323,15 @@ function CandidateRow({
           ))}
         </StatusBanner>
       ) : null}
-      {candidate.manualAction ? (
+      {guidance ? (
+        <>
+          <p className="muted-copy">{t(guidance)}</p>
+          <PathActions path={candidate.path} />
+        </>
+      ) : candidate.manualAction ? (
         <p className="muted-copy">
-          {candidate.judgement ? (
-            t(candidate.manualAction)
-          ) : (
-            <>
-              {t('DustFril does not remove this. Use:')}{' '}
-              <code>{translateMessage(t, candidate.manualAction)}</code>
-            </>
-          )}
+          {t('DustFril does not remove this. Use:')}{' '}
+          <code>{translateMessage(t, candidate.manualAction)}</code>
         </p>
       ) : null}
       {candidate.blocked && !reviewOnly ? (

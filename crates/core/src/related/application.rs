@@ -4,12 +4,14 @@
 use std::{
     fs,
     path::{Path, PathBuf},
+    slice,
     sync::Arc,
 };
 
 use super::{Resolved, changed, exists, primary, same_owner};
 use crate::{
     caches::{Environment, System},
+    dictionary,
     models::{
         ActionPolicy, CandidateCategory, CleanupFailureReason, Confidence, Consequence, Evidence,
         EvidenceKind, StorageFootprint, TargetKind,
@@ -261,6 +263,21 @@ const LOCATIONS: &[Location] = &[
     },
 ];
 
+/// Profiles that are named after neither the identifier nor the application.
+/// They hold too much to be removed as a whole, so they are only explained.
+const BROWSER_PROFILES: &[(&str, Location)] = &[(
+    "com.google.Chrome",
+    Location {
+        folder: "Application Support/Google/Chrome",
+        name: "Browser profile",
+        category: CandidateCategory::UserData,
+        impact: "Holds your sign-ins, cookies, history, bookmarks, and extensions together.",
+        consequences: &[Consequence::SignsOut, Consequence::LosesContent],
+        guarded: true,
+        ..Location::DEFAULT
+    },
+)];
+
 /// Folders that applications also name after themselves. Another product can
 /// use the same name, so these are weaker evidence and never recommended.
 const NAMED_LOCATIONS: &[Location] = &[
@@ -339,6 +356,7 @@ pub(super) fn resolve(
     let app_ownership = owned.clone();
     let mut app = CandidateDraft {
         ownership: Arc::new(move |_| app_ownership()),
+        explanations: dictionary::explain(path, slice::from_ref(&bundle.identifier), &[]),
         ..primary(
             path,
             "Removes the application. Its settings and data stay unless you select them too.",
@@ -375,6 +393,26 @@ pub(super) fn resolve(
                 evidence: vec![Evidence::new(EvidenceKind::BundleIdentifierMatch, detail)],
                 recommended: location.recommended,
                 ..item(&expected, location, &owner, path, owned, cancellation)
+            });
+        }
+    }
+    for (identifier, location) in BROWSER_PROFILES {
+        let expected = library.join(location.folder);
+        if bundle.identifier == *identifier && exists(&expected) {
+            drafts.push(CandidateDraft {
+                evidence: vec![Evidence::new(
+                    EvidenceKind::DefaultLocation,
+                    "The browser keeps its profile here",
+                )],
+                manual_action: None,
+                ..item(
+                    &expected,
+                    location,
+                    &owner,
+                    path,
+                    owned.clone(),
+                    cancellation,
+                )
             });
         }
     }

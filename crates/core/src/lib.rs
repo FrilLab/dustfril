@@ -1,4 +1,5 @@
 pub mod api;
+mod dictionary;
 pub mod error;
 pub mod models;
 

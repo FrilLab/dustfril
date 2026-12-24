@@ -247,6 +247,7 @@ fn primary(path: &Path, impact: &str, cancellation: &CancellationToken) -> Candi
         used_by: None,
         record: None,
         judgement: None,
+        explanations: Vec::new(),
     }
 }
 
