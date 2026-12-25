@@ -4,7 +4,8 @@ import { ScanError } from '../../../components/OperationNotice';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { useTranslate } from '../../../i18n/language';
-import { formatDate } from '../../../lib/format';
+import { translateMessage } from '../../../i18n/messages';
+import { formatCount, formatDate } from '../../../lib/format';
 import type { CacheProvider, CacheScanRequest } from '../../../types/review';
 import type { ReviewScan } from '../hooks/useReviewScan';
 
@@ -64,13 +65,16 @@ export function DeveloperCacheView(props: DeveloperCacheViewProps) {
       {scan.running ? (
         <StatusBanner tone="neutral" role="status">
           {scan.progress?.total
-            ? `Measured ${scan.progress.measured} of ${scan.progress.total} caches…`
-            : 'Looking for caches…'}
+            ? t('Measured {measured} of {total} caches…', {
+                measured: formatCount(scan.progress.measured),
+                total: formatCount(scan.progress.total),
+              })
+            : t('Looking for caches…')}
         </StatusBanner>
       ) : null}
       {review?.warnings.map((warning) => (
         <StatusBanner tone="warning" role="status" key={warning}>
-          {warning}
+          {translateMessage(t, warning)}
         </StatusBanner>
       ))}
 
@@ -85,7 +89,7 @@ export function DeveloperCacheView(props: DeveloperCacheViewProps) {
       {/* Stays mounted when a cleanup empties the list, so its result can be read. */}
       {review ? (
         <ReviewList
-          label="Developer caches"
+          label={t('Developer caches')}
           review={review}
           busy={props.busy || scan.running}
           onRunningChange={props.onRunningChange}
@@ -105,16 +109,16 @@ export function DeveloperCacheView(props: DeveloperCacheViewProps) {
       {absent.length ? (
         <section className="view-section" aria-labelledby="cache-providers-heading">
           <div className="view-section-header">
-            <h2 id="cache-providers-heading">Not measured</h2>
+            <h2 id="cache-providers-heading">{t('Not measured')}</h2>
           </div>
-          <ul className="scope-list" aria-label="Tools without a measured cache">
+          <ul className="scope-list" aria-label={t('Tools without a measured cache')}>
             {absent.map((provider) => (
               <li key={provider.tool}>
                 <span className="scope-open">
                   <strong>{provider.tool}</strong>
-                  <small title={provider.detail}>{provider.detail}</small>
+                  <small title={provider.detail}>{translateMessage(t, provider.detail)}</small>
                 </span>
-                <span className="scope-meta">{stateLabels[provider.state]}</span>
+                <span className="scope-meta">{t(stateLabels[provider.state])}</span>
               </li>
             ))}
           </ul>

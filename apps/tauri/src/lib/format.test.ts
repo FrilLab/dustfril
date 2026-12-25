@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { StorageFootprint } from '../types/workflow';
-import { differentDiskSize, formatBytes, formatSignedBytes } from './format';
+import { translatorFor } from '../i18n/language';
+import { differentDiskSize, formatBytes, formatDate, formatDay, formatSignedBytes } from './format';
 
 describe('formatBytes', () => {
   it('uses the decimal units of Finder', () => {
@@ -38,5 +39,26 @@ describe('differentDiskSize', () => {
     expect(differentDiskSize(10, footprint(4096))).toBeNull();
     expect(differentDiskSize(18 * 1024, footprint(null))).toBeNull();
     expect(differentDiskSize(18 * 1024)).toBeNull();
+  });
+});
+
+describe('dates', () => {
+  const noon = new Date(2026, 0, 5, 12).getTime();
+
+  it('use the language of the window, not of the system', () => {
+    expect(formatDate(noon, translatorFor('ko'))).toContain('오후');
+    expect(formatDate(noon, translatorFor('en'))).toContain('PM');
+    expect(formatDay(noon, translatorFor('ko'))).toBe('2026년 1월 5일');
+    expect(formatDay(noon, translatorFor('ja'))).toBe('2026年1月5日');
+  });
+
+  it('keep the format of the region when the system has one for the language', () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['ko-KR', 'en-GB']);
+    expect(formatDay(noon, translatorFor('en'))).toBe('5 Jan 2026');
+    vi.restoreAllMocks();
+  });
+
+  it('say so when a time is unknown', () => {
+    expect(formatDate(null, translatorFor('ko'))).toBe('알 수 없음');
   });
 });

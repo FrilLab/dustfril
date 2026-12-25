@@ -34,6 +34,7 @@ import {
   reduceAsyncOperation,
 } from '../../../model/async';
 import type { AsyncOperationStatus } from '../../../model/async';
+import { useTranslate } from '../../../i18n/language';
 import { useOperation, type Operation } from './useOperation';
 import type { SidebarEntry } from '../../../components/Sidebar/Sidebar';
 import type {
@@ -80,6 +81,7 @@ const CAPACITY_INTERVAL_MS = 60_000;
 export type EcosystemFilter = Ecosystem | 'All';
 
 export function useAppState() {
+  const t = useTranslate();
   const [root, setRoot] = useState('');
   const [home, setHome] = useState<string | null>(null);
   const [preferences, setPreferences] = useState<Preferences>(emptyPreferences);
@@ -375,7 +377,7 @@ export function useAppState() {
   }
 
   async function handleBrowse() {
-    const selected = await chooseWorkspaceFolder(root || undefined);
+    const selected = await chooseWorkspaceFolder(root || undefined, t('Choose Workspace'));
     if (selected) {
       await handleOpenPath(selected);
     }
@@ -442,11 +444,13 @@ export function useAppState() {
     try {
       const selected = await chooseWorkspaceFolder(
         root || undefined,
-        type === 'addWorkspace'
-          ? 'Choose Workspace'
-          : type === 'keep'
-            ? 'Choose a Folder to Keep'
-            : 'Choose a Folder to Exclude',
+        t(
+          type === 'addWorkspace'
+            ? 'Choose Workspace'
+            : type === 'keep'
+              ? 'Choose a Folder to Keep'
+              : 'Choose a Folder to Exclude',
+        ),
       );
       if (!selected) {
         return;

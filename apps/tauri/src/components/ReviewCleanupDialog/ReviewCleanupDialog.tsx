@@ -135,7 +135,7 @@ export function ReviewCleanupDialog(props: ReviewCleanupDialogProps) {
 
         {error ? (
           <StatusBanner tone="danger" role="alert">
-            {error}
+            {translateMessage(t, error)}
           </StatusBanner>
         ) : null}
 
@@ -307,7 +307,7 @@ function PlanGroup({ title, items }: { title: string; items: PlanItem[] }) {
 function CleanupOutcome({ result, mode }: { result: CleanupResultResponse; mode: DeleteMode }) {
   const t = useTranslate();
   const items = result.items ?? [];
-  const observed = mode === 'Permanent' ? observedChangeLabel(result) : null;
+  const observed = mode === 'Permanent' ? observedChangeLabel(result, t) : null;
   return (
     <>
       <p className="dialog-copy" role="status">
@@ -319,16 +319,16 @@ function CleanupOutcome({ result, mode }: { result: CleanupResultResponse; mode:
           : t('Deleted files with {size} of content.', { size: formatBytes(result.freedSizeBytes) })}
         {observed ? ` ${observed}` : ''}
       </p>
-      {result.historyWarning ? <StatusBanner>{result.historyWarning}</StatusBanner> : null}
+      {result.historyWarning ? <StatusBanner>{translateMessage(t, result.historyWarning)}</StatusBanner> : null}
       <div className="dialog-paths">
         <div className="dialog-review-group">
-          <ul aria-label="Cleanup outcome">
+          <ul aria-label={t('Cleanup outcome')}>
             {items.map((item, index) => (
               <li key={item.path}>
                 <span title={item.path}>{item.path}</span>
                 <small>
                   {t(outcomeLabel(item.status))}
-                  {item.reason ? `: ${item.reason}` : ''}
+                  {item.reason ? `: ${translateMessage(t, item.reason)}` : ''}
                 </small>
                 {item.canPutBack && result.historyId ? (
                   <PutBackButton recordId={result.historyId} item={index} path={item.path} />

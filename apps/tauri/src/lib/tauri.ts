@@ -148,7 +148,7 @@ export function loadVolumes(paths: string[]) {
   return invoke<MountedVolume[]>(commands.loadVolumes, { paths });
 }
 
-export async function chooseWorkspaceFolder(defaultPath?: string, title = 'Choose Workspace') {
+export async function chooseWorkspaceFolder(defaultPath: string | undefined, title: string) {
   const selected = await open({
     directory: true,
     multiple: false,

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { LanguageContext, translate } from '../../../i18n/language';
+import { LanguageContext, translatorFor } from '../../../i18n/language';
 import { SupplyChainView } from './SupplyChainView';
 import type { SecurityScanResponse } from '../../../types/workflow';
 
@@ -322,7 +322,7 @@ describe('SupplyChainView', () => {
           preference: language,
           language,
           setPreference: vi.fn(),
-          t: (text, values) => translate(language, text, values),
+          t: translatorFor(language),
         }}
       >
         <SupplyChainView

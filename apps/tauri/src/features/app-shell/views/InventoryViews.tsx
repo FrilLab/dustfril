@@ -6,7 +6,8 @@ import { Badge } from '../../../components/ui/Badge';
 import { ScanError } from '../../../components/OperationNotice';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
-import { useTranslate } from '../../../i18n/language';
+import { useTranslate, type Translate } from '../../../i18n/language';
+import { translateMessage } from '../../../i18n/messages';
 import { formatBytes, formatCount, formatDate } from '../../../lib/format';
 import { chooseWorkspaceFolder, openWebPage } from '../../../lib/tauri';
 import type {
@@ -40,8 +41,10 @@ function InventoryPage(props: InventoryPageProps) {
         <div className="view-header-copy">
           <h1 id="inventory-title">{t(props.title)}</h1>
           <p className="view-subtitle">
-            {props.description}
-            {scan.scannedAt ? ` Scanned ${formatDate(scan.scannedAt)}.` : ''}
+            {t(props.description)}
+            {scan.scannedAt
+              ? ` ${t('Scanned {date}.', { date: formatDate(scan.scannedAt, t) })}`
+              : ''}
           </p>
         </div>
         <div className="view-header-actions">
@@ -68,8 +71,11 @@ function InventoryPage(props: InventoryPageProps) {
       {scan.running ? (
         <StatusBanner tone="neutral" role="status">
           {scan.progress?.total
-            ? `Checked ${formatCount(scan.progress.measured)} of ${formatCount(scan.progress.total)}…`
-            : 'Measuring…'}
+            ? t('Checked {checked} of {total} items…', {
+                checked: formatCount(scan.progress.measured),
+                total: formatCount(scan.progress.total),
+              })
+            : t('Measuring…')}
         </StatusBanner>
       ) : null}
       {scan.review ? (
@@ -86,6 +92,7 @@ function InventoryPage(props: InventoryPageProps) {
 }
 
 function CommandLine({ command }: { command: NativeCommand }) {
+  const t = useTranslate();
   const [copied, setCopied] = useState(false);
   return (
     <div className="inventory-command">
@@ -93,7 +100,7 @@ function CommandLine({ command }: { command: NativeCommand }) {
       <Button
         variant="ghost"
         size="xs"
-        aria-label={`Copy command ${command.command}`}
+        aria-label={`${t('Copy command')} ${command.command}`}
         onClick={() =>
           void navigator.clipboard
             .writeText(command.command)
@@ -101,9 +108,9 @@ function CommandLine({ command }: { command: NativeCommand }) {
             .catch(() => setCopied(false))
         }
       >
-        {copied ? 'Copied' : 'Copy'}
+        {t(copied ? 'Copied' : 'Copy')}
       </Button>
-      <p className="muted-copy">{command.effect}</p>
+      <p className="muted-copy">{translateMessage(t, command.effect)}</p>
     </div>
   );
 }
@@ -132,8 +139,8 @@ function Row({ name, size, badges = [], children }: RowProps) {
   );
 }
 
-function sizeOf(bytes: number | null | undefined) {
-  return bytes === null || bytes === undefined ? 'Unknown size' : formatBytes(bytes);
+function sizeOf(bytes: number | null | undefined, t: Translate) {
+  return bytes === null || bytes === undefined ? t('Unknown size') : formatBytes(bytes);
 }
 
 const dockerKinds: Record<DockerKind, string> = {
@@ -150,6 +157,7 @@ export function DockerView({
   scan: ReviewScan<string | null, DockerReport>;
   busy: boolean;
 }) {
+  const t = useTranslate();
   const report = scan.review;
   const usage = report?.usage;
   const [context, setContext] = useState<string | null>(null);
@@ -166,14 +174,14 @@ export function DockerView({
       extraAction={
         report && report.contexts.length > 1 ? (
           <label className="scope-meta">
-            Context{' '}
+            {t('Context')}{' '}
             <select
               value={context ?? report.contexts.find(({ current }) => current)?.name ?? ''}
               onChange={(event) => setContext(event.currentTarget.value)}
             >
               {report.contexts.map(({ name, local }) => (
                 <option key={name} value={name} disabled={!local}>
-                  {local ? name : `${name} (not on this computer)`}
+                  {local ? name : t('{name} (not on this computer)', { name })}
                 </option>
               ))}
             </select>
@@ -183,26 +191,27 @@ export function DockerView({
     >
       {report?.problem ? (
         <StatusBanner tone="warning" role="status">
-          {report.problem}
+          {translateMessage(t, report.problem)}
         </StatusBanner>
       ) : null}
       {report ? <ExportReport fileName="dustfril-docker.json" report={report} /> : null}
 
       {report?.disks.length ? (
-        <section className="view-section" aria-label="On this Mac">
+        <section className="view-section" aria-label={t('On this Mac')}>
           <div className="view-section-header">
-            <h2>On this Mac</h2>
+            <h2>{t('On this Mac')}</h2>
           </div>
           <p className="section-caption">
-            Docker keeps its data in a virtual disk. Space you free inside Docker is not always
-            given back to macOS. Never delete the disk itself: it holds all images and volumes.
+            {t(
+              'Docker keeps its data in a virtual disk. Space you free inside Docker is not always given back to macOS. Never delete the disk itself: it holds all images and volumes.',
+            )}
           </p>
           <ul className="inventory-list">
             {report.disks.map((disk) => (
               <Row
                 key={disk.path}
                 name={disk.name}
-                size={sizeOf(disk.footprint.allocatedBytes ?? disk.footprint.logicalBytes)}
+                size={sizeOf(disk.footprint.allocatedBytes ?? disk.footprint.logicalBytes, t)}
               >
                 <PathActions path={disk.path} />
               </Row>
@@ -213,43 +222,49 @@ export function DockerView({
 
       {usage ? (
         <>
-          <section className="view-section" aria-label="Inside Docker">
+          <section className="view-section" aria-label={t('Inside Docker')}>
             <div className="view-section-header">
-              <h2>Inside Docker</h2>
+              <h2>{t('Inside Docker')}</h2>
               <span className="view-section-meta">{usage.context}</span>
             </div>
             <p className="section-caption">
-              Rounded by Docker. &ldquo;Reclaimable&rdquo; is Docker&rsquo;s word for data that no
-              container uses now. For volumes that can be a database you need.
+              {t(
+                'Rounded by Docker. “Reclaimable” is Docker’s word for data that no container uses now. For volumes that can be a database you need.',
+              )}
             </p>
             <ul className="inventory-list">
               {usage.totals.map((total) => (
-                <Row key={total.kind} name={dockerKinds[total.kind]} size={sizeOf(total.bytes)}>
+                <Row key={total.kind} name={t(dockerKinds[total.kind])} size={sizeOf(total.bytes, t)}>
                   <span className="scope-meta">
-                    {formatCount(total.count)} in total, {formatCount(total.active)} in use,{' '}
-                    {sizeOf(total.reclaimableBytes)} reclaimable
+                    {t('{count} in total, {active} in use, {size} reclaimable', {
+                      count: formatCount(total.count),
+                      active: formatCount(total.active),
+                      size: sizeOf(total.reclaimableBytes, t),
+                    })}
                   </span>
                 </Row>
               ))}
             </ul>
           </section>
-          <section className="view-section" aria-label="Largest items in Docker">
+          <section className="view-section" aria-label={t('Largest items in Docker')}>
             <div className="view-section-header">
-              <h2>Largest items</h2>
+              <h2>{t('Largest items')}</h2>
             </div>
             <ul className="inventory-list">
               {usage.items.map((item, index) => (
                 <Row
                   key={`${item.kind}-${item.name}-${index}`}
-                  name={item.name}
-                  size={sizeOf(item.bytes)}
-                  badges={[dockerKinds[item.kind], item.inUse ? 'In use' : null]}
+                  name={translateMessage(t, item.name)}
+                  size={sizeOf(item.bytes, t)}
+                  badges={[t(dockerKinds[item.kind]), item.inUse ? t('In use') : null]}
                 >
                   <span className="scope-meta">
                     {[
-                      item.detail,
+                      translateMessage(t, item.detail),
                       item.sharedBytes
-                        ? `${formatBytes(item.sharedBytes)} shared with other images`
+                        ? t('{size} shared with other images', {
+                            size: formatBytes(item.sharedBytes),
+                          })
                         : null,
                     ]
                       .filter(Boolean)
@@ -259,12 +274,14 @@ export function DockerView({
               ))}
             </ul>
             {usage.omitted ? (
-              <p className="muted-copy">{formatCount(usage.omitted)} smaller items are not listed.</p>
+              <p className="muted-copy">
+                {t('{count} smaller items are not listed.', { count: formatCount(usage.omitted) })}
+              </p>
             ) : null}
           </section>
-          <section className="view-section" aria-label="Commands to run yourself">
+          <section className="view-section" aria-label={t('Commands to run yourself')}>
             <div className="view-section-header">
-              <h2>Commands to run yourself</h2>
+              <h2>{t('Commands to run yourself')}</h2>
             </div>
             {report.commands.map((command) => (
               <CommandLine key={command.command} command={command} />
@@ -283,6 +300,7 @@ export function ToolStoresView({
   scan: ReviewScan<undefined, ToolStores>;
   busy: boolean;
 }) {
+  const t = useTranslate();
   const report = scan.review;
   return (
     <InventoryPage
@@ -301,23 +319,24 @@ export function ToolStoresView({
           <div className="view-section-header">
             <h2>{store.tool}</h2>
             <span className="view-section-meta">
-              {formatBytes(store.footprint.logicalBytes)}
-              {store.footprint.partial ? ' or more' : ''}
+              {store.footprint.partial
+                ? t('{size} or more', { size: formatBytes(store.footprint.logicalBytes) })
+                : formatBytes(store.footprint.logicalBytes)}
             </span>
           </div>
           <p className="section-caption">
-            {store.impact}{' '}
+            {translateMessage(t, store.impact)}{' '}
             <Button
               variant="ghost"
               size="xs"
               onClick={() => void openWebPage(store.documentation)}
             >
-              Official documentation
+              {t('Official documentation')}
             </Button>
           </p>
           {store.notes.map((note) => (
             <p className="muted-copy" key={note}>
-              {note}
+              {translateMessage(t, note)}
             </p>
           ))}
           <ul className="inventory-list">
@@ -325,11 +344,13 @@ export function ToolStoresView({
               <Row key={item.path} name={item.name} size={formatBytes(item.bytes)}>
                 <span className="scope-meta">
                   {[
-                    item.detail,
+                    translateMessage(t, item.detail),
                     item.sharedBytes
-                      ? `${formatBytes(item.sharedBytes)} shared with other models`
+                      ? t('{size} shared with other models', {
+                          size: formatBytes(item.sharedBytes),
+                        })
                       : null,
-                    `changed ${formatDate(item.modifiedMs)}`,
+                    t('changed {date}', { date: formatDate(item.modifiedMs, t) }),
                   ]
                     .filter(Boolean)
                     .join(' · ')}
@@ -343,7 +364,7 @@ export function ToolStoresView({
       ))}
       {report?.notFound.map((missing) => (
         <p className="muted-copy" key={missing}>
-          {missing}
+          {translateMessage(t, missing)}
         </p>
       ))}
     </InventoryPage>
@@ -371,7 +392,7 @@ export function OldFilesView({
   async function chooseFolder() {
     try {
       setChooserError(null);
-      const folder = await chooseWorkspaceFolder(undefined, 'Choose Folder');
+      const folder = await chooseWorkspaceFolder(undefined, t('Choose Folder'));
       if (folder) {
         await scan.scan([folder]);
       }
@@ -414,25 +435,26 @@ export function OldFilesView({
     >
       {chooserError ? (
         <StatusBanner tone="danger" role="alert">
-          {chooserError}
+          {translateMessage(t, chooserError)}
         </StatusBanner>
       ) : null}
       {report?.cancelled ? <Stopped /> : null}
       {report?.warnings.map((warning) => (
         <StatusBanner tone="warning" role="status" key={warning}>
-          {warning}
+          {translateMessage(t, warning)}
         </StatusBanner>
       ))}
       {report ? <ExportReport fileName="dustfril-old-files.json" report={report} /> : null}
       {report ? (
-        <section className="view-section" aria-label="Repositories and worktrees">
+        <section className="view-section" aria-label={t('Repositories and worktrees')}>
           <div className="view-section-header">
-            <h2>Repositories and worktrees</h2>
+            <h2>{t('Repositories and worktrees')}</h2>
             <span className="view-section-meta">{formatCount(report.repositories.length)}</span>
           </div>
           <p className="section-caption">
-            Sizes include everything in the folder. To free space without losing work, clean the
-            generated folders on the Workspace page first.
+            {t(
+              'Sizes include everything in the folder. To free space without losing work, clean the generated folders on the Workspace page first.',
+            )}
           </p>
           <ul className="inventory-list">
             {report.repositories.map((repository) => (
@@ -442,17 +464,19 @@ export function OldFilesView({
                 size={
                   repository.footprint
                     ? formatBytes(repository.footprint.logicalBytes)
-                    : 'Folder is gone'
+                    : t('Folder is gone')
                 }
-                badges={[repository.worktreeOf ? 'Worktree' : 'Repository', repository.branch]}
+                badges={[t(repository.worktreeOf ? 'Worktree' : 'Repository'), repository.branch]}
               >
                 <span className="scope-meta">
-                  Last Git activity {formatDate(repository.lastActivityMs)}
-                  {repository.worktreeOf ? ` · belongs to ${repository.worktreeOf}` : ''}
+                  {t('Last Git activity {date}', { date: formatDate(repository.lastActivityMs, t) })}
+                  {repository.worktreeOf
+                    ? ` · ${t('belongs to {path}', { path: repository.worktreeOf })}`
+                    : ''}
                 </span>
                 <ul className="warning-list">
                   {repository.concerns.map((concern) => (
-                    <li key={concern}>{concern}</li>
+                    <li key={concern}>{translateMessage(t, concern)}</li>
                   ))}
                 </ul>
                 {repository.footprint ? <PathActions path={repository.path} /> : null}
@@ -463,16 +487,17 @@ export function OldFilesView({
         </section>
       ) : null}
       {report ? (
-        <section className="view-section" aria-label="Large archives and installers">
+        <section className="view-section" aria-label={t('Large archives and installers')}>
           <div className="view-section-header">
-            <h2>Large archives and installers</h2>
+            <h2>{t('Large archives and installers')}</h2>
             <span className="view-section-meta">
               {formatCount(report.archives.length + report.archivesOmitted)}
             </span>
           </div>
           <p className="section-caption">
-            Files over 20 MB. An archive can be the only copy of its contents. Reveal it in Finder
-            to check it.
+            {t(
+              'Files over 20 MB. An archive can be the only copy of its contents. Reveal it in Finder to check it.',
+            )}
           </p>
           <ul className="inventory-list">
             {report.archives.map((archive) => (
@@ -480,16 +505,20 @@ export function OldFilesView({
                 key={archive.path}
                 name={archive.path}
                 size={formatBytes(archive.bytes)}
-                badges={[archive.kind === 'installer' ? 'Installer' : 'Archive']}
+                badges={[t(archive.kind === 'installer' ? 'Installer' : 'Archive')]}
               >
-                <span className="scope-meta">changed {formatDate(archive.modifiedMs)}</span>
+                <span className="scope-meta">
+                  {t('changed {date}', { date: formatDate(archive.modifiedMs, t) })}
+                </span>
                 <PathActions path={archive.path} />
               </Row>
             ))}
           </ul>
           {report.archivesOmitted ? (
             <p className="muted-copy">
-              {formatCount(report.archivesOmitted)} smaller ones are not listed.
+              {t('{count} smaller items are not listed.', {
+                count: formatCount(report.archivesOmitted),
+              })}
             </p>
           ) : null}
         </section>
@@ -499,9 +528,10 @@ export function OldFilesView({
 }
 
 function Stopped() {
+  const t = useTranslate();
   return (
     <StatusBanner tone="warning" role="status">
-      The scan was stopped, so this list is incomplete.
+      {t('The scan was stopped, so this list is incomplete.')}
     </StatusBanner>
   );
 }

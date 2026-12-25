@@ -37,7 +37,7 @@ export function DependencyStorageView({ scan, workspaces, busy }: DependencyStor
             {t(
               'Packages in your workspaces, crates Cargo downloaded, and global packages. This page only reports. To free space, use Workspace or Cleanup.',
             )}
-            {scan.scannedAt ? ` ${t('Scanned {date}.', { date: formatDate(scan.scannedAt) })}` : ''}
+            {scan.scannedAt ? ` ${t('Scanned {date}.', { date: formatDate(scan.scannedAt, t) })}` : ''}
           </p>
         </div>
         {scan.running ? (

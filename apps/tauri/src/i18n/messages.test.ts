@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { ko, messageTemplates } from './dictionaries';
-import { translate, type Translate } from './language';
+import { translatorFor } from './language';
 import { translateMessage } from './messages';
 
-const korean: Translate = (text, values) => translate('ko', text, values);
+const korean = translatorFor('ko');
 
 describe('translateMessage', () => {
   it('has a translation for every template', () => {
@@ -33,6 +33,24 @@ describe('translateMessage', () => {
     expect(translateMessage(korean, 'no PATH candidate found for Cache')).toBe(
       'PATH에서 Cache을(를) 찾지 못했습니다',
     );
+  });
+
+  it('translates the parts that are sentences or nouns', () => {
+    for (const [message, expected] of [
+      [
+        'The next build takes longer. This is deleted at once and does not go to the Trash.',
+        '다음 빌드가 더 오래 걸립니다. 휴지통을 거치지 않고 바로 삭제됩니다.',
+      ],
+      [
+        'it is in use: node (pid 12) is running in the project',
+        '사용 중입니다: node(pid 12)이(가) 프로젝트에서 실행 중입니다',
+      ],
+      ['dataset, 2 revisions', '데이터셋, 리비전 2개'],
+      ['Review again: this review is no longer available', '다시 검토하세요: 이 검토 결과는 더는 쓸 수 없습니다'],
+      ['At least 1000 commits are on no known remote branch.', '커밋 1000개 이상이 알려진 원격 브랜치에 없습니다.'],
+    ]) {
+      expect(translateMessage(korean, message)).toBe(expected);
+    }
   });
 
   it('shows an unknown sentence as it is', () => {
