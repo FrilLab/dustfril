@@ -863,3 +863,91 @@ fn suggested_words_name_neither_the_user_nor_a_path() {
         .collect::<Vec<_>>();
     assert_eq!(words, ["Product macOS"]);
 }
+
+#[test]
+fn containers_of_missing_makers_are_listed_without_looking_inside() {
+    let fixture = Fixture::new();
+    fixture.app("Applications/Demo.app", "com.example.demo", "Demo");
+    let expected = [
+        "Containers/net.gone.app",
+        "Group Containers/ABCDE12345.net.gone.shared",
+        "Group Containers/group.net.gone.shared",
+    ]
+    .map(|name| {
+        fixture.file(&format!("home/Library/{name}/Data/Documents/a.txt"), "mine");
+        fixture.path(&format!("home/Library/{name}"))
+    });
+    for other in [
+        "Containers/com.example.demo",
+        // Extensions and groups of a maker that is still there.
+        "Containers/com.example.widget",
+        "Group Containers/group.com.example.shared",
+        "Containers/com.apple.mail",
+        "Group Containers/ABCDE12345.com.apple.iWork",
+        "Group Containers/group.com.apple.notes",
+        "Containers/0A1B2C3D-0000-0000-0000-000000000000",
+        "Group Containers/ABCDE12345.Office",
+    ] {
+        fixture.file(&format!("home/Library/{other}/Data/a"), "x");
+    }
+
+    let review = fixture.review(&fixture.engine()).review;
+
+    let mut listed = review
+        .candidates
+        .iter()
+        .map(|candidate| candidate.path.clone())
+        .collect::<Vec<_>>();
+    listed.sort();
+    assert_eq!(listed, expected);
+    for candidate in &review.candidates {
+        let judgement = candidate.judgement.as_ref().unwrap();
+        assert_eq!(judgement.verdict, Verdict::CheckFirst);
+        assert_eq!(candidate.action, ActionPolicy::ReviewOnly);
+        assert!(candidate.manual_action.is_some() && !candidate.selected_by_default);
+        // Not measured, which is not the same as empty.
+        assert!(candidate.footprint.partial);
+    }
+}
+
+#[test]
+fn only_script_folders_with_scripts_are_listed() {
+    let fixture = Fixture::new();
+    fixture.app("Applications/Demo.app", "com.example.demo", "Demo");
+    let scripts = "home/Library/Application Scripts";
+    fixture.file(&format!("{scripts}/net.gone.app/export.scpt"), "x");
+    fixture.file(&format!("{scripts}/com.example.demo/export.scpt"), "x");
+    fixture.folder(&format!("{scripts}/net.gone.empty"));
+
+    let report = fixture.find();
+
+    let path = fixture.path(&format!("{scripts}/net.gone.app"));
+    assert_eq!(found(&report), [(LeftoverKind::Support, path.clone())]);
+    assert_eq!(at(&report, &path).judgement.verdict, Verdict::CheckFirst);
+}
+
+#[test]
+fn a_container_is_not_decided_without_every_application() {
+    let fixture = Fixture::new();
+    fixture.folder("home/Library/Containers/net.gone.app");
+
+    let report = fixture.find_with(Sources {
+        installed: fixture.installed(Err("no index".to_owned())),
+        ..fixture.sources()
+    });
+
+    assert_eq!(report.items.len(), 1);
+    assert_eq!(report.items[0].judgement.verdict, Verdict::Unknown);
+}
+
+#[test]
+fn an_installed_application_for_iphone_keeps_its_group() {
+    let fixture = Fixture::new();
+    fixture.file(
+        "Applications/Phone.app/WrappedBundle/Info.plist",
+        &plist("<key>CFBundleIdentifier</key><string>net.phone.app</string>"),
+    );
+    fixture.folder("home/Library/Group Containers/group.net.phone.shared");
+
+    assert_eq!(found(&fixture.find()), []);
+}

@@ -1485,6 +1485,12 @@ export const ko: Record<string, string> = {
 
   // Overview of what can be removed, states
   'Not complete': '일부만 확인함',
+
+  // conda, Android, and containers
+  'No installed application of its maker was found. DustFril does not look inside, and it can hold documents.':
+    '이 제작사의 설치된 앱을 찾지 못했습니다. DustFril은 안을 들여다보지 않으며, 문서가 들어 있을 수 있습니다.',
+  'Show it in Finder and look inside first. Then move it to the Trash there.':
+    'Finder에서 표시해 먼저 안을 확인하세요. 그다음 Finder에서 휴지통으로 옮기세요.',
 };
 
 export const ja: Record<string, string> = {
@@ -2969,6 +2975,12 @@ export const ja: Record<string, string> = {
 
   // Overview of what can be removed, states
   'Not complete': '一部のみ確認',
+
+  // conda, Android, and containers
+  'No installed application of its maker was found. DustFril does not look inside, and it can hold documents.':
+    'この開発元のアプリは見つかりませんでした。DustFrilは中を確認しません。書類が入っている場合があります。',
+  'Show it in Finder and look inside first. Then move it to the Trash there.':
+    'Finderで表示して、まず中身を確認してください。その後、Finderでゴミ箱に入れてください。',
 };
 
 /**

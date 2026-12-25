@@ -64,6 +64,9 @@ app.
 | NuGet | Packages and HTTP cache | `NUGET_PACKAGES`, `NUGET_HTTP_CACHE_PATH`. A moved `globalPackagesFolder` is reported as not supported | Removable |
 | Composer | Package cache | `COMPOSER_CACHE_DIR`, `COMPOSER_HOME`, `cache-dir` in `config.json` | Removable |
 | Deno | Remote modules and npm packages. Saved data and the prompt history are not offered | `DENO_DIR`, `XDG_CACHE_HOME` | Removable |
+| conda | Packages | `CONDA_PKGS_DIRS`, `pkgs_dirs` in `~/.condarc`, else beside an installed conda | Review only, because environments can link to them |
+| Android | Virtual devices, system images | `ANDROID_AVD_HOME`, `ANDROID_USER_HOME`, `ANDROID_HOME` | Review only |
+| Android Studio | Caches per version | Default location | Review only, because they hold Local History |
 
 ## Caches inside projects
 
@@ -137,7 +140,7 @@ Explorer, and its results cannot be selected.
 - The Desktop lists applications found directly in `/Applications` and
   `~/Applications` from their metadata. They are measured only on request, and
   none is started.
-- Not looked at: group containers, login items, helpers inside other folders,
+- Not looked at for an application: group containers, login items, helpers inside other folders,
   and Keychain.
 - On Windows and Linux, applications are reported as not supported.
 
@@ -151,6 +154,8 @@ offline and reads fixed folders only. `dfr leftovers` removes nothing.
 | --- | --- |
 | `Caches`, `HTTPStorages`, `Logs`, `WebKit`, `Cookies`, `Preferences`, and `Saved Application State` in `~/Library` | The entry is named after an identifier that no installed application has |
 | `Application Support` in `~/Library` and `/Library` | No installed application or its maker has the name |
+| `Containers` and `Group Containers` in `~/Library` | No installed application of the same maker is found. Only the name is read, so the size is not known |
+| `Application Scripts` in `~/Library` | The same, and the folder holds a file |
 | `LaunchAgents` and `LaunchDaemons` in `~/Library` and `/Library` | The link or the program it starts is gone |
 
 | Evidence | Source | Limits |
@@ -170,6 +175,8 @@ offline and reads fixed folders only. `dfr leftovers` removes nothing.
 - A cache or log counts as one of an application only when macOS also saved
   settings, windows, or web content under the same identifier, or when an
   installer put it there.
+- Containers can hold documents. They are at most "Check first", and DustFril
+  removes none. It shows them in Finder.
 - Missing files of an installer record alone never lead to a verdict.
 - `~`, `$HOME`, and `${HOME}` in a background item stand for your home folder. In
   `/Library` they can mean the home folder of any user, so a program that is

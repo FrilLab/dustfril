@@ -70,7 +70,11 @@ fn print_candidate(candidate: &ReviewCandidate) {
         "\n{}  {}  {}",
         kind(judgement.kind),
         candidate.path.display(),
-        format_size(candidate.footprint.logical_bytes)
+        if candidate.footprint.partial && candidate.footprint.logical_bytes == 0 {
+            "size unknown".to_owned()
+        } else {
+            format_size(candidate.footprint.logical_bytes)
+        }
     );
     println!("  {}", judgement.reason);
     for explanation in &candidate.explanations {
@@ -109,5 +113,6 @@ fn kind(kind: LeftoverKind) -> &'static str {
         LeftoverKind::WebData => "Web content data",
         LeftoverKind::Settings => "Settings",
         LeftoverKind::Support => "Application support",
+        LeftoverKind::Container => "Sandbox container",
     }
 }

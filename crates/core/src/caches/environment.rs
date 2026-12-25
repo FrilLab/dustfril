@@ -145,7 +145,7 @@ impl Environment {
     }
 
     /// Accepts absolute and home-relative paths without other substitutions.
-    fn expand(&self, value: &str) -> Option<PathBuf> {
+    pub(super) fn expand(&self, value: &str) -> Option<PathBuf> {
         if value.contains('$') || value.contains('%') || value.contains('{') {
             return None;
         }
@@ -196,6 +196,20 @@ pub(super) fn yaml_setting(path: PathBuf, key: &str) -> Setting {
         .and_then(|content| serde_yaml::from_str::<serde_yaml::Value>(&content).ok())
         .and_then(|document| Some(document.get(key)?.as_str()?.to_owned()));
     (path, value)
+}
+
+/// Reads a list of locations. An entry is a path or a map with a `path`.
+pub(super) fn yaml_paths(path: &Path, key: &str) -> Vec<String> {
+    settings(path)
+        .and_then(|content| serde_yaml::from_str::<serde_yaml::Value>(&content).ok())
+        .and_then(|document| Some(document.get(key)?.as_sequence()?.clone()))
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|entry| {
+            let path = entry.as_str().or_else(|| entry.get("path")?.as_str())?;
+            Some(path.to_owned())
+        })
+        .collect()
 }
 
 pub(super) fn toml_setting(path: PathBuf, keys: &[&str]) -> Setting {

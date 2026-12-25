@@ -53,6 +53,7 @@ const leftoverLabels: Record<LeftoverKind, string> = {
   webData: 'Web content data',
   settings: 'Settings',
   support: 'Application support',
+  container: 'Sandbox container',
 };
 
 /** Verdicts in the order they are shown, with what they mean. */

@@ -308,6 +308,10 @@ fn find(
     for location in LOCATIONS {
         identified_items(&mut report, &library, location, &owners);
     }
+    script_folders(&mut report, &library.join("Application Scripts"), &owners);
+    for folder in ["Containers", "Group Containers"] {
+        containers(&mut report, &library.join(folder), &owners);
+    }
     // What this copy of DustFril saved is in use, wherever it was started from.
     if let Ok(own) = crate::persist::data_directory() {
         report.items.retain(|item| !own.starts_with(&item.path));
@@ -326,6 +330,14 @@ fn find(
     let maker = sources.maker;
     report.items.par_iter_mut().for_each(|item| {
         if cancellation.is_cancelled() {
+            return;
+        }
+        if item.kind == LeftoverKind::Container {
+            // Reading inside makes macOS ask for access to other applications.
+            item.footprint.partial = true;
+            item.last_modified = fs::symlink_metadata(&item.path)
+                .and_then(|metadata| metadata.modified())
+                .ok();
             return;
         }
         if item.kind == LeftoverKind::Support {
@@ -480,6 +492,62 @@ fn identified_items(report: &mut Report, library: &Path, location: &Location, ow
             ..leftover(path, name, kind, false)
         });
     }
+}
+
+/// Folders for scripts that a sandboxed application may run. macOS creates an
+/// empty one for each application, which says and frees nothing.
+fn script_folders(report: &mut Report, folder: &Path, owners: &Owners) {
+    for (path, name) in entries(report, folder) {
+        let Some(identifier) = container_identifier(&name) else {
+            continue;
+        };
+        if !is_directory(&path) || owners.has_maker(&path, identifier) {
+            continue;
+        }
+        if content_kind(report, &path, LeftoverKind::Support) == Some(LeftoverKind::Support) {
+            report.items.push(Leftover {
+                identifier: Some(identifier.to_owned()),
+                owner: owners.state(&path, identifier),
+                ..leftover(path, name, LeftoverKind::Support, false)
+            });
+        }
+    }
+}
+
+/// Folders in which macOS keeps everything of sandboxed applications. Those of
+/// a maker with another installed application are left out, because extensions
+/// and groups do not have to be named after the application that uses them.
+fn containers(report: &mut Report, folder: &Path, owners: &Owners) {
+    for (path, name) in entries(report, folder) {
+        let Some(identifier) = container_identifier(&name) else {
+            continue;
+        };
+        if is_directory(&path) && !owners.has_maker(&path, identifier) {
+            report.items.push(Leftover {
+                identifier: Some(identifier.to_owned()),
+                owner: owners.state(&path, identifier),
+                ..leftover(path, name, LeftoverKind::Container, false)
+            });
+        }
+    }
+}
+
+/// The identifier in the name of a container. Groups carry `group.` or the
+/// ten characters of a developer team in front of it.
+fn container_identifier(name: &str) -> Option<&str> {
+    let is_team = |part: &str| {
+        part.len() == 10
+            && part
+                .chars()
+                .all(|character| character.is_ascii_uppercase() || character.is_ascii_digit())
+    };
+    let identifier = match name.split_once('.') {
+        Some((first, rest)) if first == "group" || is_team(first) => {
+            rest.strip_prefix("group.").unwrap_or(rest)
+        }
+        _ => name,
+    };
+    (is_identifier(identifier) && !is_reserved(identifier)).then_some(identifier)
 }
 
 fn leftover(
