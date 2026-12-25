@@ -476,28 +476,6 @@ impl Engine {
         Ok(execution)
     }
 
-    /// Reviews and processes drafts in one step for callers that present and
-    /// record the plan themselves.
-    pub(crate) fn clean_directly(
-        &self,
-        scope: &Path,
-        drafts: Vec<CandidateDraft>,
-        mode: DeleteMode,
-    ) -> DustResult<CleanupResult> {
-        if drafts.is_empty() {
-            return Ok(CleanupResult::default());
-        }
-        let review = self.register(scope, drafts, Vec::new())?;
-        let selected = review
-            .candidates
-            .iter()
-            .map(|candidate| candidate.id.clone())
-            .collect::<Vec<_>>();
-        let plan = self.prepare(&review.id, &selected, mode)?;
-        let (_, execution) = self.run(&plan.token, true, &CancellationToken::default(), &|_| {})?;
-        Ok(execution.result)
-    }
-
     fn run(
         &self,
         token: &str,

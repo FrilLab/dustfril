@@ -452,16 +452,6 @@ fn macos_application_bundles_are_opaque_to_workspace_discovery() {
             .iter()
             .all(|artifact| !artifact.path.starts_with(&app))
     );
-
-    let analysis = crate::api::analyze(result).unwrap();
-    let selection = crate::models::ArtifactSelection {
-        path: app_contents.join("node_modules"),
-        ecosystem: Ecosystem::Node,
-    };
-    assert!(matches!(
-        crate::api::clean::build_plan_from_analysis_with_selection(&analysis, &[selection]),
-        Err(crate::error::DustError::InvalidCleanupSelection(_))
-    ));
 }
 
 #[test]

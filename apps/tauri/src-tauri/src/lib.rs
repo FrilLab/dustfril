@@ -17,16 +17,14 @@ use std::{
 };
 
 use contract::{
-    artifact_analysis_to_dto, artifact_path, artifact_snapshot_history_to_dto,
-    artifact_snapshot_to_dto, dependency_inventory_to_dto, project_identity_to_dto,
-    volume_storage_to_dto, AnalysisResponse, ArtifactDto, CleanupCandidateDto,
-    CleanupHistoryEntryDto, CleanupPlanResponse, DependencyBaselineAcceptOptions,
-    DependencyInventoryResponse, IntegrityScanOptions, IntegrityScanResponse, LifecycleScriptDto,
-    RunOptions, ScanResponse, SecurityScanResponse, VolumeStorageDto, WorkflowScanResponse,
+    artifact_path, artifact_snapshot_history_to_dto, artifact_snapshot_to_dto,
+    dependency_inventory_to_dto, project_identity_to_dto, volume_storage_to_dto,
+    CleanupCandidateDto, CleanupPlanResponse, DependencyBaselineAcceptOptions,
+    DependencyInventoryResponse, IntegrityScanOptions, IntegrityScanResponse, RunOptions,
+    SecurityScanResponse, VolumeStorageDto, WorkflowScanResponse,
 };
 use dustfril_core::{
     api,
-    error::DustError,
     models::{AnalysisResult, DependencyReport, Ecosystem},
 };
 use paths::resolve_root;
@@ -89,23 +87,6 @@ fn format_history_warning(operation: &str, error: impl Display) -> String {
     warning
 }
 
-fn report_failed_activity_record(operation: &str, error: impl Display) {
-    let _ = format_history_warning(operation, error);
-}
-
-fn record_failed_scan_activity(root: &Path, error: &DustError) {
-    let result = match error.scan_access_summary() {
-        Some(summary) => {
-            history::record_scan_failure_with_summary(root, &error.to_string(), summary)
-        }
-        None => history::record_scan_failure(root, &error.to_string()),
-    };
-
-    if let Err(history_error) = result {
-        report_failed_activity_record("scan", history_error);
-    }
-}
-
 fn record_artifact_snapshot_if_enabled(
     enabled: bool,
     root: &Path,
@@ -128,124 +109,6 @@ fn record_artifact_snapshot_if_enabled(
     }
 }
 
-#[tauri::command]
-async fn scan(options: RunOptions) -> Result<ScanResponse, String> {
-    let root = resolve_root(options.root)?;
-    let ecosystems: Vec<_> = options.ecosystems.into_iter().map(Into::into).collect();
-
-    tokio::task::spawn_blocking(move || {
-        let result = match api::scan(&root, &ecosystems) {
-            Ok(result) => result,
-            Err(error) => {
-                record_failed_scan_activity(&root, &error);
-                return Err(error.to_string());
-            }
-        };
-        let mut history_warning = None;
-        let mut artifact_snapshot = None;
-        let mut artifact_snapshot_warning = None;
-        let total_size_bytes = match api::analyze(result.clone()) {
-            Ok(analysis) => {
-                match api::artifact_snapshot::record_artifact_snapshot_with_ecosystems(
-                    &root,
-                    &analysis,
-                    &ecosystems,
-                ) {
-                    Ok(snapshot) => artifact_snapshot = Some(artifact_snapshot_to_dto(snapshot)),
-                    Err(error) => {
-                        let warning = format!("Failed to record artifact snapshot: {error}");
-                        eprintln!("{warning}");
-                        artifact_snapshot_warning = Some(warning);
-                    }
-                }
-                Some(analysis.total_size_bytes)
-            }
-            Err(error) => {
-                let warning = format!(
-                    "Failed to calculate scan size; scan activity history was not recorded: {error}"
-                );
-                eprintln!("{warning}");
-                history_warning = Some(warning);
-                None
-            }
-        };
-
-        if let Some(total_size_bytes) = total_size_bytes {
-            if let Err(error) = history::record_scan(&root, &result, total_size_bytes) {
-                let warning = format_history_warning("scan", error);
-                history_warning = Some(match history_warning {
-                    Some(existing) => format!("{existing} {warning}"),
-                    None => warning,
-                });
-            }
-        }
-
-        Ok(ScanResponse {
-            artifacts: result
-                .artifacts
-                .into_iter()
-                .map(|artifact| ArtifactDto {
-                    path: artifact_path(&artifact.path),
-                    ecosystem: artifact.ecosystem.into(),
-                    project: project_identity_to_dto(&artifact.project),
-                })
-                .collect(),
-            projects: result
-                .projects
-                .into_iter()
-                .map(|project| project_identity_to_dto(&project))
-                .collect(),
-            history_warning,
-            artifact_snapshot,
-            artifact_snapshot_warning,
-        })
-    })
-    .await
-    .map_err(|error| error.to_string())?
-}
-
-#[tauri::command]
-async fn analyze(options: RunOptions) -> Result<AnalysisResponse, String> {
-    let policy = options.recommendation_policy()?;
-    let record_history = options.record_history.unwrap_or(false);
-    let root = resolve_root(options.root)?;
-    let ecosystems: Vec<_> = options.ecosystems.into_iter().map(Into::into).collect();
-
-    tokio::task::spawn_blocking(move || {
-        let scan_result = match api::scan(&root, &ecosystems) {
-            Ok(result) => result,
-            Err(error) => {
-                if record_history {
-                    record_failed_scan_activity(&root, &error);
-                }
-                return Err(error.to_string());
-            }
-        };
-        let analysis = api::analyze_with_policy(scan_result.clone(), policy)
-            .map_err(|error| error.to_string())?;
-        let history_warning = if record_history {
-            match history::record_scan(&root, &scan_result, analysis.total_size_bytes) {
-                Ok(()) => None,
-                Err(error) => Some(format_history_warning("scan", error)),
-            }
-        } else {
-            None
-        };
-
-        Ok(AnalysisResponse {
-            total_size_bytes: analysis.total_size_bytes,
-            history_warning,
-            artifacts: analysis
-                .artifacts
-                .iter()
-                .map(artifact_analysis_to_dto)
-                .collect(),
-        })
-    })
-    .await
-    .map_err(|error| error.to_string())?
-}
-
 /// Reads only filesystem capacity: on launch, on demand, and after cleanup.
 /// This does not scan or analyze the workspace.
 #[tauri::command]
@@ -256,22 +119,6 @@ async fn refresh_storage_volume(root: String) -> Result<VolumeStorageDto, String
         api::storage::volume(&root)
             .map(volume_storage_to_dto)
             .map_err(|error| error.to_string())
-    })
-    .await
-    .map_err(|error| error.to_string())?
-}
-
-#[tauri::command]
-async fn build_cleanup_plan(options: RunOptions) -> Result<CleanupPlanResponse, String> {
-    let policy = options.recommendation_policy()?;
-    let root = resolve_root(options.root)?;
-    let ecosystems: Vec<_> = options.ecosystems.into_iter().map(Into::into).collect();
-
-    tokio::task::spawn_blocking(move || {
-        let scan_result = api::scan(&root, &ecosystems).map_err(|error| error.to_string())?;
-        let analysis =
-            api::analyze_with_policy(scan_result, policy).map_err(|error| error.to_string())?;
-        cleanup_plan_response(&root, &analysis)
     })
     .await
     .map_err(|error| error.to_string())?
@@ -304,15 +151,6 @@ async fn damaged_activity_history() -> Result<Option<String>, String> {
 async fn set_aside_activity_history() -> Result<PathBuf, String> {
     tokio::task::spawn_blocking(|| {
         api::history::set_aside_damaged().map_err(|error| error.to_string())
-    })
-    .await
-    .map_err(|error| error.to_string())?
-}
-
-#[tauri::command]
-async fn load_cleanup_history() -> Result<Vec<CleanupHistoryEntryDto>, String> {
-    tokio::task::spawn_blocking(|| {
-        history::load_cleanup_entries().map_err(|error| error.to_string())
     })
     .await
     .map_err(|error| error.to_string())?
@@ -413,20 +251,6 @@ async fn accept_dependency_baseline(
 }
 
 #[tauri::command]
-async fn audit(options: RunOptions) -> Result<Vec<LifecycleScriptDto>, String> {
-    let root = resolve_root(options.root)?;
-    let ecosystems: Vec<_> = options.ecosystems.into_iter().map(Into::into).collect();
-
-    tokio::task::spawn_blocking(move || {
-        let result = api::audit(&root, &ecosystems).map_err(|error| error.to_string())?;
-
-        Ok(result.into_iter().map(Into::into).collect())
-    })
-    .await
-    .map_err(|error| error.to_string())?
-}
-
-#[tauri::command]
 async fn security_scan(options: RunOptions) -> Result<SecurityScanResponse, String> {
     let root = resolve_root(options.root)?;
     let ecosystems: Vec<_> = options.ecosystems.into_iter().map(Into::into).collect();
@@ -502,7 +326,7 @@ async fn workflow_scan(options: RunOptions) -> Result<WorkflowScanResponse, Stri
     let root = resolve_root(options.root)?;
 
     tokio::task::spawn_blocking(move || {
-        api::workflow_scan(&root)
+        api::workflow_security_scan(&root)
             .map(Into::into)
             .map_err(|error| error.to_string())
     })
@@ -519,8 +343,6 @@ pub fn run() {
             paths::default_root,
             paths::resolve_workspace_path,
             paths::suggest_directories,
-            scan,
-            analyze,
             dependency_storage::scan_dependency_storage,
             dependency_storage::list_analyzers,
             dependency_storage::run_analyzer,
@@ -537,7 +359,6 @@ pub fn run() {
             workspaces::load_preferences,
             workspaces::change_preferences,
             workspaces::load_volumes,
-            build_cleanup_plan,
             cleanup::suggest_for_goal,
             cleanup::prepare_cleanup,
             cleanup::execute_cleanup,
@@ -552,12 +373,10 @@ pub fn run() {
             clear_activity_history,
             damaged_activity_history,
             set_aside_activity_history,
-            load_cleanup_history,
             load_artifact_snapshot_history,
             load_dependency_inventory,
             compare_dependency_baseline,
             accept_dependency_baseline,
-            audit,
             security_scan,
             vulnerabilities::scan_vulnerabilities,
             integrity_scan,

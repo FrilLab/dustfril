@@ -2,10 +2,8 @@ pub mod analyze;
 pub mod applications;
 pub mod artifact_snapshot;
 pub mod audit;
-pub mod clean;
 pub mod dependency;
 pub mod dependency_storage;
-pub mod developer_cache;
 pub mod explorer;
 pub mod export;
 pub mod folder;
@@ -23,7 +21,6 @@ pub mod workspaces;
 
 pub use analyze::*;
 pub use audit::*;
-pub use clean::*;
 pub use dependency::*;
 pub use history::*;
 pub use lockfile::*;

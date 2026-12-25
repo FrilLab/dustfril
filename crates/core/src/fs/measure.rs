@@ -123,6 +123,7 @@ pub fn combined_footprint<'a>(
 
 /// Measures file bytes and modification time without retaining all paths.
 /// Symbolic links are never followed or counted as file contents.
+#[cfg(test)]
 pub fn measure_directory(root: &Path) -> DirectoryMeasurement {
     measure_directory_with(root, &CancellationToken::default(), &HashSet::new())
 }

@@ -59,20 +59,6 @@ pub(crate) struct DependencyBaselineAcceptOptions {
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct ScanResponse {
-    pub(crate) artifacts: Vec<ArtifactDto>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(crate) projects: Vec<ProjectIdentityDto>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) history_warning: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) artifact_snapshot: Option<ArtifactSnapshotResultDto>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) artifact_snapshot_warning: Option<String>,
-}
-
-#[derive(Debug, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
 pub(crate) struct ArtifactSnapshotResultDto {
     pub(crate) status: ArtifactSnapshotStatus,
     pub(crate) snapshot: ArtifactSnapshotDto,
@@ -184,14 +170,6 @@ fn system_time_to_ms(value: SystemTime) -> Option<u64> {
         .duration_since(UNIX_EPOCH)
         .ok()
         .and_then(|duration| u64::try_from(duration.as_millis()).ok())
-}
-
-#[derive(Debug, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct ArtifactDto {
-    pub(crate) path: String,
-    pub(crate) ecosystem: EcosystemDto,
-    pub(crate) project: ProjectIdentityDto,
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -456,16 +434,6 @@ pub(crate) fn storage_summary_to_dto(summary: StorageSummary) -> StorageSummaryD
 pub(crate) struct CleanupFailureDto {
     pub(crate) path: String,
     pub(crate) reason: String,
-}
-
-#[derive(Debug, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct CleanupHistoryEntryDto {
-    pub(crate) executed_at_ms: u64,
-    pub(crate) mode: DeleteModeDto,
-    pub(crate) freed_size_bytes: u64,
-    pub(crate) deleted_paths: Vec<String>,
-    pub(crate) failed_paths: Vec<String>,
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -1488,11 +1456,7 @@ impl From<DependencyChangeKind> for DependencyChangeKindDto {
 #[cfg(test)]
 mod tests {
     use dustfril_core::models::{
-        AnalysisResult, DeveloperCache, DeveloperCacheDiscovery, DeveloperCacheKind,
-        DeveloperCacheScope, DeveloperCacheSupportState,
-    };
-    use dustfril_core::models::{
-        ExecutionCondition, PackageIncident, RecommendedAction, ThreatImpact,
+        AnalysisResult, ExecutionCondition, PackageIncident, RecommendedAction, ThreatImpact,
     };
     use serde_json::json;
     use tempfile::TempDir;
@@ -1680,36 +1644,6 @@ mod tests {
             accept_options.expected_inventory_fingerprint,
             "fingerprint-1"
         );
-    }
-
-    #[test]
-    fn developer_cache_wire_format_exposes_provider_scope_and_evidence() {
-        let discovery = DeveloperCacheDiscovery {
-            caches: vec![DeveloperCache {
-                kind: DeveloperCacheKind::CargoRegistry,
-                tool: "Cargo".to_owned(),
-                name: "Registry cache".to_owned(),
-                path: Path::new("/fake/.cargo/registry").to_path_buf(),
-                scope: DeveloperCacheScope::Global,
-                size_bytes: 4096,
-                evidence: "Resolved from CARGO_HOME".to_owned(),
-                support_state: DeveloperCacheSupportState::Supported,
-                cleanup_impact: "May require downloads and reduce offline availability".to_owned(),
-                measurement_failures: 1,
-                failure_samples: vec!["cache/index".to_owned()],
-            }],
-            warnings: vec!["A cache root was skipped".to_owned()],
-        };
-
-        let value = serde_json::to_value(discovery).unwrap();
-
-        assert_eq!(value["caches"][0]["kind"], "cargoRegistry");
-        assert_eq!(value["caches"][0]["scope"], "global");
-        assert_eq!(value["caches"][0]["supportState"], "supported");
-        assert_eq!(value["caches"][0]["sizeBytes"], 4096);
-        assert_eq!(value["caches"][0]["measurementFailures"], 1);
-        assert_eq!(value["caches"][0]["path"], "/fake/.cargo/registry");
-        assert_eq!(value["warnings"][0], "A cache root was skipped");
     }
 
     #[test]
@@ -2017,89 +1951,28 @@ mod tests {
     }
 
     #[test]
-    fn scan_and_history_wire_formats_are_stable() {
-        let scan = ScanResponse {
-            artifacts: vec![ArtifactDto {
-                path: "/workspace/node_modules".to_string(),
-                ecosystem: EcosystemDto::Node,
-                project: ProjectIdentityDto {
-                    root: "/workspace".to_string(),
-                    display_name: "workspace".to_string(),
-                    ecosystem: EcosystemDto::Node,
-                    technology: None,
-                },
-            }],
-            projects: Vec::new(),
-            history_warning: None,
-            artifact_snapshot: None,
-            artifact_snapshot_warning: None,
-        };
-        let history = CleanupHistoryEntryDto {
-            executed_at_ms: 1_750_000_000_000,
-            mode: DeleteModeDto::Trash,
-            freed_size_bytes: 42,
-            deleted_paths: vec!["/workspace/target".to_string()],
-            failed_paths: Vec::new(),
+    fn project_wire_format_describes_the_technology() {
+        let project = ProjectIdentityDto {
+            root: "/workspace/go".to_owned(),
+            display_name: "go".to_owned(),
+            ecosystem: EcosystemDto::Go,
+            technology: Some(ProjectTechnologyDto {
+                languages: vec!["Go".to_owned()],
+                runtime: None,
+                build_system: None,
+                display_label: "Go".to_owned(),
+                evidence: vec![TechnologyEvidenceDto {
+                    path: "go.mod".to_owned(),
+                    detail: "Go project metadata".to_owned(),
+                }],
+            }),
         };
 
-        assert_eq!(
-            serde_json::to_value(scan).unwrap(),
-            json!({
-                "artifacts": [{
-                    "path": "/workspace/node_modules",
-                    "ecosystem": "Node",
-                    "project": {
-                        "root": "/workspace",
-                        "displayName": "workspace",
-                        "ecosystem": "Node"
-                    }
-                }]
-            })
-        );
-        assert_eq!(
-            serde_json::to_value(history).unwrap(),
-            json!({
-                "executedAtMs": 1_750_000_000_000_u64,
-                "mode": "Trash",
-                "freedSizeBytes": 42,
-                "deletedPaths": ["/workspace/target"],
-                "failedPaths": []
-            })
-        );
-    }
+        let value = serde_json::to_value(project).unwrap();
 
-    #[test]
-    fn scan_response_exposes_detection_only_projects() {
-        let response = ScanResponse {
-            artifacts: Vec::new(),
-            projects: vec![ProjectIdentityDto {
-                root: "/workspace/go".to_owned(),
-                display_name: "go".to_owned(),
-                ecosystem: EcosystemDto::Go,
-                technology: Some(ProjectTechnologyDto {
-                    languages: vec!["Go".to_owned()],
-                    runtime: None,
-                    build_system: None,
-                    display_label: "Go".to_owned(),
-                    evidence: vec![TechnologyEvidenceDto {
-                        path: "go.mod".to_owned(),
-                        detail: "Go project metadata".to_owned(),
-                    }],
-                }),
-            }],
-            history_warning: None,
-            artifact_snapshot: None,
-            artifact_snapshot_warning: None,
-        };
-
-        let value = serde_json::to_value(response).unwrap();
-
-        assert_eq!(value["projects"][0]["ecosystem"], "Go");
-        assert_eq!(value["projects"][0]["technology"]["displayLabel"], "Go");
-        assert_eq!(
-            value["projects"][0]["technology"]["evidence"][0]["path"],
-            "go.mod"
-        );
+        assert_eq!(value["ecosystem"], "Go");
+        assert_eq!(value["technology"]["displayLabel"], "Go");
+        assert_eq!(value["technology"]["evidence"][0]["path"], "go.mod");
     }
 
     #[test]
@@ -2293,7 +2166,7 @@ jobs:
         )
         .unwrap();
 
-        let report = dustfril_core::api::workflow_scan(temp_dir.path()).unwrap();
+        let report = dustfril_core::api::workflow_security_scan(temp_dir.path()).unwrap();
         let response: WorkflowScanResponse = report.into();
         let value = serde_json::to_value(response).unwrap();
 
@@ -2316,13 +2189,6 @@ jobs:
 
     #[test]
     fn history_warning_is_additive_and_omitted_for_healthy_operations() {
-        let scan = ScanResponse {
-            artifacts: Vec::new(),
-            projects: Vec::new(),
-            history_warning: None,
-            artifact_snapshot: None,
-            artifact_snapshot_warning: None,
-        };
         let cleanup = CleanupResultResponse {
             deleted_paths: Vec::new(),
             failed_paths: Vec::new(),
@@ -2339,10 +2205,6 @@ jobs:
             history_warning: Some("history is unavailable".to_owned()),
         };
 
-        assert_eq!(
-            serde_json::to_value(scan).unwrap(),
-            json!({"artifacts": []})
-        );
         assert_eq!(
             serde_json::to_value(cleanup).unwrap(),
             json!({

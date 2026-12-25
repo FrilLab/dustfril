@@ -908,3 +908,61 @@ fn a_goal_never_selects_ambiguous_items() {
     assert_eq!((all.len(), expected, missing), (3, 600, 4400));
     assert!(fixture.engine.suggest("unknown", 1).is_err());
 }
+
+/// Artifacts found by the real detectors instead of drafts made by a test.
+fn scanned(fixture: &Fixture) -> Vec<CandidateDraft> {
+    let (_, analysis) =
+        crate::workspace_scan::scan_folder(&fixture.home.join("work"), &[], &[]).unwrap();
+    providers::artifacts(&analysis)
+}
+
+#[test]
+fn a_scanned_artifact_is_measured_once_and_removed_with_what_it_contains() {
+    let fixture = Fixture::new();
+    let modules = fixture.directory("work/web/node_modules");
+    fixture.directory("work/web/node_modules/package-a/node_modules");
+    let source = fixture.directory("work/web/src");
+    fs::write(fixture.home.join("work/web/package.json"), "{}").unwrap();
+
+    let review = fixture.review(scanned(&fixture));
+    assert_eq!(review.candidates.len(), 1);
+    assert_eq!(review.candidates[0].owner, "web");
+    let execution = fixture.run(&fixture.plan(&review, DeleteMode::Permanent));
+
+    assert!(!modules.exists());
+    assert_eq!(execution.result.deleted_paths, [modules]);
+    assert_eq!(execution.result.freed_size_bytes, 2 * 4096);
+    assert!(source.exists());
+}
+
+#[test]
+fn a_scanned_artifact_that_is_no_longer_output_stays() {
+    for mode in BOTH_MODES {
+        // A folder of the user's own can take the same name later.
+        let fixture = Fixture::new();
+        let target = fixture.directory("work/app/target");
+        let manifest = fixture.home.join("work/app/Cargo.toml");
+        fs::write(&manifest, "[package]\nname = \"app\"").unwrap();
+        let review = fixture.review(scanned(&fixture));
+        let plan = fixture.plan(&review, mode);
+
+        fs::remove_file(&manifest).unwrap();
+        let execution = fixture.run(&plan);
+
+        assert_eq!(statuses(&execution), [CleanupItemStatus::Changed]);
+        assert!(target.join("content.bin").exists());
+    }
+}
+
+#[test]
+fn an_artifact_name_alone_is_never_enough() {
+    let fixture = Fixture::new();
+    // A file, a folder without a project, and a folder with another name.
+    fixture.directory("work/app");
+    fs::write(fixture.home.join("work/app/Cargo.toml"), "[package]").unwrap();
+    fs::write(fixture.home.join("work/app/target"), "notes").unwrap();
+    fixture.directory("work/photos/target");
+    fixture.directory("work/app/my_folder");
+
+    assert!(scanned(&fixture).is_empty());
+}

@@ -54,14 +54,6 @@ export type TechnologyEvidence = {
   detail: string;
 };
 
-export type ScanResponse = {
-  artifacts: Artifact[];
-  projects?: ProjectIdentity[];
-  historyWarning?: string;
-  artifactSnapshot?: ArtifactSnapshotResult;
-  artifactSnapshotWarning?: string;
-};
-
 export type ArtifactSnapshotStatus = 'baselineCreated' | 'compared' | 'comparisonUnavailable';
 export type ArtifactChangeKind =
   | 'new'

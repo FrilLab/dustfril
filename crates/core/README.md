@@ -2,7 +2,7 @@
 
 Shared Rust library for DustFril.
 
-This crate contains the filesystem scanners, analyzers, cleanup planner and executor, and lifecycle script audit logic used by both the CLI and Tauri app.
+This crate contains the filesystem scanners, analyzers, the cleanup review, and lifecycle script audit logic used by both the CLI and Tauri app.
 
 ## Public API Areas
 
@@ -11,10 +11,11 @@ This crate contains the filesystem scanners, analyzers, cleanup planner and exec
 - `api::analyze_with_policy`: compute size, age, and recommendation from an
   explicit inactivity-age policy
 - `api::artifact_snapshot`: build and persist generated-artifact snapshots from an existing `AnalysisResult`
-- `api::clean::build_plan`: build cleanup candidates from scan results
-- `api::clean::build_plan_from_analysis_with_selection`: validate explicit
-  selections against an analyzed scanner-owned artifact set
-- `api::clean::execute`: execute cleanup in Trash or permanent mode
+- `api::review`: the only way to remove something. Review artifacts, caches,
+  leftovers, or related files, prepare a plan for a selection, and execute it
+  once in Trash or permanent mode
+- `api::workspaces::scan_folder`: scan and measure one folder without the
+  folders the user excluded
 - `api::folder`: list the direct children of a folder or the saved workspaces, and
   measure them one by one with cancellation and the user's exclusions
 - `api::audit`: inspect supported lifecycle scripts; malformed manifests are
@@ -26,12 +27,12 @@ This crate contains the filesystem scanners, analyzers, cleanup planner and exec
 - `api::dependency_report`: build structured dependency exposure/inventory reports
 - `api::dependency_changes`: compare a parsed inventory with an explicit local baseline
 - `api::accept_dependency_baseline`: explicitly replace selected workspace baseline data
-- `api::integrity`: resolve selected development tools without executing them, hash their bytes, and compare local baselines
-- `api::developer_cache`: discover supported global developer caches and revalidate explicitly selected roots before cleanup
+- `api::integrity`: resolve selected development tools without executing them, hash their bytes, compare local baselines, and accept a reported change
 - `api::integrity::verify_signature`: inspect an already resolved executable with the supported platform verifier
 - `api::check_lockfile_integrity`: check supported lockfile presence and Git status
 - `api::history`: record and load cleanup history using atomic replacement;
-  corrupted or unsupported history files are returned as errors
+  corrupted or unsupported history files are returned as errors and can be set
+  aside with `set_aside_damaged`
 
 Artifact snapshots are stored separately from Activity History in the local,
 versioned `artifact-snapshots.json` file. Snapshot identity is the canonical
@@ -63,7 +64,7 @@ remain `NeedsReview`.
 
 Artifact discovery returns an explicit `ProjectIdentity` with the discovered
 project root, directory-based display name, and ecosystem. That identity is
-retained by `Artifact`, `ArtifactAnalysis`, and `CleanupCandidate`; analysis and
+retained by `Artifact` and `ArtifactAnalysis`; analysis and
 cleanup do not reconstruct ownership from artifact path names. Current
 detectors recognize Cargo manifests, Node project/workspace metadata, Maven
 POMs, and Gradle settings/module build files. Gradle modules use the nearest
