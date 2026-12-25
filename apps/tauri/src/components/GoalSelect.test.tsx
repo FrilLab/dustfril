@@ -5,7 +5,7 @@ import { GoalSelect } from './GoalSelect';
 
 vi.mock('../lib/tauri', () => ({ suggestForGoal: vi.fn() }));
 
-const GIB = 1024 ** 3;
+const GB = 1000 ** 3;
 
 describe('GoalSelect', () => {
   beforeEach(() => vi.clearAllMocks());
@@ -13,7 +13,7 @@ describe('GoalSelect', () => {
   it('selects what Core suggests and does nothing else', async () => {
     vi.mocked(suggestForGoal).mockResolvedValue({
       candidateIds: ['a', 'b'],
-      expectedBytes: 6 * GIB,
+      expectedBytes: 6 * GB,
       missingBytes: 0,
     });
     const onSelect = vi.fn();
@@ -22,7 +22,7 @@ describe('GoalSelect', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Select' }));
 
     expect(await screen.findByText('Selected: 2. Frees about 6.0 GB.')).toBeInTheDocument();
-    expect(suggestForGoal).toHaveBeenCalledWith('review', 5.5 * GIB);
+    expect(suggestForGoal).toHaveBeenCalledWith('review', 5.5 * GB);
     expect(onSelect).toHaveBeenCalledWith(['a', 'b']);
   });
 
@@ -30,7 +30,7 @@ describe('GoalSelect', () => {
     vi.mocked(suggestForGoal).mockResolvedValue({
       candidateIds: [],
       expectedBytes: 0,
-      missingBytes: 10 * GIB,
+      missingBytes: 10 * GB,
     });
     render(<GoalSelect reviewId="review" disabled={false} onSelect={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Select' }));

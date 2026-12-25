@@ -374,21 +374,25 @@ pub struct CleanArgs {
     pub free: Option<u64>,
 }
 
-/// Reads sizes in the units DustFril prints, where 1 KB is 1024 bytes.
+/// Reads sizes in the units DustFril prints, where 1 GB is 1,000,000,000 bytes.
+/// `GiB` and the like stay binary.
 fn parse_size(text: &str) -> Result<u64, String> {
     let text = text.trim().to_ascii_uppercase();
     let digits = text
         .find(|character: char| !character.is_ascii_digit() && character != '.')
         .unwrap_or(text.len());
     let (number, unit) = text.split_at(digits);
-    let power = match unit.trim() {
-        "MB" | "M" => 2,
-        "GB" | "G" => 3,
-        "TB" | "T" => 4,
+    let unit_bytes: u64 = match unit.trim() {
+        "MB" | "M" => 1_000_000,
+        "GB" | "G" => 1_000_000_000,
+        "TB" | "T" => 1_000_000_000_000,
+        "MIB" => 1 << 20,
+        "GIB" => 1 << 30,
+        "TIB" => 1 << 40,
         _ => return Err("use a size such as 500MB or 10GB".to_owned()),
     };
     match number.parse::<f64>() {
-        Ok(number) if number > 0.0 => Ok((number * 1024_f64.powi(power)) as u64),
+        Ok(number) if number > 0.0 => Ok((number * unit_bytes as f64) as u64),
         _ => Err("use a size such as 500MB or 10GB".to_owned()),
     }
 }
@@ -511,8 +515,9 @@ mod tests {
 
     #[test]
     fn a_goal_needs_a_size_with_a_unit() {
-        assert_eq!(parse_size("1.5GB"), Ok(1536 * 1024 * 1024));
-        assert_eq!(parse_size("500 mb"), Ok(500 * 1024 * 1024));
+        assert_eq!(parse_size("1.5GB"), Ok(1_500_000_000));
+        assert_eq!(parse_size("1.5GiB"), Ok(1536 * 1024 * 1024));
+        assert_eq!(parse_size("500 mb"), Ok(500_000_000));
         for invalid in ["10", "0GB", "-1GB", "GB", "ten GB", "5 XB"] {
             assert!(parse_size(invalid).is_err(), "{invalid}");
         }

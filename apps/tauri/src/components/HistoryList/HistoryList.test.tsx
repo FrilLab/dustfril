@@ -12,7 +12,7 @@ const scanEntry: ActivityRecord = {
     details: {
       path: '/Users/mars112/code/dustfril',
       artifacts: 2,
-      size: 11 * 1024 ** 3,
+      size: 11 * 1000 ** 3,
       accessSummary: {
         root: '/Users/mars112/code/dustfril',
         directoriesVisited: 363,
@@ -36,13 +36,13 @@ const cleanupEntry: ActivityRecord = {
     details: {
       target: '/Users/mars112/code',
       mode: 'trash',
-      freed: 2.3 * 1024 ** 3,
+      freed: 2.3 * 1000 ** 3,
       items: [
         {
           path: '/Users/mars112/code/dustfril/target',
           project: 'dustfril',
           status: 'succeeded',
-          size: 2.3 * 1024 ** 3,
+          size: 2.3 * 1000 ** 3,
         },
         {
           path: '/Users/mars112/code/project/node_modules',

@@ -103,14 +103,14 @@ describe('FolderBrowser', () => {
     expect(rowNames()).toEqual(['notes.txt', 'empty.txt', '.cache/', 'projects/']);
 
     act(() => report({ path: '/home/projects', footprint: footprint(4096) }));
-    await waitFor(() => expect(within(row('projects/')).getByText('4.0 KB')).toBeInTheDocument());
+    await waitFor(() => expect(within(row('projects/')).getByText('4.1 KB')).toBeInTheDocument());
     expect(within(row('.cache/')).getByText('Measuring…')).toBeInTheDocument();
     expect(rowNames()[0]).toBe('projects/');
 
     act(() => report({ path: '/home/.cache', footprint: footprint(0, true) }));
     await act(async () => finish({ cancelled: false, footprint: footprint(6144, true) }));
     expect(within(row('.cache/')).getByText('Unavailable')).toBeInTheDocument();
-    expect(screen.getByText(/6\.0 KB or more in total/)).toBeInTheDocument();
+    expect(screen.getByText(/6\.1 KB or more in total/)).toBeInTheDocument();
   });
 
   it('opens folders and the parent through the path bar', async () => {

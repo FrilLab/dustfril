@@ -6,7 +6,7 @@ import { leafName } from '../../../model/presentation';
 import { lowVolumes } from '../../../model/workspaces';
 import type { MountedVolume, PreferenceChange, Preferences } from '../../../types/workspaces';
 
-const GIB = 1024 ** 3;
+const GB = 1000 ** 3;
 const THRESHOLDS = [5, 10, 20, 50, 100];
 
 type ScopePanelProps = {
@@ -124,6 +124,11 @@ export function ScopePanel(props: ScopePanelProps) {
           <ul className="scope-list" aria-label="Volumes">
             {props.volumes.map((volume) => {
               const threshold = preferences.thresholds.find((item) => item.volume === volume.path);
+              const warnBelow = threshold ? Math.round(threshold.minimumAvailableBytes / GB) : 0;
+              // A value saved in other units is still shown as it is.
+              const choices = [...new Set([...THRESHOLDS, warnBelow])]
+                .filter(Boolean)
+                .sort((left, right) => left - right);
               return (
                 <li key={volume.path}>
                   <span className="scope-open">
@@ -139,24 +144,24 @@ export function ScopePanel(props: ScopePanelProps) {
                     {t('Warn below')}{' '}
                     <select
                       aria-label={`Low space warning for ${volume.path}`}
-                      value={threshold ? Math.round(threshold.minimumAvailableBytes / GIB) : 0}
+                      value={warnBelow}
                       onChange={(event) => {
-                        const gib = Number(event.currentTarget.value);
+                        const gb = Number(event.currentTarget.value);
                         props.onChange(
-                          gib
+                          gb
                             ? {
                                 type: 'setThreshold',
                                 volume: volume.path,
-                                minimumAvailableBytes: gib * GIB,
+                                minimumAvailableBytes: gb * GB,
                               }
                             : { type: 'clearThreshold', volume: volume.path },
                         );
                       }}
                     >
                       <option value={0}>{t('Off')}</option>
-                      {THRESHOLDS.map((gib) => (
-                        <option key={gib} value={gib}>
-                          {gib} GB
+                      {choices.map((gb) => (
+                        <option key={gb} value={gb}>
+                          {gb} GB
                         </option>
                       ))}
                     </select>

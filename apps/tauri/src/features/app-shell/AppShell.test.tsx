@@ -80,9 +80,9 @@ vi.mock('../../lib/tauri', () => ({
     retentionLimit: 32,
   }),
   refreshStorageVolume: vi.fn().mockResolvedValue({
-    totalBytes: 100 * 1024 ** 3,
-    usedBytes: 88 * 1024 ** 3,
-    availableBytes: 12 * 1024 ** 3,
+    totalBytes: 100 * 1000 ** 3,
+    usedBytes: 88 * 1000 ** 3,
+    availableBytes: 12 * 1000 ** 3,
   }),
   workflowSecurityScan: vi.fn(),
   loadActivityHistory: vi.fn().mockResolvedValue([]),
@@ -100,7 +100,7 @@ const analyzedArtifact = {
     displayName: 'dustfril',
     ecosystem: 'Rust' as const,
   },
-  sizeBytes: 11 * 1024 ** 3,
+  sizeBytes: 11 * 1000 ** 3,
   lastModifiedMs: Date.UTC(2026, 8, 1),
   ageDays: 30,
   recommendation: 'Keep' as const,
@@ -114,7 +114,7 @@ const analyzedNodeArtifact = {
     ...analyzedArtifact.project,
     ecosystem: 'Node' as const,
   },
-  sizeBytes: 7 * 1024 ** 3,
+  sizeBytes: 7 * 1000 ** 3,
   recommendation: 'SafeToClean' as const,
 };
 
@@ -369,10 +369,10 @@ describe('AppShell navigation and workflows', () => {
       },
       storageSummary: {
         status: 'available',
-        totalBytes: 512 * 1024 ** 3,
-        usedBytes: 318 * 1024 ** 3,
-        availableBytes: 194 * 1024 ** 3,
-        detectedDevelopmentBytes: 11 * 1024 ** 3,
+        totalBytes: 512 * 1000 ** 3,
+        usedBytes: 318 * 1000 ** 3,
+        availableBytes: 194 * 1000 ** 3,
+        detectedDevelopmentBytes: 11 * 1000 ** 3,
         detectedSharePercent: 3.4591194968553455,
         partial: false,
         warnings: [],
@@ -546,9 +546,9 @@ describe('AppShell navigation and workflows', () => {
       },
       storageSummary: {
         status: 'available',
-        totalBytes: 512 * 1024 ** 3,
-        usedBytes: 318 * 1024 ** 3,
-        availableBytes: 194 * 1024 ** 3,
+        totalBytes: 512 * 1000 ** 3,
+        usedBytes: 318 * 1000 ** 3,
+        availableBytes: 194 * 1000 ** 3,
         detectedDevelopmentBytes: analyzedArtifact.sizeBytes + analyzedNodeArtifact.sizeBytes,
         detectedSharePercent: 5.660377358490566,
         partial: false,
@@ -601,7 +601,7 @@ describe('AppShell navigation and workflows', () => {
   });
 
   it('refreshes volume capacity after permanent cleanup', async () => {
-    const sizeBytes = 11 * 1024 ** 3;
+    const sizeBytes = 11 * 1000 ** 3;
     vi.mocked(analyzeWorkspace).mockResolvedValue({
       analysis: {
         artifacts: [{ ...analyzedArtifact, sizeBytes, recommendation: 'SafeToClean' }],
@@ -625,9 +625,9 @@ describe('AppShell navigation and workflows', () => {
       },
       storageSummary: {
         status: 'available',
-        totalBytes: 512 * 1024 ** 3,
-        usedBytes: 318 * 1024 ** 3,
-        availableBytes: 194 * 1024 ** 3,
+        totalBytes: 512 * 1000 ** 3,
+        usedBytes: 318 * 1000 ** 3,
+        availableBytes: 194 * 1000 ** 3,
         detectedDevelopmentBytes: sizeBytes,
         detectedSharePercent: 3.4591194968553455,
         partial: false,
@@ -653,9 +653,9 @@ describe('AppShell navigation and workflows', () => {
       freedSizeBytes: sizeBytes,
     });
     vi.mocked(refreshStorageVolume).mockResolvedValue({
-      totalBytes: 512 * 1024 ** 3,
-      usedBytes: 300 * 1024 ** 3,
-      availableBytes: 212 * 1024 ** 3,
+      totalBytes: 512 * 1000 ** 3,
+      usedBytes: 300 * 1000 ** 3,
+      availableBytes: 212 * 1000 ** 3,
     });
 
     render(<AppShell />);
@@ -681,12 +681,12 @@ describe('AppShell navigation and workflows', () => {
   });
 
   it('measures again when a removed artifact shared files with another one', async () => {
-    const gib = 1024 ** 3;
+    const gb = 1000 ** 3;
     const footprint = {
-      logicalBytes: gib,
-      allocatedBytes: gib,
+      logicalBytes: gb,
+      allocatedBytes: gb,
       exclusiveBytes: 0,
-      externallyLinkedBytes: gib,
+      externallyLinkedBytes: gb,
       files: 1,
       cloudPlaceholders: 0,
       mountsSkipped: 0,
@@ -697,10 +697,10 @@ describe('AppShell navigation and workflows', () => {
         artifacts: names.map((name) => ({
           ...analyzedArtifact,
           path: `/workspace/${name}/target`,
-          sizeBytes: gib,
+          sizeBytes: gb,
           footprint,
         })),
-        totalSizeBytes: gib,
+        totalSizeBytes: gb,
       },
       cleanupPlan: {
         reviewId: `review-${names.length}`,
@@ -709,23 +709,23 @@ describe('AppShell navigation and workflows', () => {
           path: `/workspace/${name}/target`,
           ecosystem: analyzedArtifact.ecosystem,
           project: { ...analyzedArtifact.project, displayName: name },
-          sizeBytes: gib,
+          sizeBytes: gb,
           ageDays: 100,
           recommendation: 'SafeToClean' as const,
           selectedByDefault: name === 'a',
         })),
-        reclaimableSizeBytes: gib,
+        reclaimableSizeBytes: gb,
       },
       storageSummary: {
         status: 'available' as const,
-        totalBytes: 100 * gib,
-        usedBytes: 50 * gib,
-        availableBytes: 50 * gib,
-        detectedDevelopmentBytes: gib,
+        totalBytes: 100 * gb,
+        usedBytes: 50 * gb,
+        availableBytes: 50 * gb,
+        detectedDevelopmentBytes: gb,
         detectedSharePercent: 2,
         partial: false,
         warnings: [],
-        recommendedBytes: gib,
+        recommendedBytes: gb,
         scopePath: '/workspace',
         categories: ['Rust' as const],
       },
@@ -746,12 +746,12 @@ describe('AppShell navigation and workflows', () => {
     vi.mocked(executeCleanup).mockResolvedValue({
       deletedPaths: ['/workspace/a/target'],
       failedPaths: [],
-      freedSizeBytes: gib,
+      freedSizeBytes: gb,
     });
     vi.mocked(refreshStorageVolume).mockResolvedValue({
-      totalBytes: 100 * gib,
-      usedBytes: 50 * gib,
-      availableBytes: 50 * gib,
+      totalBytes: 100 * gb,
+      usedBytes: 50 * gb,
+      availableBytes: 50 * gb,
     });
 
     render(<AppShell />);

@@ -44,12 +44,12 @@ function candidate(item: ArtifactAnalysis): CleanupCandidate {
 }
 
 const artifacts = [
-  artifact('dustfril', 'target', 11 * 1024 ** 3, 'Keep'),
-  artifact('frilvault', 'target', 3.6 * 1024 ** 3, 'NeedsReview'),
-  artifact('portfolio', 'node_modules', 672 * 1024 ** 2, 'NeedsReview'),
-  artifact('copc-adapter', 'target', 271 * 1024 ** 2, 'Keep'),
-  artifact('viewer-web', 'node_modules', 200 * 1024 ** 2, 'SafeToClean'),
-  artifact('small-project', 'target', 10 * 1024 ** 2, 'SafeToClean'),
+  artifact('dustfril', 'target', 11 * 1000 ** 3, 'Keep'),
+  artifact('frilvault', 'target', 3.6 * 1000 ** 3, 'NeedsReview'),
+  artifact('portfolio', 'node_modules', 672 * 1000 ** 2, 'NeedsReview'),
+  artifact('copc-adapter', 'target', 271 * 1000 ** 2, 'Keep'),
+  artifact('viewer-web', 'node_modules', 200 * 1000 ** 2, 'SafeToClean'),
+  artifact('small-project', 'target', 10 * 1000 ** 2, 'SafeToClean'),
 ];
 
 const cleanupEntry: ActivityRecord = {
@@ -61,7 +61,7 @@ const cleanupEntry: ActivityRecord = {
     details: {
       target: '/workspace',
       mode: 'trash',
-      freed: 1.8 * 1024 ** 3,
+      freed: 1.8 * 1000 ** 3,
       items: [{ path: '/workspace/dustfril/target', project: 'dustfril', status: 'succeeded' }],
     },
   },
@@ -71,19 +71,19 @@ const newerScan: ActivityRecord = {
   id: 'scan-2',
   timestampMs: Date.UTC(2026, 8, 3),
   kind: 'Scan',
-  result: { success: true, details: { path: '/workspace', artifacts: 6, size: 16 * 1024 ** 3 } },
+  result: { success: true, details: { path: '/workspace', artifacts: 6, size: 16 * 1000 ** 3 } },
 };
 
 const storageSummary: StorageSummary = {
   status: 'available',
-  totalBytes: 512 * 1024 ** 3,
-  usedBytes: 318 * 1024 ** 3,
-  availableBytes: 194 * 1024 ** 3,
-  detectedDevelopmentBytes: 34 * 1024 ** 3,
+  totalBytes: 512 * 1000 ** 3,
+  usedBytes: 318 * 1000 ** 3,
+  availableBytes: 194 * 1000 ** 3,
+  detectedDevelopmentBytes: 34 * 1000 ** 3,
   detectedSharePercent: 10.69182389937107,
   partial: false,
   warnings: [],
-  recommendedBytes: 8 * 1024 ** 3,
+  recommendedBytes: 8 * 1000 ** 3,
   scopePath: '/workspace/dustfril',
   categories: ['Rust', 'Node', 'Java'],
 };
@@ -96,7 +96,7 @@ function renderOverview(overrides: Partial<ComponentProps<typeof OverviewView>> 
       storageSummary={storageSummary}
       artifacts={artifacts}
       candidates={artifacts.map(candidate)}
-      reclaimableBytes={210 * 1024 ** 2}
+      reclaimableBytes={210 * 1000 ** 2}
       historyEntries={[cleanupEntry, newerScan]}
       error={null}
       onInspectArtifact={vi.fn()}

@@ -36,9 +36,9 @@ function activity(
 
 describe('artifact sorting', () => {
   const artifacts = [
-    artifact('target', 'Zeta', 672 * 1024 ** 2, 200, 'Keep'),
-    artifact('node_modules', 'alpha', 11 * 1024 ** 3, 100, 'NeedsReview'),
-    artifact('target', 'beta', 102 * 1024 ** 2, 300, 'SafeToClean'),
+    artifact('target', 'Zeta', 672 * 1000 ** 2, 200, 'Keep'),
+    artifact('node_modules', 'alpha', 11 * 1000 ** 3, 100, 'NeedsReview'),
+    artifact('target', 'beta', 102 * 1000 ** 2, 300, 'SafeToClean'),
   ];
 
   it('sorts by disk use when it is known', () => {
@@ -46,7 +46,7 @@ describe('artifact sorting', () => {
       ...artifact('node_modules', 'small-files', 1024, 100, 'SafeToClean'),
       footprint: {
         logicalBytes: 1024,
-        allocatedBytes: 20 * 1024 ** 3,
+        allocatedBytes: 20 * 1000 ** 3,
         exclusiveBytes: null,
         externallyLinkedBytes: 0,
         files: 1,
@@ -88,9 +88,9 @@ describe('artifact sorting', () => {
 
   it('sorts size and modified values from their numeric data', () => {
     expect(sortArtifacts(artifacts, { column: 'size', direction: 'desc' }).map((item) => item.sizeBytes)).toEqual([
-      11 * 1024 ** 3,
-      672 * 1024 ** 2,
-      102 * 1024 ** 2,
+      11 * 1000 ** 3,
+      672 * 1000 ** 2,
+      102 * 1000 ** 2,
     ]);
     expect(sortArtifacts(artifacts, { column: 'modified', direction: 'asc' }).map((item) => item.lastModifiedMs)).toEqual([
       100,
@@ -137,18 +137,18 @@ describe('artifact sorting', () => {
 
 describe('activity sorting', () => {
   const entries = [
-    activity('scan-large', 100, 'Scan', { path: '/workspace/one', artifacts: 2, size: 11 * 1024 ** 3 }),
+    activity('scan-large', 100, 'Scan', { path: '/workspace/one', artifacts: 2, size: 11 * 1000 ** 3 }),
     activity('cleanup-small', 300, 'Cleanup', {
       target: '/workspace/one',
       mode: 'trash',
-      freed: 672 * 1024 ** 2,
+      freed: 672 * 1000 ** 2,
       items: [{ path: '/workspace/one/target', status: 'succeeded' }],
     }),
-    activity('scan-small', 200, 'Scan', { path: '/workspace/two', artifacts: 14, size: 102 * 1024 ** 2 }),
+    activity('scan-small', 200, 'Scan', { path: '/workspace/two', artifacts: 14, size: 102 * 1000 ** 2 }),
     activity('cleanup-failed', 400, 'Cleanup', {
       target: '/workspace/two',
       mode: 'permanent',
-      freed: 672 * 1024 ** 2,
+      freed: 672 * 1000 ** 2,
       items: [{ path: '/workspace/two/target', status: 'failed' }],
     }, false),
   ];

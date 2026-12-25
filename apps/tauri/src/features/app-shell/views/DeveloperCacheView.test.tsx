@@ -113,7 +113,7 @@ describe('DeveloperCacheView', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Move to Trash' }));
 
     await waitFor(() => expect(onCleanupFinished).toHaveBeenCalledOnce());
-    expect(dialog).toHaveTextContent('Moved 4.0 KB to the Trash');
+    expect(dialog).toHaveTextContent('Moved 4.1 KB to the Trash');
   });
 
   it('keeps the result readable after the last cache was removed', async () => {
@@ -139,7 +139,7 @@ describe('DeveloperCacheView', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Move to Trash' }));
 
     expect(await screen.findByText('No caches were found')).toBeInTheDocument();
-    expect(screen.getByRole('dialog')).toHaveTextContent('Moved 4.0 KB to the Trash');
+    expect(screen.getByRole('dialog')).toHaveTextContent('Moved 4.1 KB to the Trash');
   });
 
   it('separates missing and unsupported tools and shows native commands', async () => {

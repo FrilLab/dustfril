@@ -3,14 +3,15 @@ import type { Recommendation, RiskLevel, StorageFootprint } from '../types/workf
 
 const numberFormatter = new Intl.NumberFormat('en-US');
 
+/** Decimal units, which is how Finder shows sizes: 1 GB is 1,000,000,000 bytes. */
 export function formatBytes(bytes: number) {
   if (bytes === 0) {
     return '0 B';
   }
 
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const exponent = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
-  const value = bytes / 1024 ** exponent;
+  const exponent = Math.min(Math.floor(Math.log10(bytes) / 3), units.length - 1);
+  const value = bytes / 1000 ** exponent;
 
   return `${value.toFixed(value >= 10 || exponent === 0 ? 0 : 1)} ${units[exponent]}`;
 }
@@ -27,7 +28,7 @@ export function diskBytes(contentBytes: number, footprint?: StorageFootprint) {
 export function differentDiskSize(contentBytes: number, footprint?: StorageFootprint) {
   const onDisk = diskBytes(contentBytes, footprint);
   const difference = Math.abs(onDisk - contentBytes);
-  return difference >= 1024 ** 2 && difference >= contentBytes / 10 ? formatBytes(onDisk) : null;
+  return difference >= 1000 ** 2 && difference >= contentBytes / 10 ? formatBytes(onDisk) : null;
 }
 
 export function formatSignedBytes(bytes: number) {

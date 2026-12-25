@@ -15,7 +15,7 @@ describe('DiskSize', () => {
     const { container, rerender } = render(
       <DiskSize bytes={18432} footprint={{ ...footprint, allocatedBytes: 73728000 }} />,
     );
-    expect(screen.getByText('70 MB on disk')).toBeInTheDocument();
+    expect(screen.getByText('74 MB on disk')).toBeInTheDocument();
     rerender(<DiskSize bytes={4096} footprint={footprint} />);
     expect(container).toBeEmptyDOMElement();
   });
