@@ -6,14 +6,14 @@ use std::{
 use dustfril_core::models::{
     ArtifactAnalysis, ArtifactChangeKind, ArtifactSizeChange, ArtifactSnapshot,
     ArtifactSnapshotArtifact, ArtifactSnapshotResult, ArtifactSnapshotStatus, CleanupFailureReason,
-    CleanupItemOutcome, CleanupRecommendation, CleanupResult, DeleteMode, DependencyBaselineStatus,
+    CleanupItemOutcome, CleanupRecommendation, DeleteMode, DependencyBaselineStatus,
     DependencyChange, DependencyChangeKind, DependencyDiff, DependencyEntry, DependencyLockfile,
     DependencyLockfileStatus, DependencyMetric, DependencyMetricStatus, DependencyReport,
     DependencyReportStatus, DependencyScope, DeveloperStorageSummary, DuplicateDependency,
     Ecosystem, ExecutableObservation, IntegrityCheck, IntegrityFailure, IntegrityFailureKind,
     IntegrityReport, IntegrityStatus, LifecycleScript, LockfileCheck, LockfileKind, LockfileStatus,
-    PackageManager, ProjectIdentity, ProjectTechnology, RecommendationPolicy, RiskLevel,
-    ScriptContext, ScriptType, SecurityFinding, SecurityGuidance, SecurityNoticeKind,
+    PackageManager, ProjectIdentity, ProjectTechnology, RecommendationPolicy, ReviewExecution,
+    RiskLevel, ScriptContext, ScriptType, SecurityFinding, SecurityGuidance, SecurityNoticeKind,
     SecurityReport, SecurityWarning, SignatureFailure, SignatureFailureKind, SignaturePlatform,
     SignatureReport, SignatureStatus, StorageFootprint, StorageSummary, TechnologyEvidence,
     ToolSpec, VolumeObservation, VolumeStorage, Workflow, WorkflowExposureSink, WorkflowFinding,
@@ -327,13 +327,19 @@ pub(crate) struct CleanupResultResponse {
     pub(crate) cancelled: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) history_warning: Option<String>,
+    /// The activity record, from which items can be put back.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) history_id: Option<String>,
 }
 
-pub(crate) fn cleanup_result_to_dto(
-    result: CleanupResult,
-    cancelled: bool,
-    history_warning: Option<String>,
-) -> CleanupResultResponse {
+pub(crate) fn cleanup_result_to_dto(execution: ReviewExecution) -> CleanupResultResponse {
+    let ReviewExecution {
+        result,
+        cancelled,
+        history_warning,
+        history_id,
+        ..
+    } = execution;
     CleanupResultResponse {
         deleted_paths: result
             .deleted_paths
@@ -354,6 +360,7 @@ pub(crate) fn cleanup_result_to_dto(
         volumes: result.volumes,
         cancelled,
         history_warning,
+        history_id,
     }
 }
 
@@ -1910,6 +1917,7 @@ mod tests {
             volumes: Vec::new(),
             cancelled: false,
             history_warning: None,
+            history_id: None,
         };
 
         assert_eq!(
@@ -2198,6 +2206,7 @@ jobs:
             volumes: Vec::new(),
             cancelled: false,
             history_warning: Some("history is unavailable".to_owned()),
+            history_id: None,
         };
         let analysis = AnalysisResponse {
             artifacts: Vec::new(),

@@ -42,6 +42,8 @@ pub enum DustError {
         path: std::path::PathBuf,
         reason: String,
     },
+    /// Indicates why an item stays in the Trash.
+    PutBack(String),
     /// Indicates that the operation stopped because the caller cancelled it.
     Cancelled,
     /// Indicates that Git status could not be read for an integrity check.
@@ -116,6 +118,7 @@ impl fmt::Display for DustError {
                     path.display()
                 )
             }
+            DustError::PutBack(reason) => write!(f, "{reason}"),
             DustError::Cancelled => write!(f, "Operation cancelled"),
             DustError::Git(message) => {
                 write!(f, "Git error: {message}")

@@ -51,6 +51,9 @@ pub struct CleanupItemOutcome {
     /// Where the item is now, when the platform reported it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trash_path: Option<PathBuf>,
+    /// Whether the recorded activity knows how to put the item back.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub can_put_back: bool,
 }
 
 /// Summary of an attempted cleanup operation.

@@ -4,10 +4,16 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::models::{
-    CleanupResult, DeleteMode, Ecosystem, ReviewPlan, RiskLevel, ScanAccessSummary, ScanResult,
-    SecurityReport, effective_security_ecosystems,
+use crate::{
+    models::{
+        CleanupResult, DeleteMode, Ecosystem, ReviewPlan, RiskLevel, ScanAccessSummary, ScanResult,
+        SecurityReport, effective_security_ecosystems,
+    },
+    review::restore::Origin,
 };
+
+/// Where the details of a cleanup keep what is needed to put items back.
+const ORIGINS: &str = "origins";
 
 /// Most items written to one cleanup record.
 const MAX_RECORDED_ITEMS: usize = 200;
@@ -319,6 +325,71 @@ impl ActivityRecord {
             ActivityKind::Cleanup,
             ActivityResult::from_reviewed_cleanup(plan, result, cancelled),
         )
+    }
+
+    /// Keeps what is needed to put the listed items back, and returns which
+    /// items those are.
+    pub(crate) fn remember_origins(&mut self, origins: &[Origin]) -> Vec<usize> {
+        let listed = origins
+            .iter()
+            .filter(|origin| origin.item < MAX_RECORDED_ITEMS)
+            .collect::<Vec<_>>();
+        if !listed.is_empty() {
+            self.result.details[ORIGINS] = json!(listed);
+        }
+        listed.iter().map(|origin| origin.item).collect()
+    }
+
+    fn origins(&self) -> Vec<Origin> {
+        self.result
+            .details
+            .get(ORIGINS)
+            .and_then(|origins| serde_json::from_value(origins.clone()).ok())
+            .unwrap_or_default()
+    }
+
+    /// How to put the item at a position back, when that is possible.
+    pub(crate) fn origin(&self, item: usize) -> Option<Origin> {
+        self.origins()
+            .into_iter()
+            .find(|origin| origin.item == item)
+    }
+
+    pub(crate) fn was_put_back(&self, item: usize) -> bool {
+        self.result.details["items"][item]["putBack"] == true
+    }
+
+    /// Notes that an item is at its old place again.
+    pub(crate) fn mark_put_back(&mut self, item: usize) {
+        let mut origins = self.origins();
+        origins.retain(|origin| origin.item != item);
+        self.result.details[ORIGINS] = json!(origins);
+        if let Some(entry) = self
+            .result
+            .details
+            .get_mut("items")
+            .and_then(|items| items.get_mut(item))
+        {
+            entry["putBack"] = json!(true);
+        }
+    }
+
+    /// The details to show. Items say whether they can be put back, and the
+    /// unredacted paths needed for that are left out.
+    pub fn shown_details(&self) -> Value {
+        let mut details = self.result.details.clone();
+        for origin in self.origins() {
+            if let Some(entry) = details
+                .get_mut("items")
+                .and_then(|items| items.get_mut(origin.item))
+            {
+                entry["canPutBack"] = json!(true);
+            }
+        }
+        if let Some(details) = details.as_object_mut() {
+            details.remove(ORIGINS);
+        }
+        details
     }
 
     pub fn cleanup_failure(mode: DeleteMode, reason: &str) -> Self {

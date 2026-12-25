@@ -71,6 +71,12 @@ pub fn clear() -> DustResult<()> {
     history::clear()
 }
 
+/// Moves an item of a recorded cleanup from the Trash to its old place.
+/// `item` is its position in the record. Nothing at the old place is replaced.
+pub fn put_back(record_id: &str, item: usize) -> DustResult<()> {
+    history::put_back(record_id, item)
+}
+
 /// Moves a damaged history aside, so that recording works again, and returns
 /// where the old file is now. Fails when the history is readable.
 pub fn set_aside_damaged() -> DustResult<std::path::PathBuf> {

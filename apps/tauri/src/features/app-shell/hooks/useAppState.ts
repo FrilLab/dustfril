@@ -779,6 +779,20 @@ export function useAppState() {
     }
   }
 
+  /** Shows what changed in the history, for example after an item was put back. */
+  function refreshHistory() {
+    loadActivityHistory()
+      .then(setHistoryEntries)
+      .catch(() => undefined);
+  }
+
+  // An item can be put back from the result of a cleanup on any page.
+  useEffect(() => {
+    if (activeCategory === 'history') {
+      refreshHistory();
+    }
+  }, [activeCategory]);
+
   /** Keeps the damaged history under another name and starts a new one. */
   async function handleSetAsideHistory() {
     if (busyAction !== null) {
@@ -1017,6 +1031,7 @@ export function useAppState() {
     selectCandidates,
     openWorkspaceArtifact,
     openActivityHistory,
+    refreshHistory,
     handleRootChange,
     handleSelectScope,
     handleOpenPath,

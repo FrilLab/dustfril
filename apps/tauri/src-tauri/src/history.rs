@@ -3,7 +3,7 @@ use std::path::Path;
 use dustfril_core::{
     api,
     error::DustError,
-    models::{ActivityKind, ActivityRecord, Ecosystem, ScanResult, SecurityReport},
+    models::{ActivityKind, ActivityRecord, ActivityResult, Ecosystem, ScanResult, SecurityReport},
 };
 use serde::Serialize;
 
@@ -13,7 +13,7 @@ pub struct ActivityRecordDto {
     pub id: String,
     pub timestamp_ms: u64,
     pub kind: String,
-    pub result: dustfril_core::models::ActivityResult,
+    pub result: ActivityResult,
 }
 
 /// Records a completed scan for the desktop activity log.
@@ -81,11 +81,13 @@ fn activity_record_to_dto(entry: ActivityRecord) -> Result<ActivityRecordDto, St
         .try_into()
         .map_err(|error| format!("Invalid timestamp: {error}"))?;
 
+    let result = ActivityResult::new(entry.result.success, entry.shown_details());
+
     Ok(ActivityRecordDto {
         id: entry.id,
         timestamp_ms,
         kind: activity_kind_to_string(entry.kind),
-        result: entry.result,
+        result,
     })
 }
 
@@ -100,7 +102,6 @@ fn activity_kind_to_string(kind: ActivityKind) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dustfril_core::models::ActivityResult;
     use serde_json::json;
 
     #[test]

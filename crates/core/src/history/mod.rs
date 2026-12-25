@@ -13,6 +13,7 @@ use crate::{
         SecurityReport,
     },
     persist,
+    review::restore,
 };
 
 const HISTORY_VERSION: u32 = 1;
@@ -114,6 +115,13 @@ pub fn set_aside_damaged() -> DustResult<PathBuf> {
     persist::with_lock(&path, || set_aside_file(&path))
 }
 
+/// Puts an item of a recorded cleanup back from the Trash.
+pub fn put_back(record_id: &str, item: usize) -> DustResult<()> {
+    let path = history_path()?;
+
+    persist::with_lock(&path, || put_back_from(&path, record_id, item))
+}
+
 pub fn history_path() -> io::Result<PathBuf> {
     persist::state_path("history.json")
 }
@@ -149,6 +157,25 @@ fn retain_latest(records: &mut Vec<ActivityRecord>) {
     if excess > 0 {
         records.drain(..excess);
     }
+}
+
+fn put_back_from(path: &Path, record_id: &str, item: usize) -> DustResult<()> {
+    let mut records = load_unlocked(path)?;
+    let record = records
+        .iter_mut()
+        .find(|record| record.id == record_id)
+        .ok_or_else(|| DustError::PutBack("This cleanup is no longer in the history".to_owned()))?;
+    if record.was_put_back(item) {
+        return Ok(());
+    }
+    let origin = record.origin(item).ok_or_else(|| {
+        DustError::PutBack("DustFril does not know where this item was".to_owned())
+    })?;
+    restore::put_back(&origin).map_err(DustError::PutBack)?;
+    record.mark_put_back(item);
+    // The item is back even when this cannot be noted. Asking again succeeds.
+    let _ = save(path, &records);
+    Ok(())
 }
 
 fn clear_file(path: &Path) -> DustResult<()> {
@@ -326,6 +353,61 @@ mod tests {
             record_to(&path, activity("new")).unwrap();
             assert_eq!(load_unlocked(&path).unwrap().len(), 1);
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_item_is_put_back_from_its_record() {
+        let temp = TempDir::new().unwrap();
+        let root = fs::canonicalize(temp.path()).unwrap();
+        let path = root.join("history.json");
+        // The shown path is redacted, so it cannot be used to find the item.
+        let (old, trashed) = (root.join("token=abc"), root.join("trash"));
+        fs::write(&trashed, "x").unwrap();
+        let outcome = crate::models::CleanupItemOutcome {
+            path: old.clone(),
+            status: crate::models::CleanupItemStatus::MovedToTrash,
+            planned_bytes: 1,
+            reason: None,
+            trash_path: Some(trashed.clone()),
+            can_put_back: false,
+        };
+        let mut record = ActivityRecord::new(
+            ActivityKind::Cleanup,
+            ActivityResult::new(true, json!({"items": [{"path": "token=[REDACTED]"}]})),
+        );
+        record.remember_origins(&restore::origins(&[outcome]));
+        let id = record.id.clone();
+        record_to(&path, record).unwrap();
+        let shown = || load_unlocked(&path).unwrap()[0].shown_details();
+        assert_eq!(shown()["items"][0]["canPutBack"], true);
+        assert!(!shown().to_string().contains("abc"));
+
+        assert!(put_back_from(&path, "unknown", 0).is_err());
+        assert!(put_back_from(&path, &id, 1).is_err());
+        assert!(trashed.exists());
+        put_back_from(&path, &id, 0).unwrap();
+
+        assert!(old.exists() && !trashed.exists());
+        assert_eq!(shown()["items"][0]["putBack"], true);
+        assert!(shown()["items"][0].get("canPutBack").is_none());
+        // A list that is not up to date can ask again.
+        put_back_from(&path, &id, 0).unwrap();
+    }
+
+    #[test]
+    fn records_from_before_items_could_be_put_back_are_read() {
+        let temp = TempDir::new().unwrap();
+        let path = temp.path().join("history.json");
+        let old = ActivityRecord::cleanup(DeleteMode::Trash, &cleanup_result());
+        record_to(&path, old.clone()).unwrap();
+
+        assert_eq!(
+            load_unlocked(&path).unwrap()[0].shown_details(),
+            old.result.details
+        );
+        let error = put_back_from(&path, &old.id, 0).unwrap_err();
+        assert!(error.to_string().contains("does not know"));
     }
 
     #[test]

@@ -146,6 +146,17 @@ async fn damaged_activity_history() -> Result<Option<String>, String> {
         .map_err(|error| error.to_string())
 }
 
+/// Moves an item of a recorded cleanup from the Trash to its old place. The
+/// frontend names the record and the position, never a path.
+#[tauri::command]
+async fn put_back_from_trash(record_id: String, item: usize) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || {
+        api::history::put_back(&record_id, item).map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 /// Keeps a damaged history under another name and starts a new one.
 #[tauri::command]
 async fn set_aside_activity_history() -> Result<PathBuf, String> {
@@ -373,6 +384,7 @@ pub fn run() {
             clear_activity_history,
             damaged_activity_history,
             set_aside_activity_history,
+            put_back_from_trash,
             load_artifact_snapshot_history,
             load_dependency_inventory,
             compare_dependency_baseline,

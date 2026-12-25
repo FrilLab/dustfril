@@ -10,6 +10,7 @@ mod identity;
 mod policy;
 pub(crate) mod providers;
 mod remove;
+pub(crate) mod restore;
 
 #[cfg(test)]
 mod tests;
@@ -466,13 +467,24 @@ impl Engine {
         progress: &dyn Fn(CleanupProgress),
     ) -> DustResult<ReviewExecution> {
         let (plan, mut execution) = self.run(token, acknowledged, cancellation, progress)?;
-        execution.history_warning = (self.record)(ActivityRecord::reviewed_cleanup(
-            &plan,
-            &execution.result,
-            execution.cancelled,
-        ))
-        .err()
-        .map(|error| format!("The cleanup finished but was not added to History: {error}"));
+        let mut activity =
+            ActivityRecord::reviewed_cleanup(&plan, &execution.result, execution.cancelled);
+        let origins = restore::origins(&execution.result.items);
+        let remembered = activity.remember_origins(&origins);
+        let id = activity.id.clone();
+        match (self.record)(activity) {
+            Ok(()) => {
+                execution.history_id = Some(id);
+                for item in remembered {
+                    execution.result.items[item].can_put_back = true;
+                }
+            }
+            Err(error) => {
+                execution.history_warning = Some(format!(
+                    "The cleanup finished but was not added to History: {error}"
+                ));
+            }
+        }
         Ok(execution)
     }
 
@@ -566,6 +578,7 @@ impl Engine {
             mode,
             result,
             cancelled,
+            history_id: None,
             history_warning: None,
         };
         Ok((stored.plan, execution))
@@ -894,6 +907,7 @@ impl CleanupResult {
             planned_bytes,
             reason,
             trash_path,
+            can_put_back: false,
         });
     }
 

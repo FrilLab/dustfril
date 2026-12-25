@@ -14,6 +14,7 @@ import {
 } from '../../model/review';
 import type { CleanupProgress, CleanupRequest, PlanItem, ReviewPlan } from '../../types/review';
 import type { CleanupResultResponse, DeleteMode } from '../../types/workflow';
+import { PutBackButton } from '../PutBackButton/PutBackButton';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { StatusBanner } from '../ui/StatusBanner';
@@ -322,13 +323,16 @@ function CleanupOutcome({ result, mode }: { result: CleanupResultResponse; mode:
       <div className="dialog-paths">
         <div className="dialog-review-group">
           <ul aria-label="Cleanup outcome">
-            {items.map((item) => (
+            {items.map((item, index) => (
               <li key={item.path}>
                 <span title={item.path}>{item.path}</span>
                 <small>
                   {t(outcomeLabel(item.status))}
                   {item.reason ? `: ${item.reason}` : ''}
                 </small>
+                {item.canPutBack && result.historyId ? (
+                  <PutBackButton recordId={result.historyId} item={index} path={item.path} />
+                ) : null}
               </li>
             ))}
           </ul>

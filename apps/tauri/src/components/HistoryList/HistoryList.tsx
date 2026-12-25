@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { PutBackButton } from '../PutBackButton/PutBackButton';
 import { SortableHeader } from '../SortableHeader/SortableHeader';
 import { Badge, type BadgeTone } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -33,6 +34,8 @@ export { historyStatusLabel } from '../../model/activity';
 
 type HistoryListProps = {
   entries: ActivityRecord[];
+  /** Called after an item returned from the Trash. */
+  onPutBack?: () => void;
 };
 
 export function HistoryList(props: HistoryListProps) {
@@ -135,7 +138,11 @@ export function HistoryList(props: HistoryListProps) {
       </div>
 
       {selectedEntry ? (
-        <HistoryDetailsDrawer entry={selectedEntry} onClose={() => setSelectedEntryId(null)} />
+        <HistoryDetailsDrawer
+          entry={selectedEntry}
+          onClose={() => setSelectedEntryId(null)}
+          onPutBack={props.onPutBack}
+        />
       ) : null}
     </div>
   );
@@ -193,9 +200,11 @@ function HistoryRow({
 function HistoryDetailsDrawer({
   entry,
   onClose,
+  onPutBack,
 }: {
   entry: ActivityRecord;
   onClose: () => void;
+  onPutBack?: () => void;
 }) {
   const t = useTranslate();
   const title = t('{kind} details', { kind: t(entry.kind) });
@@ -219,7 +228,10 @@ function HistoryDetailsDrawer({
         </div>
 
         {entry.kind === 'Scan' ? <ScanDetails details={entry.result.details} /> : null}
-        {entry.kind === 'Cleanup' ? <CleanupDetails details={entry.result.details} /> : null}
+        {entry.kind === 'Cleanup' ? (
+          // Without the key, a message about one record would stay for the next.
+          <CleanupDetails key={entry.id} entry={entry} onPutBack={onPutBack} />
+        ) : null}
         {entry.kind === 'Security' ? <SecurityDetails details={entry.result.details} /> : null}
       </div>
     </aside>
@@ -266,8 +278,9 @@ function ScanAccessDetails({ summary }: { summary: ScanAccessSummary }) {
   );
 }
 
-function CleanupDetails({ details }: { details: ActivityDetails }) {
+function CleanupDetails({ entry, onPutBack }: { entry: ActivityRecord; onPutBack?: () => void }) {
   const t = useTranslate();
+  const { details } = entry.result;
   const items = cleanupItems(details);
   const succeededCount = items.filter((item) => item.status === 'succeeded').length;
   const failedCount = items.filter((item) => item.status === 'failed').length;
@@ -300,8 +313,25 @@ function CleanupDetails({ details }: { details: ActivityDetails }) {
         <section className="history-drawer-section" aria-labelledby="cleanup-items-heading">
           <h3 id="cleanup-items-heading">{t('Affected targets')}</h3>
           {items.map((item, index) => (
-            <CleanupItem item={item} mode={details.mode} key={`${item.path}-${index}`} />
+            <CleanupItem item={item} mode={details.mode} key={`${item.path}-${index}`}>
+              {item.canPutBack ? (
+                <PutBackButton
+                  recordId={entry.id}
+                  item={index}
+                  path={item.path}
+                  onPutBack={onPutBack}
+                />
+              ) : null}
+            </CleanupItem>
           ))}
+          {details.mode === 'trash' && (details.itemCount ?? 0) > items.length ? (
+            <p className="muted-copy">
+              {t(
+                'Only the first {count} items are listed. The others can be put back from the Trash in Finder.',
+                { count: items.length },
+              )}
+            </p>
+          ) : null}
         </section>
       ) : null}
 
@@ -313,16 +343,20 @@ function CleanupDetails({ details }: { details: ActivityDetails }) {
 function CleanupItem({
   item,
   mode,
+  children,
 }: {
   item: CleanupActivityItem;
   mode: ActivityDetails['mode'];
+  children?: ReactNode;
 }) {
   const t = useTranslate();
   const outcome =
     item.status === 'succeeded'
-      ? mode === 'trash'
-        ? t('Moved to Trash')
-        : t('Deleted permanently')
+      ? item.putBack
+        ? t('Back at its old place')
+        : mode === 'trash'
+          ? t('Moved to Trash')
+          : t('Deleted permanently')
       : item.reason
         ? t('Failed: {reason}', { reason: translateMessage(t, item.reason) })
         : t('Failed');
@@ -337,6 +371,7 @@ function CleanupItem({
         {item.size !== undefined ? <span>{formatBytes(item.size)}</span> : <span />}
         <Badge tone={item.status === 'failed' ? 'danger' : 'success'}>{outcome}</Badge>
       </div>
+      {children}
     </div>
   );
 }

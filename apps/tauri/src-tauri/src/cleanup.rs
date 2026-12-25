@@ -123,11 +123,7 @@ pub(crate) async fn execute_cleanup(
                 });
             })
             .map_err(|error| error.to_string())?;
-        Ok(cleanup_result_to_dto(
-            execution.result,
-            execution.cancelled,
-            execution.history_warning,
-        ))
+        Ok(cleanup_result_to_dto(execution))
     })
     .await
 }

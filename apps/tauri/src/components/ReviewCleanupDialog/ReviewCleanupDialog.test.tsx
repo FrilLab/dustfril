@@ -1,6 +1,11 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cancelOperation, executeCleanup, prepareCleanup } from '../../lib/tauri';
+import {
+  cancelOperation,
+  executeCleanup,
+  prepareCleanup,
+  putBackFromTrash,
+} from '../../lib/tauri';
 import { reviewCandidate, reviewPlan } from '../../test/review';
 import type { CleanupResultResponse } from '../../types/workflow';
 import { ReviewCleanupDialog } from './ReviewCleanupDialog';
@@ -8,6 +13,7 @@ import { ReviewCleanupDialog } from './ReviewCleanupDialog';
 vi.mock('../../lib/tauri', () => ({
   prepareCleanup: vi.fn(),
   executeCleanup: vi.fn(),
+  putBackFromTrash: vi.fn(),
   cancelOperation: vi.fn().mockResolvedValue(true),
 }));
 
@@ -43,6 +49,26 @@ describe('ReviewCleanupDialog', () => {
     expect(onFinished).toHaveBeenCalledWith(finished);
     expect(screen.getByText(/open the Trash in Finder/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Move to Trash' })).not.toBeInTheDocument();
+  });
+
+  it('offers to put back the items that the record remembers', async () => {
+    vi.mocked(prepareCleanup).mockResolvedValue(reviewPlan());
+    vi.mocked(putBackFromTrash).mockResolvedValue(undefined);
+    vi.mocked(executeCleanup).mockResolvedValue({
+      ...finished,
+      historyId: 'activity-1',
+      items: [
+        { path: '/work/other', status: 'failed', plannedBytes: 1 },
+        { path: '/work/target', status: 'movedToTrash', plannedBytes: 1, canPutBack: true },
+      ],
+    });
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Move to Trash' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: /^Put back/ }));
+
+    expect(await screen.findByText('Back at its old place')).toBeInTheDocument();
+    expect(putBackFromTrash).toHaveBeenCalledExactlyOnceWith('activity-1', 1);
   });
 
   it('warns that permanent deletion cannot be undone', async () => {

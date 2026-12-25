@@ -156,6 +156,33 @@ describe('HistoryList', () => {
     expect(screen.queryByRole('heading', { name: 'Scan details' })).not.toBeInTheDocument();
   });
 
+  it('offers to put back only what can be put back', () => {
+    const [target, failed] = cleanupEntry.result.details.items ?? [];
+    const entry: ActivityRecord = {
+      ...cleanupEntry,
+      result: {
+        ...cleanupEntry.result,
+        details: {
+          ...cleanupEntry.result.details,
+          itemCount: 250,
+          items: [
+            { ...target, canPutBack: true },
+            { ...target, path: '/work/returned', putBack: true },
+            { ...target, path: '/work/old-record' },
+            failed,
+          ],
+        },
+      },
+    };
+    render(<HistoryList entries={[entry]} />);
+    fireEvent.click(screen.getByRole('row', { name: /Inspect Cleanup activity/ }));
+
+    expect(screen.getAllByRole('button', { name: /^Put back/ })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: `Put back ${target.path}` })).toBeInTheDocument();
+    expect(screen.getByText('Back at its old place')).toBeInTheDocument();
+    expect(screen.getByText(/Only the first 4 items are listed/)).toBeInTheDocument();
+  });
+
   it('labels permanent cleanup details distinctly from Trash cleanup', () => {
     render(<HistoryList entries={[permanentCleanupEntry]} />);
 

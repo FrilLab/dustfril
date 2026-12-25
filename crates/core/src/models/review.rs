@@ -258,6 +258,9 @@ pub struct ReviewExecution {
     /// Set when the files were processed but the activity was not recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub history_warning: Option<String>,
+    /// The activity record, from which items can be put back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub history_id: Option<String>,
 }
 
 /// A suggestion for reaching a number of bytes. Nothing is selected or changed

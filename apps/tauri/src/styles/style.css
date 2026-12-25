@@ -2549,6 +2549,18 @@
   font-variant-numeric: tabular-nums;
 }
 
+.put-back {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 2px;
+}
+
+.put-back .put-back-error {
+  color: var(--text-primary);
+}
+
 .artifact-change-table {
   border: 1px solid var(--border-subtle);
   border-radius: 6px;

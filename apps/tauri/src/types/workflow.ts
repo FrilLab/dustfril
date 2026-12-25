@@ -203,6 +203,7 @@ export type CleanupItemOutcome = {
   plannedBytes: number;
   reason?: string;
   trashPath?: string;
+  canPutBack?: boolean;
 };
 
 export type VolumeObservation = {
@@ -222,6 +223,8 @@ export type CleanupResultResponse = {
   volumes?: VolumeObservation[];
   cancelled?: boolean;
   historyWarning?: string;
+  /** The activity record, from which items can be put back. */
+  historyId?: string;
 };
 
 export type LifecycleScript = {
@@ -525,6 +528,9 @@ export type CleanupActivityItem = {
   ecosystem?: Ecosystem;
   size?: number;
   reason?: string;
+  canPutBack?: boolean;
+  /** The item is at its old place again. */
+  putBack?: boolean;
 };
 
 export type ScanAccessFailure = {
@@ -556,6 +562,8 @@ export type ActivityDetails = {
   freed?: number;
   trashed?: number;
   volumes?: VolumeObservation[];
+  /** All processed items, of which `items` lists the first ones. */
+  itemCount?: number;
   items?: CleanupActivityItem[];
   ecosystems?: Ecosystem[];
   findingCount?: number;

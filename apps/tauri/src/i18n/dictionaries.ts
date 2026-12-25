@@ -1445,6 +1445,26 @@ export const ko: Record<string, string> = {
   'Deno downloads modules again. Offline runs fail until then.': 'Deno가 모듈을 다시 내려받습니다. 그전까지 오프라인 실행은 실패합니다.',
   'Nuxt creates the folder again at the next start or build.': 'Nuxt가 다음 시작이나 빌드 때 폴더를 다시 만듭니다.',
   'SvelteKit creates the folder again at the next start or build.': 'SvelteKit이 다음 시작이나 빌드 때 폴더를 다시 만듭니다.',
+
+  // Putting items back from the Trash
+  'Put back {path}': '{path} 되돌리기',
+  'Putting back…': '되돌리는 중…',
+  'Only the first {count} items are listed. The others can be put back from the Trash in Finder.':
+    '처음 {count}개만 표시합니다. 나머지는 Finder의 휴지통에서 되돌릴 수 있습니다.',
+  'The Trash holds another item under this name now': '휴지통에 같은 이름의 다른 항목이 있습니다',
+  'It is no longer in the Trash. The Trash was probably emptied': '휴지통에 더 이상 없습니다. 휴지통을 비운 것 같습니다',
+  'Its old place is not known': '원래 위치를 알 수 없습니다',
+  'Its old folder {path} does not exist anymore': '원래 있던 폴더 {path}이(가) 더 이상 없습니다',
+  'Something else is at its old place now. Nothing was replaced': '원래 위치에 다른 항목이 있습니다. 아무것도 덮어쓰지 않았습니다',
+  'The item in the Trash changed. Nothing was put back': '휴지통의 항목이 바뀌었습니다. 되돌리지 않았습니다',
+  'Finder can put it back from the Trash. DustFril could not: {reason}':
+    'Finder의 휴지통에서 되돌릴 수 있습니다. DustFril은 되돌리지 못했습니다: {reason}',
+  'This cleanup is no longer in the history': '이 정리 기록이 더 이상 없습니다',
+  'DustFril does not know where this item was': '이 항목이 원래 어디 있었는지 알 수 없습니다',
+
+  // Putting items back from the Trash, actions
+  'Put back': '되돌리기',
+  'Back at its old place': '원래 위치로 되돌림',
 };
 
 export const ja: Record<string, string> = {
@@ -2889,6 +2909,26 @@ export const ja: Record<string, string> = {
     'Denoがモジュールを再ダウンロードします。それまでオフラインでの実行は失敗します。',
   'Nuxt creates the folder again at the next start or build.': 'Nuxtが次回の起動またはビルド時にフォルダを作り直します。',
   'SvelteKit creates the folder again at the next start or build.': 'SvelteKitが次回の起動またはビルド時にフォルダを作り直します。',
+
+  // Putting items back from the Trash
+  'Put back {path}': '{path}を元に戻す',
+  'Putting back…': '元に戻しています…',
+  'Only the first {count} items are listed. The others can be put back from the Trash in Finder.':
+    '最初の{count}個だけを表示しています。残りはFinderのゴミ箱から戻せます。',
+  'The Trash holds another item under this name now': 'ゴミ箱にあるのは同じ名前の別の項目です',
+  'It is no longer in the Trash. The Trash was probably emptied': 'ゴミ箱にもうありません。ゴミ箱を空にした可能性があります',
+  'Its old place is not known': '元の場所がわかりません',
+  'Its old folder {path} does not exist anymore': '元のフォルダ{path}はもうありません',
+  'Something else is at its old place now. Nothing was replaced': '元の場所に別の項目があります。何も置き換えていません',
+  'The item in the Trash changed. Nothing was put back': 'ゴミ箱の項目が変わりました。何も戻していません',
+  'Finder can put it back from the Trash. DustFril could not: {reason}':
+    'Finderのゴミ箱から戻せます。DustFrilでは戻せませんでした: {reason}',
+  'This cleanup is no longer in the history': 'このクリーンアップの記録はもうありません',
+  'DustFril does not know where this item was': 'この項目が元々どこにあったかわかりません',
+
+  // Putting items back from the Trash, actions
+  'Put back': '元に戻す',
+  'Back at its old place': '元の場所に戻しました',
 };
 
 /**
@@ -2934,4 +2974,6 @@ export const messageTemplates: string[] = [
   '{reason} ({kind})',
   'Review again: {tool} changed since it was checked',
   'The activity history {path} cannot be read: {error}',
+  'Its old folder {path} does not exist anymore',
+  'Finder can put it back from the Trash. DustFril could not: {reason}',
 ];

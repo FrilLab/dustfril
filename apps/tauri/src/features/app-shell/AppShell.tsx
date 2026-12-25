@@ -365,6 +365,7 @@ export function AppShell() {
                   damage={app.historyDamage}
                   keptAs={app.historyKeptAs}
                   onSetAside={app.handleSetAsideHistory}
+                  onPutBack={app.refreshHistory}
                   onClearHistory={app.handleClearHistory}
                 />
               ) : null}

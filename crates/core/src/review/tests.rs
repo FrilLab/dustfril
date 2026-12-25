@@ -149,8 +149,13 @@ fn trash_and_permanent_process_only_the_reviewed_item() {
                 assert_eq!((freed, trashed), (0, 4096));
                 let moved = execution.result.items[0].trash_path.as_ref().unwrap();
                 assert!(moved.join("content.bin").exists());
+                assert!(execution.result.items[0].can_put_back);
+                assert!(execution.history_id.is_some());
             }
-            DeleteMode::Permanent => assert_eq!((freed, trashed), (4096, 0)),
+            DeleteMode::Permanent => {
+                assert_eq!((freed, trashed), (4096, 0));
+                assert!(!execution.result.items[0].can_put_back);
+            }
         }
         assert_eq!(execution.result.volumes.len(), 1);
     }
@@ -419,6 +424,13 @@ fn a_history_failure_keeps_the_cleanup_result() {
     let mut fixture = Fixture::new();
     fixture.engine.record = Box::new(|_| Err(std::io::Error::other("disk is full").into()));
     let cache = fixture.directory("cache");
+
+    let trashed = fixture.directory("trashed");
+
+    let execution =
+        fixture.run(&fixture.plan(&fixture.review_paths(&[&trashed]), DeleteMode::Trash));
+    // Without a record, nothing knows how to put the item back.
+    assert!(!execution.result.items[0].can_put_back && execution.history_id.is_none());
 
     let execution =
         fixture.run(&fixture.plan(&fixture.review_paths(&[&cache]), DeleteMode::Permanent));
