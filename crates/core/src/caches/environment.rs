@@ -212,6 +212,18 @@ pub(super) fn toml_setting(path: PathBuf, keys: &[&str]) -> Setting {
     (path, value)
 }
 
+pub(super) fn json_setting(path: PathBuf, keys: &[&str]) -> Setting {
+    let value = settings(&path)
+        .and_then(|content| serde_json::from_str::<serde_json::Value>(&content).ok())
+        .and_then(|document| {
+            let value = keys
+                .iter()
+                .try_fold(&document, |value, key| value.get(*key))?;
+            Some(value.as_str()?.to_owned())
+        });
+    (path, value)
+}
+
 fn unquote(value: &str) -> String {
     value
         .trim()

@@ -655,6 +655,46 @@ fn what_runs_or_is_started_in_the_background_is_kept() {
 }
 
 #[test]
+fn a_home_folder_written_as_a_variable_is_understood() {
+    let fixture = Fixture::new();
+    let folder = fixture.path("home/Library/Application Support/Product");
+    fixture.file("home/Library/Application Support/Product/run.sh", "x");
+    let shell = fixture.file("bin/sh", "x");
+    fixture.file(
+        "home/Library/LaunchAgents/com.example.agent.plist",
+        &plist(&format!(
+            "<key>ProgramArguments</key><array><string>{}</string><string>-c</string><string>exec \"$HOME/Library/Application Support/Product/run.sh\"</string></array>",
+            shell.display()
+        )),
+    );
+    fixture.agent(
+        "home/Library/LaunchAgents/com.example.works.plist",
+        Path::new("~/Library/Application Support/Product/run.sh"),
+    );
+    let missing = fixture.agent(
+        "home/Library/LaunchAgents/com.example.gone.plist",
+        Path::new("$HOME/bin/gone"),
+    );
+    // It runs with the home folder of whoever is signed in.
+    fixture.agent(
+        "shared/LaunchAgents/com.example.everyone.plist",
+        Path::new("$HOME/bin/gone"),
+    );
+
+    let report = fixture.find();
+
+    assert_eq!(at(&report, &folder).judgement.verdict, Verdict::Keep);
+    let broken = report
+        .items
+        .iter()
+        .filter(|item| item.kind == LeftoverKind::MissingProgram)
+        .collect::<Vec<_>>();
+    assert_eq!(broken.len(), 1);
+    assert_eq!(broken[0].path, missing);
+    assert_eq!(broken[0].target, Some(fixture.path("home/bin/gone")));
+}
+
+#[test]
 fn a_name_alone_decides_nothing() {
     let fixture = Fixture::new();
     fixture.file("home/Library/Application Support/Something/file", "x");

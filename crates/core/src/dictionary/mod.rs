@@ -148,6 +148,9 @@ mod tests {
             "/Library/Application Support/Delfino Tools",
             "/Library/Application Support/Chrome",
             "/work/Google/Chrome",
+            "/Library/Application Support/Coder",
+            "/work/Code",
+            "/Library/Application Support/Microsoft",
             "/Library/Application Support/Something",
         ] {
             assert_eq!(names(path, &[], &[]), [], "{path}");

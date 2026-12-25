@@ -1345,6 +1345,106 @@ export const ko: Record<string, string> = {
   'Start a new history…': '새 기록 시작…',
   'A new history was started. The damaged file was kept as {path}.':
     '새 기록을 시작했습니다. 깨진 파일은 {path}에 남겨 두었습니다.',
+
+  // More applications, see `dictionary/entries.json` in Core
+  'Quit the app first. If you still use it, reset it from its own settings instead.':
+    '먼저 앱을 종료하세요. 계속 사용한다면 앱의 설정에서 초기화하는 편이 좋습니다.',
+  'Move the app to the Trash first, if it is still installed.': '앱이 아직 설치되어 있으면 먼저 앱을 휴지통으로 옮기세요.',
+  'Runs Linux containers on this computer. This is where it keeps them.':
+    '이 컴퓨터에서 리눅스 컨테이너를 실행합니다. 컨테이너가 저장되는 곳입니다.',
+  'Developing and running servers and databases in containers.': '컨테이너로 서버와 데이터베이스를 개발하고 실행할 때 사용합니다.',
+  'Containers, images, and volumes are lost, including databases stored in them. They cannot be restored.':
+    '컨테이너, 이미지, 볼륨이 사라지며 그 안에 저장한 데이터베이스도 함께 사라집니다. 되살릴 수 없습니다.',
+  'Save important data from your containers first. Then use Uninstall in the Troubleshoot menu of Docker Desktop.':
+    '컨테이너의 중요한 데이터를 먼저 저장하세요. 그런 다음 Docker Desktop의 Troubleshoot 메뉴에서 Uninstall을 사용하세요.',
+  'Settings and saved state of the Visual Studio Code editor.': '편집기 Visual Studio Code의 설정과 저장된 상태입니다.',
+  'Writing code in Visual Studio Code.': 'Visual Studio Code로 코드를 작성할 때 사용합니다.',
+  'The editor starts as if it was new. Settings and unsaved files that it kept are lost. Your projects are not affected.':
+    '편집기가 새로 설치한 상태로 시작합니다. 설정과 편집기가 보관하던 저장하지 않은 파일이 사라집니다. 프로젝트는 그대로입니다.',
+  'Settings, plugins, caches, and logs of JetBrains editors such as IntelliJ IDEA and PyCharm. Each version has its own folder.':
+    'IntelliJ IDEA, PyCharm 같은 JetBrains 편집기의 설정, 플러그인, 캐시, 로그입니다. 버전마다 폴더가 따로 있습니다.',
+  'Writing code in a JetBrains editor.': 'JetBrains 편집기로 코드를 작성할 때 사용합니다.',
+  'The editors lose their settings and plugins and build their caches again. Your projects are not affected.':
+    '편집기의 설정과 플러그인이 사라지고 캐시를 다시 만듭니다. 프로젝트는 그대로입니다.',
+  'Remove only folders of versions that you no longer use.': '더 이상 쓰지 않는 버전의 폴더만 지우세요.',
+  'You are signed out of the app and its settings on this computer are lost. What is stored in your account stays.':
+    '앱에서 로그아웃되고 이 컴퓨터의 앱 설정이 사라집니다. 계정에 저장된 내용은 그대로입니다.',
+  'Data that the Slack app keeps on this computer.': 'Slack 앱이 이 컴퓨터에 저장하는 데이터입니다.',
+  'Team chat in the Slack app.': 'Slack 앱으로 팀과 대화할 때 사용합니다.',
+  'Data that the Notion app keeps on this computer.': 'Notion 앱이 이 컴퓨터에 저장하는 데이터입니다.',
+  'Notes and documents in the Notion app.': 'Notion 앱의 메모와 문서에 사용합니다.',
+  'Settings, cache, and downloaded music of the Spotify app.': 'Spotify 앱의 설정, 캐시, 내려받은 음악입니다.',
+  'Listening to music in the Spotify app.': 'Spotify 앱으로 음악을 들을 때 사용합니다.',
+  'You sign in again and download music and podcasts for offline listening again.':
+    '다시 로그인하고, 오프라인으로 들을 음악과 팟캐스트를 다시 내려받아야 합니다.',
+  'Data that the Microsoft Teams app keeps on this computer.': 'Microsoft Teams 앱이 이 컴퓨터에 저장하는 데이터입니다.',
+  'Meetings and chat in Microsoft Teams.': 'Microsoft Teams의 회의와 채팅에 사용합니다.',
+  'Data that Word, Excel, PowerPoint, and Outlook share. It can include the mail that Outlook keeps on this computer.':
+    'Word, Excel, PowerPoint, Outlook이 함께 쓰는 데이터입니다. Outlook이 이 컴퓨터에 보관하는 메일이 들어 있을 수 있습니다.',
+  'Working in Microsoft Office apps.': 'Microsoft Office 앱을 사용할 때 필요합니다.',
+  'Office apps lose their settings. Outlook data that is only on this computer is lost.':
+    'Office 앱의 설정이 사라집니다. 이 컴퓨터에만 있는 Outlook 데이터도 사라집니다.',
+  'Remove the Office apps first, and back up Outlook data that you need.':
+    'Office 앱을 먼저 지우고, 필요한 Outlook 데이터는 백업하세요.',
+  'Looks for updates of Microsoft apps and installs them.': 'Microsoft 앱의 업데이트를 찾아 설치합니다.',
+  'Keeping apps such as Word and Excel up to date.': 'Word, Excel 같은 앱을 최신 상태로 유지할 때 사용합니다.',
+  'Microsoft apps no longer update by themselves, which also means no security fixes.':
+    'Microsoft 앱이 저절로 업데이트되지 않아 보안 수정도 받지 못합니다.',
+  'Keep it while you use Microsoft apps.': 'Microsoft 앱을 사용하는 동안에는 그대로 두세요.',
+  'Looks for updates of Google apps and installs them. It is also called Keystone.':
+    'Google 앱의 업데이트를 찾아 설치합니다. Keystone이라고도 합니다.',
+  'Keeping apps such as Google Chrome up to date.': 'Google Chrome 같은 앱을 최신 상태로 유지할 때 사용합니다.',
+  'Google apps may no longer update by themselves, which also means no security fixes.':
+    'Google 앱이 저절로 업데이트되지 않을 수 있으며, 그러면 보안 수정도 받지 못합니다.',
+  'Keep it while you use Google apps such as Chrome.': 'Chrome 같은 Google 앱을 사용하는 동안에는 그대로 두세요.',
+  'Data of the Ollama app, which runs AI models on this computer.': '이 컴퓨터에서 AI 모델을 실행하는 Ollama 앱의 데이터입니다.',
+  'Running AI models without a network connection.': '네트워크 없이 AI 모델을 실행할 때 사용합니다.',
+  'The app loses its settings. Models are in the .ollama folder of your home folder and stay there.':
+    '앱 설정이 사라집니다. 모델은 홈 폴더의 .ollama 폴더에 있으며 그대로 남습니다.',
+  'Settings and logs of Unity Hub, which manages Unity versions and projects.':
+    'Unity 버전과 프로젝트를 관리하는 Unity Hub의 설정과 로그입니다.',
+  'Making games with Unity.': 'Unity로 게임을 만들 때 사용합니다.',
+  'Unity Hub loses its settings on this computer. Your project folders are not in it.':
+    '이 컴퓨터의 Unity Hub 설정이 사라집니다. 프로젝트 폴더는 여기에 없습니다.',
+  'The game folder of Minecraft: Java Edition. It holds your worlds, settings, and resource packs.':
+    'Minecraft: Java Edition의 게임 폴더입니다. 직접 만든 월드, 설정, 리소스 팩이 들어 있습니다.',
+  'Playing Minecraft: Java Edition.': 'Minecraft: Java Edition을 플레이할 때 사용합니다.',
+  'Your single-player worlds are lost and cannot be downloaded again.': '혼자 플레이하던 월드가 사라지며 다시 내려받을 수 없습니다.',
+  'Copy the saves folder inside it to another place first.': '안에 있는 saves 폴더를 먼저 다른 곳에 복사하세요.',
+
+  // More developer caches
+  'Go build cache': 'Go 빌드 캐시',
+  'Go module cache': 'Go 모듈 캐시',
+  'Downloaded pods': '다운로드한 Pod',
+  'Swift package cache': 'Swift 패키지 캐시',
+  'Downloaded Dart packages': '다운로드한 Dart 패키지',
+  'NuGet packages': 'NuGet 패키지',
+  'NuGet download cache': 'NuGet 다운로드 캐시',
+  'Composer cache': 'Composer 캐시',
+  'Downloaded Deno modules': '다운로드한 Deno 모듈',
+  'npm packages for Deno': 'Deno용 npm 패키지',
+  'Nuxt generated files': 'Nuxt 생성 파일',
+  'SvelteKit generated files': 'SvelteKit 생성 파일',
+  'Astro build cache': 'Astro 빌드 캐시',
+  'Swift packages': 'Swift 패키지',
+  'Dart and Flutter': 'Dart 및 Flutter',
+  'The next Go builds and tests start from scratch and take longer.':
+    '다음 Go 빌드와 테스트가 처음부터 다시 실행되어 더 오래 걸립니다.',
+  'Go downloads modules again. Offline builds fail until then.': 'Go가 모듈을 다시 내려받습니다. 그전까지 오프라인 빌드는 실패합니다.',
+  'CocoaPods downloads pods again at the next install. Installed projects keep their files.':
+    'CocoaPods가 다음 설치 때 Pod를 다시 내려받습니다. 이미 설치된 프로젝트의 파일은 그대로입니다.',
+  'Swift and Xcode download packages again. Offline builds can fail until then.':
+    'Swift와 Xcode가 패키지를 다시 내려받습니다. 그전까지 오프라인 빌드가 실패할 수 있습니다.',
+  'Dart and Flutter projects do not build until you run pub get again, which downloads the packages.':
+    'pub get을 다시 실행해 패키지를 내려받기 전까지 Dart와 Flutter 프로젝트가 빌드되지 않습니다.',
+  '.NET projects do not build until you restore them again, which downloads the packages.':
+    '복원을 다시 실행해 패키지를 내려받기 전까지 .NET 프로젝트가 빌드되지 않습니다.',
+  'NuGet downloads package lists again.': 'NuGet이 패키지 목록을 다시 내려받습니다.',
+  'Composer downloads packages again. Installed projects keep their files.':
+    'Composer가 패키지를 다시 내려받습니다. 이미 설치된 프로젝트의 파일은 그대로입니다.',
+  'Deno downloads modules again. Offline runs fail until then.': 'Deno가 모듈을 다시 내려받습니다. 그전까지 오프라인 실행은 실패합니다.',
+  'Nuxt creates the folder again at the next start or build.': 'Nuxt가 다음 시작이나 빌드 때 폴더를 다시 만듭니다.',
+  'SvelteKit creates the folder again at the next start or build.': 'SvelteKit이 다음 시작이나 빌드 때 폴더를 다시 만듭니다.',
 };
 
 export const ja: Record<string, string> = {
@@ -2689,6 +2789,106 @@ export const ja: Record<string, string> = {
   'Keep the file and start over': 'ファイルを残して新しく始める',
   'Start a new history…': '新しい履歴を始める…',
   'A new history was started. The damaged file was kept as {path}.': '新しい履歴を始めました。壊れたファイルは {path} に残しています。',
+
+  // More applications, see `dictionary/entries.json` in Core
+  'Quit the app first. If you still use it, reset it from its own settings instead.':
+    '先にアプリを終了してください。まだ使う場合は、アプリの設定からリセットしてください。',
+  'Move the app to the Trash first, if it is still installed.': 'アプリがまだインストールされていれば、先にゴミ箱に入れてください。',
+  'Runs Linux containers on this computer. This is where it keeps them.':
+    'このコンピュータでLinuxコンテナを実行します。コンテナの保存場所です。',
+  'Developing and running servers and databases in containers.': 'コンテナでサーバーやデータベースを開発・実行するときに使います。',
+  'Containers, images, and volumes are lost, including databases stored in them. They cannot be restored.':
+    'コンテナ、イメージ、ボリュームが失われ、その中のデータベースも失われます。元に戻せません。',
+  'Save important data from your containers first. Then use Uninstall in the Troubleshoot menu of Docker Desktop.':
+    '先にコンテナの重要なデータを保存してください。その後、Docker DesktopのTroubleshootメニューでUninstallを使ってください。',
+  'Settings and saved state of the Visual Studio Code editor.': 'エディタVisual Studio Codeの設定と保存された状態です。',
+  'Writing code in Visual Studio Code.': 'Visual Studio Codeでコードを書くときに使います。',
+  'The editor starts as if it was new. Settings and unsaved files that it kept are lost. Your projects are not affected.':
+    'エディタは新規インストールの状態で起動します。設定と、エディタが保持していた未保存のファイルは失われます。プロジェクトには影響しません。',
+  'Settings, plugins, caches, and logs of JetBrains editors such as IntelliJ IDEA and PyCharm. Each version has its own folder.':
+    'IntelliJ IDEAやPyCharmなど、JetBrainsエディタの設定、プラグイン、キャッシュ、ログです。バージョンごとにフォルダがあります。',
+  'Writing code in a JetBrains editor.': 'JetBrainsエディタでコードを書くときに使います。',
+  'The editors lose their settings and plugins and build their caches again. Your projects are not affected.':
+    'エディタの設定とプラグインが失われ、キャッシュが作り直されます。プロジェクトには影響しません。',
+  'Remove only folders of versions that you no longer use.': '使わなくなったバージョンのフォルダだけを削除してください。',
+  'You are signed out of the app and its settings on this computer are lost. What is stored in your account stays.':
+    'アプリからサインアウトされ、このコンピュータの設定が失われます。アカウントに保存された内容は残ります。',
+  'Data that the Slack app keeps on this computer.': 'Slackアプリがこのコンピュータに保存するデータです。',
+  'Team chat in the Slack app.': 'Slackアプリでのチームチャットに使います。',
+  'Data that the Notion app keeps on this computer.': 'Notionアプリがこのコンピュータに保存するデータです。',
+  'Notes and documents in the Notion app.': 'Notionアプリのメモと書類に使います。',
+  'Settings, cache, and downloaded music of the Spotify app.': 'Spotifyアプリの設定、キャッシュ、ダウンロードした音楽です。',
+  'Listening to music in the Spotify app.': 'Spotifyアプリで音楽を聴くときに使います。',
+  'You sign in again and download music and podcasts for offline listening again.':
+    'もう一度サインインし、オフライン用の音楽とポッドキャストを再ダウンロードします。',
+  'Data that the Microsoft Teams app keeps on this computer.': 'Microsoft Teamsアプリがこのコンピュータに保存するデータです。',
+  'Meetings and chat in Microsoft Teams.': 'Microsoft Teamsの会議とチャットに使います。',
+  'Data that Word, Excel, PowerPoint, and Outlook share. It can include the mail that Outlook keeps on this computer.':
+    'Word、Excel、PowerPoint、Outlookが共有するデータです。Outlookがこのコンピュータに保存するメールを含むことがあります。',
+  'Working in Microsoft Office apps.': 'Microsoft Officeアプリを使うときに必要です。',
+  'Office apps lose their settings. Outlook data that is only on this computer is lost.':
+    'Officeアプリの設定が失われます。このコンピュータにしかないOutlookのデータも失われます。',
+  'Remove the Office apps first, and back up Outlook data that you need.':
+    '先にOfficeアプリを削除し、必要なOutlookのデータをバックアップしてください。',
+  'Looks for updates of Microsoft apps and installs them.': 'Microsoftアプリのアップデートを探してインストールします。',
+  'Keeping apps such as Word and Excel up to date.': 'WordやExcelなどのアプリを最新に保つために使います。',
+  'Microsoft apps no longer update by themselves, which also means no security fixes.':
+    'Microsoftアプリが自動で更新されなくなり、セキュリティ修正も届きません。',
+  'Keep it while you use Microsoft apps.': 'Microsoftアプリを使っている間は残してください。',
+  'Looks for updates of Google apps and installs them. It is also called Keystone.':
+    'Googleアプリのアップデートを探してインストールします。Keystoneとも呼ばれます。',
+  'Keeping apps such as Google Chrome up to date.': 'Google Chromeなどのアプリを最新に保つために使います。',
+  'Google apps may no longer update by themselves, which also means no security fixes.':
+    'Googleアプリが自動で更新されなくなることがあり、その場合はセキュリティ修正も届きません。',
+  'Keep it while you use Google apps such as Chrome.': 'ChromeなどのGoogleアプリを使っている間は残してください。',
+  'Data of the Ollama app, which runs AI models on this computer.': 'このコンピュータでAIモデルを実行するOllamaアプリのデータです。',
+  'Running AI models without a network connection.': 'ネットワークなしでAIモデルを実行するときに使います。',
+  'The app loses its settings. Models are in the .ollama folder of your home folder and stay there.':
+    'アプリの設定が失われます。モデルはホームフォルダの.ollamaフォルダにあり、残ります。',
+  'Settings and logs of Unity Hub, which manages Unity versions and projects.':
+    'UnityのバージョンとプロジェクトをまとめるUnity Hubの設定とログです。',
+  'Making games with Unity.': 'Unityでゲームを作るときに使います。',
+  'Unity Hub loses its settings on this computer. Your project folders are not in it.':
+    'このコンピュータのUnity Hubの設定が失われます。プロジェクトのフォルダはここにはありません。',
+  'The game folder of Minecraft: Java Edition. It holds your worlds, settings, and resource packs.':
+    'Minecraft: Java Editionのゲームフォルダです。ワールド、設定、リソースパックが入っています。',
+  'Playing Minecraft: Java Edition.': 'Minecraft: Java Editionを遊ぶときに使います。',
+  'Your single-player worlds are lost and cannot be downloaded again.': 'シングルプレイのワールドが失われ、再ダウンロードできません。',
+  'Copy the saves folder inside it to another place first.': '先に中のsavesフォルダを別の場所にコピーしてください。',
+
+  // More developer caches
+  'Go build cache': 'Goビルドキャッシュ',
+  'Go module cache': 'Goモジュールキャッシュ',
+  'Downloaded pods': 'ダウンロード済みのPod',
+  'Swift package cache': 'Swiftパッケージキャッシュ',
+  'Downloaded Dart packages': 'ダウンロード済みのDartパッケージ',
+  'NuGet packages': 'NuGetパッケージ',
+  'NuGet download cache': 'NuGetダウンロードキャッシュ',
+  'Composer cache': 'Composerキャッシュ',
+  'Downloaded Deno modules': 'ダウンロード済みのDenoモジュール',
+  'npm packages for Deno': 'Deno用のnpmパッケージ',
+  'Nuxt generated files': 'Nuxtの生成ファイル',
+  'SvelteKit generated files': 'SvelteKitの生成ファイル',
+  'Astro build cache': 'Astroビルドキャッシュ',
+  'Swift packages': 'Swiftパッケージ',
+  'Dart and Flutter': 'DartとFlutter',
+  'The next Go builds and tests start from scratch and take longer.': '次回のGoのビルドとテストは最初からやり直すため、時間がかかります。',
+  'Go downloads modules again. Offline builds fail until then.': 'Goがモジュールを再ダウンロードします。それまでオフラインビルドは失敗します。',
+  'CocoaPods downloads pods again at the next install. Installed projects keep their files.':
+    'CocoaPodsが次回のインストール時にPodを再ダウンロードします。インストール済みのプロジェクトのファイルは残ります。',
+  'Swift and Xcode download packages again. Offline builds can fail until then.':
+    'SwiftとXcodeがパッケージを再ダウンロードします。それまでオフラインビルドは失敗することがあります。',
+  'Dart and Flutter projects do not build until you run pub get again, which downloads the packages.':
+    'pub getを再実行してパッケージをダウンロードするまで、DartとFlutterのプロジェクトはビルドできません。',
+  '.NET projects do not build until you restore them again, which downloads the packages.':
+    '復元を再実行してパッケージをダウンロードするまで、.NETプロジェクトはビルドできません。',
+  'NuGet downloads package lists again.': 'NuGetがパッケージの一覧を再ダウンロードします。',
+  'Composer downloads packages again. Installed projects keep their files.':
+    'Composerがパッケージを再ダウンロードします。インストール済みのプロジェクトのファイルは残ります。',
+  'Deno downloads modules again. Offline runs fail until then.':
+    'Denoがモジュールを再ダウンロードします。それまでオフラインでの実行は失敗します。',
+  'Nuxt creates the folder again at the next start or build.': 'Nuxtが次回の起動またはビルド時にフォルダを作り直します。',
+  'SvelteKit creates the folder again at the next start or build.': 'SvelteKitが次回の起動またはビルド時にフォルダを作り直します。',
 };
 
 /**

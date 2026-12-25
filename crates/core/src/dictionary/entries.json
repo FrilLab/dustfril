@@ -250,5 +250,215 @@
     "folders": [
       "Application Support/Firefox"
     ]
+  },
+  {
+    "name": "Docker Desktop",
+    "maker": "Docker",
+    "what": "Runs Linux containers on this computer. This is where it keeps them.",
+    "usedFor": "Developing and running servers and databases in containers.",
+    "afterRemoval": "Containers, images, and volumes are lost, including databases stored in them. They cannot be restored.",
+    "howToRemove": "Save important data from your containers first. Then use Uninstall in the Troubleshoot menu of Docker Desktop.",
+    "source": "https://docs.docker.com/desktop/uninstall/",
+    "checked": "2026-12-25",
+    "identifiers": [
+      "com.docker.docker",
+      "group.com.docker"
+    ],
+    "names": [],
+    "folders": []
+  },
+  {
+    "name": "Visual Studio Code",
+    "maker": "Microsoft",
+    "what": "Settings and saved state of the Visual Studio Code editor.",
+    "usedFor": "Writing code in Visual Studio Code.",
+    "afterRemoval": "The editor starts as if it was new. Settings and unsaved files that it kept are lost. Your projects are not affected.",
+    "howToRemove": "Move the app to the Trash first, if it is still installed.",
+    "source": "https://code.visualstudio.com/docs/setup/uninstall",
+    "checked": "2026-12-25",
+    "identifiers": [
+      "com.microsoft.VSCode"
+    ],
+    "names": [],
+    "folders": [
+      "Application Support/Code"
+    ]
+  },
+  {
+    "name": "JetBrains IDEs",
+    "maker": "JetBrains",
+    "what": "Settings, plugins, caches, and logs of JetBrains editors such as IntelliJ IDEA and PyCharm. Each version has its own folder.",
+    "usedFor": "Writing code in a JetBrains editor.",
+    "afterRemoval": "The editors lose their settings and plugins and build their caches again. Your projects are not affected.",
+    "howToRemove": "Remove only folders of versions that you no longer use.",
+    "source": "https://www.jetbrains.com/help/idea/directories-used-by-the-ide-to-store-settings-caches-plugins-and-logs.html",
+    "checked": "2026-12-25",
+    "identifiers": [],
+    "names": [],
+    "folders": [
+      "Application Support/JetBrains",
+      "Caches/JetBrains",
+      "Logs/JetBrains"
+    ]
+  },
+  {
+    "name": "Slack",
+    "maker": "Slack Technologies",
+    "what": "Data that the Slack app keeps on this computer.",
+    "usedFor": "Team chat in the Slack app.",
+    "afterRemoval": "You are signed out of the app and its settings on this computer are lost. What is stored in your account stays.",
+    "howToRemove": "Quit the app first. If you still use it, reset it from its own settings instead.",
+    "source": "https://slack.com/help/articles/360048367814",
+    "checked": "2026-12-25",
+    "identifiers": [
+      "com.tinyspeck.slackmacgap"
+    ],
+    "names": [],
+    "folders": [
+      "Application Support/Slack"
+    ]
+  },
+  {
+    "name": "Notion",
+    "maker": "Notion Labs",
+    "what": "Data that the Notion app keeps on this computer.",
+    "usedFor": "Notes and documents in the Notion app.",
+    "afterRemoval": "You are signed out of the app and its settings on this computer are lost. What is stored in your account stays.",
+    "howToRemove": "Quit the app first. If you still use it, reset it from its own settings instead.",
+    "source": "https://www.notion.com/help/reset-notion",
+    "checked": "2026-12-25",
+    "identifiers": [],
+    "names": [],
+    "folders": [
+      "Application Support/Notion"
+    ]
+  },
+  {
+    "name": "Spotify",
+    "maker": "Spotify",
+    "what": "Settings, cache, and downloaded music of the Spotify app.",
+    "usedFor": "Listening to music in the Spotify app.",
+    "afterRemoval": "You sign in again and download music and podcasts for offline listening again.",
+    "howToRemove": "Quit the app first. If you still use it, reset it from its own settings instead.",
+    "source": "https://support.spotify.com/us/article/reinstall-spotify/",
+    "checked": "2026-12-25",
+    "identifiers": [
+      "com.spotify.client"
+    ],
+    "names": [],
+    "folders": [
+      "Application Support/Spotify"
+    ]
+  },
+  {
+    "name": "Microsoft Teams",
+    "maker": "Microsoft",
+    "what": "Data that the Microsoft Teams app keeps on this computer.",
+    "usedFor": "Meetings and chat in Microsoft Teams.",
+    "afterRemoval": "You are signed out of the app and its settings on this computer are lost. What is stored in your account stays.",
+    "howToRemove": "Quit the app first. If you still use it, reset it from its own settings instead.",
+    "source": "https://learn.microsoft.com/en-us/troubleshoot/microsoftteams/teams-administration/clear-teams-cache",
+    "checked": "2026-12-25",
+    "identifiers": [
+      "com.microsoft.teams2",
+      "UBF8T346G9.com.microsoft.teams"
+    ],
+    "names": [],
+    "folders": [
+      "Application Support/Microsoft/Teams"
+    ]
+  },
+  {
+    "name": "Microsoft Office",
+    "maker": "Microsoft",
+    "what": "Data that Word, Excel, PowerPoint, and Outlook share. It can include the mail that Outlook keeps on this computer.",
+    "usedFor": "Working in Microsoft Office apps.",
+    "afterRemoval": "Office apps lose their settings. Outlook data that is only on this computer is lost.",
+    "howToRemove": "Remove the Office apps first, and back up Outlook data that you need.",
+    "source": "https://support.microsoft.com/en-us/office/uninstall-office-for-mac-eefa1199-5b58-43af-8a3d-b73dc1a8cae3",
+    "checked": "2026-12-25",
+    "identifiers": [
+      "UBF8T346G9.Office",
+      "UBF8T346G9.ms"
+    ],
+    "names": [],
+    "folders": []
+  },
+  {
+    "name": "Microsoft AutoUpdate",
+    "maker": "Microsoft",
+    "what": "Looks for updates of Microsoft apps and installs them.",
+    "usedFor": "Keeping apps such as Word and Excel up to date.",
+    "afterRemoval": "Microsoft apps no longer update by themselves, which also means no security fixes.",
+    "howToRemove": "Keep it while you use Microsoft apps.",
+    "source": "https://learn.microsoft.com/en-us/microsoft-365-apps/mac/deploy-updates-for-office-for-mac",
+    "checked": "2026-12-25",
+    "identifiers": [
+      "com.microsoft.autoupdate"
+    ],
+    "names": [],
+    "folders": []
+  },
+  {
+    "name": "Google Software Update",
+    "maker": "Google",
+    "what": "Looks for updates of Google apps and installs them. It is also called Keystone.",
+    "usedFor": "Keeping apps such as Google Chrome up to date.",
+    "afterRemoval": "Google apps may no longer update by themselves, which also means no security fixes.",
+    "howToRemove": "Keep it while you use Google apps such as Chrome.",
+    "source": "https://support.google.com/chrome/a/answer/7591084?hl=en",
+    "checked": "2026-12-25",
+    "identifiers": [
+      "com.google.keystone"
+    ],
+    "names": [],
+    "folders": []
+  },
+  {
+    "name": "Ollama",
+    "maker": "Ollama",
+    "what": "Data of the Ollama app, which runs AI models on this computer.",
+    "usedFor": "Running AI models without a network connection.",
+    "afterRemoval": "The app loses its settings. Models are in the .ollama folder of your home folder and stay there.",
+    "howToRemove": "Move the app to the Trash first, if it is still installed.",
+    "source": "https://docs.ollama.com/macos",
+    "checked": "2026-12-25",
+    "identifiers": [
+      "com.electron.ollama"
+    ],
+    "names": [],
+    "folders": [
+      "Application Support/Ollama"
+    ]
+  },
+  {
+    "name": "Unity Hub",
+    "maker": "Unity Technologies",
+    "what": "Settings and logs of Unity Hub, which manages Unity versions and projects.",
+    "usedFor": "Making games with Unity.",
+    "afterRemoval": "Unity Hub loses its settings on this computer. Your project folders are not in it.",
+    "howToRemove": "Move the app to the Trash first, if it is still installed.",
+    "source": "https://docs.unity3d.com/Manual/log-files.html",
+    "checked": "2026-12-25",
+    "identifiers": [],
+    "names": [],
+    "folders": [
+      "Application Support/UnityHub"
+    ]
+  },
+  {
+    "name": "Minecraft",
+    "maker": "Mojang Studios",
+    "what": "The game folder of Minecraft: Java Edition. It holds your worlds, settings, and resource packs.",
+    "usedFor": "Playing Minecraft: Java Edition.",
+    "afterRemoval": "Your single-player worlds are lost and cannot be downloaded again.",
+    "howToRemove": "Copy the saves folder inside it to another place first.",
+    "source": "https://minecraft.wiki/w/.minecraft",
+    "checked": "2026-12-25",
+    "identifiers": [],
+    "names": [],
+    "folders": [
+      "Application Support/minecraft"
+    ]
   }
 ]
