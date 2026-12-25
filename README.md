@@ -298,10 +298,13 @@ comparison as unavailable instead of presenting a misleading new baseline.
 | Security | Supply chain, GitHub Actions, and executable integrity |
 | History | Past scans and cleanups, putting items back from the Trash, and artifact sizes over time |
 
-Navigation, actions, and everything that confirms a cleanup are available in
-English, Korean, and Japanese. So are the Workspace,
-Explorer, Dependencies, Security, and History pages. Some explanations on other
-pages are in English.
+Every page, explanation, and date is available in English, Korean, and Japanese.
+Reports of other tools, such as Docker or an analyzer, and the details of a
+malformed file stay as they are.
+
+Every check runs only when you ask, shows that it runs, and can be stopped. A
+stopped check says that it did not finish and never looks like a clean result.
+Changing the inactive age uses the sizes that are known, without a new scan.
 
 Cleanup results are project-aware: each artifact carries the project identity
 returned by discovery, including its root directory, structured technology,

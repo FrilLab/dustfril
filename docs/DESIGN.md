@@ -99,6 +99,10 @@ DustFril uses a compact two-column desktop shell:
 - While scanning, show counters and a **Stop** action. Show a percentage only once every
   artifact is known.
 - Say plainly when a result is stopped or incomplete.
+- Every check can be stopped. A check that runs on after the page changes has its
+  **Stop** in the top bar, beside what is running.
+- Show an error on the page of the operation that failed, until that operation runs
+  again. An operation on one page never removes the error of another.
 
 ### Workspace
 

@@ -1516,7 +1516,7 @@ export const ko: Record<string, string> = {
   'Storage summary, largest artifacts, and recent activity': '용량 요약, 가장 큰 산출물, 최근 활동',
   'Analyzed project artifacts, ecosystem filters, and cleanup controls': '분석한 프로젝트 산출물, 생태계 필터, 정리 설정',
   'Largest folders and files in a folder you choose': '선택한 폴더에서 가장 큰 폴더와 파일',
-  'Lockfile inventory, installed size, and possibly unused dependencies': '락파일 목록, 설치된 크기, 쓰지 않을 수 있는 의존성',
+  'Lockfile inventory, installed size, and possibly unused dependencies': '락파일 목록, 설치 용량, 쓰지 않을 수 있는 의존성',
   'Developer caches and what belongs to a project, file, or application': '개발 도구 캐시와 프로젝트·파일·앱에 딸린 파일',
   'Offline supply-chain, GitHub Actions, and executable integrity inspection':
     '오프라인 공급망, GitHub Actions, 실행 파일 무결성 검사',
@@ -1530,7 +1530,7 @@ export const ko: Record<string, string> = {
   'Remove {path} from {list}': '{list}에서 {path} 제거',
   'Low space warning for {path}': '{path}의 공간 부족 경고',
   'Choose Workspace': '작업 폴더 선택',
-  'Choose a Folder to Keep': '보관할 폴더 선택',
+  'Choose a Folder to Keep': '보호할 폴더 선택',
   'Choose a Folder to Exclude': '제외할 폴더 선택',
   'Choose a Folder to Explore': '탐색할 폴더 선택',
   'Choose a Project': '프로젝트 선택',
@@ -1570,7 +1570,7 @@ export const ko: Record<string, string> = {
   '{size} shared with other models': '{size}는 다른 모델과 공유',
   'Repositories, Git worktrees, large archives, and installers. DustFril cannot know whether you still need them, so it only lists them.':
     '저장소, Git 워크트리, 큰 압축 파일, 설치 파일입니다. 아직 필요한지 DustFril이 알 수 없어 목록만 보여 줍니다.',
-  'Scan your workspaces, or choose another folder such as Downloads.': '작업 폴더를 검사하거나 다운로드 같은 다른 폴더를 선택하세요.',
+  'Scan your workspaces, or choose another folder such as Downloads.': '작업 폴더를 스캔하거나 다운로드 같은 다른 폴더를 선택하세요.',
   'Repositories and worktrees': '저장소와 워크트리',
   'Sizes include everything in the folder. To free space without losing work, clean the generated folders on the Workspace page first.':
     '크기에는 폴더 안의 모든 것이 포함됩니다. 작업을 잃지 않고 공간을 비우려면 작업 폴더 페이지에서 생성된 폴더를 먼저 정리하세요.',
@@ -1582,14 +1582,14 @@ export const ko: Record<string, string> = {
   'Large archives and installers': '큰 압축 파일과 설치 파일',
   'Files over 20 MB. An archive can be the only copy of its contents. Reveal it in Finder to check it.':
     '20MB가 넘는 파일입니다. 압축 파일에 든 내용이 유일한 사본일 수 있습니다. Finder에서 열어 확인하세요.',
-  'The scan was stopped, so this list is incomplete.': '검사를 중지해 목록이 완전하지 않습니다.',
+  'The scan was stopped, so this list is incomplete.': '스캔을 중지해 목록이 완전하지 않습니다.',
   'Workspace summary': '작업 폴더 요약',
   'Inspect {project} {artifact}': '{project} {artifact} 자세히 보기',
   'Storage unavailable:': '용량을 알 수 없음:',
   'No storage summary was returned for this analysis.': '이 분석에서는 용량 요약을 받지 못했습니다.',
   'Used storage': '사용한 용량',
   'Partial analysis: some filesystem entries could not be measured.': '일부만 분석함: 측정하지 못한 파일이나 폴더가 있습니다.',
-  'Possibly unused': '쓰지 않을 수 있음',
+  'Possibly unused': '미사용 가능성',
   'Dependencies this project declares but may not use, as reported by an analyzer you installed. DustFril never changes your manifest or lockfile.':
     '이 프로젝트가 선언했지만 쓰지 않을 수 있는 의존성입니다. 직접 설치한 분석 도구가 알려 준 결과이며, DustFril은 매니페스트와 락파일을 바꾸지 않습니다.',
   'Running {name}…': '{name} 실행 중…',
@@ -1600,7 +1600,7 @@ export const ko: Record<string, string> = {
   'Generated folders of old projects': '오래된 프로젝트의 생성된 폴더',
   'They can be created again. Clean them on the Workspace page.': '다시 만들 수 있습니다. 작업 폴더 페이지에서 정리하세요.',
   'Shared downloads that no known lockfile records': '알려진 락파일에 기록되지 않은 공유 다운로드',
-  'They may still be needed elsewhere. See Installed Size.': '다른 곳에서 아직 필요할 수 있습니다. ‘설치된 크기’를 확인하세요.',
+  'They may still be needed elsewhere. See Installed Size.': '다른 곳에서 아직 필요할 수 있습니다. ‘설치 용량’을 확인하세요.',
   'Declared dependencies your code may not use': '코드가 쓰지 않을 수 있는 선언된 의존성',
   'They are listed here as advice for a code review, not as a way to free space.':
     '공간을 비우기 위한 것이 아니라 코드 검토를 위한 참고 자료로 여기에 표시합니다.',
@@ -1828,7 +1828,7 @@ export const ko: Record<string, string> = {
   'it belongs to another user': '다른 사용자의 것입니다',
   'DustFril is running from it': 'DustFril이 여기에서 실행 중입니다',
   "it is DustFril's own data": 'DustFril 자신의 데이터입니다',
-  'you marked {path} as Keep': '{path}을(를) 보관으로 표시했습니다',
+  'you marked {path} as Keep': '{path}을(를) 보호로 표시했습니다',
   'you excluded {path}': '{path}을(를) 제외했습니다',
   'a different item was found and moved to {path}': '다른 항목이 발견되어 {path}(으)로 옮겨졌습니다',
   'the Trash operation finished but the item is still present': '휴지통으로 옮기는 작업은 끝났지만 항목이 그대로 있습니다',
@@ -1908,9 +1908,9 @@ export const ko: Record<string, string> = {
   'the home directory could not be determined': '홈 폴더를 찾지 못했습니다',
   '{path} is not readable: {reason}': '{path}을(를) 읽을 수 없습니다: {reason}',
   '{path} was written by a different DustFril version': '{path}은(는) 다른 버전의 DustFril이 저장했습니다',
-  'this result is no longer available. Scan again': '이 결과는 더는 쓸 수 없습니다. 다시 검사하세요',
+  'this result is no longer available. Scan again': '이 결과는 더는 쓸 수 없습니다. 다시 스캔하세요',
   'This result is no longer available. Analyze the workspace again.': '이 결과는 더는 쓸 수 없습니다. 작업 폴더를 다시 분석하세요.',
-  'The last scan was not saved: {reason}': '마지막 검사 정보를 저장하지 못했습니다: {reason}',
+  'The last scan was not saved: {reason}': '마지막 스캔 정보를 저장하지 못했습니다: {reason}',
   'Dependency inventory changed since it was reviewed. Compare again before accepting the baseline.':
     '검토한 뒤 의존성 목록이 바뀌었습니다. 기준선을 저장하기 전에 다시 비교하세요.',
   'Failed to record artifact snapshot: {reason}': '산출물 스냅샷을 저장하지 못했습니다: {reason}',
@@ -3454,7 +3454,7 @@ export const ja: Record<string, string> = {
     '分析したプロジェクトの生成物、エコシステムのフィルタ、クリーンアップの設定',
   'Largest folders and files in a folder you choose': '選んだフォルダ内の大きなフォルダとファイル',
   'Lockfile inventory, installed size, and possibly unused dependencies':
-    'ロックファイルの一覧、インストール済みサイズ、未使用の可能性がある依存関係',
+    'ロックファイルの一覧、インストール容量、未使用の可能性がある依存関係',
   'Developer caches and what belongs to a project, file, or application':
     '開発ツールのキャッシュと、プロジェクト・ファイル・アプリに関連するファイル',
   'Offline supply-chain, GitHub Actions, and executable integrity inspection':
@@ -3469,7 +3469,7 @@ export const ja: Record<string, string> = {
   'Remove {path} from {list}': '{list}から {path} を削除',
   'Low space warning for {path}': '{path} の空き容量の警告',
   'Choose Workspace': 'ワークスペースを選択',
-  'Choose a Folder to Keep': '残すフォルダを選択',
+  'Choose a Folder to Keep': '保護するフォルダを選択',
   'Choose a Folder to Exclude': '除外するフォルダを選択',
   'Choose a Folder to Explore': '調べるフォルダを選択',
   'Choose a Project': 'プロジェクトを選択',
@@ -3540,7 +3540,7 @@ export const ja: Record<string, string> = {
   'Generated folders of old projects': '古いプロジェクトの生成されたフォルダ',
   'They can be created again. Clean them on the Workspace page.': 'もう一度作成できます。ワークスペースのページでクリーンアップしてください。',
   'Shared downloads that no known lockfile records': '既知のロックファイルに記録がない共有ダウンロード',
-  'They may still be needed elsewhere. See Installed Size.': '別の場所でまだ必要かもしれません。「インストール済みサイズ」を確認してください。',
+  'They may still be needed elsewhere. See Installed Size.': '別の場所でまだ必要かもしれません。「インストール容量」を確認してください。',
   'Declared dependencies your code may not use': 'コードが使っていない可能性がある宣言済みの依存関係',
   'They are listed here as advice for a code review, not as a way to free space.':
     '容量を空けるためではなく、コードレビューの参考としてここに表示します。',
@@ -3770,7 +3770,7 @@ export const ja: Record<string, string> = {
   'it belongs to another user': '別のユーザのものです',
   'DustFril is running from it': 'DustFril がここから実行されています',
   "it is DustFril's own data": 'DustFril 自身のデータです',
-  'you marked {path} as Keep': '{path} を「残す」に設定しています',
+  'you marked {path} as Keep': '{path} を保護に指定しています',
   'you excluded {path}': '{path} を除外しています',
   'a different item was found and moved to {path}': '別の項目が見つかり、{path} に移されました',
   'the Trash operation finished but the item is still present': 'ゴミ箱への移動は終わりましたが、項目が残っています',
