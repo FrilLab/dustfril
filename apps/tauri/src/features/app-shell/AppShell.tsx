@@ -25,11 +25,18 @@ import {
   type DependencySubView,
 } from '../../model/categories';
 import { StatusBanner } from '../../components/ui/StatusBanner';
-import { selectedTotal } from '../../model/review';
+import {
+  cacheCheck,
+  leftoverCheck,
+  workspaceCheck,
+  type CleanupCheckId,
+} from '../../model/cleanupOverview';
 import { coverageNotice } from '../../model/workspaces';
 import { pathBreadcrumb } from '../../model/presentation';
 import { AppHeader } from './components/AppHeader';
+import { CleanupOverview } from './components/CleanupOverview';
 import { ScopePanel } from './components/ScopePanel';
+import { useCleanupOverview } from './hooks/useCleanupOverview';
 import { useExecutableIntegrity } from './hooks/useExecutableIntegrity';
 import { useAppState } from './hooks/useAppState';
 import { useExplorer } from './hooks/useExplorer';
@@ -69,6 +76,33 @@ export function AppShell() {
   const [dependencySubView, setDependencySubView] = useState<DependencySubView>('inventory');
   const [cleanupSubView, setCleanupSubView] = useState<CleanupSubView>('caches');
 
+  const cleanupOverview = useCleanupOverview(
+    [
+      workspaceCheck({
+        running: app.scanning,
+        error: app.workspaceOperation.status === 'error' ? app.workspaceOperation.error : null,
+        reviewId: app.cleanupPlan?.reviewId ?? null,
+        notice: coverageNotice(app.coverage, t),
+      }),
+      cacheCheck(caches, t),
+      leftoverCheck(leftovers, t),
+    ],
+    [
+      { run: app.handleAnalyzeWorkspace, stop: app.stopScan },
+      { run: () => caches.scan({ workspaces: app.scopePaths }), stop: caches.stop },
+      { run: () => leftovers.scan(), stop: leftovers.stop },
+    ],
+    [app.cleanupPlan],
+  );
+
+  /** Opens the page where the items of a check can be reviewed and removed. */
+  function openCheck(check: CleanupCheckId) {
+    if (check !== 'workspace') {
+      setCleanupSubView(check);
+    }
+    app.setActiveCategory(check === 'workspace' ? 'workspace' : 'caches');
+  }
+
   /** Any page that lists files can hand one over to the review. */
   function reviewRelatedFiles(path: string) {
     // The previous target must not stay on screen while this one resolves.
@@ -81,7 +115,9 @@ export function AppShell() {
   const showAnalyzeAction =
     app.activeCategory === 'overview' || app.activeCategory === 'workspace';
   const busyLabel = busyActionLabel(app.busyAction, executableIntegrity.busy);
-  const notice = showAnalyzeAction ? coverageNotice(app.coverage, t) : null;
+  const scanNotice = coverageNotice(app.coverage, t);
+  // The Overview says it beside the check that it belongs to.
+  const notice = app.activeCategory === 'workspace' ? scanNotice : null;
   const statusSummary = app.analysisResult
     ? `${t(app.workspaceArtifacts.length === 1 ? '{count} artifact' : '{count} artifacts', { count: formatCount(app.workspaceArtifacts.length) })} · ${formatBytes(app.analysisResult.totalSizeBytes)}`
     : null;
@@ -117,7 +153,7 @@ export function AppShell() {
             <ScanProgressBar
               progress={app.scanProgress}
               stopping={app.scanStopping}
-              onStop={app.stopScan}
+              onStop={cleanupOverview.running ? cleanupOverview.stop : app.stopScan}
             />
           ) : null}
           {notice ? (
@@ -140,19 +176,13 @@ export function AppShell() {
               error={app.error}
               onInspectArtifact={app.openWorkspaceArtifact}
               onOpenHistory={app.openActivityHistory}
-              caches={
-                caches.review && caches.scannedAt
-                  ? {
-                      bytes: selectedTotal(caches.review.candidates).bytes,
-                      places: caches.review.candidates.length,
-                      scannedAt: caches.scannedAt,
-                    }
-                  : null
+              cleanup={
+                <CleanupOverview
+                  overview={cleanupOverview}
+                  busy={app.busyAction !== null || !app.root}
+                  onOpen={openCheck}
+                />
               }
-              onOpenCleanup={() => {
-                setCleanupSubView('caches');
-                app.setActiveCategory('caches');
-              }}
             >
               <ScopePanel
                 preferences={app.preferences}
@@ -362,6 +392,10 @@ export function AppShell() {
                   entries={app.historyEntries}
                   busy={app.busyAction !== null}
                   error={app.error}
+                  damage={app.historyDamage}
+                  keptAs={app.historyKeptAs}
+                  onSetAside={app.handleSetAsideHistory}
+                  onPutBack={app.refreshHistory}
                   onClearHistory={app.handleClearHistory}
                 />
               ) : null}

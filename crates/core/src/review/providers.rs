@@ -4,9 +4,8 @@ use std::{path::Path, sync::Arc};
 
 use crate::{
     models::{
-        ActionPolicy, AnalysisResult, ArtifactAnalysis, CandidateCategory, CleanupCandidate,
-        CleanupFailureReason, Confidence, DeveloperCache, Ecosystem, Evidence, EvidenceKind,
-        ScanAccessSummary,
+        ActionPolicy, AnalysisResult, ArtifactAnalysis, CandidateCategory, CleanupFailureReason,
+        Confidence, Ecosystem, Evidence, EvidenceKind, ScanAccessSummary,
     },
     scanner::detector_for,
 };
@@ -78,90 +77,6 @@ fn owned_by_project(path: &Path, ecosystem: Ecosystem) -> Result<(), CleanupFail
                 "the project no longer identifies it as generated output".to_owned(),
             )
         })
-}
-
-/// Drafts for a plan built through the path-based API, which carries no
-/// project evidence beyond the artifact's name.
-pub(crate) fn plan_candidates(candidates: &[CleanupCandidate]) -> Vec<CandidateDraft> {
-    candidates
-        .iter()
-        .map(|candidate| {
-            let measurement = crate::fs::measure_directory(&candidate.path);
-            let ecosystem = candidate.ecosystem;
-            CandidateDraft {
-                provider: "projectArtifacts",
-                name: file_name(&candidate.path),
-                path: candidate.path.clone(),
-                owner: candidate.project.display_name.clone(),
-                category: CandidateCategory::GeneratedArtifact,
-                confidence: Confidence::High,
-                evidence: Vec::new(),
-                impact: artifact_impact(ecosystem).to_owned(),
-                consequences: Vec::new(),
-                shared: false,
-                action: ActionPolicy::TrashOrPermanent,
-                manual_action: None,
-                recommended: false,
-                footprint: measurement.footprint(),
-                last_modified: measurement.latest_modified,
-                ownership: Arc::new(move |path| artifact_name_is_known(path, ecosystem)),
-                project: Some(candidate.project.root.clone())
-                    .filter(|root| !root.as_os_str().is_empty()),
-                tools: &[],
-                used_by: None,
-                record: None,
-                judgement: None,
-                explanations: Vec::new(),
-            }
-        })
-        .collect()
-}
-
-fn artifact_name_is_known(path: &Path, ecosystem: Ecosystem) -> Result<(), CleanupFailureReason> {
-    let known = path.is_dir()
-        && path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .is_some_and(|name| {
-                detector_for(ecosystem)
-                    .is_some_and(|detector| detector.artifact_paths().contains(&name))
-            });
-    known.then_some(()).ok_or(CleanupFailureReason::UnsafePath)
-}
-
-/// A discovered global cache. `ownership` re-resolves the provider location.
-pub(crate) fn developer_cache(
-    cache: &DeveloperCache,
-    ownership: super::Ownership,
-) -> CandidateDraft {
-    let measurement = crate::fs::measure_directory(&cache.path);
-    CandidateDraft {
-        provider: "cargo",
-        name: cache.name.clone(),
-        path: cache.path.clone(),
-        owner: cache.tool.clone(),
-        category: CandidateCategory::Cache,
-        confidence: Confidence::High,
-        evidence: vec![Evidence::new(
-            EvidenceKind::DefaultLocation,
-            cache.evidence.clone(),
-        )],
-        impact: cache.cleanup_impact.clone(),
-        consequences: Vec::new(),
-        shared: true,
-        action: ActionPolicy::TrashOrPermanent,
-        manual_action: None,
-        recommended: false,
-        footprint: measurement.footprint(),
-        last_modified: measurement.latest_modified,
-        ownership,
-        project: None,
-        tools: &["cargo", "rustc"],
-        used_by: None,
-        record: None,
-        judgement: None,
-        explanations: Vec::new(),
-    }
 }
 
 fn file_name(path: &Path) -> String {

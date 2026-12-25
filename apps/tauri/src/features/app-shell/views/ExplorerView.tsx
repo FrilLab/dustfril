@@ -12,7 +12,7 @@ import { leafName } from '../../../model/presentation';
 import type { ExplorerEntry, ExplorerFilter } from '../../../types/explorer';
 import type { Explorer } from '../hooks/useExplorer';
 
-const MIB = 1024 ** 2;
+const MB = 1000 ** 2;
 
 const filters: Array<{ id: ExplorerFilter | 'browse'; label: string }> = [
   { id: 'browse', label: 'Folders' },
@@ -37,7 +37,7 @@ export function ExplorerView({ explorer, folders, busy, onReviewRelated }: Explo
     explorer.initialSearch ? 'all' : 'browse',
   );
   const [text, setText] = useState(explorer.initialSearch);
-  const [minimumMib, setMinimumMib] = useState(0);
+  const [minimumMb, setMinimumMb] = useState(0);
   const [unchangedForDays, setUnchangedForDays] = useState(0);
   const { exploration, listing } = explorer;
   const explorationId = exploration?.id;
@@ -60,14 +60,14 @@ export function ExplorerView({ explorer, folders, busy, onReviewRelated }: Explo
       void explorer.search({
         filter: filter === 'browse' ? 'folders' : filter,
         text,
-        minimumBytes: minimumMib * MIB,
+        minimumBytes: minimumMb * MB,
         unchangedForDays: unchangedForDays || null,
       });
     }, 150);
     return () => window.clearTimeout(timer);
     // `explorer` changes on every render; its identity is the exploration.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [explorationId, filter, text, minimumMib, unchangedForDays]);
+  }, [explorationId, filter, text, minimumMb, unchangedForDays]);
 
   const browsing = explorer.results === null;
   const entries = explorer.results ?? listing?.entries ?? [];
@@ -206,13 +206,13 @@ export function ExplorerView({ explorer, folders, busy, onReviewRelated }: Explo
               <span>{t('Size')}</span>
               <select
                 aria-label={t('Minimum size')}
-                value={minimumMib}
+                value={minimumMb}
                 disabled={browsing}
-                onChange={(event) => setMinimumMib(Number(event.currentTarget.value))}
+                onChange={(event) => setMinimumMb(Number(event.currentTarget.value))}
               >
                 <option value={0}>{t('Any')}</option>
                 <option value={100}>{t('{size} or more', { size: '100 MB' })}</option>
-                <option value={1024}>{t('{size} or more', { size: '1 GB' })}</option>
+                <option value={1000}>{t('{size} or more', { size: '1 GB' })}</option>
               </select>
             </label>
             <label className="cleanup-age-control">

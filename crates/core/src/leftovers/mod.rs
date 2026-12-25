@@ -256,7 +256,7 @@ fn review_in(
     let drafts = report
         .items
         .into_iter()
-        .map(|item| offer::draft(item, &installed))
+        .map(|item| offer::draft(item, &installed, &environment.home))
         .collect();
     Ok(LeftoverReview {
         supported: true,
@@ -294,6 +294,7 @@ fn find(
                 &mut report,
                 &library.join(folder),
                 &owners,
+                &environment.home,
                 administrator,
             ));
         }
@@ -386,6 +387,7 @@ fn background_items(
     report: &mut Report,
     folder: &Path,
     owners: &Owners,
+    home: &Path,
     needs_administrator: bool,
 ) -> Vec<Working> {
     let mut working = Vec::new();
@@ -396,9 +398,11 @@ fn background_items(
         if is_reserved(label) {
             continue;
         }
-        let Some(broken) = launch::broken(&path) else {
+        // Items for everyone run with the home folder of whoever is signed in.
+        let own_home = (!needs_administrator).then_some(home);
+        let Some(broken) = launch::broken(&path, own_home) else {
             working.push(Working {
-                texts: launch::texts(&path),
+                texts: launch::texts(&path, home),
                 path,
             });
             continue;

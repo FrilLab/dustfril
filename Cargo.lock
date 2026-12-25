@@ -1012,7 +1012,6 @@ dependencies = [
  "ureq",
  "url",
  "walkdir",
- "windows-sys 0.101.0",
 ]
 
 [[package]]

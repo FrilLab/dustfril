@@ -18,11 +18,6 @@ pub fn workflow_security_scan(root: &Path) -> DustResult<WorkflowScanReport> {
     workflow::scan(root)
 }
 
-/// Alias for callers that prefer the shorter scan-oriented API name.
-pub fn workflow_scan(root: &Path) -> DustResult<WorkflowScanReport> {
-    workflow_security_scan(root)
-}
-
 #[cfg(test)]
 mod tests {
     use tempfile::TempDir;

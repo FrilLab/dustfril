@@ -14,6 +14,7 @@ import {
   exploreFolder,
   listExploredFolder,
   reviewDeveloperCaches,
+  reviewLeftovers,
   reviewRelated,
   loadArtifactSnapshotHistory,
   loadActivityHistory,
@@ -22,6 +23,7 @@ import {
   scanVulnerabilities,
   securityScan,
   suggestDirectories,
+  summarizeCleanup,
   scanExecutableIntegrity,
   workflowSecurityScan,
   listFolder,
@@ -31,6 +33,7 @@ import type {
   IntegrityScanResponse,
   WorkspaceAnalysisResponse,
 } from '../../types/workflow';
+import type { Review } from '../../types/review';
 import type { Preferences, ScanProgress } from '../../types/workspaces';
 import { reviewCandidate, reviewPlan } from '../../test/review';
 
@@ -50,6 +53,7 @@ vi.mock('../../lib/tauri', () => ({
   loadVolumes: vi.fn().mockResolvedValue([]),
   reviewRelated: vi.fn(),
   reviewLeftovers: vi.fn(),
+  summarizeCleanup: vi.fn().mockResolvedValue({ groups: [] }),
   exploreFolder: vi.fn(),
   listExploredFolder: vi.fn(),
   listInstalledApplications: vi.fn().mockResolvedValue({
@@ -80,9 +84,9 @@ vi.mock('../../lib/tauri', () => ({
     retentionLimit: 32,
   }),
   refreshStorageVolume: vi.fn().mockResolvedValue({
-    totalBytes: 100 * 1024 ** 3,
-    usedBytes: 88 * 1024 ** 3,
-    availableBytes: 12 * 1024 ** 3,
+    totalBytes: 100 * 1000 ** 3,
+    usedBytes: 88 * 1000 ** 3,
+    availableBytes: 12 * 1000 ** 3,
   }),
   workflowSecurityScan: vi.fn(),
   loadActivityHistory: vi.fn().mockResolvedValue([]),
@@ -100,7 +104,7 @@ const analyzedArtifact = {
     displayName: 'dustfril',
     ecosystem: 'Rust' as const,
   },
-  sizeBytes: 11 * 1024 ** 3,
+  sizeBytes: 11 * 1000 ** 3,
   lastModifiedMs: Date.UTC(2026, 8, 1),
   ageDays: 30,
   recommendation: 'Keep' as const,
@@ -114,7 +118,7 @@ const analyzedNodeArtifact = {
     ...analyzedArtifact.project,
     ecosystem: 'Node' as const,
   },
-  sizeBytes: 7 * 1024 ** 3,
+  sizeBytes: 7 * 1000 ** 3,
   recommendation: 'SafeToClean' as const,
 };
 
@@ -369,10 +373,10 @@ describe('AppShell navigation and workflows', () => {
       },
       storageSummary: {
         status: 'available',
-        totalBytes: 512 * 1024 ** 3,
-        usedBytes: 318 * 1024 ** 3,
-        availableBytes: 194 * 1024 ** 3,
-        detectedDevelopmentBytes: 11 * 1024 ** 3,
+        totalBytes: 512 * 1000 ** 3,
+        usedBytes: 318 * 1000 ** 3,
+        availableBytes: 194 * 1000 ** 3,
+        detectedDevelopmentBytes: 11 * 1000 ** 3,
         detectedSharePercent: 3.4591194968553455,
         partial: false,
         warnings: [],
@@ -546,9 +550,9 @@ describe('AppShell navigation and workflows', () => {
       },
       storageSummary: {
         status: 'available',
-        totalBytes: 512 * 1024 ** 3,
-        usedBytes: 318 * 1024 ** 3,
-        availableBytes: 194 * 1024 ** 3,
+        totalBytes: 512 * 1000 ** 3,
+        usedBytes: 318 * 1000 ** 3,
+        availableBytes: 194 * 1000 ** 3,
         detectedDevelopmentBytes: analyzedArtifact.sizeBytes + analyzedNodeArtifact.sizeBytes,
         detectedSharePercent: 5.660377358490566,
         partial: false,
@@ -601,7 +605,7 @@ describe('AppShell navigation and workflows', () => {
   });
 
   it('refreshes volume capacity after permanent cleanup', async () => {
-    const sizeBytes = 11 * 1024 ** 3;
+    const sizeBytes = 11 * 1000 ** 3;
     vi.mocked(analyzeWorkspace).mockResolvedValue({
       analysis: {
         artifacts: [{ ...analyzedArtifact, sizeBytes, recommendation: 'SafeToClean' }],
@@ -625,9 +629,9 @@ describe('AppShell navigation and workflows', () => {
       },
       storageSummary: {
         status: 'available',
-        totalBytes: 512 * 1024 ** 3,
-        usedBytes: 318 * 1024 ** 3,
-        availableBytes: 194 * 1024 ** 3,
+        totalBytes: 512 * 1000 ** 3,
+        usedBytes: 318 * 1000 ** 3,
+        availableBytes: 194 * 1000 ** 3,
         detectedDevelopmentBytes: sizeBytes,
         detectedSharePercent: 3.4591194968553455,
         partial: false,
@@ -653,9 +657,9 @@ describe('AppShell navigation and workflows', () => {
       freedSizeBytes: sizeBytes,
     });
     vi.mocked(refreshStorageVolume).mockResolvedValue({
-      totalBytes: 512 * 1024 ** 3,
-      usedBytes: 300 * 1024 ** 3,
-      availableBytes: 212 * 1024 ** 3,
+      totalBytes: 512 * 1000 ** 3,
+      usedBytes: 300 * 1000 ** 3,
+      availableBytes: 212 * 1000 ** 3,
     });
 
     render(<AppShell />);
@@ -681,12 +685,12 @@ describe('AppShell navigation and workflows', () => {
   });
 
   it('measures again when a removed artifact shared files with another one', async () => {
-    const gib = 1024 ** 3;
+    const gb = 1000 ** 3;
     const footprint = {
-      logicalBytes: gib,
-      allocatedBytes: gib,
+      logicalBytes: gb,
+      allocatedBytes: gb,
       exclusiveBytes: 0,
-      externallyLinkedBytes: gib,
+      externallyLinkedBytes: gb,
       files: 1,
       cloudPlaceholders: 0,
       mountsSkipped: 0,
@@ -697,10 +701,10 @@ describe('AppShell navigation and workflows', () => {
         artifacts: names.map((name) => ({
           ...analyzedArtifact,
           path: `/workspace/${name}/target`,
-          sizeBytes: gib,
+          sizeBytes: gb,
           footprint,
         })),
-        totalSizeBytes: gib,
+        totalSizeBytes: gb,
       },
       cleanupPlan: {
         reviewId: `review-${names.length}`,
@@ -709,23 +713,23 @@ describe('AppShell navigation and workflows', () => {
           path: `/workspace/${name}/target`,
           ecosystem: analyzedArtifact.ecosystem,
           project: { ...analyzedArtifact.project, displayName: name },
-          sizeBytes: gib,
+          sizeBytes: gb,
           ageDays: 100,
           recommendation: 'SafeToClean' as const,
           selectedByDefault: name === 'a',
         })),
-        reclaimableSizeBytes: gib,
+        reclaimableSizeBytes: gb,
       },
       storageSummary: {
         status: 'available' as const,
-        totalBytes: 100 * gib,
-        usedBytes: 50 * gib,
-        availableBytes: 50 * gib,
-        detectedDevelopmentBytes: gib,
+        totalBytes: 100 * gb,
+        usedBytes: 50 * gb,
+        availableBytes: 50 * gb,
+        detectedDevelopmentBytes: gb,
         detectedSharePercent: 2,
         partial: false,
         warnings: [],
-        recommendedBytes: gib,
+        recommendedBytes: gb,
         scopePath: '/workspace',
         categories: ['Rust' as const],
       },
@@ -746,12 +750,12 @@ describe('AppShell navigation and workflows', () => {
     vi.mocked(executeCleanup).mockResolvedValue({
       deletedPaths: ['/workspace/a/target'],
       failedPaths: [],
-      freedSizeBytes: gib,
+      freedSizeBytes: gb,
     });
     vi.mocked(refreshStorageVolume).mockResolvedValue({
-      totalBytes: 100 * gib,
-      usedBytes: 50 * gib,
-      availableBytes: 50 * gib,
+      totalBytes: 100 * gb,
+      usedBytes: 50 * gb,
+      availableBytes: 50 * gb,
     });
 
     render(<AppShell />);
@@ -887,6 +891,126 @@ describe('AppShell navigation and workflows', () => {
     );
     expect(await screen.findByText(/The scan was stopped/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument();
+  });
+
+  describe('what can be removed', () => {
+    const review = (id: string): Review => ({
+      id,
+      scope: '/',
+      candidates: [],
+      warnings: [],
+    });
+    const start = async () => {
+      render(<AppShell />);
+      const button = screen.getByRole('button', { name: 'Check everything' });
+      await waitFor(() => expect(button).toBeEnabled());
+      expect(analyzeWorkspace).not.toHaveBeenCalled();
+      expect(summarizeCleanup).not.toHaveBeenCalled();
+      fireEvent.click(button);
+    };
+
+    it('brings the three checks together on request and opens their pages', async () => {
+      vi.mocked(analyzeWorkspace).mockResolvedValue(emptyAnalysis);
+      vi.mocked(reviewDeveloperCaches).mockResolvedValue(review('caches'));
+      vi.mocked(reviewLeftovers).mockResolvedValue({
+        supported: true,
+        review: review('leftovers'),
+        unreadable: [],
+      });
+      vi.mocked(summarizeCleanup).mockResolvedValue({
+        groups: [
+          {
+            verdict: 'safe',
+            bytes: 3_000_000,
+            items: 3,
+            incomplete: 0,
+            parts: [
+              { reviewId: 'review-1', bytes: 2_000_000, items: 2 },
+              { reviewId: 'leftovers', bytes: 1_000_000, items: 1 },
+            ],
+          },
+          { verdict: 'checkFirst', bytes: 0, items: 0, incomplete: 0, parts: [] },
+        ],
+      });
+      await start();
+
+      await waitFor(() =>
+        expect(summarizeCleanup).toHaveBeenLastCalledWith(['review-1', 'caches', 'leftovers']),
+      );
+      const safe = await screen.findByRole('group', { name: 'Safe to remove' });
+      await waitFor(() => expect(safe).toHaveTextContent('3.0 MB · 3 items'));
+      expect(safe).not.toHaveTextContent('or more');
+      expect(screen.getByRole('group', { name: 'Check first' })).toHaveTextContent('Nothing found');
+      expect(screen.queryByText(/may be more than what is shown/)).not.toBeInTheDocument();
+
+      fireEvent.click(
+        screen.getByRole('button', { name: /^Leftovers of removed applications: 1.0 MB in 1/ }),
+      );
+      expect(
+        screen.getByRole('heading', { name: 'Leftovers of removed applications' }),
+      ).toBeInTheDocument();
+    });
+
+    it('names a failed check and still shows the others', async () => {
+      vi.mocked(analyzeWorkspace).mockResolvedValue(emptyAnalysis);
+      vi.mocked(reviewDeveloperCaches).mockRejectedValueOnce('caches are unavailable');
+      vi.mocked(reviewLeftovers).mockResolvedValue({
+        supported: true,
+        review: review('leftovers'),
+        unreadable: [],
+      });
+      vi.mocked(summarizeCleanup).mockResolvedValue({
+        groups: [
+          {
+            verdict: 'safe',
+            bytes: 1_000_000,
+            items: 1,
+            incomplete: 0,
+            parts: [{ reviewId: 'leftovers', bytes: 1_000_000, items: 1 }],
+          },
+        ],
+      });
+      await start();
+
+      expect(await screen.findByText(/Failed · caches are unavailable/)).toBeInTheDocument();
+      await waitFor(() =>
+        expect(summarizeCleanup).toHaveBeenLastCalledWith(['review-1', 'leftovers']),
+      );
+      expect(await screen.findByText(/Not every check is complete/)).toBeInTheDocument();
+      expect(screen.getByRole('group', { name: 'Safe to remove' })).toHaveTextContent(
+        '1.0 MB or more',
+      );
+    });
+
+    it('starts nothing more after a stop, and does not look complete', async () => {
+      let finish: ((value: Review) => void) | undefined;
+      vi.mocked(analyzeWorkspace).mockResolvedValue(emptyAnalysis);
+      vi.mocked(reviewDeveloperCaches).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      );
+      vi.mocked(summarizeCleanup).mockResolvedValue({
+        groups: [{ verdict: 'safe', bytes: 0, items: 0, incomplete: 0, parts: [] }],
+      });
+      await start();
+      await waitFor(() => expect(finish).toBeDefined());
+
+      fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+      const operationId = vi.mocked(reviewDeveloperCaches).mock.calls[0][1];
+      expect(cancelOperation).toHaveBeenCalledWith(operationId);
+      await act(async () =>
+        finish?.({ ...review('caches'), warnings: ['The scan was stopped.'] }),
+      );
+
+      expect(await screen.findByText(/You stopped the check/)).toBeInTheDocument();
+      expect(reviewLeftovers).not.toHaveBeenCalled();
+      expect(screen.getByText('Not checked yet')).toBeInTheDocument();
+      expect(screen.getByRole('group', { name: 'Safe to remove' })).toHaveTextContent(
+        'Nothing found so far',
+      );
+    });
   });
 
   it('opens on the home folder when nothing is saved, without scanning it', async () => {

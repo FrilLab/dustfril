@@ -75,9 +75,6 @@ export const ko: Record<string, string> = {
   'View history': '기록 보기',
   'No cleanup operations yet.': '아직 정리한 항목이 없습니다.',
   'Developer caches': '개발 도구 캐시',
-  'Open Cleanup': '정리 열기',
-  '{size} in {count} places, measured {date}': '{count}곳에서 {size}, {date} 측정',
-  'Not measured yet.': '아직 측정하지 않았습니다.',
 
   'Saved workspaces': '저장된 작업 폴더',
   'Never scanned': '스캔한 적 없음',
@@ -718,8 +715,6 @@ export const ko: Record<string, string> = {
   'Not observed': '확인되지 않음',
 
   // Executable integrity
-  'Compare PATH-resolved developer tools against the local baseline. Reads metadata and bytes only; never launches a tool.':
-    'PATH에서 찾은 개발 도구를 로컬 기준과 비교합니다. 메타데이터와 파일 내용만 읽고 도구를 실행하지 않습니다.',
   'Restore defaults': '기본값 복원',
   'Run integrity scan': '무결성 스캔 실행',
   'Executable integrity scan controls': '실행 파일 무결성 스캔 설정',
@@ -733,8 +728,6 @@ export const ko: Record<string, string> = {
   'Comparing a new scan with the previous result…': '새 스캔을 이전 결과와 비교하는 중…',
   'The latest scan failed: {error}. The result below is from the previous completed scan.':
     '최근 스캔이 실패했습니다: {error}. 아래는 이전에 완료한 스캔 결과입니다.',
-  'A changed path or hash is integrity evidence for review, not proof of malware or compromise. Unsigned, invalid, and unsupported signature states are reported as evidence only. Core persists each successful observation as the next baseline.':
-    '경로나 해시가 바뀌었다고 해서 악성 코드나 침해가 확인된 것은 아니며, 검토에 참고할 근거입니다. 서명 없음, 잘못된 서명, 지원하지 않는 서명도 참고용으로만 표시합니다. 검사에 성공하면 그 결과가 다음 기준이 됩니다.',
   Checked: '확인함',
   '{count} tool checked': '도구 {count}개 확인함',
   '{count} tools checked': '도구 {count}개 확인함',
@@ -1327,6 +1320,171 @@ export const ko: Record<string, string> = {
   '{path} is excluded from scans': '{path}은(는) 스캔에서 제외되어 있음',
   'already included in {path}': '이미 {path}에 포함되어 있음',
   '{reason} ({kind})': '{reason} ({kind})',
+
+  // Executable integrity: accepting a change
+  'A changed path or hash is integrity evidence for review, not proof of malware or compromise. Unsigned, invalid, and unsupported signature states are reported as evidence only. A change is reported again on every scan until you accept it.':
+    '경로나 해시가 바뀐 것은 확인해 볼 근거일 뿐, 악성코드나 침해의 증거가 아닙니다. 서명 없음, 잘못된 서명, 지원 안 함도 참고 정보로만 표시합니다. 바뀐 내용은 받아들일 때까지 스캔할 때마다 다시 알립니다.',
+  'Compare developer tools with the local baseline. DustFril looks in PATH and the usual install folders. Reads metadata and bytes only; never launches a tool.':
+    '개발 도구를 저장된 기준과 비교합니다. PATH와 일반적인 설치 폴더에서 찾습니다. 메타데이터와 내용만 읽고 도구를 실행하지 않습니다.',
+  'The change was not accepted: {error}': '변경을 받아들이지 못했습니다: {error}',
+  'Accept it only if you know why it changed, for example after an update. This path and hash become the new baseline.':
+    '업데이트처럼 바뀐 이유를 알 때만 받아들이세요. 지금의 경로와 해시가 새 기준이 됩니다.',
+  'Accept this change': '이 변경 받아들이기',
+  'Accept the change of {tool}': '{tool} 변경 받아들이기',
+  'Review again: {tool} changed since it was checked': '{tool}이(가) 검사한 뒤에 또 바뀌었습니다. 다시 스캔하세요.',
+
+  // Damaged activity history
+  'The activity history {path} cannot be read: {error}': '활동 기록 파일 {path}을(를) 읽을 수 없습니다: {error}',
+  'Until this is solved, no new activity is recorded. DustFril can keep the damaged file under another name and start a new history.':
+    '해결할 때까지 새 활동이 기록되지 않습니다. 깨진 파일은 다른 이름으로 남겨 두고 새 기록을 시작할 수 있습니다.',
+  'The earlier activity will no longer be shown here. Continue?': '이전 활동은 더 이상 여기에 표시되지 않습니다. 계속할까요?',
+  'Keep the file and start over': '파일을 남기고 새로 시작',
+  'Start a new history…': '새 기록 시작…',
+  'A new history was started. The damaged file was kept as {path}.':
+    '새 기록을 시작했습니다. 깨진 파일은 {path}에 남겨 두었습니다.',
+
+  // More applications, see `dictionary/entries.json` in Core
+  'Quit the app first. If you still use it, reset it from its own settings instead.':
+    '먼저 앱을 종료하세요. 계속 사용한다면 앱의 설정에서 초기화하는 편이 좋습니다.',
+  'Move the app to the Trash first, if it is still installed.': '앱이 아직 설치되어 있으면 먼저 앱을 휴지통으로 옮기세요.',
+  'Runs Linux containers on this computer. This is where it keeps them.':
+    '이 컴퓨터에서 리눅스 컨테이너를 실행합니다. 컨테이너가 저장되는 곳입니다.',
+  'Developing and running servers and databases in containers.': '컨테이너로 서버와 데이터베이스를 개발하고 실행할 때 사용합니다.',
+  'Containers, images, and volumes are lost, including databases stored in them. They cannot be restored.':
+    '컨테이너, 이미지, 볼륨이 사라지며 그 안에 저장한 데이터베이스도 함께 사라집니다. 되살릴 수 없습니다.',
+  'Save important data from your containers first. Then use Uninstall in the Troubleshoot menu of Docker Desktop.':
+    '컨테이너의 중요한 데이터를 먼저 저장하세요. 그런 다음 Docker Desktop의 Troubleshoot 메뉴에서 Uninstall을 사용하세요.',
+  'Settings and saved state of the Visual Studio Code editor.': '편집기 Visual Studio Code의 설정과 저장된 상태입니다.',
+  'Writing code in Visual Studio Code.': 'Visual Studio Code로 코드를 작성할 때 사용합니다.',
+  'The editor starts as if it was new. Settings and unsaved files that it kept are lost. Your projects are not affected.':
+    '편집기가 새로 설치한 상태로 시작합니다. 설정과 편집기가 보관하던 저장하지 않은 파일이 사라집니다. 프로젝트는 그대로입니다.',
+  'Settings, plugins, caches, and logs of JetBrains editors such as IntelliJ IDEA and PyCharm. Each version has its own folder.':
+    'IntelliJ IDEA, PyCharm 같은 JetBrains 편집기의 설정, 플러그인, 캐시, 로그입니다. 버전마다 폴더가 따로 있습니다.',
+  'Writing code in a JetBrains editor.': 'JetBrains 편집기로 코드를 작성할 때 사용합니다.',
+  'The editors lose their settings and plugins and build their caches again. Your projects are not affected.':
+    '편집기의 설정과 플러그인이 사라지고 캐시를 다시 만듭니다. 프로젝트는 그대로입니다.',
+  'Remove only folders of versions that you no longer use.': '더 이상 쓰지 않는 버전의 폴더만 지우세요.',
+  'You are signed out of the app and its settings on this computer are lost. What is stored in your account stays.':
+    '앱에서 로그아웃되고 이 컴퓨터의 앱 설정이 사라집니다. 계정에 저장된 내용은 그대로입니다.',
+  'Data that the Slack app keeps on this computer.': 'Slack 앱이 이 컴퓨터에 저장하는 데이터입니다.',
+  'Team chat in the Slack app.': 'Slack 앱으로 팀과 대화할 때 사용합니다.',
+  'Data that the Notion app keeps on this computer.': 'Notion 앱이 이 컴퓨터에 저장하는 데이터입니다.',
+  'Notes and documents in the Notion app.': 'Notion 앱의 메모와 문서에 사용합니다.',
+  'Settings, cache, and downloaded music of the Spotify app.': 'Spotify 앱의 설정, 캐시, 내려받은 음악입니다.',
+  'Listening to music in the Spotify app.': 'Spotify 앱으로 음악을 들을 때 사용합니다.',
+  'You sign in again and download music and podcasts for offline listening again.':
+    '다시 로그인하고, 오프라인으로 들을 음악과 팟캐스트를 다시 내려받아야 합니다.',
+  'Data that the Microsoft Teams app keeps on this computer.': 'Microsoft Teams 앱이 이 컴퓨터에 저장하는 데이터입니다.',
+  'Meetings and chat in Microsoft Teams.': 'Microsoft Teams의 회의와 채팅에 사용합니다.',
+  'Data that Word, Excel, PowerPoint, and Outlook share. It can include the mail that Outlook keeps on this computer.':
+    'Word, Excel, PowerPoint, Outlook이 함께 쓰는 데이터입니다. Outlook이 이 컴퓨터에 보관하는 메일이 들어 있을 수 있습니다.',
+  'Working in Microsoft Office apps.': 'Microsoft Office 앱을 사용할 때 필요합니다.',
+  'Office apps lose their settings. Outlook data that is only on this computer is lost.':
+    'Office 앱의 설정이 사라집니다. 이 컴퓨터에만 있는 Outlook 데이터도 사라집니다.',
+  'Remove the Office apps first, and back up Outlook data that you need.':
+    'Office 앱을 먼저 지우고, 필요한 Outlook 데이터는 백업하세요.',
+  'Looks for updates of Microsoft apps and installs them.': 'Microsoft 앱의 업데이트를 찾아 설치합니다.',
+  'Keeping apps such as Word and Excel up to date.': 'Word, Excel 같은 앱을 최신 상태로 유지할 때 사용합니다.',
+  'Microsoft apps no longer update by themselves, which also means no security fixes.':
+    'Microsoft 앱이 저절로 업데이트되지 않아 보안 수정도 받지 못합니다.',
+  'Keep it while you use Microsoft apps.': 'Microsoft 앱을 사용하는 동안에는 그대로 두세요.',
+  'Looks for updates of Google apps and installs them. It is also called Keystone.':
+    'Google 앱의 업데이트를 찾아 설치합니다. Keystone이라고도 합니다.',
+  'Keeping apps such as Google Chrome up to date.': 'Google Chrome 같은 앱을 최신 상태로 유지할 때 사용합니다.',
+  'Google apps may no longer update by themselves, which also means no security fixes.':
+    'Google 앱이 저절로 업데이트되지 않을 수 있으며, 그러면 보안 수정도 받지 못합니다.',
+  'Keep it while you use Google apps such as Chrome.': 'Chrome 같은 Google 앱을 사용하는 동안에는 그대로 두세요.',
+  'Data of the Ollama app, which runs AI models on this computer.': '이 컴퓨터에서 AI 모델을 실행하는 Ollama 앱의 데이터입니다.',
+  'Running AI models without a network connection.': '네트워크 없이 AI 모델을 실행할 때 사용합니다.',
+  'The app loses its settings. Models are in the .ollama folder of your home folder and stay there.':
+    '앱 설정이 사라집니다. 모델은 홈 폴더의 .ollama 폴더에 있으며 그대로 남습니다.',
+  'Settings and logs of Unity Hub, which manages Unity versions and projects.':
+    'Unity 버전과 프로젝트를 관리하는 Unity Hub의 설정과 로그입니다.',
+  'Making games with Unity.': 'Unity로 게임을 만들 때 사용합니다.',
+  'Unity Hub loses its settings on this computer. Your project folders are not in it.':
+    '이 컴퓨터의 Unity Hub 설정이 사라집니다. 프로젝트 폴더는 여기에 없습니다.',
+  'The game folder of Minecraft: Java Edition. It holds your worlds, settings, and resource packs.':
+    'Minecraft: Java Edition의 게임 폴더입니다. 직접 만든 월드, 설정, 리소스 팩이 들어 있습니다.',
+  'Playing Minecraft: Java Edition.': 'Minecraft: Java Edition을 플레이할 때 사용합니다.',
+  'Your single-player worlds are lost and cannot be downloaded again.': '혼자 플레이하던 월드가 사라지며 다시 내려받을 수 없습니다.',
+  'Copy the saves folder inside it to another place first.': '안에 있는 saves 폴더를 먼저 다른 곳에 복사하세요.',
+
+  // More developer caches
+  'Go build cache': 'Go 빌드 캐시',
+  'Go module cache': 'Go 모듈 캐시',
+  'Downloaded pods': '다운로드한 Pod',
+  'Swift package cache': 'Swift 패키지 캐시',
+  'Downloaded Dart packages': '다운로드한 Dart 패키지',
+  'NuGet packages': 'NuGet 패키지',
+  'NuGet download cache': 'NuGet 다운로드 캐시',
+  'Composer cache': 'Composer 캐시',
+  'Downloaded Deno modules': '다운로드한 Deno 모듈',
+  'npm packages for Deno': 'Deno용 npm 패키지',
+  'Nuxt generated files': 'Nuxt 생성 파일',
+  'SvelteKit generated files': 'SvelteKit 생성 파일',
+  'Astro build cache': 'Astro 빌드 캐시',
+  'Swift packages': 'Swift 패키지',
+  'Dart and Flutter': 'Dart 및 Flutter',
+  'The next Go builds and tests start from scratch and take longer.':
+    '다음 Go 빌드와 테스트가 처음부터 다시 실행되어 더 오래 걸립니다.',
+  'Go downloads modules again. Offline builds fail until then.': 'Go가 모듈을 다시 내려받습니다. 그전까지 오프라인 빌드는 실패합니다.',
+  'CocoaPods downloads pods again at the next install. Installed projects keep their files.':
+    'CocoaPods가 다음 설치 때 Pod를 다시 내려받습니다. 이미 설치된 프로젝트의 파일은 그대로입니다.',
+  'Swift and Xcode download packages again. Offline builds can fail until then.':
+    'Swift와 Xcode가 패키지를 다시 내려받습니다. 그전까지 오프라인 빌드가 실패할 수 있습니다.',
+  'Dart and Flutter projects do not build until you run pub get again, which downloads the packages.':
+    'pub get을 다시 실행해 패키지를 내려받기 전까지 Dart와 Flutter 프로젝트가 빌드되지 않습니다.',
+  '.NET projects do not build until you restore them again, which downloads the packages.':
+    '복원을 다시 실행해 패키지를 내려받기 전까지 .NET 프로젝트가 빌드되지 않습니다.',
+  'NuGet downloads package lists again.': 'NuGet이 패키지 목록을 다시 내려받습니다.',
+  'Composer downloads packages again. Installed projects keep their files.':
+    'Composer가 패키지를 다시 내려받습니다. 이미 설치된 프로젝트의 파일은 그대로입니다.',
+  'Deno downloads modules again. Offline runs fail until then.': 'Deno가 모듈을 다시 내려받습니다. 그전까지 오프라인 실행은 실패합니다.',
+  'Nuxt creates the folder again at the next start or build.': 'Nuxt가 다음 시작이나 빌드 때 폴더를 다시 만듭니다.',
+  'SvelteKit creates the folder again at the next start or build.': 'SvelteKit이 다음 시작이나 빌드 때 폴더를 다시 만듭니다.',
+
+  // Putting items back from the Trash
+  'Put back {path}': '{path} 되돌리기',
+  'Putting back…': '되돌리는 중…',
+  'Only the first {count} items are listed. The others can be put back from the Trash in Finder.':
+    '처음 {count}개만 표시합니다. 나머지는 Finder의 휴지통에서 되돌릴 수 있습니다.',
+  'The Trash holds another item under this name now': '휴지통에 같은 이름의 다른 항목이 있습니다',
+  'It is no longer in the Trash. The Trash was probably emptied': '휴지통에 더 이상 없습니다. 휴지통을 비운 것 같습니다',
+  'Its old place is not known': '원래 위치를 알 수 없습니다',
+  'Its old folder {path} does not exist anymore': '원래 있던 폴더 {path}이(가) 더 이상 없습니다',
+  'Something else is at its old place now. Nothing was replaced': '원래 위치에 다른 항목이 있습니다. 아무것도 덮어쓰지 않았습니다',
+  'The item in the Trash changed. Nothing was put back': '휴지통의 항목이 바뀌었습니다. 되돌리지 않았습니다',
+  'Finder can put it back from the Trash. DustFril could not: {reason}':
+    'Finder의 휴지통에서 되돌릴 수 있습니다. DustFril은 되돌리지 못했습니다: {reason}',
+  'This cleanup is no longer in the history': '이 정리 기록이 더 이상 없습니다',
+  'DustFril does not know where this item was': '이 항목이 원래 어디 있었는지 알 수 없습니다',
+
+  // Putting items back from the Trash, actions
+  'Put back': '되돌리기',
+  'Back at its old place': '원래 위치로 되돌림',
+
+  // Overview of what can be removed
+  'What can be removed': '지울 수 있는 것',
+  'Check everything': '전체 확인',
+  'Check everything again': '전체 다시 확인',
+  'Looks through the open folder, the developer caches, and what removed applications left behind. Nothing is changed or sent anywhere.':
+    '열린 폴더, 개발 도구 캐시, 삭제한 앱이 남긴 파일을 살펴봅니다. 아무것도 바꾸거나 전송하지 않습니다.',
+  'You stopped the check, so there may be more than what is shown.': '확인을 중지했습니다. 표시된 것보다 더 있을 수 있습니다.',
+  'Not every check is complete, so there may be more than what is shown.':
+    '일부 확인이 끝나지 않았습니다. 표시된 것보다 더 있을 수 있습니다.',
+  'Checks': '확인 항목',
+  'Not checked yet': '아직 확인하지 않음',
+  'Checking…': '확인 중…',
+  'Nothing found': '없음',
+  'Nothing found so far': '아직 발견되지 않음',
+  '{name}: {size} in {count}': '{name}: {count}개, {size}',
+  'These can go, but something may still need them. Read what happens afterwards first.':
+    '지울 수 있지만 아직 필요할 수 있습니다. 지운 뒤 어떻게 되는지 먼저 읽어 보세요.',
+  'Caches and stores of package managers and build tools such as Cargo, npm, Gradle, Xcode, Go, and CocoaPods, and caches inside the projects of your workspaces.':
+    'Cargo, npm, Gradle, Xcode, Go, CocoaPods 같은 패키지 관리자와 빌드 도구의 캐시, 그리고 작업 폴더 프로젝트 안의 캐시입니다.',
+
+  // Overview of what can be removed, states
+  'Not complete': '일부만 확인함',
 };
 
 export const ja: Record<string, string> = {
@@ -1402,9 +1560,6 @@ export const ja: Record<string, string> = {
   'View history': '履歴を表示',
   'No cleanup operations yet.': 'クリーンアップの履歴はまだありません。',
   'Developer caches': '開発ツールのキャッシュ',
-  'Open Cleanup': 'クリーンアップを開く',
-  '{size} in {count} places, measured {date}': '{count}か所で{size}、{date}に測定',
-  'Not measured yet.': 'まだ測定していません。',
 
   'Saved workspaces': '保存したワークスペース',
   'Never scanned': '未スキャン',
@@ -2045,8 +2200,6 @@ export const ja: Record<string, string> = {
   'Not observed': '確認されていません',
 
   // Executable integrity
-  'Compare PATH-resolved developer tools against the local baseline. Reads metadata and bytes only; never launches a tool.':
-    'PATHで見つかった開発ツールをローカルの基準と比較します。メタデータとファイルの内容だけを読み取り、ツールは起動しません。',
   'Restore defaults': '初期設定に戻す',
   'Run integrity scan': '整合性スキャンを実行',
   'Executable integrity scan controls': '実行ファイルの整合性スキャンの設定',
@@ -2060,8 +2213,6 @@ export const ja: Record<string, string> = {
   'Comparing a new scan with the previous result…': '新しいスキャンを前回の結果と比較中…',
   'The latest scan failed: {error}. The result below is from the previous completed scan.':
     '最新のスキャンに失敗しました: {error}。以下は前回完了したスキャンの結果です。',
-  'A changed path or hash is integrity evidence for review, not proof of malware or compromise. Unsigned, invalid, and unsupported signature states are reported as evidence only. Core persists each successful observation as the next baseline.':
-    'パスやハッシュの変更は確認のための手がかりであり、マルウェアや侵害の証拠ではありません。未署名、無効、未対応の署名も参考情報として表示します。検査に成功すると、その結果が次の基準になります。',
   Checked: '確認済み',
   '{count} tool checked': 'ツール{count}件を確認',
   '{count} tools checked': 'ツール{count}件を確認',
@@ -2654,6 +2805,170 @@ export const ja: Record<string, string> = {
   '{path} is excluded from scans': '{path}はスキャンから除外されています',
   'already included in {path}': 'すでに{path}に含まれています',
   '{reason} ({kind})': '{reason} ({kind})',
+
+  // Executable integrity: accepting a change
+  'A changed path or hash is integrity evidence for review, not proof of malware or compromise. Unsigned, invalid, and unsupported signature states are reported as evidence only. A change is reported again on every scan until you accept it.':
+    'パスやハッシュの変化は確認のための手がかりであり、マルウェアや侵害の証拠ではありません。署名なし、無効な署名、未対応も参考情報としてのみ表示します。変更は承認するまでスキャンのたびに表示されます。',
+  'Compare developer tools with the local baseline. DustFril looks in PATH and the usual install folders. Reads metadata and bytes only; never launches a tool.':
+    '開発ツールを保存済みの基準と比較します。PATHと一般的なインストール先を探します。メタデータと内容だけを読み取り、ツールは実行しません。',
+  'The change was not accepted: {error}': '変更を承認できませんでした: {error}',
+  'Accept it only if you know why it changed, for example after an update. This path and hash become the new baseline.':
+    'アップデートなど、変わった理由が分かる場合だけ承認してください。現在のパスとハッシュが新しい基準になります。',
+  'Accept this change': 'この変更を承認',
+  'Accept the change of {tool}': '{tool}の変更を承認',
+  'Review again: {tool} changed since it was checked': '{tool}はスキャン後にまた変わりました。もう一度スキャンしてください。',
+
+  // Damaged activity history
+  'The activity history {path} cannot be read: {error}': 'アクティビティ履歴 {path} を読み取れません: {error}',
+  'Until this is solved, no new activity is recorded. DustFril can keep the damaged file under another name and start a new history.':
+    '解決するまで新しいアクティビティは記録されません。壊れたファイルを別名で残し、新しい履歴を始めることができます。',
+  'The earlier activity will no longer be shown here. Continue?': '以前のアクティビティはここに表示されなくなります。続けますか？',
+  'Keep the file and start over': 'ファイルを残して新しく始める',
+  'Start a new history…': '新しい履歴を始める…',
+  'A new history was started. The damaged file was kept as {path}.': '新しい履歴を始めました。壊れたファイルは {path} に残しています。',
+
+  // More applications, see `dictionary/entries.json` in Core
+  'Quit the app first. If you still use it, reset it from its own settings instead.':
+    '先にアプリを終了してください。まだ使う場合は、アプリの設定からリセットしてください。',
+  'Move the app to the Trash first, if it is still installed.': 'アプリがまだインストールされていれば、先にゴミ箱に入れてください。',
+  'Runs Linux containers on this computer. This is where it keeps them.':
+    'このコンピュータでLinuxコンテナを実行します。コンテナの保存場所です。',
+  'Developing and running servers and databases in containers.': 'コンテナでサーバーやデータベースを開発・実行するときに使います。',
+  'Containers, images, and volumes are lost, including databases stored in them. They cannot be restored.':
+    'コンテナ、イメージ、ボリュームが失われ、その中のデータベースも失われます。元に戻せません。',
+  'Save important data from your containers first. Then use Uninstall in the Troubleshoot menu of Docker Desktop.':
+    '先にコンテナの重要なデータを保存してください。その後、Docker DesktopのTroubleshootメニューでUninstallを使ってください。',
+  'Settings and saved state of the Visual Studio Code editor.': 'エディタVisual Studio Codeの設定と保存された状態です。',
+  'Writing code in Visual Studio Code.': 'Visual Studio Codeでコードを書くときに使います。',
+  'The editor starts as if it was new. Settings and unsaved files that it kept are lost. Your projects are not affected.':
+    'エディタは新規インストールの状態で起動します。設定と、エディタが保持していた未保存のファイルは失われます。プロジェクトには影響しません。',
+  'Settings, plugins, caches, and logs of JetBrains editors such as IntelliJ IDEA and PyCharm. Each version has its own folder.':
+    'IntelliJ IDEAやPyCharmなど、JetBrainsエディタの設定、プラグイン、キャッシュ、ログです。バージョンごとにフォルダがあります。',
+  'Writing code in a JetBrains editor.': 'JetBrainsエディタでコードを書くときに使います。',
+  'The editors lose their settings and plugins and build their caches again. Your projects are not affected.':
+    'エディタの設定とプラグインが失われ、キャッシュが作り直されます。プロジェクトには影響しません。',
+  'Remove only folders of versions that you no longer use.': '使わなくなったバージョンのフォルダだけを削除してください。',
+  'You are signed out of the app and its settings on this computer are lost. What is stored in your account stays.':
+    'アプリからサインアウトされ、このコンピュータの設定が失われます。アカウントに保存された内容は残ります。',
+  'Data that the Slack app keeps on this computer.': 'Slackアプリがこのコンピュータに保存するデータです。',
+  'Team chat in the Slack app.': 'Slackアプリでのチームチャットに使います。',
+  'Data that the Notion app keeps on this computer.': 'Notionアプリがこのコンピュータに保存するデータです。',
+  'Notes and documents in the Notion app.': 'Notionアプリのメモと書類に使います。',
+  'Settings, cache, and downloaded music of the Spotify app.': 'Spotifyアプリの設定、キャッシュ、ダウンロードした音楽です。',
+  'Listening to music in the Spotify app.': 'Spotifyアプリで音楽を聴くときに使います。',
+  'You sign in again and download music and podcasts for offline listening again.':
+    'もう一度サインインし、オフライン用の音楽とポッドキャストを再ダウンロードします。',
+  'Data that the Microsoft Teams app keeps on this computer.': 'Microsoft Teamsアプリがこのコンピュータに保存するデータです。',
+  'Meetings and chat in Microsoft Teams.': 'Microsoft Teamsの会議とチャットに使います。',
+  'Data that Word, Excel, PowerPoint, and Outlook share. It can include the mail that Outlook keeps on this computer.':
+    'Word、Excel、PowerPoint、Outlookが共有するデータです。Outlookがこのコンピュータに保存するメールを含むことがあります。',
+  'Working in Microsoft Office apps.': 'Microsoft Officeアプリを使うときに必要です。',
+  'Office apps lose their settings. Outlook data that is only on this computer is lost.':
+    'Officeアプリの設定が失われます。このコンピュータにしかないOutlookのデータも失われます。',
+  'Remove the Office apps first, and back up Outlook data that you need.':
+    '先にOfficeアプリを削除し、必要なOutlookのデータをバックアップしてください。',
+  'Looks for updates of Microsoft apps and installs them.': 'Microsoftアプリのアップデートを探してインストールします。',
+  'Keeping apps such as Word and Excel up to date.': 'WordやExcelなどのアプリを最新に保つために使います。',
+  'Microsoft apps no longer update by themselves, which also means no security fixes.':
+    'Microsoftアプリが自動で更新されなくなり、セキュリティ修正も届きません。',
+  'Keep it while you use Microsoft apps.': 'Microsoftアプリを使っている間は残してください。',
+  'Looks for updates of Google apps and installs them. It is also called Keystone.':
+    'Googleアプリのアップデートを探してインストールします。Keystoneとも呼ばれます。',
+  'Keeping apps such as Google Chrome up to date.': 'Google Chromeなどのアプリを最新に保つために使います。',
+  'Google apps may no longer update by themselves, which also means no security fixes.':
+    'Googleアプリが自動で更新されなくなることがあり、その場合はセキュリティ修正も届きません。',
+  'Keep it while you use Google apps such as Chrome.': 'ChromeなどのGoogleアプリを使っている間は残してください。',
+  'Data of the Ollama app, which runs AI models on this computer.': 'このコンピュータでAIモデルを実行するOllamaアプリのデータです。',
+  'Running AI models without a network connection.': 'ネットワークなしでAIモデルを実行するときに使います。',
+  'The app loses its settings. Models are in the .ollama folder of your home folder and stay there.':
+    'アプリの設定が失われます。モデルはホームフォルダの.ollamaフォルダにあり、残ります。',
+  'Settings and logs of Unity Hub, which manages Unity versions and projects.':
+    'UnityのバージョンとプロジェクトをまとめるUnity Hubの設定とログです。',
+  'Making games with Unity.': 'Unityでゲームを作るときに使います。',
+  'Unity Hub loses its settings on this computer. Your project folders are not in it.':
+    'このコンピュータのUnity Hubの設定が失われます。プロジェクトのフォルダはここにはありません。',
+  'The game folder of Minecraft: Java Edition. It holds your worlds, settings, and resource packs.':
+    'Minecraft: Java Editionのゲームフォルダです。ワールド、設定、リソースパックが入っています。',
+  'Playing Minecraft: Java Edition.': 'Minecraft: Java Editionを遊ぶときに使います。',
+  'Your single-player worlds are lost and cannot be downloaded again.': 'シングルプレイのワールドが失われ、再ダウンロードできません。',
+  'Copy the saves folder inside it to another place first.': '先に中のsavesフォルダを別の場所にコピーしてください。',
+
+  // More developer caches
+  'Go build cache': 'Goビルドキャッシュ',
+  'Go module cache': 'Goモジュールキャッシュ',
+  'Downloaded pods': 'ダウンロード済みのPod',
+  'Swift package cache': 'Swiftパッケージキャッシュ',
+  'Downloaded Dart packages': 'ダウンロード済みのDartパッケージ',
+  'NuGet packages': 'NuGetパッケージ',
+  'NuGet download cache': 'NuGetダウンロードキャッシュ',
+  'Composer cache': 'Composerキャッシュ',
+  'Downloaded Deno modules': 'ダウンロード済みのDenoモジュール',
+  'npm packages for Deno': 'Deno用のnpmパッケージ',
+  'Nuxt generated files': 'Nuxtの生成ファイル',
+  'SvelteKit generated files': 'SvelteKitの生成ファイル',
+  'Astro build cache': 'Astroビルドキャッシュ',
+  'Swift packages': 'Swiftパッケージ',
+  'Dart and Flutter': 'DartとFlutter',
+  'The next Go builds and tests start from scratch and take longer.': '次回のGoのビルドとテストは最初からやり直すため、時間がかかります。',
+  'Go downloads modules again. Offline builds fail until then.': 'Goがモジュールを再ダウンロードします。それまでオフラインビルドは失敗します。',
+  'CocoaPods downloads pods again at the next install. Installed projects keep their files.':
+    'CocoaPodsが次回のインストール時にPodを再ダウンロードします。インストール済みのプロジェクトのファイルは残ります。',
+  'Swift and Xcode download packages again. Offline builds can fail until then.':
+    'SwiftとXcodeがパッケージを再ダウンロードします。それまでオフラインビルドは失敗することがあります。',
+  'Dart and Flutter projects do not build until you run pub get again, which downloads the packages.':
+    'pub getを再実行してパッケージをダウンロードするまで、DartとFlutterのプロジェクトはビルドできません。',
+  '.NET projects do not build until you restore them again, which downloads the packages.':
+    '復元を再実行してパッケージをダウンロードするまで、.NETプロジェクトはビルドできません。',
+  'NuGet downloads package lists again.': 'NuGetがパッケージの一覧を再ダウンロードします。',
+  'Composer downloads packages again. Installed projects keep their files.':
+    'Composerがパッケージを再ダウンロードします。インストール済みのプロジェクトのファイルは残ります。',
+  'Deno downloads modules again. Offline runs fail until then.':
+    'Denoがモジュールを再ダウンロードします。それまでオフラインでの実行は失敗します。',
+  'Nuxt creates the folder again at the next start or build.': 'Nuxtが次回の起動またはビルド時にフォルダを作り直します。',
+  'SvelteKit creates the folder again at the next start or build.': 'SvelteKitが次回の起動またはビルド時にフォルダを作り直します。',
+
+  // Putting items back from the Trash
+  'Put back {path}': '{path}を元に戻す',
+  'Putting back…': '元に戻しています…',
+  'Only the first {count} items are listed. The others can be put back from the Trash in Finder.':
+    '最初の{count}個だけを表示しています。残りはFinderのゴミ箱から戻せます。',
+  'The Trash holds another item under this name now': 'ゴミ箱にあるのは同じ名前の別の項目です',
+  'It is no longer in the Trash. The Trash was probably emptied': 'ゴミ箱にもうありません。ゴミ箱を空にした可能性があります',
+  'Its old place is not known': '元の場所がわかりません',
+  'Its old folder {path} does not exist anymore': '元のフォルダ{path}はもうありません',
+  'Something else is at its old place now. Nothing was replaced': '元の場所に別の項目があります。何も置き換えていません',
+  'The item in the Trash changed. Nothing was put back': 'ゴミ箱の項目が変わりました。何も戻していません',
+  'Finder can put it back from the Trash. DustFril could not: {reason}':
+    'Finderのゴミ箱から戻せます。DustFrilでは戻せませんでした: {reason}',
+  'This cleanup is no longer in the history': 'このクリーンアップの記録はもうありません',
+  'DustFril does not know where this item was': 'この項目が元々どこにあったかわかりません',
+
+  // Putting items back from the Trash, actions
+  'Put back': '元に戻す',
+  'Back at its old place': '元の場所に戻しました',
+
+  // Overview of what can be removed
+  'What can be removed': '削除できるもの',
+  'Check everything': 'すべて確認',
+  'Check everything again': 'すべてもう一度確認',
+  'Looks through the open folder, the developer caches, and what removed applications left behind. Nothing is changed or sent anywhere.':
+    '開いているフォルダ、開発ツールのキャッシュ、削除したアプリが残したファイルを調べます。何も変更せず、どこにも送信しません。',
+  'You stopped the check, so there may be more than what is shown.': '確認を停止しました。表示されているもの以外にもある可能性があります。',
+  'Not every check is complete, so there may be more than what is shown.':
+    '完了していない確認があります。表示されているもの以外にもある可能性があります。',
+  'Checks': '確認項目',
+  'Not checked yet': 'まだ確認していません',
+  'Checking…': '確認中…',
+  'Nothing found': '見つかりませんでした',
+  'Nothing found so far': '今のところ見つかっていません',
+  '{name}: {size} in {count}': '{name}: {count}項目、{size}',
+  'These can go, but something may still need them. Read what happens afterwards first.':
+    '削除できますが、まだ必要な場合があります。削除後にどうなるかを先に読んでください。',
+  'Caches and stores of package managers and build tools such as Cargo, npm, Gradle, Xcode, Go, and CocoaPods, and caches inside the projects of your workspaces.':
+    'Cargo、npm、Gradle、Xcode、Go、CocoaPodsなどのパッケージマネージャーとビルドツールのキャッシュ、およびワークスペースのプロジェクト内のキャッシュです。',
+
+  // Overview of what can be removed, states
+  'Not complete': '一部のみ確認',
 };
 
 /**
@@ -2697,4 +3012,8 @@ export const messageTemplates: string[] = [
   'Installed by {package} on {date}, {present} of {files} files left',
   'Installed by {package}, {present} of {files} files left',
   '{reason} ({kind})',
+  'Review again: {tool} changed since it was checked',
+  'The activity history {path} cannot be read: {error}',
+  'Its old folder {path} does not exist anymore',
+  'Finder can put it back from the Trash. DustFril could not: {reason}',
 ];

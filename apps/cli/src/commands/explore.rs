@@ -9,7 +9,7 @@ use dustfril_core::{
 
 use crate::{cli::ExploreArgs, format, shared::path::resolve_path};
 
-const BYTES_PER_MB: u64 = 1024 * 1024;
+const BYTES_PER_MB: u64 = 1_000_000;
 
 pub fn execute(args: &ExploreArgs) -> bool {
     match explore(args) {

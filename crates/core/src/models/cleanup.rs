@@ -3,37 +3,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::models::{ArtifactAnalysis, Ecosystem, ProjectIdentity, VolumeObservation};
-
-/// Plan containing artifact paths selected for removal.
-#[derive(Debug, Default, Serialize, Deserialize)]
-pub struct CleanupPlan {
-    /// Individual removal candidates validated by Core.
-    pub candidates: Vec<CleanupCandidate>,
-}
-
-impl CleanupPlan {
-    /// Returns the total number of bytes that can be reclaimed by this plan.
-    pub fn reclaimable_size_bytes(&self) -> u64 {
-        let mut candidates: Vec<_> = self.candidates.iter().collect();
-        candidates.sort_by_key(|candidate| candidate.path.components().count());
-
-        let mut paths: Vec<PathBuf> = Vec::new();
-        candidates
-            .into_iter()
-            .filter(|candidate| {
-                let covered = paths
-                    .iter()
-                    .any(|path| crate::models::path_contains(path, &candidate.path));
-                if !covered {
-                    paths.push(candidate.path.clone());
-                }
-                !covered
-            })
-            .map(|candidate| candidate.size_bytes)
-            .fold(0, u64::saturating_add)
-    }
-}
+use crate::models::VolumeObservation;
 
 /// What happened to one reviewed item.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -81,6 +51,9 @@ pub struct CleanupItemOutcome {
     /// Where the item is now, when the platform reported it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trash_path: Option<PathBuf>,
+    /// Whether the recorded activity knows how to put the item back.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub can_put_back: bool,
 }
 
 /// Summary of an attempted cleanup operation.
@@ -167,55 +140,9 @@ impl fmt::Display for CleanupRecommendation {
     }
 }
 
-/// A single artifact selected for removal.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct CleanupCandidate {
-    /// Filesystem path to remove.
-    pub path: PathBuf,
-    /// Ecosystem that owns the artifact.
-    pub ecosystem: Ecosystem,
-    /// Project identity retained from discovery and analysis.
-    #[serde(default, skip_serializing_if = "ProjectIdentity::is_empty")]
-    pub project: ProjectIdentity,
-    /// Estimated reclaimable size for this candidate.
-    pub size_bytes: u64,
-    /// Age in days when known.
-    pub age_days: Option<u64>,
-    /// Recommendation retained when an artifact is manually selected.
-    #[serde(default)]
-    pub recommendation: CleanupRecommendation,
-}
-
-/// Identity of an analyzed artifact that a user explicitly selected.
-///
-/// This is intentionally smaller than `CleanupCandidate`: callers can select
-/// only an artifact that Core has already analyzed, while Core supplies the
-/// filesystem path, metadata, and recommendation for the cleanup plan.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub struct ArtifactSelection {
-    pub path: PathBuf,
-    pub ecosystem: Ecosystem,
-}
-
-impl From<ArtifactAnalysis> for CleanupCandidate {
-    fn from(analysis: ArtifactAnalysis) -> Self {
-        Self {
-            path: analysis.artifact.path,
-            ecosystem: analysis.artifact.ecosystem,
-            project: analysis.artifact.project,
-            size_bytes: analysis.size_bytes,
-            age_days: analysis.age_days,
-            recommendation: analysis.recommendation,
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use std::time::SystemTime;
-
     use super::*;
-    use crate::models::{Artifact, ArtifactAnalysis};
 
     #[test]
     fn cleanup_recommendation_display_is_stable() {
@@ -235,27 +162,5 @@ mod tests {
         assert!(!CleanupRecommendation::Keep.selected_by_default());
         assert!(!CleanupRecommendation::NeedsReview.selected_by_default());
         assert!(CleanupRecommendation::SafeToClean.selected_by_default());
-    }
-
-    #[test]
-    fn cleanup_candidate_from_analysis_preserves_expected_fields() {
-        let project = ProjectIdentity::new(PathBuf::from("dustfril"), Ecosystem::Rust);
-        let analysis = ArtifactAnalysis {
-            artifact: Artifact::for_project(PathBuf::from("dustfril/target"), project.clone()),
-            size_bytes: 42,
-            last_modified: Some(SystemTime::UNIX_EPOCH),
-            age_days: Some(120),
-            recommendation: CleanupRecommendation::SafeToClean,
-            footprint: Default::default(),
-        };
-
-        let candidate = CleanupCandidate::from(analysis);
-
-        assert_eq!(candidate.path, PathBuf::from("dustfril/target"));
-        assert_eq!(candidate.ecosystem, Ecosystem::Rust);
-        assert_eq!(candidate.project, project);
-        assert_eq!(candidate.size_bytes, 42);
-        assert_eq!(candidate.age_days, Some(120));
-        assert_eq!(candidate.recommendation, CleanupRecommendation::SafeToClean);
     }
 }

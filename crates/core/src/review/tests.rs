@@ -10,10 +10,10 @@ use crate::fs::measure_directory;
 
 /// A canonical fixture home with an engine that never touches the real Trash,
 /// history, or process table.
-struct Fixture {
+pub(super) struct Fixture {
     _root: TempDir,
-    home: PathBuf,
-    engine: Engine,
+    pub(super) home: PathBuf,
+    pub(super) engine: Engine,
 }
 
 pub(super) fn fake_trash(identity: &PathIdentity) -> Result<Option<PathBuf>, RemovalError> {
@@ -36,7 +36,7 @@ fn broken_trash(_: &PathIdentity) -> Result<Option<PathBuf>, RemovalError> {
 }
 
 impl Fixture {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let root = TempDir::new().unwrap();
         let home = fs::canonicalize(root.path()).unwrap().join("home");
         fs::create_dir_all(home.join("fake-trash")).unwrap();
@@ -52,14 +52,14 @@ impl Fixture {
         }
     }
 
-    fn directory(&self, relative: &str) -> PathBuf {
+    pub(super) fn directory(&self, relative: &str) -> PathBuf {
         let path = self.home.join(relative);
         fs::create_dir_all(&path).unwrap();
         fs::write(path.join("content.bin"), vec![7; 4096]).unwrap();
         path
     }
 
-    fn draft(&self, path: &Path) -> CandidateDraft {
+    pub(super) fn draft(&self, path: &Path) -> CandidateDraft {
         let measurement = measure_directory(path);
         CandidateDraft {
             provider: "test",
@@ -87,13 +87,13 @@ impl Fixture {
         }
     }
 
-    fn review(&self, drafts: Vec<CandidateDraft>) -> Review {
+    pub(super) fn review(&self, drafts: Vec<CandidateDraft>) -> Review {
         self.engine
             .register(&self.home, drafts, Vec::new())
             .unwrap()
     }
 
-    fn review_paths(&self, paths: &[&Path]) -> Review {
+    pub(super) fn review_paths(&self, paths: &[&Path]) -> Review {
         self.review(paths.iter().map(|path| self.draft(path)).collect())
     }
 
@@ -149,8 +149,13 @@ fn trash_and_permanent_process_only_the_reviewed_item() {
                 assert_eq!((freed, trashed), (0, 4096));
                 let moved = execution.result.items[0].trash_path.as_ref().unwrap();
                 assert!(moved.join("content.bin").exists());
+                assert!(execution.result.items[0].can_put_back);
+                assert!(execution.history_id.is_some());
             }
-            DeleteMode::Permanent => assert_eq!((freed, trashed), (4096, 0)),
+            DeleteMode::Permanent => {
+                assert_eq!((freed, trashed), (4096, 0));
+                assert!(!execution.result.items[0].can_put_back);
+            }
         }
         assert_eq!(execution.result.volumes.len(), 1);
     }
@@ -419,6 +424,13 @@ fn a_history_failure_keeps_the_cleanup_result() {
     let mut fixture = Fixture::new();
     fixture.engine.record = Box::new(|_| Err(std::io::Error::other("disk is full").into()));
     let cache = fixture.directory("cache");
+
+    let trashed = fixture.directory("trashed");
+
+    let execution =
+        fixture.run(&fixture.plan(&fixture.review_paths(&[&trashed]), DeleteMode::Trash));
+    // Without a record, nothing knows how to put the item back.
+    assert!(!execution.result.items[0].can_put_back && execution.history_id.is_none());
 
     let execution =
         fixture.run(&fixture.plan(&fixture.review_paths(&[&cache]), DeleteMode::Permanent));
@@ -907,4 +919,62 @@ fn a_goal_never_selects_ambiguous_items() {
     let (all, expected, missing) = names(5000);
     assert_eq!((all.len(), expected, missing), (3, 600, 4400));
     assert!(fixture.engine.suggest("unknown", 1).is_err());
+}
+
+/// Artifacts found by the real detectors instead of drafts made by a test.
+fn scanned(fixture: &Fixture) -> Vec<CandidateDraft> {
+    let (_, analysis) =
+        crate::workspace_scan::scan_folder(&fixture.home.join("work"), &[], &[]).unwrap();
+    providers::artifacts(&analysis)
+}
+
+#[test]
+fn a_scanned_artifact_is_measured_once_and_removed_with_what_it_contains() {
+    let fixture = Fixture::new();
+    let modules = fixture.directory("work/web/node_modules");
+    fixture.directory("work/web/node_modules/package-a/node_modules");
+    let source = fixture.directory("work/web/src");
+    fs::write(fixture.home.join("work/web/package.json"), "{}").unwrap();
+
+    let review = fixture.review(scanned(&fixture));
+    assert_eq!(review.candidates.len(), 1);
+    assert_eq!(review.candidates[0].owner, "web");
+    let execution = fixture.run(&fixture.plan(&review, DeleteMode::Permanent));
+
+    assert!(!modules.exists());
+    assert_eq!(execution.result.deleted_paths, [modules]);
+    assert_eq!(execution.result.freed_size_bytes, 2 * 4096);
+    assert!(source.exists());
+}
+
+#[test]
+fn a_scanned_artifact_that_is_no_longer_output_stays() {
+    for mode in BOTH_MODES {
+        // A folder of the user's own can take the same name later.
+        let fixture = Fixture::new();
+        let target = fixture.directory("work/app/target");
+        let manifest = fixture.home.join("work/app/Cargo.toml");
+        fs::write(&manifest, "[package]\nname = \"app\"").unwrap();
+        let review = fixture.review(scanned(&fixture));
+        let plan = fixture.plan(&review, mode);
+
+        fs::remove_file(&manifest).unwrap();
+        let execution = fixture.run(&plan);
+
+        assert_eq!(statuses(&execution), [CleanupItemStatus::Changed]);
+        assert!(target.join("content.bin").exists());
+    }
+}
+
+#[test]
+fn an_artifact_name_alone_is_never_enough() {
+    let fixture = Fixture::new();
+    // A file, a folder without a project, and a folder with another name.
+    fixture.directory("work/app");
+    fs::write(fixture.home.join("work/app/Cargo.toml"), "[package]").unwrap();
+    fs::write(fixture.home.join("work/app/target"), "notes").unwrap();
+    fixture.directory("work/photos/target");
+    fixture.directory("work/app/my_folder");
+
+    assert!(scanned(&fixture).is_empty());
 }

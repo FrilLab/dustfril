@@ -3,18 +3,14 @@ import { getCurrentWebview, type DragDropEvent } from '@tauri-apps/api/webview';
 import { open } from '@tauri-apps/plugin-dialog';
 import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener';
 import type {
-  AnalysisResponse,
   ArtifactSnapshotHistory,
   ActivityRecord,
-  CleanupPlanResponse,
   CleanupResultResponse,
   IntegrityScanOptions,
   IntegrityScanResponse,
   DependencyBaselineAcceptOptions,
   DependencyInventoryResponse,
-  LifecycleScript,
   RunOptions,
-  ScanResponse,
   SecurityScanResponse,
   VolumeStorage,
   WorkflowScanResponse,
@@ -43,6 +39,7 @@ import type {
 } from '../types/explorer';
 import type { VulnerabilityReport, VulnerabilityScanProgress } from '../types/vulnerability';
 import type {
+  CleanupSummary,
   CacheScanRequest,
   CleanupProgress,
   CleanupRequest,
@@ -56,14 +53,11 @@ const commands = {
   defaultRoot: 'default_root',
   resolveWorkspacePath: 'resolve_workspace_path',
   suggestDirectories: 'suggest_directories',
-  scan: 'scan',
-  analyze: 'analyze',
-  buildCleanupPlan: 'build_cleanup_plan',
   analyzeWorkspace: 'analyze_workspace',
-  audit: 'audit',
   securityScan: 'security_scan',
   scanVulnerabilities: 'scan_vulnerabilities',
   integrityScan: 'integrity_scan',
+  acceptIntegrityChange: 'accept_integrity_change',
   workflowScan: 'workflow_scan',
   suggestForGoal: 'suggest_for_goal',
   prepareCleanup: 'prepare_cleanup',
@@ -90,7 +84,10 @@ const commands = {
   searchExplored: 'search_explored',
   loadActivityHistory: 'load_activity_history',
   clearActivityHistory: 'clear_activity_history',
-  loadCleanupHistory: 'load_cleanup_history',
+  damagedActivityHistory: 'damaged_activity_history',
+  setAsideActivityHistory: 'set_aside_activity_history',
+  putBackFromTrash: 'put_back_from_trash',
+  summarizeCleanup: 'summarize_cleanup',
   loadArtifactSnapshotHistory: 'load_artifact_snapshot_history',
   loadDependencyInventory: 'load_dependency_inventory',
   compareDependencyBaseline: 'compare_dependency_baseline',
@@ -112,18 +109,6 @@ export function resolveWorkspacePath(path: string) {
 /** Lists a few folders that complete the typed path. */
 export function suggestDirectories(input: string) {
   return invoke<string[]>(commands.suggestDirectories, { input });
-}
-
-export function scanArtifacts(options: RunOptions) {
-  return invoke<ScanResponse>(commands.scan, { options });
-}
-
-export function analyzeArtifacts(options: RunOptions) {
-  return invoke<AnalysisResponse>(commands.analyze, { options });
-}
-
-export function buildCleanupPlan(options: RunOptions) {
-  return invoke<CleanupPlanResponse>(commands.buildCleanupPlan, { options });
 }
 
 /** Scans explicitly requested roots. `cancelOperation` stops it early. */
@@ -256,10 +241,6 @@ export function exportReport(fileName: string, report: unknown, includeLocations
   return invoke<boolean>(commands.exportReport, { fileName, report, includeLocations });
 }
 
-export function auditScripts(options: RunOptions) {
-  return invoke<LifecycleScript[]>(commands.audit, { options });
-}
-
 export function securityScan(options: RunOptions) {
   return invoke<SecurityScanResponse>(commands.securityScan, { options });
 }
@@ -281,6 +262,11 @@ export function scanVulnerabilities(
 
 export function scanExecutableIntegrity(options: IntegrityScanOptions) {
   return invoke<IntegrityScanResponse>(commands.integrityScan, { options });
+}
+
+/** Accepts the reported state of one tool. Rejects when it changed again. */
+export function acceptIntegrityChange(tool: string, resolvedPath: string, sha256: string) {
+  return invoke<void>(commands.acceptIntegrityChange, { tool, resolvedPath, sha256 });
 }
 
 export function workflowSecurityScan(options: RunOptions) {
@@ -324,6 +310,26 @@ export function loadActivityHistory() {
 
 export function clearActivityHistory() {
   return invoke<void>(commands.clearActivityHistory);
+}
+
+/** Why the history cannot be understood, or `null` when it can. */
+export function damagedActivityHistory() {
+  return invoke<string | null>(commands.damagedActivityHistory);
+}
+
+/** Keeps a damaged history under another name. Resolves to where it is now. */
+export function setAsideActivityHistory() {
+  return invoke<string>(commands.setAsideActivityHistory);
+}
+
+/** Groups what finished checks found by whether it can go. */
+export function summarizeCleanup(reviewIds: string[]) {
+  return invoke<CleanupSummary>(commands.summarizeCleanup, { reviewIds });
+}
+
+/** Moves one item of a recorded cleanup from the Trash to its old place. */
+export function putBackFromTrash(recordId: string, item: number) {
+  return invoke<void>(commands.putBackFromTrash, { recordId, item });
 }
 
 export function loadArtifactSnapshotHistory(root: string) {

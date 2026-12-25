@@ -1,13 +1,16 @@
 //! Saved workspaces and explicit, cancellable scans across them.
 
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::{
+    path::Path,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 pub use crate::workspaces::PreferenceChange;
 use crate::{
     error::DustResult,
     models::{
-        AnalysisResult, LastScan, Preferences, ScanProgress, ScannedRoot, WorkspaceScan,
-        WorkspaceScanRequest,
+        AnalysisResult, Ecosystem, LastScan, Preferences, ScanProgress, ScanResult, ScannedRoot,
+        WorkspaceScan, WorkspaceScanRequest,
     },
     operation::CancellationToken,
     workspace_scan, workspaces,
@@ -39,6 +42,15 @@ pub fn record_scan(root: &ScannedRoot, analysis: &AnalysisResult) -> DustResult<
                 .any(|artifact| artifact.footprint.partial),
     };
     workspaces::record_scan(&root.path, scan)
+}
+
+/// Scans and measures one folder without the folders the user excluded. Fails
+/// when the saved exclusions cannot be read. Nothing is written.
+pub fn scan_folder(
+    root: &Path,
+    ecosystems: &[Ecosystem],
+) -> DustResult<(ScanResult, AnalysisResult)> {
+    workspace_scan::scan_folder(root, ecosystems, &workspaces::load()?.exclusions)
 }
 
 /// Scans the requested roots. Nothing is written.

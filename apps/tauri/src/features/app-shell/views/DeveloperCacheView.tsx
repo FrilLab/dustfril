@@ -35,9 +35,12 @@ export function DeveloperCacheView(props: DeveloperCacheViewProps) {
         <div className="view-header-copy">
           <h1 id="developer-cache-title">{t('Developer caches')}</h1>
           <p className="view-subtitle">
-            Caches and stores of Cargo, npm, pnpm, Yarn, Bun, Gradle, Maven, pip, uv, Xcode, and
-            Homebrew, and caches inside the projects of your workspaces.
-            {scan.scannedAt ? ` Scanned ${formatDate(scan.scannedAt)}.` : ''}
+            {t(
+              'Caches and stores of package managers and build tools such as Cargo, npm, Gradle, Xcode, Go, and CocoaPods, and caches inside the projects of your workspaces.',
+            )}
+            {scan.scannedAt
+              ? ` ${t('Scanned {date}.', { date: formatDate(scan.scannedAt, t) })}`
+              : ''}
           </p>
         </div>
         {scan.running ? (

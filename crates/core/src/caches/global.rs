@@ -8,7 +8,8 @@ use std::{
 use super::{
     Action, Cache, Findings,
     environment::{
-        Environment, System, ini_setting, settings, toml_setting, yaml_setting, yarnrc_setting,
+        Environment, System, ini_setting, json_setting, settings, toml_setting, yaml_setting,
+        yarnrc_setting,
     },
 };
 use crate::models::{CacheProviderState, CandidateCategory, Evidence, EvidenceKind};
@@ -28,6 +29,13 @@ const PROVIDERS: &[Provider] = &[
     ("uv", uv),
     ("Xcode", xcode),
     ("Homebrew", homebrew),
+    ("Go", go),
+    ("CocoaPods", cocoapods),
+    ("Swift packages", swift_packages),
+    ("Dart and Flutter", pub_cache),
+    ("NuGet", nuget),
+    ("Composer", composer),
+    ("Deno", deno),
 ];
 
 pub(super) fn find(environment: &Environment, findings: &mut Findings) {
@@ -699,4 +707,286 @@ fn homebrew(environment: &Environment, findings: &mut Findings) {
             ..Cache::shared("Homebrew")
         });
     }
+}
+
+/// Whether a folder directly in `path` fits.
+fn has_folder(path: &Path, fits: impl Fn(&Path) -> bool) -> bool {
+    fs::read_dir(path).is_ok_and(|entries| {
+        entries.flatten().take(256).any(|entry| {
+            let path = entry.path();
+            path.is_dir() && fits(&path)
+        })
+    })
+}
+
+fn go(environment: &Environment, findings: &mut Findings) {
+    // `go env -w` keeps its settings in this file.
+    let file = environment
+        .variable("GOENV")
+        .unwrap_or_else(|| match environment.system {
+            System::MacOs => environment.home.join("Library/Application Support/go/env"),
+            _ => environment
+                .variable("XDG_CONFIG_HOME")
+                .unwrap_or_else(|| environment.home.join(".config"))
+                .join("go/env"),
+        });
+    let build = environment.resolve(
+        &["GOCACHE"],
+        vec![ini_setting(file.clone(), "GOCACHE")],
+        environment.caches().join("go-build"),
+    );
+    if let Some((path, evidence)) = findings.resolved(build) {
+        findings.add(Cache {
+            name: "Go build cache".to_owned(),
+            path,
+            evidence,
+            impact: "The next Go builds and tests start from scratch and take longer.".to_owned(),
+            is_expected: |path| path.join("README").is_file() && path.join("00").is_dir(),
+            tools: &["go", "gopls"],
+            ..Cache::shared("Go")
+        });
+    }
+
+    let configured = environment.resolve(
+        &["GOMODCACHE"],
+        vec![ini_setting(file.clone(), "GOMODCACHE")],
+        PathBuf::new(),
+    );
+    let modules = match configured {
+        Ok((path, _)) if path.as_os_str().is_empty() => environment
+            .resolve(
+                &["GOPATH"],
+                vec![ini_setting(file, "GOPATH")],
+                environment.home.join("go"),
+            )
+            // GOPATH can be a list. Go downloads modules to its first folder.
+            .map(|(path, evidence)| {
+                let first = std::env::split_paths(&path).next().unwrap_or_default();
+                (first.join("pkg/mod"), evidence)
+            }),
+        configured => configured,
+    };
+    if let Some((path, evidence)) = findings.resolved(modules) {
+        findings.add(Cache {
+            name: "Go module cache".to_owned(),
+            path,
+            evidence,
+            impact: "Go downloads modules again. Offline builds fail until then.".to_owned(),
+            // Go makes the module folders read-only, so removing them directly
+            // can stop halfway.
+            action: Action::Native("go clean -modcache".to_owned()),
+            is_expected: |path| path.join("cache/download").is_dir(),
+            ..Cache::shared("Go")
+        });
+    }
+}
+
+fn cocoapods(environment: &Environment, findings: &mut Findings) {
+    if environment.system != System::MacOs {
+        findings.unresolved("CocoaPods is available only on macOS".to_owned());
+        return;
+    }
+    let own_home = environment.variable("CP_HOME_DIR");
+    let default = own_home.as_ref().map_or_else(
+        || environment.caches().join("CocoaPods"),
+        |home| home.join("cache"),
+    );
+    let settings = own_home
+        .unwrap_or_else(|| environment.home.join(".cocoapods"))
+        .join("config.yaml");
+    let cache = environment.resolve(
+        &["CP_CACHE_DIR"],
+        vec![yaml_setting(settings, "cache_root")],
+        default,
+    );
+    if let Some((path, evidence)) = findings.resolved(cache) {
+        findings.add(Cache {
+            name: "Downloaded pods".to_owned(),
+            path: path.join("Pods"),
+            evidence,
+            impact: "CocoaPods downloads pods again at the next install. Installed projects keep their files."
+                .to_owned(),
+            is_expected: |path| {
+                path.join("VERSION").is_file()
+                    && ["Release", "External", "Specs"]
+                        .iter()
+                        .any(|name| path.join(name).is_dir())
+            },
+            // CocoaPods runs as a Ruby program.
+            tools: &["pod", "ruby"],
+            ..Cache::shared("CocoaPods")
+        });
+    }
+}
+
+fn swift_packages(environment: &Environment, findings: &mut Findings) {
+    let path = match environment.system {
+        System::MacOs => environment.caches().join("org.swift.swiftpm"),
+        _ => environment.home.join(".swiftpm/cache"),
+    };
+    findings.add(Cache {
+        name: "Swift package cache".to_owned(),
+        path,
+        evidence: Evidence::new(EvidenceKind::DefaultLocation, "Documented default location"),
+        impact: "Swift and Xcode download packages again. Offline builds can fail until then."
+            .to_owned(),
+        is_expected: |path| {
+            path.join("repositories").is_dir() || path.join("manifests/manifest.db").is_file()
+        },
+        tools: &[
+            "Xcode",
+            "xcodebuild",
+            "swift",
+            "swift-build",
+            "swift-package",
+            "swift-run",
+            "swift-test",
+        ],
+        ..Cache::shared("Swift packages")
+    });
+}
+
+/// Only the downloaded packages are offered. The folder also holds programs
+/// that `dart pub global activate` installed.
+fn pub_cache(environment: &Environment, findings: &mut Findings) {
+    let cache = environment.resolve(
+        &["PUB_CACHE"],
+        Vec::new(),
+        environment.home.join(".pub-cache"),
+    );
+    if let Some((path, evidence)) = findings.resolved(cache) {
+        findings.add(Cache {
+            name: "Downloaded Dart packages".to_owned(),
+            path: path.join("hosted"),
+            evidence,
+            impact: "Dart and Flutter projects do not build until you run pub get again, which downloads the packages."
+                .to_owned(),
+            is_expected: |path| {
+                has_folder(path, |host| {
+                    has_folder(host, |package| package.join("pubspec.yaml").is_file())
+                })
+            },
+            tools: &["dart", "dartvm", "dartaotruntime", "flutter"],
+            ..Cache::shared("Dart and Flutter")
+        });
+    }
+}
+
+fn nuget(environment: &Environment, findings: &mut Findings) {
+    let configuration = environment.home.join(".nuget/NuGet/NuGet.Config");
+    let moved = environment.variable("NUGET_PACKAGES").is_none()
+        && settings(&configuration).is_some_and(|content| content.contains("globalPackagesFolder"));
+    let packages = if moved {
+        Err(format!(
+            "{} moves the packages, and DustFril does not read that setting",
+            configuration.display()
+        ))
+    } else {
+        environment.resolve(
+            &["NUGET_PACKAGES"],
+            Vec::new(),
+            environment.home.join(".nuget/packages"),
+        )
+    };
+    if let Some((path, evidence)) = findings.resolved(packages) {
+        findings.add(Cache {
+            name: "NuGet packages".to_owned(),
+            path,
+            evidence,
+            impact: ".NET projects do not build until you restore them again, which downloads the packages."
+                .to_owned(),
+            is_expected: |path| {
+                has_folder(path, |package| {
+                    has_folder(package, |version| version.join(".nupkg.metadata").is_file())
+                })
+            },
+            tools: &["dotnet"],
+            ..Cache::shared("NuGet")
+        });
+    }
+    let data = environment.home.join(".local/share/NuGet");
+    // The documentation names `v3-cache`. Current versions use `http-cache`.
+    for folder in ["http-cache", "v3-cache"] {
+        let cache = environment.resolve(&["NUGET_HTTP_CACHE_PATH"], Vec::new(), data.join(folder));
+        if let Some((path, evidence)) = findings.resolved(cache) {
+            findings.add(Cache {
+                name: "NuGet download cache".to_owned(),
+                path,
+                evidence,
+                impact: "NuGet downloads package lists again.".to_owned(),
+                is_expected: |path| {
+                    has_folder(path, |source| {
+                        source
+                            .file_name()
+                            .is_some_and(|name| name.to_string_lossy().contains("$ps:"))
+                    })
+                },
+                tools: &["dotnet"],
+                ..Cache::shared("NuGet")
+            });
+        }
+    }
+}
+
+fn composer(environment: &Environment, findings: &mut Findings) {
+    let own_home = environment.variable("COMPOSER_HOME");
+    let default = own_home.as_ref().map_or_else(
+        || environment.caches().join("composer"),
+        |home| home.join("cache"),
+    );
+    let settings = own_home
+        .unwrap_or_else(|| environment.home.join(".composer"))
+        .join("config.json");
+    let cache = environment.resolve(
+        &["COMPOSER_CACHE_DIR"],
+        vec![json_setting(settings, &["config", "cache-dir"])],
+        default,
+    );
+    if let Some((path, evidence)) = findings.resolved(cache) {
+        findings.add(Cache {
+            name: "Composer cache".to_owned(),
+            path,
+            evidence,
+            impact: "Composer downloads packages again. Installed projects keep their files."
+                .to_owned(),
+            is_expected: |path| {
+                path.join("repo").is_dir()
+                    && ["files", "vcs"].iter().any(|name| path.join(name).is_dir())
+            },
+            tools: &["composer", "php"],
+            ..Cache::shared("Composer")
+        });
+    }
+}
+
+/// Only downloads are offered. The folder also holds data that programs saved
+/// with `localStorage`, and the history of the interactive prompt.
+fn deno(environment: &Environment, findings: &mut Findings) {
+    let default = environment
+        .variable("XDG_CACHE_HOME")
+        .unwrap_or_else(|| environment.caches())
+        .join("deno");
+    let cache = environment.resolve(&["DENO_DIR"], Vec::new(), default);
+    let Some((root, evidence)) = findings.resolved(cache) else {
+        return;
+    };
+    let impact = "Deno downloads modules again. Offline runs fail until then.";
+    findings.add(Cache {
+        name: "Downloaded Deno modules".to_owned(),
+        path: root.join("remote"),
+        evidence: evidence.clone(),
+        impact: impact.to_owned(),
+        is_expected: |path| path.join("https").is_dir() || path.join("http").is_dir(),
+        tools: &["deno"],
+        ..Cache::shared("Deno")
+    });
+    findings.add(Cache {
+        name: "npm packages for Deno".to_owned(),
+        path: root.join("npm"),
+        evidence,
+        impact: impact.to_owned(),
+        is_expected: |path| path.join("registry.npmjs.org").is_dir(),
+        tools: &["deno"],
+        ..Cache::shared("Deno")
+    });
 }

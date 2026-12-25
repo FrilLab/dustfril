@@ -19,14 +19,6 @@ pub fn dependency_report(
     dependency::report(root, ecosystems)
 }
 
-/// Alias emphasizing the exposure/inventory meaning of the report.
-pub fn dependency_exposure_report(
-    root: &Path,
-    ecosystems: &[Ecosystem],
-) -> DustResult<Vec<DependencyReport>> {
-    dependency_report(root, ecosystems)
-}
-
 /// Returns a stable identifier for the structured inventory observed by a
 /// caller. The identifier lets an integration bind an explicit baseline
 /// acceptance to the inventory that was shown for review.

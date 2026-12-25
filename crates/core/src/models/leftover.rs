@@ -24,8 +24,9 @@ pub enum LeftoverKind {
     Support,
 }
 
-/// Whether an item can be removed, as far as this Mac can tell.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+/// Whether an item can be removed, as far as this Mac can tell. Later ones ask
+/// for more care.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[serde(rename_all = "camelCase")]
 pub enum Verdict {
     /// Nothing uses it and nothing of value is lost.

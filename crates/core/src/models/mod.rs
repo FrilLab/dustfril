@@ -26,7 +26,6 @@ mod vulnerability;
 mod workflow;
 mod workspace;
 
-pub(crate) use analysis::normalize_artifact_analyses;
 pub use analysis::*;
 pub use artifact_snapshot::*;
 pub use audit::*;

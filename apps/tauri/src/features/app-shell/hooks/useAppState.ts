@@ -7,6 +7,7 @@ import {
   chooseWorkspaceFolder,
   compareDependencyBaseline,
   clearActivityHistory,
+  damagedActivityHistory,
   defaultRoot,
   loadArtifactSnapshotHistory,
   loadDependencyInventory,
@@ -16,6 +17,7 @@ import {
   refreshStorageVolume,
   resolveWorkspacePath,
   securityScan,
+  setAsideActivityHistory,
   workflowSecurityScan,
 } from '../../../lib/tauri';
 import {
@@ -101,6 +103,10 @@ export function useAppState() {
   const [volume, setVolume] = useState<VolumeStorage | null>(null);
   const [dependencyResult, setDependencyResult] = useState<DependencyInventoryResponse | null>(null);
   const [historyEntries, setHistoryEntries] = useState<ActivityRecord[]>([]);
+  /** Why the saved history cannot be understood. Nothing can be recorded then. */
+  const [historyDamage, setHistoryDamage] = useState<string | null>(null);
+  /** Where a damaged history was kept. */
+  const [historyKeptAs, setHistoryKeptAs] = useState<string | null>(null);
   const [artifactHistory, setArtifactHistory] = useState<ArtifactSnapshotHistory | null>(null);
   const [artifactHistoryStatus, setArtifactHistoryStatus] =
     useState<AsyncOperationStatus>('idle');
@@ -151,7 +157,14 @@ export function useAppState() {
 
     loadActivityHistory()
       .then(setHistoryEntries)
-      .catch((invokeError) => setError(String(invokeError)));
+      .catch(async (invokeError) => {
+        const damage = await damagedActivityHistory().catch(() => null);
+        setHistoryDamage(damage);
+        // Damage is explained on the history page, together with the way out.
+        if (!damage) {
+          setError(String(invokeError));
+        }
+      });
   }, []);
 
   // Capacity comes from the filesystem alone, so it is available before, and
@@ -766,6 +779,32 @@ export function useAppState() {
     }
   }
 
+  /** Shows what changed in the history, for example after an item was put back. */
+  function refreshHistory() {
+    loadActivityHistory()
+      .then(setHistoryEntries)
+      .catch(() => undefined);
+  }
+
+  // An item can be put back from the result of a cleanup on any page.
+  useEffect(() => {
+    if (activeCategory === 'history') {
+      refreshHistory();
+    }
+  }, [activeCategory]);
+
+  /** Keeps the damaged history under another name and starts a new one. */
+  async function handleSetAsideHistory() {
+    if (busyAction !== null) {
+      return;
+    }
+    await runAction('history-recover', async () => {
+      setHistoryKeptAs(await setAsideActivityHistory());
+      setHistoryDamage(null);
+      setHistoryEntries(await loadActivityHistory());
+    });
+  }
+
   function toggleCleanupPath(path: string) {
     setSelectedCleanupPaths((current) =>
       current.includes(path) ? current.filter((value) => value !== path) : [...current, path],
@@ -962,6 +1001,8 @@ export function useAppState() {
     workspaceArtifacts,
     filteredArtifacts,
     historyEntries,
+    historyDamage,
+    historyKeptAs,
     artifactHistory,
     artifactHistoryStatus,
     artifactHistoryError,
@@ -990,6 +1031,7 @@ export function useAppState() {
     selectCandidates,
     openWorkspaceArtifact,
     openActivityHistory,
+    refreshHistory,
     handleRootChange,
     handleSelectScope,
     handleOpenPath,
@@ -1007,6 +1049,7 @@ export function useAppState() {
     handleCompareDependencyBaseline,
     handleAcceptDependencyBaseline,
     handleClearHistory,
+    handleSetAsideHistory,
     handleRequestCleanup,
     handleCleanupRunningChange,
     handleCleanupFinished,

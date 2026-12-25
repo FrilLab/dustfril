@@ -32,7 +32,8 @@ pub(crate) fn data_directory() -> io::Result<PathBuf> {
         .ok_or_else(|| io::Error::other("Failed to determine data directory"))
 }
 
-/// Runs `operation` while no other thread or DustFril process can.
+/// Runs `operation` while no other thread or DustFril process can. One lock
+/// covers every state file, so calls must not be nested.
 pub(crate) fn with_lock<T>(
     path: &Path,
     operation: impl FnOnce() -> DustResult<T>,
@@ -41,6 +42,12 @@ pub(crate) fn with_lock<T>(
         .get_or_init(|| Mutex::new(()))
         .lock()
         .unwrap_or_else(|error| error.into_inner());
+    if let Some(parent) = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+    {
+        fs::create_dir_all(parent)?;
+    }
     let lock_file = open_lock(path)?;
     lock_file.lock_exclusive()?;
     let result = operation();
@@ -79,14 +86,70 @@ pub(crate) fn write_atomic(path: &Path, content: &[u8]) -> io::Result<()> {
     written
 }
 
+/// Moves a state file aside so that a new one can be started. Nothing is lost,
+/// and an earlier file that was set aside is never replaced.
+pub(crate) fn set_aside(path: &Path) -> io::Result<PathBuf> {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+    let aside = (1..)
+        .map(|attempt| match attempt {
+            1 => path.with_file_name(format!("{name}.damaged-{stamp}")),
+            _ => path.with_file_name(format!("{name}.damaged-{stamp}-{attempt}")),
+        })
+        .find(|candidate| fs::symlink_metadata(candidate).is_err())
+        .expect("the attempts never end");
+    fs::rename(path, &aside)?;
+    Ok(aside)
+}
+
 fn sibling(path: &Path, suffix: &str) -> PathBuf {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     path.with_file_name(format!(".{name}.{suffix}"))
 }
 
+/// Starts this test binary again for one test, so that tests can check what a
+/// second DustFril process does.
+#[cfg(test)]
+pub(crate) fn run_in_other_process(test: &str, state: &Path) -> std::process::Child {
+    std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", test, "--nocapture"])
+        .env(OTHER_PROCESS_STATE, state)
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .unwrap()
+}
+
+/// The state file `run_in_other_process` passed, or `None` in a normal run.
+#[cfg(test)]
+pub(crate) fn other_process_state() -> Option<PathBuf> {
+    std::env::var_os(OTHER_PROCESS_STATE).map(PathBuf::from)
+}
+
+#[cfg(test)]
+const OTHER_PROCESS_STATE: &str = "DUSTFRIL_TEST_OTHER_PROCESS_STATE";
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn files_set_aside_never_replace_each_other() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("state.json");
+
+        let kept: Vec<_> = ["first", "second", "third"]
+            .into_iter()
+            .map(|content| {
+                fs::write(&path, content).unwrap();
+                (set_aside(&path).unwrap(), content)
+            })
+            .collect();
+
+        assert!(!path.exists());
+        for (file, content) in kept {
+            assert_eq!(fs::read_to_string(file).unwrap(), content);
+        }
+    }
 
     #[test]
     fn a_failed_write_keeps_the_previous_content_and_leaves_no_temporary_file() {

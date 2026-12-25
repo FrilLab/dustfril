@@ -22,10 +22,29 @@ impl Analyzer {
         scan_result: ScanResult,
         policy: RecommendationPolicy,
     ) -> DustResult<AnalysisResult> {
+        Self::measure(scan_result, policy, &HashSet::new())
+    }
+
+    /// Computes per-artifact metadata without reading excluded folders.
+    pub(crate) fn analyze_excluding(
+        scan_result: ScanResult,
+        excluded: &HashSet<PathBuf>,
+    ) -> DustResult<AnalysisResult> {
+        Self::measure(scan_result, RecommendationPolicy::default(), excluded)
+    }
+
+    fn measure(
+        scan_result: ScanResult,
+        policy: RecommendationPolicy,
+        excluded: &HashSet<PathBuf>,
+    ) -> DustResult<AnalysisResult> {
         let analyzed_artifacts: Vec<(ArtifactAnalysis, DirectoryMeasurement)> =
             normalize_artifacts(scan_result.artifacts)
                 .into_par_iter()
-                .map(|artifact| Self::analyze_artifact(artifact, policy))
+                .map(|artifact| {
+                    let cancellation = CancellationToken::default();
+                    Self::analyze_artifact_with(artifact, policy, &cancellation, excluded)
+                })
                 .collect();
 
         Ok(Self::combine(analyzed_artifacts))
@@ -56,18 +75,6 @@ impl Analyzer {
             measurement_failures,
             footprint,
         }
-    }
-
-    fn analyze_artifact(
-        artifact: Artifact,
-        policy: RecommendationPolicy,
-    ) -> (ArtifactAnalysis, DirectoryMeasurement) {
-        Self::analyze_artifact_with(
-            artifact,
-            policy,
-            &CancellationToken::default(),
-            &HashSet::new(),
-        )
     }
 
     /// Measures one artifact. Check the measurement's `cancelled` flag before

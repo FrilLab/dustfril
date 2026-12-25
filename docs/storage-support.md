@@ -12,6 +12,24 @@ items are checked again before each removal, and the default is the Trash.
 Except for Cargo, caches are removable only on macOS. On Linux they are review
 only. On Windows only Cargo is supported.
 
+## Everything that can be removed
+
+`Overview > What can be removed` runs the project scan, the cache check, and the
+search for leftovers one after another, and adds up what they found. It starts
+only when you press **Check everything**. Nothing is removed on this page: each
+line opens the page where the items can be chosen.
+
+| Group | Contains |
+| --- | --- |
+| Safe to remove | Project output that the scan recommends, caches that belong to one project, and leftovers with this verdict |
+| Check first | Caches that several projects share, items in use or whose use is not known, items that only the tool itself should remove, and leftovers with this verdict |
+| Unknown | Leftovers with this verdict, and items that changed since the check |
+
+- Items that DustFril refuses to remove are left out.
+- An item that was found by two checks is counted once.
+- When a check failed, was stopped, or could not read everything, the page says
+  so and shows its sizes as "or more".
+
 ## Tool caches
 
 Locations come from environment variables, then the one setting that names the
@@ -38,6 +56,14 @@ app.
 | Xcode | Derived data per project, shared module caches | Custom derived data location | Removable |
 | Xcode | Archives, device support, simulators | Default location | Review only |
 | Homebrew | Downloads | `HOMEBREW_CACHE` | Review only |
+| Go | Build cache | `GOCACHE`, `GOENV`, `go/env` | Removable |
+| Go | Module cache | `GOMODCACHE`, the first folder of `GOPATH`, `go/env` | Review only, because its folders are read-only and a removal could stop halfway |
+| CocoaPods | Downloaded pods | `CP_CACHE_DIR`, `CP_HOME_DIR`, `cache_root` in `config.yaml` | Removable |
+| Swift packages | Downloaded packages | Default location | Removable |
+| Dart and Flutter | Hosted packages. Globally activated programs are not offered | `PUB_CACHE` | Removable |
+| NuGet | Packages and HTTP cache | `NUGET_PACKAGES`, `NUGET_HTTP_CACHE_PATH`. A moved `globalPackagesFolder` is reported as not supported | Removable |
+| Composer | Package cache | `COMPOSER_CACHE_DIR`, `COMPOSER_HOME`, `cache-dir` in `config.json` | Removable |
+| Deno | Remote modules and npm packages. Saved data and the prompt history are not offered | `DENO_DIR`, `XDG_CACHE_HOME` | Removable |
 
 ## Caches inside projects
 
@@ -46,7 +72,7 @@ are never removable.
 
 | Cache | Required evidence | Support |
 | --- | --- | --- |
-| `.next/cache`, `.turbo/cache`, `node_modules/.vite`, `.parcel-cache`, `.angular/cache` | `package.json` declares the tool | Removable |
+| `.next/cache`, `.turbo/cache`, `node_modules/.vite`, `.parcel-cache`, `.angular/cache`, `.nuxt`, `.svelte-kit`, `node_modules/.astro` | `package.json` declares the tool | Removable |
 | `node_modules/.cache` | `package.json` | Removable |
 | `.yarn/cache` | `package.json` | Review only, because projects can commit it |
 | Gradle `.gradle` | Gradle project, build state inside, and no settings inside | Removable |
@@ -145,6 +171,9 @@ offline and reads fixed folders only. `dfr leftovers` removes nothing.
   settings, windows, or web content under the same identifier, or when an
   installer put it there.
 - Missing files of an installer record alone never lead to a verdict.
+- `~`, `$HOME`, and `${HOME}` in a background item stand for your home folder. In
+  `/Library` they can mean the home folder of any user, so a program that is
+  missing there is not taken as proof.
 - A program on a disk that is not connected does not count as gone.
 - The evidence is checked again right before removal. Only caches and logs can
   be deleted permanently. Everything else goes to the Trash.
@@ -164,8 +193,11 @@ offline and appears in Leftovers, in Related Files, and in `dfr leftovers`.
 
 - The entries are in
   [`entries.json`](../crates/core/src/dictionary/entries.json): programs that
-  Korean banks and public offices ask for, and the profiles of Chrome, Edge, and
-  Firefox with their cookies.
+  Korean banks and public offices ask for, the profiles of Chrome, Edge, and
+  Firefox with their cookies, and the data of common applications: Docker
+  Desktop, Visual Studio Code, JetBrains IDEs, Slack, Notion, Spotify, Microsoft
+  Teams, Office, and AutoUpdate, Google Software Update, Ollama, Unity Hub, and
+  Minecraft.
 - Every entry names the page that confirms what the program does and the day it
   was read. Names of uninstallers come from the file lists of the installers and
   from pages of banks.
@@ -186,6 +218,21 @@ The suggested words are the product or its identifier, the maker from a valid
 signature, and `macOS`. A path is never part of them. Nothing is suggested when
 the name contains your user name or an address, or is only a number or a random
 identifier.
+
+## Putting items back from the Trash
+
+After a cleanup that used the Trash, the result and `History > Activity` have a
+**Put back** button for each item. It is available on macOS and only in the app.
+
+- DustFril remembers where the item was and which item it was. It puts back
+  exactly that item, or nothing.
+- It never replaces anything. When something else is at the old place, or the
+  old folder is gone, it says so and changes nothing.
+- An item that is no longer in the Trash, or that was deleted permanently, cannot
+  be put back.
+- The first 200 items of a cleanup can be put back this way. For others, use
+  **Put Back** in Finder.
+- Cleanups made before this feature was added have no button.
 
 ## Reports without cleanup
 
@@ -259,6 +306,7 @@ unless you choose to include full paths.
 | Related files of projects and files | Validated | Automated tests | Not validated |
 | Applications | Validated with fixtures | Not supported | Not supported |
 | Trash | Validated, including the Trash of another volume | Not validated on a desktop | Not validated |
+| Putting items back from the Trash | Automated tests with a stand-in for the Trash | Not supported | Not supported |
 | Docker, models, browsers, old files | Report only | Report only, automated tests | Not validated |
 | Restricting an analyzer | Enforced by the system | Not enforced, and said so | Not enforced, and said so |
 
@@ -275,6 +323,8 @@ Results and gaps are in [v0.2 validation](v0.2-validation.md).
 | Related files | Exact identifiers, or exact application names as weaker evidence | Generated output and own caches only | `related/tests.rs` |
 | Leftovers of applications | Identifiers and names without an installed application | Only what is safe to remove | `leftovers/tests.rs` |
 | Review and removal | The reviewed identity and content | Not applicable | `review/tests.rs`, `review/policy.rs`, `active_use.rs` |
+| Everything that can be removed | The reviews of the checks | Not applicable | `review/summary.rs` |
+| Putting items back | The place and identity saved at the cleanup | Not applicable | `review/restore.rs` |
 | Dependencies | Lockfiles and installed manifests | No removal | `dependency_storage/tests.rs` |
 | Docker, models, browsers, old files | Own metadata of each tool | No removal | `inventory/` |
 | Saved folders and protections | DustFril preferences | Not applicable | `workspaces.rs` |

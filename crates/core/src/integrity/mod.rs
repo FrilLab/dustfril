@@ -54,7 +54,8 @@ pub fn verify_signature(path: &Path) -> crate::models::SignatureReport {
     signature::verify(path)
 }
 
-/// Resolves and compares selected tools using the process environment's PATH.
+/// Resolves and compares selected tools in the PATH of this process and the
+/// usual install locations, which an application opened from Finder lacks.
 pub fn scan(tools: &[ToolSpec], baseline_path: &Path) -> DustResult<IntegrityReport> {
     let resolver = ToolResolver::from_environment().map_err(DustError::Io)?;
     scan_with_resolver(tools, &resolver, baseline_path)
@@ -66,40 +67,88 @@ pub fn scan_with_resolver(
     resolver: &ToolResolver,
     baseline_path: &Path,
 ) -> DustResult<IntegrityReport> {
-    let store = BaselineStore::new(baseline_path);
+    // Hashing and signature checks take a while, so they finish before the
+    // state files of DustFril are locked.
+    let inspections: Vec<_> = tools
+        .iter()
+        .map(|tool| {
+            let inspection = inspect_tool(tool, resolver)
+                .map(|observation| verify_and_reinspect(tool, resolver, observation));
+            (tool, inspection)
+        })
+        .collect();
 
-    store.update(|baseline| {
-        let checks = tools
-            .iter()
-            .map(|tool| check_tool(tool, resolver, baseline))
+    BaselineStore::new(baseline_path).update(|baseline| {
+        let checks = inspections
+            .into_iter()
+            .map(|(tool, inspection)| compare_tool(tool, inspection, baseline))
             .collect();
 
         Ok(IntegrityReport { checks })
     })
 }
 
-fn check_tool(
+/// Makes the current state of a changed tool the new comparison point. The
+/// state must still be the one that was shown to the user.
+pub fn accept(
     tool: &ToolSpec,
+    resolved_path: &Path,
+    sha256: &str,
+    baseline_path: &Path,
+) -> DustResult<()> {
+    let resolver = ToolResolver::from_environment().map_err(DustError::Io)?;
+    accept_with_resolver(tool, resolved_path, sha256, &resolver, baseline_path)
+}
+
+/// Accepts a change that was found with an explicit resolver.
+pub fn accept_with_resolver(
+    tool: &ToolSpec,
+    resolved_path: &Path,
+    sha256: &str,
     resolver: &ToolResolver,
+    baseline_path: &Path,
+) -> DustResult<()> {
+    let current = inspect_tool(tool, resolver)
+        .ok()
+        .filter(|current| current.resolved_path == resolved_path && current.sha256 == sha256)
+        .ok_or_else(|| {
+            DustError::StaleReview(format!("{} changed since it was checked", tool.name))
+        })?;
+
+    BaselineStore::new(baseline_path).update(|baseline| {
+        baseline.observations.insert(tool.name.clone(), current);
+        Ok(())
+    })
+}
+
+fn compare_tool(
+    tool: &ToolSpec,
+    inspection: Result<
+        (ExecutableObservation, crate::models::SignatureReport),
+        crate::models::IntegrityFailure,
+    >,
     baseline: &mut IntegrityBaseline,
 ) -> IntegrityCheck {
     let previous_observation = baseline.observations.get(&tool.name).cloned();
 
-    match inspect_tool(tool, resolver) {
-        Ok(observation) => {
-            let (observation, signature) = verify_and_reinspect(tool, resolver, observation);
+    match inspection {
+        Ok((observation, signature)) => {
             let status = previous_observation
                 .as_ref()
                 .map_or(IntegrityStatus::NewBaseline, |previous| {
                     comparator::compare(previous, &observation)
                 });
 
-            // A successful observation becomes the next comparison point. A
-            // failed observation never removes or overwrites the last good
-            // record, so missing/unreadable tools remain diagnosable.
-            baseline
-                .observations
-                .insert(tool.name.clone(), observation.clone());
+            // A change stays reported until the user accepts it, and a failed
+            // observation never replaces the last good record.
+            if matches!(
+                status,
+                IntegrityStatus::NewBaseline | IntegrityStatus::Unchanged
+            ) {
+                baseline
+                    .observations
+                    .insert(tool.name.clone(), observation.clone());
+            }
 
             IntegrityCheck {
                 requested_tool: tool.name.clone(),
@@ -184,7 +233,10 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
-    use crate::models::{IntegrityFailureKind, IntegrityStatus};
+    use crate::{
+        models::{IntegrityFailureKind, IntegrityStatus},
+        persist,
+    };
 
     fn tool(name: &str) -> ToolSpec {
         ToolSpec::from(name)
@@ -256,16 +308,83 @@ mod tests {
         assert_eq!(unchanged.status, IntegrityStatus::Unchanged);
 
         fs::write(&tool_path, b"replacement version").unwrap();
-        let changed = scan_one("node", &resolver, &state_path);
-        assert_eq!(changed.status, IntegrityStatus::ContentChanged);
+        for _ in 0..2 {
+            let changed = scan_one("node", &resolver, &state_path);
+            assert_eq!(changed.status, IntegrityStatus::ContentChanged);
+            assert_eq!(
+                changed.previous_observation.unwrap().sha256,
+                sha256(b"first version")
+            );
+            assert_eq!(
+                changed.observation.unwrap().sha256,
+                sha256(b"replacement version")
+            );
+        }
+    }
+
+    #[test]
+    fn a_change_is_reported_until_exactly_that_change_is_accepted() {
+        let temp = TempDir::new().unwrap();
+        let tool_path = write_tool(temp.path(), "node", b"first version");
+        let state_path = temp.path().join("integrity.json");
+        let resolver = ToolResolver::from_paths([temp.path().to_path_buf()]);
+        scan_one("node", &resolver, &state_path);
+        fs::write(&tool_path, b"second version").unwrap();
+        let shown = scan_one("node", &resolver, &state_path)
+            .observation
+            .unwrap();
+        let accept = || {
+            accept_with_resolver(
+                &tool("node"),
+                &shown.resolved_path,
+                &shown.sha256,
+                &resolver,
+                &state_path,
+            )
+        };
+
+        fs::write(&tool_path, b"third version").unwrap();
+        assert!(matches!(accept(), Err(DustError::StaleReview(_))));
         assert_eq!(
-            changed.previous_observation.unwrap().sha256,
-            sha256(b"first version")
+            scan_one("node", &resolver, &state_path).status,
+            IntegrityStatus::ContentChanged
         );
+
+        fs::write(&tool_path, b"second version").unwrap();
+        accept().unwrap();
         assert_eq!(
-            changed.observation.unwrap().sha256,
-            sha256(b"replacement version")
+            scan_one("node", &resolver, &state_path).status,
+            IntegrityStatus::Unchanged
         );
+    }
+
+    #[test]
+    fn baselines_written_by_two_processes_are_both_kept() {
+        let other = persist::other_process_state();
+        let temp = TempDir::new().unwrap();
+        let state_path = other
+            .clone()
+            .unwrap_or_else(|| temp.path().join("integrity.json"));
+        let mut child = other.is_none().then(|| {
+            persist::run_in_other_process(
+                "integrity::tests::baselines_written_by_two_processes_are_both_kept",
+                &state_path,
+            )
+        });
+
+        let owner = if other.is_some() { "child" } else { "parent" };
+        let resolver = ToolResolver::from_paths([temp.path().to_path_buf()]);
+        for index in 0..20 {
+            let name = format!("{owner}-{index}");
+            write_tool(temp.path(), &name, b"tool");
+            scan_one(&name, &resolver, &state_path);
+        }
+
+        if let Some(child) = &mut child {
+            assert!(child.wait().unwrap().success());
+            let baseline = BaselineStore::new(&state_path).load().unwrap();
+            assert_eq!(baseline.observations.len(), 40);
+        }
     }
 
     #[test]

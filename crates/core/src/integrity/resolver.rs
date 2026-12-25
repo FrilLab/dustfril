@@ -5,7 +5,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::models::{IntegrityFailure, IntegrityFailureKind, ToolSpec};
+use crate::{
+    caches::Environment,
+    models::{IntegrityFailure, IntegrityFailureKind, ToolSpec},
+};
 
 /// PATH-based executable resolver that does not execute candidates.
 #[derive(Debug, Clone)]
@@ -14,9 +17,13 @@ pub struct ToolResolver {
 }
 
 impl ToolResolver {
-    /// Builds a resolver from the current process PATH.
+    /// Builds a resolver from the current process PATH and the usual install
+    /// locations, so that the application and the terminal find the same tools.
     pub fn from_environment() -> io::Result<Self> {
-        Ok(Self::from_path(env::var_os("PATH")))
+        Ok(match Environment::current() {
+            Some(environment) => Self::from_paths(environment.search_path()),
+            None => Self::from_path(env::var_os("PATH")),
+        })
     }
 
     /// Builds a resolver from a PATH-shaped value.

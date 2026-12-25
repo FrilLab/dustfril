@@ -5,7 +5,8 @@ use std::path::PathBuf;
 use dustfril_core::{
     api,
     models::{
-        CacheScanProgress, CacheScanRequest, GoalSelection, LeftoverReview, Review, ReviewPlan,
+        CacheScanProgress, CacheScanRequest, CleanupSummary, GoalSelection, LeftoverReview, Review,
+        ReviewPlan,
     },
 };
 use serde::Serialize;
@@ -90,6 +91,12 @@ pub(crate) async fn suggest_for_goal(
     .await
 }
 
+/// Groups what the finished checks found by whether it can go.
+#[tauri::command]
+pub(crate) async fn summarize_cleanup(review_ids: Vec<String>) -> Result<CleanupSummary, String> {
+    blocking(move || api::review::summarize(&review_ids).map_err(|error| error.to_string())).await
+}
+
 /// Builds the exact plan for a selection without changing anything.
 #[tauri::command]
 pub(crate) async fn prepare_cleanup(
@@ -123,11 +130,7 @@ pub(crate) async fn execute_cleanup(
                 });
             })
             .map_err(|error| error.to_string())?;
-        Ok(cleanup_result_to_dto(
-            execution.result,
-            execution.cancelled,
-            execution.history_warning,
-        ))
+        Ok(cleanup_result_to_dto(execution))
     })
     .await
 }

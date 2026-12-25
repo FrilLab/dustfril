@@ -110,8 +110,7 @@ fn prepare(args: &CleanArgs, mode: DeleteMode) -> Result<Option<ReviewPlan>, Dus
         return Err(DustError::InvalidPath(path));
     }
 
-    let scan = api::scan(&path, &args.ecosystems())?;
-    let analysis = api::analyze(scan)?;
+    let (_, analysis) = api::workspaces::scan_folder(&path, &args.ecosystems())?;
     let review = api::review::review_artifacts(&path, &analysis)?;
     let selected = if let Some(goal) = args.free {
         let suggestion = api::review::suggest_for_goal(&review.id, goal)?;

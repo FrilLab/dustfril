@@ -186,6 +186,54 @@ const GLOBAL: &[(&str, &str, &str, bool)] = &[
         "Library/Caches/Homebrew",
         false,
     ),
+    (
+        "Go",
+        "go/pkg/mod/cache/download/a/@v/list",
+        "go/pkg/mod",
+        false,
+    ),
+    (
+        "Swift packages",
+        "Library/Caches/org.swift.swiftpm/repositories/a/HEAD",
+        "Library/Caches/org.swift.swiftpm",
+        true,
+    ),
+    (
+        "Swift packages",
+        "Library/Caches/org.swift.swiftpm/manifests/manifest.db",
+        "Library/Caches/org.swift.swiftpm",
+        true,
+    ),
+    (
+        "Dart and Flutter",
+        ".pub-cache/hosted/pub.dev/path-1.9.0/pubspec.yaml",
+        ".pub-cache/hosted",
+        true,
+    ),
+    (
+        "NuGet",
+        ".nuget/packages/a/1.0.0/.nupkg.metadata",
+        ".nuget/packages",
+        true,
+    ),
+    (
+        "NuGet",
+        ".local/share/NuGet/http-cache/67$ps:_api.nuget.org_v3_index.json/a.dat",
+        ".local/share/NuGet/http-cache",
+        true,
+    ),
+    (
+        "Deno",
+        "Library/Caches/deno/remote/https/deno.land/a",
+        "Library/Caches/deno/remote",
+        true,
+    ),
+    (
+        "Deno",
+        "Library/Caches/deno/npm/registry.npmjs.org/a/registry.json",
+        "Library/Caches/deno/npm",
+        true,
+    ),
 ];
 
 #[test]
@@ -228,6 +276,19 @@ fn a_folder_without_the_tools_layout_is_not_offered() {
         ("pip", "Library/Caches/pip/my-notes.txt"),
         ("uv", ".cache/uv/my-notes.txt"),
         ("Homebrew", "Library/Caches/Homebrew/my-notes.txt"),
+        ("Go", "go/pkg/mod/my-notes.txt"),
+        ("Go", "Library/Caches/go-build/README"),
+        ("CocoaPods", "Library/Caches/CocoaPods/Pods/VERSION"),
+        (
+            "Swift packages",
+            "Library/Caches/org.swift.swiftpm/manifests/notes.txt",
+        ),
+        ("Dart and Flutter", ".pub-cache/hosted/mine/notes/a.txt"),
+        ("NuGet", ".nuget/packages/a/1.0.0/notes.txt"),
+        ("NuGet", ".local/share/NuGet/http-cache/mine/a.dat"),
+        ("Composer", "Library/Caches/composer/files/notes.txt"),
+        ("Deno", "Library/Caches/deno/remote/notes.txt"),
+        ("Deno", "Library/Caches/deno/npm/mine/a"),
     ] {
         let fixture = Fixture::new();
         fixture.file(file, "mine");
@@ -248,13 +309,96 @@ fn a_missing_tool_is_reported_as_not_found_rather_than_empty() {
     let review = Fixture::new().review();
 
     assert!(review.candidates.is_empty());
-    assert_eq!(review.providers.len(), 12);
+    assert_eq!(review.providers.len(), 19);
     assert!(
         review
             .providers
             .iter()
             .all(|provider| provider.state == CacheProviderState::NotFound)
     );
+}
+
+/// Caches that only several files together identify.
+#[test]
+fn caches_with_a_marker_and_a_folder_are_found() {
+    let fixture = Fixture::new();
+    for file in [
+        "Library/Caches/go-build/README",
+        "Library/Caches/go-build/00/a-d",
+        "Library/Caches/CocoaPods/Pods/VERSION",
+        "Library/Caches/CocoaPods/Pods/Release/A/1.0/a.m",
+        "Library/Caches/composer/repo/a.json",
+        "Library/Caches/composer/files/a.zip",
+    ] {
+        fixture.file(file, "x");
+    }
+
+    let review = fixture.review();
+
+    assert_eq!(review.candidates.len(), 3);
+    for path in [
+        "Library/Caches/go-build",
+        "Library/Caches/CocoaPods/Pods",
+        "Library/Caches/composer",
+    ] {
+        let candidate = at(&review, &fixture.path(path)).expect(path);
+        assert_eq!(candidate.action, ActionPolicy::TrashOrPermanent, "{path}");
+    }
+}
+
+/// These folders mix downloads with things that cannot be downloaded again.
+#[test]
+fn saved_data_and_installed_programs_beside_a_cache_are_not_offered() {
+    let fixture = Fixture::new();
+    for file in [
+        ".pub-cache/hosted/pub.dev/a-1.0.0/pubspec.yaml",
+        ".pub-cache/bin/my-tool",
+        ".pub-cache/global_packages/my_tool/pubspec.lock",
+        "Library/Caches/deno/remote/https/deno.land/a",
+        "Library/Caches/deno/location_data/a/local_storage",
+        "Library/Caches/deno/deno_history.txt",
+    ] {
+        fixture.file(file, "x");
+    }
+
+    let review = fixture.review();
+
+    let mut paths = review
+        .candidates
+        .iter()
+        .map(|candidate| candidate.path.clone())
+        .collect::<Vec<_>>();
+    paths.sort();
+    assert_eq!(
+        paths,
+        [
+            fixture.path(".pub-cache/hosted"),
+            fixture.path("Library/Caches/deno/remote"),
+        ]
+    );
+}
+
+#[test]
+fn go_uses_its_own_settings_and_the_first_gopath() {
+    let mut fixture = Fixture::new();
+    let list = std::env::join_paths([fixture.path("first"), fixture.path("second")]).unwrap();
+    fixture.set("GOPATH", list);
+    fixture.file("first/pkg/mod/cache/download/a", "x");
+    fixture.file("second/pkg/mod/cache/download/a", "x");
+    fixture.file("go/pkg/mod/cache/download/a", "x");
+    let cache = fixture.path("disk/go");
+    fixture.file(
+        "Library/Application Support/go/env",
+        &format!("GOCACHE={}\n", cache.display()),
+    );
+    fixture.file("disk/go/README", "x");
+    fixture.file("disk/go/00/a", "x");
+
+    let review = fixture.review();
+
+    assert_eq!(review.candidates.len(), 2);
+    assert!(at(&review, &cache).is_some());
+    assert!(at(&review, &fixture.path("first/pkg/mod")).is_some());
 }
 
 #[test]
@@ -280,10 +424,30 @@ fn locations_from_variables_and_settings_replace_the_default() {
     fixture.file("disk/pnpm/v11/files/a", "x");
     fixture.set("GRADLE_USER_HOME", fixture.path("disk/gradle"));
     fixture.file("disk/gradle/caches/modules-2/a", "x");
+    fixture.file(
+        ".composer/config.json",
+        r#"{"config":{"cache-dir":"~/disk/composer","github-oauth":{"github.com":"secret"}}}"#,
+    );
+    fixture.file("disk/composer/repo/a", "x");
+    fixture.file("disk/composer/files/a", "x");
+    fixture.file(".cocoapods/config.yaml", "cache_root: ~/disk/pods");
+    fixture.file("disk/pods/Pods/VERSION", "1.16.2");
+    fixture.file("disk/pods/Pods/Specs/a", "x");
+    fixture.set("PUB_CACHE", fixture.path("disk/pub"));
+    fixture.file("disk/pub/hosted/pub.dev/a-1/pubspec.yaml", "x");
+    fixture.set("NUGET_PACKAGES", fixture.path("disk/nuget"));
+    fixture.file("disk/nuget/a/1/.nupkg.metadata", "x");
+    fixture.set("DENO_DIR", fixture.path("disk/deno"));
+    fixture.file("disk/deno/remote/https/a", "x");
 
     let review = fixture.review();
 
     for path in [
+        "disk/composer",
+        "disk/pods/Pods",
+        "disk/pub/hosted",
+        "disk/nuget",
+        "disk/deno/remote",
         "disk/npm/_cacache",
         "disk/bun",
         "disk/yarn/v6",
@@ -314,11 +478,16 @@ fn locations_that_cannot_be_resolved_are_reported_and_not_guessed() {
         "<settings><localRepository>/disk</localRepository></settings>",
     );
     fixture.file(".m2/repository/a.jar", "x");
+    fixture.file(
+        ".nuget/NuGet/NuGet.Config",
+        r#"<configuration><config><add key="globalPackagesFolder" value="/disk"/></config></configuration>"#,
+    );
+    fixture.file(".nuget/packages/a/1/.nupkg.metadata", "x");
 
     let review = fixture.review();
 
     assert!(review.candidates.is_empty());
-    for tool in ["npm", "pip", "Maven"] {
+    for tool in ["npm", "pip", "Maven", "NuGet"] {
         assert_eq!(
             state(&review, tool),
             CacheProviderState::Unsupported,
@@ -403,6 +572,14 @@ fn project_caches_need_the_tool_to_be_declared() {
     fixture.file("work/web/node_modules/.vite/a", "x");
     fixture.file("work/web/node_modules/.cache/babel/a", "x");
     fixture.file("work/web/.turbo/cache/a", "turbo is not declared");
+    for folder in [".nuxt", ".svelte-kit", "node_modules/.astro"] {
+        fixture.file(&format!("work/web/{folder}/a"), "not declared");
+        fixture.file(&format!("work/site/{folder}/a"), "x");
+    }
+    fixture.file(
+        "work/site/package.json",
+        r#"{"dependencies":{"nuxt":"4","astro":"5"},"devDependencies":{"@sveltejs/kit":"2"}}"#,
+    );
     fixture.file(
         "work/mono/package.json",
         r#"{"devDependencies":{"turbo":"2"}}"#,
@@ -447,6 +624,9 @@ fn project_caches_need_the_tool_to_be_declared() {
         [
             ("app/.gradle", true),
             ("mono/.turbo/cache", true),
+            ("site/.nuxt", true),
+            ("site/.svelte-kit", true),
+            ("site/node_modules/.astro", true),
             ("tool/out/debug", true),
             ("web/.next/cache", true),
             ("web/.yarn/cache", false),

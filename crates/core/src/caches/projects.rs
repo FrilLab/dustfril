@@ -59,6 +59,24 @@ const NODE_CACHES: &[NodeCache] = &[
         package: Some("@angular/cli"),
         impact: "The next build takes longer.",
     },
+    NodeCache {
+        path: ".nuxt",
+        name: "Nuxt generated files",
+        package: Some("nuxt"),
+        impact: "Nuxt creates the folder again at the next start or build.",
+    },
+    NodeCache {
+        path: ".svelte-kit",
+        name: "SvelteKit generated files",
+        package: Some("@sveltejs/kit"),
+        impact: "SvelteKit creates the folder again at the next start or build.",
+    },
+    NodeCache {
+        path: "node_modules/.astro",
+        name: "Astro build cache",
+        package: Some("astro"),
+        impact: "The next build takes longer.",
+    },
 ];
 
 pub(super) fn find(project: &ProjectIdentity, findings: &mut Findings) {

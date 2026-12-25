@@ -4,7 +4,7 @@ import { formatBytes, formatCount } from '../lib/format';
 import { suggestForGoal } from '../lib/tauri';
 import { Button } from './ui/Button';
 
-const GIB = 1024 ** 3;
+const GB = 1000 ** 3;
 
 type GoalSelectProps = {
   reviewId: string | null;
@@ -17,7 +17,7 @@ export function GoalSelect({ reviewId, disabled, onSelect }: GoalSelectProps) {
   const t = useTranslate();
   const [goal, setGoal] = useState('10');
   const [status, setStatus] = useState<string | null>(null);
-  const bytes = Math.round(Number(goal) * GIB);
+  const bytes = Math.round(Number(goal) * GB);
   const valid = Number.isFinite(bytes) && bytes > 0;
 
   async function select() {

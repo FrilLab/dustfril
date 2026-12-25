@@ -22,7 +22,7 @@ use crate::{
 const ADMINISTRATOR: &str = "Show it in Finder and move it to the Trash there. macOS asks for an administrator. If its maker offers an uninstaller, use that instead.";
 const LINK: &str = "Show its folder in Finder and move it to the Trash there.";
 
-pub(super) fn draft(item: Leftover, installed: &Installed) -> CandidateDraft {
+pub(super) fn draft(item: Leftover, installed: &Installed, home: &Path) -> CandidateDraft {
     let (category, impact) = describe(item.kind);
     let verdict = item.judgement.verdict;
     let manual_action = if verdict == Verdict::Keep {
@@ -73,7 +73,8 @@ pub(super) fn draft(item: Leftover, installed: &Installed) -> CandidateDraft {
         explanations: explain(&item),
         ownership: {
             let installed = installed.clone();
-            Arc::new(move |path| still_true(&item, path, &installed))
+            let home = (!item.needs_administrator).then(|| home.to_path_buf());
+            Arc::new(move |path| still_true(&item, path, &installed, home.as_deref()))
         },
     }
 }
@@ -202,6 +203,7 @@ fn still_true(
     item: &Leftover,
     path: &Path,
     installed: &Installed,
+    home: Option<&Path>,
 ) -> Result<(), CleanupFailureReason> {
     let changed = |reason: &str| Err(CleanupFailureReason::Other(reason.to_owned()));
     match item.kind {
@@ -209,7 +211,7 @@ fn still_true(
             return changed("it is no longer empty");
         }
         LeftoverKind::BrokenLink | LeftoverKind::MissingProgram => {
-            let gone = match launch::broken(path) {
+            let gone = match launch::broken(path, home) {
                 Some(Broken::Link(target) | Broken::Program(target)) => Some(target),
                 None => None,
             };

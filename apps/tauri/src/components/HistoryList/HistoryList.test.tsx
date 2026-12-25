@@ -12,7 +12,7 @@ const scanEntry: ActivityRecord = {
     details: {
       path: '/Users/mars112/code/dustfril',
       artifacts: 2,
-      size: 11 * 1024 ** 3,
+      size: 11 * 1000 ** 3,
       accessSummary: {
         root: '/Users/mars112/code/dustfril',
         directoriesVisited: 363,
@@ -36,13 +36,13 @@ const cleanupEntry: ActivityRecord = {
     details: {
       target: '/Users/mars112/code',
       mode: 'trash',
-      freed: 2.3 * 1024 ** 3,
+      freed: 2.3 * 1000 ** 3,
       items: [
         {
           path: '/Users/mars112/code/dustfril/target',
           project: 'dustfril',
           status: 'succeeded',
-          size: 2.3 * 1024 ** 3,
+          size: 2.3 * 1000 ** 3,
         },
         {
           path: '/Users/mars112/code/project/node_modules',
@@ -154,6 +154,33 @@ describe('HistoryList', () => {
     fireEvent.click(screen.getByRole('row', { name: /Inspect Scan activity/ }));
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('heading', { name: 'Scan details' })).not.toBeInTheDocument();
+  });
+
+  it('offers to put back only what can be put back', () => {
+    const [target, failed] = cleanupEntry.result.details.items ?? [];
+    const entry: ActivityRecord = {
+      ...cleanupEntry,
+      result: {
+        ...cleanupEntry.result,
+        details: {
+          ...cleanupEntry.result.details,
+          itemCount: 250,
+          items: [
+            { ...target, canPutBack: true },
+            { ...target, path: '/work/returned', putBack: true },
+            { ...target, path: '/work/old-record' },
+            failed,
+          ],
+        },
+      },
+    };
+    render(<HistoryList entries={[entry]} />);
+    fireEvent.click(screen.getByRole('row', { name: /Inspect Cleanup activity/ }));
+
+    expect(screen.getAllByRole('button', { name: /^Put back/ })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: `Put back ${target.path}` })).toBeInTheDocument();
+    expect(screen.getByText('Back at its old place')).toBeInTheDocument();
+    expect(screen.getByText(/Only the first 4 items are listed/)).toBeInTheDocument();
   });
 
   it('labels permanent cleanup details distinctly from Trash cleanup', () => {

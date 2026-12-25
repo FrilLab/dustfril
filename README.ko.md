@@ -28,8 +28,10 @@ DustFril은 개발 산출물을 스캔, 분석, 점검, 정리하기 위한 워�
 - 여러 작업 폴더를 저장하고 한 번에 스캔, 진행 상황 표시와 중지
 - Rust, Node.js, Java, CMake, .NET, Python, Swift, Dart/Flutter, Kotlin, PHP,
   Elixir, Zig 프로젝트의 빌드 산출물 탐지
-- Cargo, npm, pnpm, Yarn, Bun, Gradle, pip, Xcode 캐시와 프로젝트 내부 빌드 도구
-  캐시 측정 및 정리
+- 지울 수 있는 항목을 확실한 정도에 따라 나누어 한 화면에 표시
+- Cargo, npm, pnpm, Yarn, Bun, Gradle, pip, Xcode, Go, CocoaPods, Swift 패키지,
+  Dart와 Flutter, NuGet, Composer, Deno 캐시와 프로젝트 내부 빌드 도구 캐시 측정 및
+  정리
 - 프로젝트, 파일, macOS 앱 하나에 속한다는 근거가 있는 항목만 표시
 - 선택한 폴더에서 가장 큰 폴더와 파일 탐색
 - 원하는 용량을 확보하는 데 필요한 만큼만 선택
@@ -46,6 +48,7 @@ DustFril은 개발 산출물을 스캔, 분석, 점검, 정리하기 위한 워�
 
 - 모든 정리는 먼저 검토하고, 한 번만 실행되며, 삭제 직전에 항목을 다시 확인
 - 기본값은 휴지통이며, 휴지통 이동에 실패해도 영구 삭제로 바꾸지 않음
+- 휴지통으로 보낸 항목은 앱에서 되돌릴 수 있고, 되돌릴 때 다른 파일을 덮어쓰지 않음
 - 공유되거나, 불확실하거나, 최근에 사용했거나, 일부만 측정한 항목은 미리 선택하지 않음
 - 근거가 없는 용량은 알 수 없음으로 표시
 
@@ -138,8 +141,17 @@ dfr dependencies ~/projects/web --storage
 - `dependencies [path] [--compare] [--accept-baseline] [--storage] [--json <file>]`
 - `unused [path] [--run knip|cargo-machete]`
 - `audit [path] [--node]`, `security scan [path]`, `security workflows [path]`
-- `integrity scan [--tool <name>]...`
-- `history`
+- `integrity scan [--tool <name>]...`, `integrity accept <name>...`
+- `history [--recover]`
+
+용량은 Finder와 같은 단위로 표시합니다. 1GB는 1,000,000,000바이트이고, `--free`와
+`--min-mb`에 적는 값도 같습니다. `--free`에 2진 단위를 쓰려면 `GiB`로 적습니다.
+
+`scan`, `analyze`, `clean`, `snapshot`은 `workspaces exclude`로 제외한 폴더를 건너뜁니다.
+저장된 설정을 읽을 수 없으면 전체를 스캔하지 않고 멈춥니다.
+
+`history --recover`는 기록 파일이 손상되었을 때 사용합니다. 손상된 파일의 이름을 바꾸어
+위치를 알려 주고 새 기록을 시작합니다. 손상된 파일은 삭제하지 않습니다.
 
 `security scan`은 `package.json`, `Cargo.toml`, `package-lock.json`,
 `pnpm-lock.yaml`, `bun.lock`, `Cargo.lock`을 읽기 전용으로 오프라인 점검합니다.
@@ -189,7 +201,9 @@ activity history와 분리된 버전 형식의 baseline을 저장합니다. macO
 명시적으로 `Unsupported`로 보고합니다. 기본 대상은 `node`, `bun`, `cargo`,
 `rustc`, `git`, `java`, `gradle`이고, `--tool`을 반복해 일부만 선택할 수 있습니다.
 경로 또는 해시 변경은 무결성 변경으로 보고하며 악성 코드의 증거라고 단정하지
-않습니다. 서명 결과도 소프트웨어 전체의 신뢰성 판정이 아닙니다.
+않습니다. 서명 결과도 소프트웨어 전체의 신뢰성 판정이 아닙니다. 변경은
+`integrity accept <name>`이나 앱에서 받아들일 때까지 스캔할 때마다 보고합니다. 앱과
+명령은 같은 위치에서 도구를 찾으므로 같은 프로그램을 검사합니다.
 
 security workflows는 직접적인 .github/workflows/*.yml, *.yaml 파일만
 구조적으로 읽습니다. 워크플로·job·step 구조와 환경 변수, action 입력 메타데이터를
@@ -203,13 +217,13 @@ partial 분석 notice로 출력합니다. 워크플로·action을 실행하거�
 
 | 화면 | 내용 |
 | --- | --- |
-| 개요 | 볼륨 용량, 최근 결과, 저장한 작업 폴더, 유지·제외 폴더, 용량 부족 경고 |
+| 개요 | 볼륨 용량, 지울 수 있는 항목 전체, 최근 결과, 저장한 작업 폴더, 유지·제외 폴더, 용량 부족 경고 |
 | 작업 폴더 | 연 폴더의 내용과 크기, 프로젝트 산출물과 근거, 목표 용량 선택, 정리 |
 | 탐색기 | 선택한 폴더에서 가장 큰 폴더와 파일 |
 | 의존성 | 목록, 설치 용량, 미사용 가능성 |
 | 정리 | 캐시, 관련 파일, 삭제한 앱이 남긴 파일(macOS), Docker, 모델 및 브라우저, 오래된 파일 |
 | 보안 | 공급망, GitHub Actions, 실행 파일 무결성 |
-| 기록 | 스캔과 정리 기록, 산출물 용량 변화 |
+| 기록 | 스캔과 정리 기록, 휴지통에서 되돌리기, 산출물 용량 변화 |
 
 메뉴, 동작, 정리 확인 화면은 한국어, 영어, 일본어로 제공합니다. 작업 폴더,
 탐색기, 의존성, 보안, 기록 화면도 번역했습니다. 다른 화면의 일부 설명은 영어로

@@ -6,13 +6,10 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fs::{self, OpenOptions},
-    io::{self, Write},
+    fs, io,
     path::{Path, PathBuf},
-    sync::{Mutex, OnceLock},
 };
 
-use directories::ProjectDirs;
 use serde_json::Value;
 
 use crate::{
@@ -22,10 +19,8 @@ use crate::{
         DependencyBaselineStatus, DependencyChange, DependencyChangeKind, DependencyDiff,
         DependencyEntry, DependencyReport, DependencyReportStatus, DependencyScope, Ecosystem,
     },
+    persist,
 };
-
-static BASELINE_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-static NEXT_TEMP_FILE_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 type Inventories = BTreeMap<Ecosystem, Vec<DependencyEntry>>;
 
@@ -47,32 +42,25 @@ impl DependencyBaselineStore {
     /// Loads all project baselines. Missing state is an empty collection;
     /// malformed or unsupported state is returned as an explicit error.
     pub fn load(&self) -> DustResult<DependencyBaselineState> {
-        let _guard = baseline_lock()
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        load_unlocked(&self.path)
+        persist::with_lock(&self.path, || load_unlocked(&self.path))
     }
 
     /// Forgets the baseline of one workspace if it is still `expected`.
     pub(crate) fn forget(&self, expected: &DependencyBaseline) -> DustResult<bool> {
-        let _guard = baseline_lock()
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        let mut state = load_unlocked(&self.path)?;
-        if state.projects.get(&expected.workspace_id) != Some(expected) {
-            return Ok(false);
-        }
-        state.projects.remove(&expected.workspace_id);
-        save_unlocked(&self.path, &state)?;
-        Ok(true)
+        persist::with_lock(&self.path, || {
+            let mut state = load_unlocked(&self.path)?;
+            if state.projects.get(&expected.workspace_id) != Some(expected) {
+                return Ok(false);
+            }
+            state.projects.remove(&expected.workspace_id);
+            save_unlocked(&self.path, &state)?;
+            Ok(true)
+        })
     }
 
     /// Atomically replaces the versioned baseline collection.
     pub fn save(&self, state: &DependencyBaselineState) -> DustResult<()> {
-        let _guard = baseline_lock()
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        save_unlocked(&self.path, state)
+        persist::with_lock(&self.path, || save_unlocked(&self.path, state))
     }
 
     /// Compares reports with the stored baseline. A missing project (or
@@ -85,54 +73,53 @@ impl DependencyBaselineStore {
     ) -> DustResult<DependencyDiff> {
         let workspace_id = workspace_id(workspace_root)?;
         let (current, warnings) = current_inventories(reports)?;
-        let _guard = baseline_lock()
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        let mut state = load_unlocked(&self.path)?;
+        persist::with_lock(&self.path, || {
+            let mut state = load_unlocked(&self.path)?;
 
-        if current.is_empty() {
-            let mut diff =
-                DependencyDiff::empty(workspace_id, DependencyBaselineStatus::Unavailable);
-            diff.warnings = warnings;
-            return Ok(diff);
-        }
-
-        let Some(previous) = state.projects.get(&workspace_id).cloned() else {
-            state
-                .projects
-                .insert(workspace_id.clone(), baseline_for(&workspace_id, &current));
-            save_unlocked(&self.path, &state)?;
-
-            let mut diff =
-                DependencyDiff::empty(workspace_id, DependencyBaselineStatus::BaselineCreated);
-            diff.warnings = warnings;
-            return Ok(diff);
-        };
-
-        let mut diff = compare_inventories(&workspace_id, &previous.inventories, &current);
-        diff.warnings = warnings;
-
-        let mut missing_ecosystem = false;
-        let mut merged = previous.inventories.clone();
-        for (ecosystem, entries) in &current {
-            if !merged.contains_key(ecosystem) {
-                merged.insert(*ecosystem, entries.clone());
-                missing_ecosystem = true;
+            if current.is_empty() {
+                let mut diff =
+                    DependencyDiff::empty(workspace_id, DependencyBaselineStatus::Unavailable);
+                diff.warnings = warnings;
+                return Ok(diff);
             }
-        }
-        if missing_ecosystem {
-            state.projects.insert(
-                workspace_id.clone(),
-                DependencyBaseline {
-                    workspace_id: workspace_id.clone(),
-                    inventories: merged,
-                },
-            );
-            save_unlocked(&self.path, &state)?;
-            diff.baseline_status = DependencyBaselineStatus::BaselineCreated;
-        }
 
-        Ok(diff)
+            let Some(previous) = state.projects.get(&workspace_id).cloned() else {
+                state
+                    .projects
+                    .insert(workspace_id.clone(), baseline_for(&workspace_id, &current));
+                save_unlocked(&self.path, &state)?;
+
+                let mut diff =
+                    DependencyDiff::empty(workspace_id, DependencyBaselineStatus::BaselineCreated);
+                diff.warnings = warnings;
+                return Ok(diff);
+            };
+
+            let mut diff = compare_inventories(&workspace_id, &previous.inventories, &current);
+            diff.warnings = warnings;
+
+            let mut missing_ecosystem = false;
+            let mut merged = previous.inventories.clone();
+            for (ecosystem, entries) in &current {
+                if !merged.contains_key(ecosystem) {
+                    merged.insert(*ecosystem, entries.clone());
+                    missing_ecosystem = true;
+                }
+            }
+            if missing_ecosystem {
+                state.projects.insert(
+                    workspace_id.clone(),
+                    DependencyBaseline {
+                        workspace_id: workspace_id.clone(),
+                        inventories: merged,
+                    },
+                );
+                save_unlocked(&self.path, &state)?;
+                diff.baseline_status = DependencyBaselineStatus::BaselineCreated;
+            }
+
+            Ok(diff)
+        })
     }
 
     /// Explicitly accepts the supplied complete inventories as the next
@@ -147,34 +134,29 @@ impl DependencyBaselineStore {
                     .to_owned(),
             ));
         }
-        let _guard = baseline_lock()
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        let mut state = load_unlocked(&self.path)?;
-        let mut inventories = state
-            .projects
-            .get(&workspace_id)
-            .map(|baseline| baseline.inventories.clone())
-            .unwrap_or_default();
-        inventories.extend(current);
-        state.projects.insert(
-            workspace_id.clone(),
-            DependencyBaseline {
-                workspace_id,
-                inventories,
-            },
-        );
-        save_unlocked(&self.path, &state)
+        persist::with_lock(&self.path, || {
+            let mut state = load_unlocked(&self.path)?;
+            let mut inventories = state
+                .projects
+                .get(&workspace_id)
+                .map(|baseline| baseline.inventories.clone())
+                .unwrap_or_default();
+            inventories.extend(current);
+            state.projects.insert(
+                workspace_id.clone(),
+                DependencyBaseline {
+                    workspace_id,
+                    inventories,
+                },
+            );
+            save_unlocked(&self.path, &state)
+        })
     }
 }
 
 /// Returns the OS-specific local dependency-baseline path.
 pub fn default_state_path() -> io::Result<PathBuf> {
-    let dirs = ProjectDirs::from("dev", "FrilLab", "DustFril")
-        .ok_or_else(|| io::Error::other("Failed to determine data directory"))?;
-    let data_dir = dirs.data_dir();
-    fs::create_dir_all(data_dir)?;
-    Ok(data_dir.join("dependency-baseline.json"))
+    persist::state_path("dependency-baseline.json")
 }
 
 fn current_inventories(reports: &[DependencyReport]) -> DustResult<(Inventories, Vec<String>)> {
@@ -441,80 +423,9 @@ fn save_unlocked(path: &Path, state: &DependencyBaselineState) -> DustResult<()>
         )));
     }
 
-    if let Some(parent) = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-    {
-        fs::create_dir_all(parent)?;
-    }
-
     let json = serde_json::to_string_pretty(state).map_err(state_serialize_error)?;
-    let temporary_path = temporary_path(path);
-    let write_result = (|| -> io::Result<()> {
-        let mut file = OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .open(&temporary_path)?;
-        file.write_all(json.as_bytes())?;
-        file.sync_all()?;
-        replace_file(&temporary_path, path)
-    })();
-
-    if let Err(error) = write_result {
-        let _ = fs::remove_file(&temporary_path);
-        return Err(error.into());
-    }
-
+    persist::write_atomic(path, json.as_bytes())?;
     Ok(())
-}
-
-#[cfg(not(windows))]
-fn replace_file(source: &Path, destination: &Path) -> io::Result<()> {
-    fs::rename(source, destination)
-}
-
-#[cfg(windows)]
-fn replace_file(source: &Path, destination: &Path) -> io::Result<()> {
-    use std::os::windows::ffi::OsStrExt;
-    use windows_sys::Win32::Storage::FileSystem::{
-        MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW,
-    };
-
-    let source = source
-        .as_os_str()
-        .encode_wide()
-        .chain(std::iter::once(0))
-        .collect::<Vec<_>>();
-    let destination = destination
-        .as_os_str()
-        .encode_wide()
-        .chain(std::iter::once(0))
-        .collect::<Vec<_>>();
-
-    // SAFETY: both buffers are null-terminated UTF-16 paths that remain alive
-    // for the duration of the call, and the flags request replacement with a
-    // write-through move so an existing destination is replaced atomically.
-    let result = unsafe {
-        MoveFileExW(
-            source.as_ptr(),
-            destination.as_ptr(),
-            MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
-        )
-    };
-    if result == 0 {
-        Err(io::Error::last_os_error())
-    } else {
-        Ok(())
-    }
-}
-
-fn temporary_path(path: &Path) -> PathBuf {
-    let file_name = path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("dependency-baseline.json");
-    let id = NEXT_TEMP_FILE_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    path.with_file_name(format!(".{file_name}.{}.{}.tmp", std::process::id(), id))
 }
 
 fn state_error(error: serde_json::Error) -> DustError {
@@ -523,10 +434,6 @@ fn state_error(error: serde_json::Error) -> DustError {
 
 fn state_serialize_error(error: serde_json::Error) -> DustError {
     DustError::DependencyState(format!("could not serialize dependency baseline: {error}"))
-}
-
-fn baseline_lock() -> &'static Mutex<()> {
-    BASELINE_LOCK.get_or_init(|| Mutex::new(()))
 }
 
 #[cfg(test)]
@@ -631,7 +538,8 @@ mod tests {
         store.save(&second).unwrap();
 
         assert_eq!(store.load().unwrap(), second);
-        assert_eq!(fs::read_dir(project.path()).unwrap().count(), 1);
+        // Only the file itself and its lock are left.
+        assert_eq!(fs::read_dir(project.path()).unwrap().count(), 2);
     }
 
     #[test]
@@ -808,5 +716,33 @@ mod tests {
             fs::read_to_string(state).unwrap(),
             r#"{"version":2,"projects":{}}"#
         );
+    }
+
+    #[test]
+    fn baselines_accepted_by_two_processes_are_both_kept() {
+        const EACH: usize = 20;
+        let other = persist::other_process_state();
+        let temp = TempDir::new().unwrap();
+        let state = other
+            .clone()
+            .unwrap_or_else(|| temp.path().join("baseline.json"));
+        let mut child = other.is_none().then(|| {
+            persist::run_in_other_process(
+                "dependency_baseline::tests::baselines_accepted_by_two_processes_are_both_kept",
+                &state,
+            )
+        });
+
+        let store = DependencyBaselineStore::new(&state);
+        for index in 0..EACH {
+            let workspace = temp.path().join(format!("workspace-{index}"));
+            fs::create_dir(&workspace).unwrap();
+            store.accept(&workspace, &[report(Vec::new())]).unwrap();
+        }
+
+        if let Some(child) = &mut child {
+            assert!(child.wait().unwrap().success());
+            assert_eq!(store.load().unwrap().projects.len(), EACH * 2);
+        }
     }
 }

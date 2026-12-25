@@ -8,7 +8,8 @@ use crate::{
 
 /// Scans a filesystem tree for removable artifacts in supported ecosystems.
 ///
-/// When `ecosystems` is empty, all registered detectors are used.
+/// When `ecosystems` is empty, all registered detectors are used. Folders the
+/// user excluded are not known here; `workspaces::scan_folder` leaves them out.
 pub fn scan(root: &Path, ecosystems: &[Ecosystem]) -> DustResult<ScanResult> {
     scanner::scan(root, ecosystems)
 }

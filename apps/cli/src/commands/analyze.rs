@@ -71,7 +71,7 @@ pub fn execute(args: PathArgs) -> bool {
 
     let ecosystems = args.ecosystems();
 
-    let scan_result = match api::scan(&path, &ecosystems) {
+    let (scan_result, analysis_result) = match api::workspaces::scan_folder(&path, &ecosystems) {
         Ok(res) => res,
         Err(e) => {
             let history_result = match e.scan_access_summary() {
@@ -87,14 +87,6 @@ pub fn execute(args: PathArgs) -> bool {
                 format::print_scan_access_summary(summary);
             }
             eprintln!("Scan failed: {}", e);
-            return false;
-        }
-    };
-
-    let analysis_result = match api::analyze(scan_result.clone()) {
-        Ok(res) => res,
-        Err(e) => {
-            eprintln!("Analysis failed: {}", e);
             return false;
         }
     };

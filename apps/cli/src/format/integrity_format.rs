@@ -56,6 +56,10 @@ pub fn print_integrity_report(report: &IntegrityReport) {
             IntegrityStatus::ContentChanged | IntegrityStatus::ResolvedPathChanged
         ) {
             println!("  Note:           A changed executable is not proof of malware.");
+            println!(
+                "                  Reported until you run: dfr integrity accept {}",
+                check.requested_tool
+            );
         }
 
         println!();

@@ -9,10 +9,11 @@ use serde_json::Value;
 use crate::{
     error::{DustError, DustResult},
     models::{
-        ActivityRecord, CleanupCandidate, CleanupHistoryEntry, CleanupResult, DeleteMode,
-        Ecosystem, ScanAccessSummary, ScanResult, SecurityReport,
+        ActivityRecord, CleanupHistoryEntry, DeleteMode, Ecosystem, ScanAccessSummary, ScanResult,
+        SecurityReport,
     },
     persist,
+    review::restore,
 };
 
 const HISTORY_VERSION: u32 = 1;
@@ -31,27 +32,6 @@ pub fn record(activity: ActivityRecord) -> DustResult<()> {
     let path = history_path()?;
 
     persist::with_lock(&path, || append_record(&path, activity))
-}
-
-/// Records a cleanup operation in the unified activity history.
-pub fn record_cleanup(mode: DeleteMode, result: &CleanupResult) -> DustResult<()> {
-    record(ActivityRecord::cleanup(mode, result))
-}
-
-/// Records a cleanup operation together with the workspace and analyzed item
-/// metadata that make the event useful when reviewing history later.
-pub fn record_cleanup_with_context(
-    target_path: &Path,
-    candidates: &[CleanupCandidate],
-    mode: DeleteMode,
-    result: &CleanupResult,
-) -> DustResult<()> {
-    record(ActivityRecord::cleanup_with_context(
-        target_path,
-        mode,
-        candidates,
-        result,
-    ))
 }
 
 /// Records a scan operation in the unified activity history.
@@ -85,19 +65,6 @@ pub fn record_scan_failure_with_summary(
 /// Records a cleanup that failed before producing a cleanup result.
 pub fn record_cleanup_failure(mode: DeleteMode, reason: &str) -> DustResult<()> {
     record(ActivityRecord::cleanup_failure(mode, reason))
-}
-
-/// Records a cleanup preparation failure while retaining its workspace target.
-pub fn record_cleanup_failure_with_context(
-    target_path: &Path,
-    mode: DeleteMode,
-    reason: &str,
-) -> DustResult<()> {
-    record(ActivityRecord::cleanup_failure_with_context(
-        target_path,
-        mode,
-        reason,
-    ))
 }
 
 /// Records one explicit security scan in the unified activity history.
@@ -140,6 +107,21 @@ pub fn clear() -> DustResult<()> {
     persist::with_lock(&path, || clear_file(&path))
 }
 
+/// Moves a damaged history aside so that recording works again, and returns
+/// where it is now. A readable history is left alone.
+pub fn set_aside_damaged() -> DustResult<PathBuf> {
+    let path = history_path()?;
+
+    persist::with_lock(&path, || set_aside_file(&path))
+}
+
+/// Puts an item of a recorded cleanup back from the Trash.
+pub fn put_back(record_id: &str, item: usize) -> DustResult<()> {
+    let path = history_path()?;
+
+    persist::with_lock(&path, || put_back_from(&path, record_id, item))
+}
+
 pub fn history_path() -> io::Result<PathBuf> {
     persist::state_path("history.json")
 }
@@ -149,8 +131,11 @@ fn load_unlocked(path: &Path) -> DustResult<Vec<ActivityRecord>> {
         return Ok(Vec::new());
     }
 
-    let json = fs::read_to_string(path)?;
-    let (mut records, was_legacy) = decode(&json)?;
+    let (mut records, was_legacy) =
+        decode(&fs::read(path)?).map_err(|reason| DustError::DamagedHistory {
+            path: path.to_path_buf(),
+            reason,
+        })?;
 
     if was_legacy || records.len() > MAX_HISTORY_RECORDS {
         retain_latest(&mut records);
@@ -174,6 +159,25 @@ fn retain_latest(records: &mut Vec<ActivityRecord>) {
     }
 }
 
+fn put_back_from(path: &Path, record_id: &str, item: usize) -> DustResult<()> {
+    let mut records = load_unlocked(path)?;
+    let record = records
+        .iter_mut()
+        .find(|record| record.id == record_id)
+        .ok_or_else(|| DustError::PutBack("This cleanup is no longer in the history".to_owned()))?;
+    if record.was_put_back(item) {
+        return Ok(());
+    }
+    let origin = record.origin(item).ok_or_else(|| {
+        DustError::PutBack("DustFril does not know where this item was".to_owned())
+    })?;
+    restore::put_back(&origin).map_err(DustError::PutBack)?;
+    record.mark_put_back(item);
+    // The item is back even when this cannot be noted. Asking again succeeds.
+    let _ = save(path, &records);
+    Ok(())
+}
+
 fn clear_file(path: &Path) -> DustResult<()> {
     if !path.exists() {
         return Ok(());
@@ -191,8 +195,19 @@ fn clear_file(path: &Path) -> DustResult<()> {
     }
 }
 
-fn decode(json: &str) -> DustResult<(Vec<ActivityRecord>, bool)> {
-    let value: Value = serde_json::from_str(json).map_err(json_error)?;
+fn set_aside_file(path: &Path) -> DustResult<PathBuf> {
+    match load_unlocked(path) {
+        Err(DustError::DamagedHistory { .. }) => Ok(persist::set_aside(path)?),
+        Err(error) => Err(error),
+        Ok(_) => Err(DustError::Io(io::Error::other(
+            "The activity history is readable, so it was not set aside",
+        ))),
+    }
+}
+
+fn decode(json: &[u8]) -> Result<(Vec<ActivityRecord>, bool), String> {
+    let json_error = |error: serde_json::Error| error.to_string();
+    let value: Value = serde_json::from_slice(json).map_err(json_error)?;
 
     if value.is_array() {
         let legacy_entries: Vec<CleanupHistoryEntry> =
@@ -209,10 +224,10 @@ fn decode(json: &str) -> DustResult<(Vec<ActivityRecord>, bool)> {
     let history: ActivityHistoryFile = serde_json::from_value(value).map_err(json_error)?;
 
     if history.version != HISTORY_VERSION {
-        return Err(DustError::Io(io::Error::other(format!(
+        return Err(format!(
             "Unsupported activity history version: {}",
             history.version
-        ))));
+        ));
     }
 
     Ok((history.records, false))
@@ -241,9 +256,9 @@ mod tests {
 
     use super::*;
     use crate::models::{
-        ActivityKind, ActivityResult, Artifact, CleanupCandidate, CleanupFailure,
-        CleanupFailureReason, CleanupRecommendation, Ecosystem, ProjectIdentity, RiskLevel,
-        ScanAccessSummary, SecurityFinding, SecurityFindingKind, SecurityReport,
+        ActivityKind, ActivityResult, Artifact, CleanupFailure, CleanupFailureReason,
+        CleanupResult, Ecosystem, RiskLevel, ScanAccessSummary, SecurityFinding,
+        SecurityFindingKind, SecurityReport,
     };
 
     fn activity(id: &str) -> ActivityRecord {
@@ -317,6 +332,94 @@ mod tests {
         let records = load_unlocked(&path).unwrap();
         assert_eq!(records.len(), 1);
         assert_eq!(records[0].id, "after-clear");
+    }
+
+    #[test]
+    fn a_damaged_history_is_set_aside_and_recording_works_again() {
+        let temp = TempDir::new().unwrap();
+        let path = temp.path().join("history.json");
+        let newer = br#"{"version": 99, "records": []}"#;
+
+        for damaged in [b"".as_slice(), b"not json", b"\xff\xfe", newer] {
+            fs::write(&path, damaged).unwrap();
+            assert!(matches!(
+                record_to(&path, activity("lost")),
+                Err(DustError::DamagedHistory { .. })
+            ));
+
+            let kept = set_aside_file(&path).unwrap();
+
+            assert_eq!(fs::read(kept).unwrap(), damaged);
+            record_to(&path, activity("new")).unwrap();
+            assert_eq!(load_unlocked(&path).unwrap().len(), 1);
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_item_is_put_back_from_its_record() {
+        let temp = TempDir::new().unwrap();
+        let root = fs::canonicalize(temp.path()).unwrap();
+        let path = root.join("history.json");
+        // The shown path is redacted, so it cannot be used to find the item.
+        let (old, trashed) = (root.join("token=abc"), root.join("trash"));
+        fs::write(&trashed, "x").unwrap();
+        let outcome = crate::models::CleanupItemOutcome {
+            path: old.clone(),
+            status: crate::models::CleanupItemStatus::MovedToTrash,
+            planned_bytes: 1,
+            reason: None,
+            trash_path: Some(trashed.clone()),
+            can_put_back: false,
+        };
+        let mut record = ActivityRecord::new(
+            ActivityKind::Cleanup,
+            ActivityResult::new(true, json!({"items": [{"path": "token=[REDACTED]"}]})),
+        );
+        record.remember_origins(&restore::origins(&[outcome]));
+        let id = record.id.clone();
+        record_to(&path, record).unwrap();
+        let shown = || load_unlocked(&path).unwrap()[0].shown_details();
+        assert_eq!(shown()["items"][0]["canPutBack"], true);
+        assert!(!shown().to_string().contains("abc"));
+
+        assert!(put_back_from(&path, "unknown", 0).is_err());
+        assert!(put_back_from(&path, &id, 1).is_err());
+        assert!(trashed.exists());
+        put_back_from(&path, &id, 0).unwrap();
+
+        assert!(old.exists() && !trashed.exists());
+        assert_eq!(shown()["items"][0]["putBack"], true);
+        assert!(shown()["items"][0].get("canPutBack").is_none());
+        // A list that is not up to date can ask again.
+        put_back_from(&path, &id, 0).unwrap();
+    }
+
+    #[test]
+    fn records_from_before_items_could_be_put_back_are_read() {
+        let temp = TempDir::new().unwrap();
+        let path = temp.path().join("history.json");
+        let old = ActivityRecord::cleanup(DeleteMode::Trash, &cleanup_result());
+        record_to(&path, old.clone()).unwrap();
+
+        assert_eq!(
+            load_unlocked(&path).unwrap()[0].shown_details(),
+            old.result.details
+        );
+        let error = put_back_from(&path, &old.id, 0).unwrap_err();
+        assert!(error.to_string().contains("does not know"));
+    }
+
+    #[test]
+    fn a_readable_or_missing_history_is_not_set_aside() {
+        let temp = TempDir::new().unwrap();
+        let path = temp.path().join("history.json");
+        assert!(set_aside_file(&path).is_err());
+
+        record_to(&path, activity("kept")).unwrap();
+        assert!(set_aside_file(&path).is_err());
+
+        assert_eq!(load_unlocked(&path).unwrap()[0].id, "kept");
     }
 
     #[test]
@@ -422,7 +525,7 @@ mod tests {
 
         let result = load_unlocked(&path);
 
-        assert!(matches!(result, Err(DustError::Io(_))));
+        assert!(matches!(result, Err(DustError::DamagedHistory { .. })));
         assert_eq!(std::fs::read_to_string(path).unwrap(), original);
     }
 
@@ -435,7 +538,7 @@ mod tests {
         let result = load_unlocked(&path);
 
         assert!(
-            matches!(result, Err(DustError::Io(error)) if error.to_string().contains("Unsupported activity history version: 2"))
+            matches!(result, Err(DustError::DamagedHistory { reason, .. }) if reason.contains("Unsupported activity history version: 2"))
         );
     }
 
@@ -560,46 +663,6 @@ mod tests {
         assert!(!activity.result.success);
         assert_eq!(activity.result.details["deleted"][0], "target");
         assert_eq!(activity.result.details["failed"][0]["path"], "node_modules");
-    }
-
-    #[test]
-    fn contextual_cleanup_details_survive_history_reload() {
-        let temp = TempDir::new().unwrap();
-        let path = temp.path().join("history.json");
-        let candidate = CleanupCandidate {
-            path: temp.path().join("dustfril/target"),
-            ecosystem: Ecosystem::Rust,
-            project: ProjectIdentity::new(temp.path().join("dustfril"), Ecosystem::Rust),
-            size_bytes: 4096,
-            age_days: Some(90),
-            recommendation: CleanupRecommendation::SafeToClean,
-        };
-        let result = CleanupResult {
-            deleted_paths: vec![candidate.path.clone()],
-            failed_paths: Vec::new(),
-            trashed_size_bytes: candidate.size_bytes,
-            ..CleanupResult::default()
-        };
-
-        record_to(
-            &path,
-            ActivityRecord::cleanup_with_context(
-                temp.path(),
-                DeleteMode::Trash,
-                &[candidate],
-                &result,
-            ),
-        )
-        .unwrap();
-
-        let records = load_unlocked(&path).unwrap();
-
-        assert_eq!(
-            records[0].result.details["target"],
-            temp.path().display().to_string()
-        );
-        assert_eq!(records[0].result.details["items"][0]["size"], 4096);
-        assert_eq!(records[0].result.details["items"][0]["status"], "succeeded");
     }
 
     #[test]

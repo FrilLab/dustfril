@@ -66,7 +66,7 @@ pub fn workflows(args: &WorkflowPathArgs) -> bool {
         return false;
     }
 
-    let report = match api::workflow_scan(&path) {
+    let report = match api::workflow_security_scan(&path) {
         Ok(report) => report,
         Err(error) => {
             eprintln!("Workflow security scan failed: {error}");

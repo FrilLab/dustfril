@@ -22,11 +22,6 @@ pub fn check_lockfile_integrity(root: &Path) -> DustResult<Vec<LockfileCheck>> {
     lockfile::check_lockfile_integrity(root)
 }
 
-/// Spelled-out alias for callers that use “lock file” as two words.
-pub fn check_lock_file_integrity(root: &Path) -> DustResult<Vec<LockfileCheck>> {
-    check_lockfile_integrity(root)
-}
-
 #[cfg(test)]
 mod tests {
     use tempfile::TempDir;

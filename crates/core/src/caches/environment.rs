@@ -14,6 +14,9 @@ use directories::BaseDirs;
 
 use crate::models::{Evidence, EvidenceKind};
 
+/// The PATH macOS gives to an application that is opened from Finder.
+const SYSTEM_PATH: [&str; 4] = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"];
+
 const MAX_SETTINGS_BYTES: u64 = 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,13 +61,22 @@ impl Environment {
     }
 
     /// Directories to look for programs in. A desktop application does not get
-    /// the shell's PATH, so the usual install locations are added.
+    /// the shell's PATH, so the usual install locations are added. They come
+    /// first when PATH has only system folders, as they do in a shell.
     pub(crate) fn search_path(&self) -> Vec<PathBuf> {
         let mut directories = Vec::new();
         if let Some(path) = self.variables.get("PATH") {
-            directories.extend(std::env::split_paths(path));
-            if self.system == System::MacOs {
-                directories.extend(["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from));
+            let from_path: Vec<PathBuf> = std::env::split_paths(path).collect();
+            let homebrew = ["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from);
+            if self.system != System::MacOs {
+                directories.extend(from_path);
+            } else if from_path
+                .iter()
+                .all(|path| SYSTEM_PATH.iter().any(|system| path == Path::new(system)))
+            {
+                directories.extend(homebrew.into_iter().chain(from_path));
+            } else {
+                directories.extend(from_path.into_iter().chain(homebrew));
             }
             if self.system != System::Other {
                 directories.extend(["/usr/bin", "/bin"].map(PathBuf::from));
@@ -200,9 +212,61 @@ pub(super) fn toml_setting(path: PathBuf, keys: &[&str]) -> Setting {
     (path, value)
 }
 
+pub(super) fn json_setting(path: PathBuf, keys: &[&str]) -> Setting {
+    let value = settings(&path)
+        .and_then(|content| serde_json::from_str::<serde_json::Value>(&content).ok())
+        .and_then(|document| {
+            let value = keys
+                .iter()
+                .try_fold(&document, |value, key| value.get(*key))?;
+            Some(value.as_str()?.to_owned())
+        });
+    (path, value)
+}
+
 fn unquote(value: &str) -> String {
     value
         .trim()
         .trim_matches(|quote| quote == '"' || quote == '\'')
         .to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn search_path(path: &str) -> Vec<PathBuf> {
+        Environment {
+            home: PathBuf::from("/Users/dev"),
+            system: System::MacOs,
+            variables: HashMap::from([("PATH".to_owned(), path.into())]),
+        }
+        .search_path()
+    }
+
+    #[test]
+    fn finder_and_a_shell_find_the_same_program_first() {
+        let position = |path: &str, directory: &str| {
+            search_path(path)
+                .iter()
+                .position(|known| known == Path::new(directory))
+                .unwrap()
+        };
+        let finder = "/usr/bin:/bin:/usr/sbin:/sbin";
+        let shell = "/opt/homebrew/bin:/Users/dev/.cargo/bin:/usr/local/bin:/usr/bin:/bin";
+
+        for path in [finder, shell] {
+            assert!(position(path, "/opt/homebrew/bin") < position(path, "/usr/bin"));
+            assert!(position(path, "/usr/local/bin") < position(path, "/usr/bin"));
+            assert!(search_path(path).contains(&PathBuf::from("/Users/dev/.cargo/bin")));
+        }
+    }
+
+    #[test]
+    fn a_chosen_order_in_path_is_kept() {
+        let paths = search_path("/Users/dev/tools:/usr/bin");
+
+        assert_eq!(paths[0], Path::new("/Users/dev/tools"));
+        assert_eq!(paths[1], Path::new("/usr/bin"));
+    }
 }
