@@ -71,10 +71,16 @@ pub(crate) async fn review_related(path: PathBuf, operation_id: String) -> Resul
 
 /// Finds what removed applications left behind and decides what can go.
 #[tauri::command]
-pub(crate) async fn review_leftovers(operation_id: String) -> Result<LeftoverReview, String> {
+pub(crate) async fn review_leftovers(
+    operation_id: String,
+    on_progress: Channel<CacheScanProgress>,
+) -> Result<LeftoverReview, String> {
     blocking(move || {
         let operation = Operation::start(operation_id);
-        api::leftovers::review(&operation.cancellation).map_err(|error| error.to_string())
+        api::leftovers::review(&operation.cancellation, &|progress| {
+            let _ = on_progress.send(progress);
+        })
+        .map_err(|error| error.to_string())
     })
     .await
 }

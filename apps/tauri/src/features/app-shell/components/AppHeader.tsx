@@ -12,7 +12,10 @@ type AppHeaderProps = {
   allWorkspaces: boolean;
   allowAll: boolean;
   busy: boolean;
+  analyzing: boolean;
   busyLabel: string | null;
+  /** The running check, if it can be stopped. */
+  check: { stop: () => void; stopping: boolean } | null;
   showAnalyzeAction: boolean;
   canAnalyze: boolean;
   onSelectScope: (scope: string) => void;
@@ -58,6 +61,16 @@ export function AppHeader(props: AppHeaderProps) {
             {props.busyLabel}
           </span>
         ) : null}
+        {props.check ? (
+          <Button
+            variant="secondary"
+            size="xs"
+            onClick={props.check.stop}
+            disabled={props.check.stopping}
+          >
+            {t(props.check.stopping ? 'Stopping…' : 'Stop')}
+          </Button>
+        ) : null}
       </div>
 
       <div className="topbar-right">
@@ -73,7 +86,7 @@ export function AppHeader(props: AppHeaderProps) {
             onClick={() => void props.onAnalyzeWorkspace()}
             disabled={!props.canAnalyze}
           >
-            {t(props.busy ? 'Analyzing…' : showAll ? 'Analyze All' : 'Analyze Workspace')}
+            {t(props.analyzing ? 'Analyzing…' : showAll ? 'Analyze All' : 'Analyze Workspace')}
           </Button>
         ) : null}
       </div>

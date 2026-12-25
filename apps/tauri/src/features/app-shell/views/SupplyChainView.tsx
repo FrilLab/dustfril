@@ -1,12 +1,13 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
+import { StoppedNotice } from '../../../components/OperationNotice';
 import { SearchIcon } from '../../../components/icons';
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { countLabel, useTranslate } from '../../../i18n/language';
 import { translateMessage } from '../../../i18n/messages';
-import type { AsyncOperationState } from '../../../model/async';
+import { operationData, type AsyncOperationState } from '../../../model/async';
 import { relativePath } from '../../../model/presentation';
 import {
   actionLabels,
@@ -41,7 +42,7 @@ type SupplyChainViewProps = {
 export function SupplyChainView(props: SupplyChainViewProps) {
   const t = useTranslate();
   const lookup = props.vulnerabilities;
-  const report = reportFromOperation(props.operation);
+  const report = operationData(props.operation);
   const error = props.operation.status === 'error' ? props.operation.error : null;
 
   return (
@@ -101,6 +102,10 @@ export function SupplyChainView(props: SupplyChainViewProps) {
           title="Inspecting supply chain inputs"
           description="DustFril is reading supported manifests and lockfiles and applying offline rules."
         />
+      ) : null}
+
+      {props.operation.status === 'stopped' ? (
+        <StoppedNotice hasPrevious={report !== undefined} />
       ) : null}
 
       {props.operation.status === 'error' && !report ? (
@@ -173,7 +178,7 @@ function SupplyChainResults({
         <StatusBanner tone="danger" role="status">
           {t(
             'The latest scan failed: {error}. Showing the previous result until another scan completes.',
-            { error: staleError },
+            { error: translateMessage(t, staleError) },
           )}
         </StatusBanner>
       ) : null}
@@ -555,18 +560,6 @@ function lockfileStatusTone(status: LockfileCheck['status']): BadgeTone {
     case 'Missing':
       return 'danger';
   }
-}
-
-function reportFromOperation(
-  operation: AsyncOperationState<SecurityScanResponse>,
-): SecurityScanResponse | undefined {
-  if ('data' in operation) {
-    return operation.data;
-  }
-
-  return operation.status === 'loading' || operation.status === 'error'
-    ? operation.previous
-    : undefined;
 }
 
 function scanContext(report: SecurityScanResponse, scripts: LifecycleScript[]) {

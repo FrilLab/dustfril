@@ -1491,6 +1491,22 @@ export const ko: Record<string, string> = {
     '이 제작사의 설치된 앱을 찾지 못했습니다. DustFril은 안을 들여다보지 않으며, 문서가 들어 있을 수 있습니다.',
   'Show it in Finder and look inside first. Then move it to the Trash there.':
     'Finder에서 표시해 먼저 안을 확인하세요. 그다음 Finder에서 휴지통으로 옮기세요.',
+
+  // Stopping, progress, and errors
+  'Stopped': '중지됨',
+  'Stopped before it finished. No new result was produced.': '끝나기 전에 중지했습니다. 새 결과는 없습니다.',
+  'The latest check was stopped. The result below is from the check before it.':
+    '최근 검사는 중지했습니다. 아래 결과는 그 이전 검사의 결과입니다.',
+  'The check was stopped': '검사를 중지했습니다',
+  'It did not finish, so there is no result. This does not mean that nothing was found.':
+    '끝나지 않아 결과가 없습니다. 문제가 없다는 뜻이 아닙니다.',
+  'Checked {checked} of {total} items…': '{total}개 항목 중 {checked}개 확인함…',
+  'Measuring sizes again…': '크기 다시 측정 중…',
+  'Sizes were not measured again, so files that several folders share may be counted wrong. Analyze the workspace again for current sizes.':
+    '크기를 다시 측정하지 않아 여러 폴더가 함께 쓰는 파일이 잘못 계산되었을 수 있습니다. 현재 크기를 보려면 작업 폴더를 다시 분석하세요.',
+  'Sizes could not be measured again: {reason}': '크기를 다시 측정하지 못했습니다: {reason}',
+  'Some items changed while they were being reviewed. Analyze the workspace again for current sizes.':
+    '검토하는 동안 일부 항목이 변경되었습니다. 현재 크기를 보려면 작업 폴더를 다시 분석하세요.',
 };
 
 export const ja: Record<string, string> = {
@@ -2981,6 +2997,22 @@ export const ja: Record<string, string> = {
     'この開発元のアプリは見つかりませんでした。DustFrilは中を確認しません。書類が入っている場合があります。',
   'Show it in Finder and look inside first. Then move it to the Trash there.':
     'Finderで表示して、まず中身を確認してください。その後、Finderでゴミ箱に入れてください。',
+
+  // Stopping, progress, and errors
+  'Stopped': '中止しました',
+  'Stopped before it finished. No new result was produced.': '完了する前に中止しました。新しい結果はありません。',
+  'The latest check was stopped. The result below is from the check before it.':
+    '最新の確認は中止しました。以下はその前の確認の結果です。',
+  'The check was stopped': '確認を中止しました',
+  'It did not finish, so there is no result. This does not mean that nothing was found.':
+    '完了していないため結果はありません。問題がないという意味ではありません。',
+  'Checked {checked} of {total} items…': '{total} 項目中 {checked} 項目を確認しました…',
+  'Measuring sizes again…': 'サイズを再測定中…',
+  'Sizes were not measured again, so files that several folders share may be counted wrong. Analyze the workspace again for current sizes.':
+    'サイズを再測定していないため、複数のフォルダで共有されるファイルが正しく計算されていない可能性があります。現在のサイズを確認するには、ワークスペースをもう一度分析してください。',
+  'Sizes could not be measured again: {reason}': 'サイズを再測定できませんでした: {reason}',
+  'Some items changed while they were being reviewed. Analyze the workspace again for current sizes.':
+    '確認中に一部の項目が変更されました。現在のサイズを確認するには、ワークスペースをもう一度分析してください。',
 };
 
 /**
@@ -3028,4 +3060,5 @@ export const messageTemplates: string[] = [
   'The activity history {path} cannot be read: {error}',
   'Its old folder {path} does not exist anymore',
   'Finder can put it back from the Trash. DustFril could not: {reason}',
+  'Sizes could not be measured again: {reason}',
 ];

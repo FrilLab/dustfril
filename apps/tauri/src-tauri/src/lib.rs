@@ -25,8 +25,10 @@ use contract::{
 };
 use dustfril_core::{
     api,
+    error::DustError,
     models::{AnalysisResult, DependencyReport, Ecosystem},
 };
+use operations::Operation;
 use paths::resolve_root;
 
 /// Offers the analysis for review. Recommendations stay visible on every
@@ -186,13 +188,16 @@ async fn load_artifact_snapshot_history(
 #[tauri::command]
 async fn load_dependency_inventory(
     options: RunOptions,
+    operation_id: String,
 ) -> Result<DependencyInventoryResponse, String> {
     let root = resolve_root(options.root)?;
     let ecosystems: Vec<_> = options.ecosystems.into_iter().map(Into::into).collect();
 
     tokio::task::spawn_blocking(move || {
+        let operation = Operation::start(operation_id);
         let reports =
-            api::dependency_report(&root, &ecosystems).map_err(|error| error.to_string())?;
+            api::dependency_report_cancellable(&root, &ecosystems, &operation.cancellation)
+                .map_err(|error| error.to_string())?;
         let inventory_fingerprint =
             api::dependency_inventory_fingerprint(&reports).map_err(|error| error.to_string())?;
         Ok(dependency_inventory_to_dto(
@@ -209,14 +214,17 @@ async fn load_dependency_inventory(
 #[tauri::command]
 async fn compare_dependency_baseline(
     options: RunOptions,
+    operation_id: String,
 ) -> Result<DependencyInventoryResponse, String> {
     let root = resolve_root(options.root)?;
     let ecosystems: Vec<_> = options.ecosystems.into_iter().map(Into::into).collect();
     let baseline_path = api::dependency_baseline_path().map_err(|error| error.to_string())?;
 
     tokio::task::spawn_blocking(move || {
+        let operation = Operation::start(operation_id);
         let reports =
-            api::dependency_report(&root, &ecosystems).map_err(|error| error.to_string())?;
+            api::dependency_report_cancellable(&root, &ecosystems, &operation.cancellation)
+                .map_err(|error| error.to_string())?;
         let diff = api::dependency_diff(&root, &reports, &baseline_path)
             .map_err(|error| error.to_string())?;
         let inventory_fingerprint =
@@ -262,16 +270,27 @@ async fn accept_dependency_baseline(
 }
 
 #[tauri::command]
-async fn security_scan(options: RunOptions) -> Result<SecurityScanResponse, String> {
+async fn security_scan(
+    options: RunOptions,
+    operation_id: String,
+) -> Result<SecurityScanResponse, String> {
     let root = resolve_root(options.root)?;
     let ecosystems: Vec<_> = options.ecosystems.into_iter().map(Into::into).collect();
 
     tokio::task::spawn_blocking(move || {
+        let operation = Operation::start(operation_id);
         let exclusions = api::workspaces::load()
             .map_err(|error| error.to_string())?
             .exclusions;
-        let report = match api::security_scan_report_excluding(&root, &ecosystems, &exclusions) {
+        let report = match api::security_scan_report_cancellable(
+            &root,
+            &ecosystems,
+            &exclusions,
+            &operation.cancellation,
+        ) {
             Ok(report) => report,
+            // Stopping is not a failure that belongs in the history.
+            Err(error @ DustError::Cancelled) => return Err(error.to_string()),
             Err(error) => {
                 if let Err(history_error) =
                     history::record_security_failure(&root, &ecosystems, &error.to_string())
@@ -296,13 +315,17 @@ async fn security_scan(options: RunOptions) -> Result<SecurityScanResponse, Stri
 }
 
 #[tauri::command]
-async fn integrity_scan(options: IntegrityScanOptions) -> Result<IntegrityScanResponse, String> {
+async fn integrity_scan(
+    options: IntegrityScanOptions,
+    operation_id: String,
+) -> Result<IntegrityScanResponse, String> {
     let baseline_path = api::integrity::state_path()
         .map_err(|error| format!("Failed to determine executable-integrity state path: {error}"))?;
     let tools = options.tools();
 
     tokio::task::spawn_blocking(move || {
-        api::integrity::scan(&tools, &baseline_path)
+        let operation = Operation::start(operation_id);
+        api::integrity::scan_cancellable(&tools, &baseline_path, &operation.cancellation)
             .map(Into::into)
             .map_err(|error| error.to_string())
     })
@@ -333,11 +356,15 @@ async fn accept_integrity_change(
 /// security results are transient evidence for this screen, and the Core
 /// report contains no operation that should be persisted by the desktop.
 #[tauri::command]
-async fn workflow_scan(options: RunOptions) -> Result<WorkflowScanResponse, String> {
+async fn workflow_scan(
+    options: RunOptions,
+    operation_id: String,
+) -> Result<WorkflowScanResponse, String> {
     let root = resolve_root(options.root)?;
 
     tokio::task::spawn_blocking(move || {
-        api::workflow_security_scan(&root)
+        let operation = Operation::start(operation_id);
+        api::workflow_security_scan_cancellable(&root, &operation.cancellation)
             .map(Into::into)
             .map_err(|error| error.to_string())
     })
@@ -367,6 +394,7 @@ pub fn run() {
             explorer::list_explored_folder,
             explorer::search_explored,
             workspaces::analyze_workspace,
+            workspaces::change_cleanup_age,
             workspaces::load_preferences,
             workspaces::change_preferences,
             workspaces::load_volumes,

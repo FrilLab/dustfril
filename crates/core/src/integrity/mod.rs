@@ -23,6 +23,7 @@ use crate::{
         ExecutableObservation, IntegrityBaseline, IntegrityCheck, IntegrityFailureKind,
         IntegrityReport, IntegrityStatus, ToolSpec,
     },
+    operation::CancellationToken,
 };
 
 /// The initial set of representative development tools.
@@ -57,8 +58,17 @@ pub fn verify_signature(path: &Path) -> crate::models::SignatureReport {
 /// Resolves and compares selected tools in the PATH of this process and the
 /// usual install locations, which an application opened from Finder lacks.
 pub fn scan(tools: &[ToolSpec], baseline_path: &Path) -> DustResult<IntegrityReport> {
+    scan_cancellable(tools, baseline_path, &CancellationToken::default())
+}
+
+/// Like [`scan`]. Stopping it between two tools is an error and saves nothing.
+pub fn scan_cancellable(
+    tools: &[ToolSpec],
+    baseline_path: &Path,
+    cancellation: &CancellationToken,
+) -> DustResult<IntegrityReport> {
     let resolver = ToolResolver::from_environment().map_err(DustError::Io)?;
-    scan_with_resolver(tools, &resolver, baseline_path)
+    inspect_all(tools, &resolver, baseline_path, cancellation)
 }
 
 /// Resolves and compares selected tools using an explicit resolver.
@@ -67,16 +77,36 @@ pub fn scan_with_resolver(
     resolver: &ToolResolver,
     baseline_path: &Path,
 ) -> DustResult<IntegrityReport> {
+    inspect_all(
+        tools,
+        resolver,
+        baseline_path,
+        &CancellationToken::default(),
+    )
+}
+
+fn inspect_all(
+    tools: &[ToolSpec],
+    resolver: &ToolResolver,
+    baseline_path: &Path,
+    cancellation: &CancellationToken,
+) -> DustResult<IntegrityReport> {
     // Hashing and signature checks take a while, so they finish before the
     // state files of DustFril are locked.
     let inspections: Vec<_> = tools
         .iter()
-        .map(|tool| {
+        .map_while(|tool| {
+            if cancellation.is_cancelled() {
+                return None;
+            }
             let inspection = inspect_tool(tool, resolver)
                 .map(|observation| verify_and_reinspect(tool, resolver, observation));
-            (tool, inspection)
+            Some((tool, inspection))
         })
         .collect();
+    if cancellation.is_cancelled() {
+        return Err(DustError::Cancelled);
+    }
 
     BaselineStore::new(baseline_path).update(|baseline| {
         let checks = inspections
@@ -666,5 +696,24 @@ mod tests {
         let failure = inspect_tool(&tool("  "), &resolver).unwrap_err();
         assert_eq!(failure.kind, IntegrityFailureKind::InvalidToolName);
         assert!(!temp.path().join("integrity.json").exists());
+    }
+
+    #[test]
+    fn a_stopped_scan_saves_no_baseline() {
+        let root = TempDir::new().unwrap();
+        fs::write(root.path().join("demo"), "content").unwrap();
+        let state = root.path().join("state.json");
+        let cancellation = CancellationToken::default();
+        cancellation.cancel();
+
+        let result = inspect_all(
+            &[tool("demo")],
+            &ToolResolver::from_paths([root.path().to_path_buf()]),
+            &state,
+            &cancellation,
+        );
+
+        assert!(matches!(result, Err(DustError::Cancelled)));
+        assert!(!state.exists());
     }
 }

@@ -2,8 +2,10 @@ import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { useTranslate, type Translate } from '../../../i18n/language';
+import { translateMessage } from '../../../i18n/messages';
 import { formatCount } from '../../../lib/format';
 import { openWebPage } from '../../../lib/tauri';
+import { OPERATION_CANCELLED } from '../../../model/async';
 import { relativePath } from '../../../model/presentation';
 import type { RunOptions, SecurityNotice } from '../../../types/workflow';
 import type {
@@ -58,9 +60,6 @@ const noticeLabels: Record<SecurityNotice['kind'], string> = {
   missingLockfile: 'No lockfile',
 };
 
-/** What Core reports for an operation the user stopped. */
-const CANCELLED = 'Operation cancelled';
-
 /** Shows an explicit lookup. Nothing appears before the user asks for one. */
 export function KnownVulnerabilities({
   root,
@@ -96,14 +95,14 @@ export function KnownVulnerabilities({
         </StatusBanner>
       ) : null}
       {error ? (
-        error === CANCELLED ? (
+        error === OPERATION_CANCELLED ? (
           <StatusBanner tone="neutral">
             {t('The lookup was stopped. No result was produced.')}
           </StatusBanner>
         ) : (
           <StatusBanner tone="danger" role="alert">
             <strong>{t('The vulnerability lookup failed. This is not a clean result.')}</strong>{' '}
-            {error}
+            {translateMessage(t, error)}
           </StatusBanner>
         )
       ) : null}

@@ -93,7 +93,13 @@ impl Fixture {
     }
 
     fn find_with(&self, sources: Sources) -> Report {
-        find(&self.environment, sources, &CancellationToken::default()).unwrap()
+        find(
+            &self.environment,
+            sources,
+            &CancellationToken::default(),
+            &|_| {},
+        )
+        .unwrap()
     }
 
     fn engine(&self) -> Engine {
@@ -106,6 +112,7 @@ impl Fixture {
             &self.environment,
             self.sources(),
             &CancellationToken::default(),
+            &|_| {},
         )
         .unwrap()
     }
@@ -419,7 +426,7 @@ fn other_systems_are_unsupported_and_cancellation_gives_no_result() {
     let cancelled = CancellationToken::default();
     cancelled.cancel();
     assert!(matches!(
-        find(&fixture.environment, fixture.sources(), &cancelled),
+        find(&fixture.environment, fixture.sources(), &cancelled, &|_| {}),
         Err(DustError::Cancelled)
     ));
 
@@ -950,4 +957,25 @@ fn an_installed_application_for_iphone_keeps_its_group() {
     fixture.folder("home/Library/Group Containers/group.net.phone.shared");
 
     assert_eq!(found(&fixture.find()), []);
+}
+
+#[test]
+fn the_search_reports_how_far_it_is() {
+    let fixture = Fixture::new();
+    for name in ["net.gone.one", "net.gone.two"] {
+        fixture.file(&format!("home/Library/Caches/{name}/data"), "x");
+    }
+    let steps = std::sync::Mutex::new(Vec::new());
+
+    find(
+        &fixture.environment,
+        fixture.sources(),
+        &CancellationToken::default(),
+        &|step| steps.lock().unwrap().push((step.measured, step.total)),
+    )
+    .unwrap();
+
+    let mut steps = steps.into_inner().unwrap();
+    steps.sort_unstable();
+    assert_eq!(steps, [(0, 2), (1, 2), (2, 2)]);
 }

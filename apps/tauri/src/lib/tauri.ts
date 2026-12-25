@@ -63,6 +63,7 @@ const commands = {
   prepareCleanup: 'prepare_cleanup',
   executeCleanup: 'execute_cleanup',
   cancelOperation: 'cancel_operation',
+  changeCleanupAge: 'change_cleanup_age',
   refreshStorageVolume: 'refresh_storage_volume',
   loadPreferences: 'load_preferences',
   changePreferences: 'change_preferences',
@@ -123,6 +124,14 @@ export function analyzeWorkspace(
     options,
     operationId,
     onProgress: channel,
+  });
+}
+
+/** Recommends for another age from the last scan, without reading the folders again. */
+export function changeCleanupAge(reviewId: string, cleanupAgeDays: number) {
+  return invoke<WorkspaceAnalysisResponse>(commands.changeCleanupAge, {
+    reviewId,
+    cleanupAgeDays,
   });
 }
 
@@ -241,8 +250,9 @@ export function exportReport(fileName: string, report: unknown, includeLocations
   return invoke<boolean>(commands.exportReport, { fileName, report, includeLocations });
 }
 
-export function securityScan(options: RunOptions) {
-  return invoke<SecurityScanResponse>(commands.securityScan, { options });
+/** Reads local files only. `cancelOperation` stops it early. */
+export function securityScan(options: RunOptions, operationId: string) {
+  return invoke<SecurityScanResponse>(commands.securityScan, { options, operationId });
 }
 
 /** Sends package names and versions to OSV.dev. Call it only on request. */
@@ -260,8 +270,8 @@ export function scanVulnerabilities(
   });
 }
 
-export function scanExecutableIntegrity(options: IntegrityScanOptions) {
-  return invoke<IntegrityScanResponse>(commands.integrityScan, { options });
+export function scanExecutableIntegrity(options: IntegrityScanOptions, operationId: string) {
+  return invoke<IntegrityScanResponse>(commands.integrityScan, { options, operationId });
 }
 
 /** Accepts the reported state of one tool. Rejects when it changed again. */
@@ -269,8 +279,8 @@ export function acceptIntegrityChange(tool: string, resolvedPath: string, sha256
   return invoke<void>(commands.acceptIntegrityChange, { tool, resolvedPath, sha256 });
 }
 
-export function workflowSecurityScan(options: RunOptions) {
-  return invoke<WorkflowScanResponse>(commands.workflowScan, { options });
+export function workflowSecurityScan(options: RunOptions, operationId: string) {
+  return invoke<WorkflowScanResponse>(commands.workflowScan, { options, operationId });
 }
 
 /** Builds the exact plan for a selection. Nothing changes on disk. */
@@ -336,12 +346,18 @@ export function loadArtifactSnapshotHistory(root: string) {
   return invoke<ArtifactSnapshotHistory>(commands.loadArtifactSnapshotHistory, { root });
 }
 
-export function loadDependencyInventory(options: RunOptions) {
-  return invoke<DependencyInventoryResponse>(commands.loadDependencyInventory, { options });
+export function loadDependencyInventory(options: RunOptions, operationId: string) {
+  return invoke<DependencyInventoryResponse>(commands.loadDependencyInventory, {
+    options,
+    operationId,
+  });
 }
 
-export function compareDependencyBaseline(options: RunOptions) {
-  return invoke<DependencyInventoryResponse>(commands.compareDependencyBaseline, { options });
+export function compareDependencyBaseline(options: RunOptions, operationId: string) {
+  return invoke<DependencyInventoryResponse>(commands.compareDependencyBaseline, {
+    options,
+    operationId,
+  });
 }
 
 export function acceptDependencyBaseline(options: DependencyBaselineAcceptOptions) {
@@ -364,8 +380,14 @@ export function reviewDeveloperCaches(
 }
 
 /** Looks for what removed applications left behind. Nothing is changed. */
-export function reviewLeftovers(_request: void, operationId: string) {
-  return invoke<LeftoverReview>(commands.reviewLeftovers, { operationId });
+export function reviewLeftovers(
+  _request: void,
+  operationId: string,
+  onProgress: (progress: ReviewScanProgress) => void,
+) {
+  const channel = new Channel<ReviewScanProgress>();
+  channel.onmessage = onProgress;
+  return invoke<LeftoverReview>(commands.reviewLeftovers, { operationId, onProgress: channel });
 }
 
 /** Lists one folder, or the saved workspaces for `null`. Nothing is measured. */

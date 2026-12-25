@@ -3,6 +3,7 @@ import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStateP
 import { ExportReport } from '../../../components/ExportReport';
 import { PathActions } from '../../../components/PathActions';
 import { Badge } from '../../../components/ui/Badge';
+import { ScanError } from '../../../components/OperationNotice';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { useTranslate } from '../../../i18n/language';
@@ -63,11 +64,7 @@ function InventoryPage(props: InventoryPageProps) {
           )}
         </div>
       </header>
-      {scan.error ? (
-        <StatusBanner tone="danger" role="alert">
-          {scan.error}
-        </StatusBanner>
-      ) : null}
+      <ScanError error={scan.error} />
       {scan.running ? (
         <StatusBanner tone="neutral" role="status">
           {scan.progress?.total

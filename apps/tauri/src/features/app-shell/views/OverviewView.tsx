@@ -5,6 +5,7 @@ import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { DiskSize } from '../../../components/DiskSize';
 import { useTranslate, type Translate } from '../../../i18n/language';
+import { translateMessage } from '../../../i18n/messages';
 import { formatBytes, formatCount, formatDate } from '../../../lib/format';
 import {
   cleanupBytes,
@@ -134,7 +135,7 @@ export function OverviewView(props: OverviewViewProps) {
 
       {props.error ? (
         <StatusBanner tone="warning" role="status">
-          {props.error}
+          {translateMessage(t, props.error)}
         </StatusBanner>
       ) : null}
 

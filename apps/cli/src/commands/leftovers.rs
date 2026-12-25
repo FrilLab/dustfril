@@ -1,3 +1,5 @@
+use std::io::IsTerminal;
+
 use dustfril_core::{
     api,
     error::DustResult,
@@ -25,7 +27,16 @@ pub fn execute(args: &LeftoverArgs) -> bool {
 }
 
 fn run(args: &LeftoverArgs) -> DustResult<bool> {
-    let result = api::leftovers::review(&CancellationToken::default())?;
+    let terminal = std::io::stderr().is_terminal();
+    let result = api::leftovers::review(&CancellationToken::default(), &|step| {
+        if terminal {
+            eprint!("\r\x1b[KChecked {} of {} items", step.measured, step.total);
+        }
+    });
+    if terminal {
+        eprint!("\r\x1b[K");
+    }
+    let result = result?;
     let listed = in_order(&result.review.candidates);
     if !args.selection.clean.is_empty() {
         return clean::by_number(&result.review.id, &listed, &args.selection);

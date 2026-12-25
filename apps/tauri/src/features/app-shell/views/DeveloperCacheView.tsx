@@ -1,5 +1,6 @@
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
 import { ReviewList } from '../../../components/ReviewList/ReviewList';
+import { ScanError } from '../../../components/OperationNotice';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { useTranslate } from '../../../i18n/language';
@@ -59,11 +60,7 @@ export function DeveloperCacheView(props: DeveloperCacheViewProps) {
         )}
       </header>
 
-      {scan.error ? (
-        <StatusBanner tone="danger" role="alert">
-          {scan.error}
-        </StatusBanner>
-      ) : null}
+      <ScanError error={scan.error} />
       {scan.running ? (
         <StatusBanner tone="neutral" role="status">
           {scan.progress?.total
