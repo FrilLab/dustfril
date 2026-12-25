@@ -2549,6 +2549,42 @@
   font-variant-numeric: tabular-nums;
 }
 
+.cleanup-check-name {
+  flex: 0 0 200px;
+  font-size: 12px;
+}
+
+.cleanup-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.cleanup-group .muted-copy {
+  margin: 0;
+}
+
+.cleanup-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.cleanup-group-size {
+  font-variant-numeric: tabular-nums;
+}
+
+.cleanup-group-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: -8px;
+}
+
 .put-back {
   display: flex;
   flex-wrap: wrap;

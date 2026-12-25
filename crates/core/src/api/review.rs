@@ -7,8 +7,8 @@ use crate::{
     caches,
     error::DustResult,
     models::{
-        AnalysisResult, CacheScanProgress, CacheScanRequest, DeleteMode, GoalSelection, Review,
-        ReviewExecution, ReviewPlan,
+        AnalysisResult, CacheScanProgress, CacheScanRequest, CleanupSummary, DeleteMode,
+        GoalSelection, Review, ReviewExecution, ReviewPlan,
     },
     operation::CancellationToken,
     related, review,
@@ -43,6 +43,11 @@ pub fn review_related(
 /// reports what is missing when they cannot. Nothing is changed.
 pub fn suggest_for_goal(review_id: &str, goal_bytes: u64) -> DustResult<GoalSelection> {
     review::engine().suggest(review_id, goal_bytes)
+}
+
+/// Groups what several reviews found by whether it can go. Nothing is changed.
+pub fn summarize(review_ids: &[String]) -> DustResult<CleanupSummary> {
+    review::engine().summarize(review_ids)
 }
 
 /// Builds an exact plan from reviewed identities. Nothing is changed.

@@ -11,6 +11,7 @@ mod policy;
 pub(crate) mod providers;
 mod remove;
 pub(crate) mod restore;
+mod summary;
 
 #[cfg(test)]
 mod tests;

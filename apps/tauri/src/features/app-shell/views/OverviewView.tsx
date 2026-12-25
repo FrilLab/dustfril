@@ -36,9 +36,8 @@ type OverviewViewProps = {
   error: string | null;
   onInspectArtifact: (path: string) => void;
   onOpenHistory: () => void;
-  /** Caches measured in this session. They are never measured unasked. */
-  caches?: { bytes: number; places: number; scannedAt: number } | null;
-  onOpenCleanup?: () => void;
+  /** What can be removed, shown before everything else that needs a scan. */
+  cleanup?: ReactNode;
   /** Saved scope, shown before the activity section. */
   children?: ReactNode;
 };
@@ -125,6 +124,8 @@ export function OverviewView(props: OverviewViewProps) {
         />
       </section>
 
+      {props.cleanup}
+
       {!props.analysisReady ? (
         <StatusBanner tone="neutral" role="status">
           {t('Analyze this workspace to see storage and cleanup insights.')}
@@ -192,26 +193,6 @@ export function OverviewView(props: OverviewViewProps) {
           <EmptyState compact message={t('No supported development artifacts were found.')} />
         )}
       </section>
-
-      {props.onOpenCleanup ? (
-        <section className="view-section" aria-labelledby="overview-caches-heading">
-          <div className="view-section-header">
-            <h2 id="overview-caches-heading">{t('Developer caches')}</h2>
-            <Button variant="ghost" size="xs" onClick={props.onOpenCleanup}>
-              {t('Open Cleanup')}
-            </Button>
-          </div>
-          <p className="muted-copy">
-            {props.caches
-              ? t('{size} in {count} places, measured {date}', {
-                  size: formatBytes(props.caches.bytes),
-                  count: formatCount(props.caches.places),
-                  date: formatDate(props.caches.scannedAt),
-                })
-              : t('Not measured yet.')}
-          </p>
-        </section>
-      ) : null}
 
       {props.children}
 

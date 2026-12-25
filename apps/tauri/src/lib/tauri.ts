@@ -39,6 +39,7 @@ import type {
 } from '../types/explorer';
 import type { VulnerabilityReport, VulnerabilityScanProgress } from '../types/vulnerability';
 import type {
+  CleanupSummary,
   CacheScanRequest,
   CleanupProgress,
   CleanupRequest,
@@ -86,6 +87,7 @@ const commands = {
   damagedActivityHistory: 'damaged_activity_history',
   setAsideActivityHistory: 'set_aside_activity_history',
   putBackFromTrash: 'put_back_from_trash',
+  summarizeCleanup: 'summarize_cleanup',
   loadArtifactSnapshotHistory: 'load_artifact_snapshot_history',
   loadDependencyInventory: 'load_dependency_inventory',
   compareDependencyBaseline: 'compare_dependency_baseline',
@@ -318,6 +320,11 @@ export function damagedActivityHistory() {
 /** Keeps a damaged history under another name. Resolves to where it is now. */
 export function setAsideActivityHistory() {
   return invoke<string>(commands.setAsideActivityHistory);
+}
+
+/** Groups what finished checks found by whether it can go. */
+export function summarizeCleanup(reviewIds: string[]) {
+  return invoke<CleanupSummary>(commands.summarizeCleanup, { reviewIds });
 }
 
 /** Moves one item of a recorded cleanup from the Trash to its old place. */

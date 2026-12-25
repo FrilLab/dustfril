@@ -14,6 +14,7 @@ import {
   exploreFolder,
   listExploredFolder,
   reviewDeveloperCaches,
+  reviewLeftovers,
   reviewRelated,
   loadArtifactSnapshotHistory,
   loadActivityHistory,
@@ -22,6 +23,7 @@ import {
   scanVulnerabilities,
   securityScan,
   suggestDirectories,
+  summarizeCleanup,
   scanExecutableIntegrity,
   workflowSecurityScan,
   listFolder,
@@ -31,6 +33,7 @@ import type {
   IntegrityScanResponse,
   WorkspaceAnalysisResponse,
 } from '../../types/workflow';
+import type { Review } from '../../types/review';
 import type { Preferences, ScanProgress } from '../../types/workspaces';
 import { reviewCandidate, reviewPlan } from '../../test/review';
 
@@ -50,6 +53,7 @@ vi.mock('../../lib/tauri', () => ({
   loadVolumes: vi.fn().mockResolvedValue([]),
   reviewRelated: vi.fn(),
   reviewLeftovers: vi.fn(),
+  summarizeCleanup: vi.fn().mockResolvedValue({ groups: [] }),
   exploreFolder: vi.fn(),
   listExploredFolder: vi.fn(),
   listInstalledApplications: vi.fn().mockResolvedValue({
@@ -887,6 +891,126 @@ describe('AppShell navigation and workflows', () => {
     );
     expect(await screen.findByText(/The scan was stopped/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument();
+  });
+
+  describe('what can be removed', () => {
+    const review = (id: string): Review => ({
+      id,
+      scope: '/',
+      candidates: [],
+      warnings: [],
+    });
+    const start = async () => {
+      render(<AppShell />);
+      const button = screen.getByRole('button', { name: 'Check everything' });
+      await waitFor(() => expect(button).toBeEnabled());
+      expect(analyzeWorkspace).not.toHaveBeenCalled();
+      expect(summarizeCleanup).not.toHaveBeenCalled();
+      fireEvent.click(button);
+    };
+
+    it('brings the three checks together on request and opens their pages', async () => {
+      vi.mocked(analyzeWorkspace).mockResolvedValue(emptyAnalysis);
+      vi.mocked(reviewDeveloperCaches).mockResolvedValue(review('caches'));
+      vi.mocked(reviewLeftovers).mockResolvedValue({
+        supported: true,
+        review: review('leftovers'),
+        unreadable: [],
+      });
+      vi.mocked(summarizeCleanup).mockResolvedValue({
+        groups: [
+          {
+            verdict: 'safe',
+            bytes: 3_000_000,
+            items: 3,
+            incomplete: 0,
+            parts: [
+              { reviewId: 'review-1', bytes: 2_000_000, items: 2 },
+              { reviewId: 'leftovers', bytes: 1_000_000, items: 1 },
+            ],
+          },
+          { verdict: 'checkFirst', bytes: 0, items: 0, incomplete: 0, parts: [] },
+        ],
+      });
+      await start();
+
+      await waitFor(() =>
+        expect(summarizeCleanup).toHaveBeenLastCalledWith(['review-1', 'caches', 'leftovers']),
+      );
+      const safe = await screen.findByRole('group', { name: 'Safe to remove' });
+      await waitFor(() => expect(safe).toHaveTextContent('3.0 MB · 3 items'));
+      expect(safe).not.toHaveTextContent('or more');
+      expect(screen.getByRole('group', { name: 'Check first' })).toHaveTextContent('Nothing found');
+      expect(screen.queryByText(/may be more than what is shown/)).not.toBeInTheDocument();
+
+      fireEvent.click(
+        screen.getByRole('button', { name: /^Leftovers of removed applications: 1.0 MB in 1/ }),
+      );
+      expect(
+        screen.getByRole('heading', { name: 'Leftovers of removed applications' }),
+      ).toBeInTheDocument();
+    });
+
+    it('names a failed check and still shows the others', async () => {
+      vi.mocked(analyzeWorkspace).mockResolvedValue(emptyAnalysis);
+      vi.mocked(reviewDeveloperCaches).mockRejectedValueOnce('caches are unavailable');
+      vi.mocked(reviewLeftovers).mockResolvedValue({
+        supported: true,
+        review: review('leftovers'),
+        unreadable: [],
+      });
+      vi.mocked(summarizeCleanup).mockResolvedValue({
+        groups: [
+          {
+            verdict: 'safe',
+            bytes: 1_000_000,
+            items: 1,
+            incomplete: 0,
+            parts: [{ reviewId: 'leftovers', bytes: 1_000_000, items: 1 }],
+          },
+        ],
+      });
+      await start();
+
+      expect(await screen.findByText(/Failed · caches are unavailable/)).toBeInTheDocument();
+      await waitFor(() =>
+        expect(summarizeCleanup).toHaveBeenLastCalledWith(['review-1', 'leftovers']),
+      );
+      expect(await screen.findByText(/Not every check is complete/)).toBeInTheDocument();
+      expect(screen.getByRole('group', { name: 'Safe to remove' })).toHaveTextContent(
+        '1.0 MB or more',
+      );
+    });
+
+    it('starts nothing more after a stop, and does not look complete', async () => {
+      let finish: ((value: Review) => void) | undefined;
+      vi.mocked(analyzeWorkspace).mockResolvedValue(emptyAnalysis);
+      vi.mocked(reviewDeveloperCaches).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      );
+      vi.mocked(summarizeCleanup).mockResolvedValue({
+        groups: [{ verdict: 'safe', bytes: 0, items: 0, incomplete: 0, parts: [] }],
+      });
+      await start();
+      await waitFor(() => expect(finish).toBeDefined());
+
+      fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+      const operationId = vi.mocked(reviewDeveloperCaches).mock.calls[0][1];
+      expect(cancelOperation).toHaveBeenCalledWith(operationId);
+      await act(async () =>
+        finish?.({ ...review('caches'), warnings: ['The scan was stopped.'] }),
+      );
+
+      expect(await screen.findByText(/You stopped the check/)).toBeInTheDocument();
+      expect(reviewLeftovers).not.toHaveBeenCalled();
+      expect(screen.getByText('Not checked yet')).toBeInTheDocument();
+      expect(screen.getByRole('group', { name: 'Safe to remove' })).toHaveTextContent(
+        'Nothing found so far',
+      );
+    });
   });
 
   it('opens on the home folder when nothing is saved, without scanning it', async () => {

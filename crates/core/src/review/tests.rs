@@ -10,10 +10,10 @@ use crate::fs::measure_directory;
 
 /// A canonical fixture home with an engine that never touches the real Trash,
 /// history, or process table.
-struct Fixture {
+pub(super) struct Fixture {
     _root: TempDir,
-    home: PathBuf,
-    engine: Engine,
+    pub(super) home: PathBuf,
+    pub(super) engine: Engine,
 }
 
 pub(super) fn fake_trash(identity: &PathIdentity) -> Result<Option<PathBuf>, RemovalError> {
@@ -36,7 +36,7 @@ fn broken_trash(_: &PathIdentity) -> Result<Option<PathBuf>, RemovalError> {
 }
 
 impl Fixture {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let root = TempDir::new().unwrap();
         let home = fs::canonicalize(root.path()).unwrap().join("home");
         fs::create_dir_all(home.join("fake-trash")).unwrap();
@@ -52,14 +52,14 @@ impl Fixture {
         }
     }
 
-    fn directory(&self, relative: &str) -> PathBuf {
+    pub(super) fn directory(&self, relative: &str) -> PathBuf {
         let path = self.home.join(relative);
         fs::create_dir_all(&path).unwrap();
         fs::write(path.join("content.bin"), vec![7; 4096]).unwrap();
         path
     }
 
-    fn draft(&self, path: &Path) -> CandidateDraft {
+    pub(super) fn draft(&self, path: &Path) -> CandidateDraft {
         let measurement = measure_directory(path);
         CandidateDraft {
             provider: "test",
@@ -87,13 +87,13 @@ impl Fixture {
         }
     }
 
-    fn review(&self, drafts: Vec<CandidateDraft>) -> Review {
+    pub(super) fn review(&self, drafts: Vec<CandidateDraft>) -> Review {
         self.engine
             .register(&self.home, drafts, Vec::new())
             .unwrap()
     }
 
-    fn review_paths(&self, paths: &[&Path]) -> Review {
+    pub(super) fn review_paths(&self, paths: &[&Path]) -> Review {
         self.review(paths.iter().map(|path| self.draft(path)).collect())
     }
 

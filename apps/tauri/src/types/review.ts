@@ -169,6 +169,22 @@ export type ReviewPlan = {
   expiresInSeconds: number;
 };
 
+/** What several reviews found together, grouped by whether it can go. */
+export type CleanupSummary = {
+  groups: CleanupGroup[];
+  /** Reviews that are not kept anymore. Their items are missing here. */
+  expired?: string[];
+};
+
+export type CleanupGroup = {
+  verdict: Verdict;
+  bytes: number;
+  items: number;
+  /** Items that could not be measured completely. */
+  incomplete: number;
+  parts: Array<{ reviewId: string; bytes: number; items: number }>;
+};
+
 /** Everything needed to open the shared cleanup review. */
 export type CleanupRequest = {
   reviewId: string;

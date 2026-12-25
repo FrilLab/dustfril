@@ -75,9 +75,6 @@ export const ko: Record<string, string> = {
   'View history': '기록 보기',
   'No cleanup operations yet.': '아직 정리한 항목이 없습니다.',
   'Developer caches': '개발 도구 캐시',
-  'Open Cleanup': '정리 열기',
-  '{size} in {count} places, measured {date}': '{count}곳에서 {size}, {date} 측정',
-  'Not measured yet.': '아직 측정하지 않았습니다.',
 
   'Saved workspaces': '저장된 작업 폴더',
   'Never scanned': '스캔한 적 없음',
@@ -1465,6 +1462,29 @@ export const ko: Record<string, string> = {
   // Putting items back from the Trash, actions
   'Put back': '되돌리기',
   'Back at its old place': '원래 위치로 되돌림',
+
+  // Overview of what can be removed
+  'What can be removed': '지울 수 있는 것',
+  'Check everything': '전체 확인',
+  'Check everything again': '전체 다시 확인',
+  'Looks through the open folder, the developer caches, and what removed applications left behind. Nothing is changed or sent anywhere.':
+    '열린 폴더, 개발 도구 캐시, 삭제한 앱이 남긴 파일을 살펴봅니다. 아무것도 바꾸거나 전송하지 않습니다.',
+  'You stopped the check, so there may be more than what is shown.': '확인을 중지했습니다. 표시된 것보다 더 있을 수 있습니다.',
+  'Not every check is complete, so there may be more than what is shown.':
+    '일부 확인이 끝나지 않았습니다. 표시된 것보다 더 있을 수 있습니다.',
+  'Checks': '확인 항목',
+  'Not checked yet': '아직 확인하지 않음',
+  'Checking…': '확인 중…',
+  'Nothing found': '없음',
+  'Nothing found so far': '아직 발견되지 않음',
+  '{name}: {size} in {count}': '{name}: {count}개, {size}',
+  'These can go, but something may still need them. Read what happens afterwards first.':
+    '지울 수 있지만 아직 필요할 수 있습니다. 지운 뒤 어떻게 되는지 먼저 읽어 보세요.',
+  'Caches and stores of package managers and build tools such as Cargo, npm, Gradle, Xcode, Go, and CocoaPods, and caches inside the projects of your workspaces.':
+    'Cargo, npm, Gradle, Xcode, Go, CocoaPods 같은 패키지 관리자와 빌드 도구의 캐시, 그리고 작업 폴더 프로젝트 안의 캐시입니다.',
+
+  // Overview of what can be removed, states
+  'Not complete': '일부만 확인함',
 };
 
 export const ja: Record<string, string> = {
@@ -1540,9 +1560,6 @@ export const ja: Record<string, string> = {
   'View history': '履歴を表示',
   'No cleanup operations yet.': 'クリーンアップの履歴はまだありません。',
   'Developer caches': '開発ツールのキャッシュ',
-  'Open Cleanup': 'クリーンアップを開く',
-  '{size} in {count} places, measured {date}': '{count}か所で{size}、{date}に測定',
-  'Not measured yet.': 'まだ測定していません。',
 
   'Saved workspaces': '保存したワークスペース',
   'Never scanned': '未スキャン',
@@ -2929,6 +2946,29 @@ export const ja: Record<string, string> = {
   // Putting items back from the Trash, actions
   'Put back': '元に戻す',
   'Back at its old place': '元の場所に戻しました',
+
+  // Overview of what can be removed
+  'What can be removed': '削除できるもの',
+  'Check everything': 'すべて確認',
+  'Check everything again': 'すべてもう一度確認',
+  'Looks through the open folder, the developer caches, and what removed applications left behind. Nothing is changed or sent anywhere.':
+    '開いているフォルダ、開発ツールのキャッシュ、削除したアプリが残したファイルを調べます。何も変更せず、どこにも送信しません。',
+  'You stopped the check, so there may be more than what is shown.': '確認を停止しました。表示されているもの以外にもある可能性があります。',
+  'Not every check is complete, so there may be more than what is shown.':
+    '完了していない確認があります。表示されているもの以外にもある可能性があります。',
+  'Checks': '確認項目',
+  'Not checked yet': 'まだ確認していません',
+  'Checking…': '確認中…',
+  'Nothing found': '見つかりませんでした',
+  'Nothing found so far': '今のところ見つかっていません',
+  '{name}: {size} in {count}': '{name}: {count}項目、{size}',
+  'These can go, but something may still need them. Read what happens afterwards first.':
+    '削除できますが、まだ必要な場合があります。削除後にどうなるかを先に読んでください。',
+  'Caches and stores of package managers and build tools such as Cargo, npm, Gradle, Xcode, Go, and CocoaPods, and caches inside the projects of your workspaces.':
+    'Cargo、npm、Gradle、Xcode、Go、CocoaPodsなどのパッケージマネージャーとビルドツールのキャッシュ、およびワークスペースのプロジェクト内のキャッシュです。',
+
+  // Overview of what can be removed, states
+  'Not complete': '一部のみ確認',
 };
 
 /**

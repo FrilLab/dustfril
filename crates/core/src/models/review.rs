@@ -2,7 +2,9 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use super::{CacheProvider, CleanupResult, DeleteMode, Judgement, RelatedTarget, StorageFootprint};
+use super::{
+    CacheProvider, CleanupResult, DeleteMode, Judgement, RelatedTarget, StorageFootprint, Verdict,
+};
 
 /// What a candidate is, independently of whether removing it is wise.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
@@ -273,4 +275,34 @@ pub struct GoalSelection {
     pub expected_bytes: u64,
     /// What the suggested items cannot reach, or zero.
     pub missing_bytes: u64,
+}
+
+/// What several reviews found together, grouped by whether it can go.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CleanupSummary {
+    pub groups: Vec<CleanupGroup>,
+    /// Reviews that are not kept anymore. Their items are missing here.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub expired: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CleanupGroup {
+    pub verdict: Verdict,
+    pub bytes: u64,
+    pub items: usize,
+    /// Items that could not be measured completely.
+    pub incomplete: usize,
+    pub parts: Vec<CleanupPart>,
+}
+
+/// The share of one review in a group.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CleanupPart {
+    pub review_id: String,
+    pub bytes: u64,
+    pub items: usize,
 }
