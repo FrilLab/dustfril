@@ -130,25 +130,30 @@ dfr dependencies ~/projects/web --storage
 
 지원 명령:
 
-- `scan [path]`, `analyze [path]`, `snapshot [path]` (`--rust`, `--node`, `--java`)
-- `clean [path] [--dry-run] [--permanent] [--free <size>] [--rust] [--node] [--java]`
+- `scan [path]`, `analyze [path] [--json <file>]`, `snapshot [path]` (`--rust`, `--node`, `--java`, `--ecosystem <name>`)
+- `clean [path] [--dry-run] [--permanent] [--free <size>] [--ecosystem <name>]`
 - `workspaces list|add|remove|exclude|include|keep|unkeep|scan`
-- `caches list|clean`
+- `caches list [--json <file>]`, `caches clean <path>... [--dry-run] [--permanent]`
 - `related <target> [--clean <number>] [--dry-run] [--permanent]`
-- `leftovers` (macOS)
+- `leftovers [--json <file>] [--clean <number>] [--dry-run] [--permanent]` (macOS)
 - `explore [path] [--top <n>] [--installers] [--artifacts] [--search <text>] [--min-mb <n>] [--older-than-days <n>]`
 - `inventory docker|models|files [--json <file>] [--include-paths]`
 - `dependencies [path] [--compare] [--accept-baseline] [--storage] [--json <file>]`
 - `unused [path] [--run knip|cargo-machete]`
 - `audit [path] [--node]`, `security scan [path]`, `security workflows [path]`
+- `security vulnerabilities [path] --online`
 - `integrity scan [--tool <name>]...`, `integrity accept <name>...`
-- `history [--recover]`
+- `history [--json|--table] [--recover]`
 
 용량은 Finder와 같은 단위로 표시합니다. 1GB는 1,000,000,000바이트이고, `--free`와
 `--min-mb`에 적는 값도 같습니다. `--free`에 2진 단위를 쓰려면 `GiB`로 적습니다.
 
 `scan`, `analyze`, `clean`, `snapshot`은 `workspaces exclude`로 제외한 폴더를 건너뜁니다.
 저장된 설정을 읽을 수 없으면 전체를 스캔하지 않고 멈춥니다.
+
+`history`는 터미널에서는 표로, 파일이나 다른 명령으로 넘길 때는 JSON으로 출력합니다.
+`--json`으로 저장하는 보고서에는 `--include-paths`를 붙이지 않으면 전체 경로가 들어가지
+않습니다.
 
 `history --recover`는 기록 파일이 손상되었을 때 사용합니다. 손상된 파일의 이름을 바꾸어
 위치를 알려 주고 새 기록을 시작합니다. 손상된 파일은 삭제하지 않습니다.
@@ -164,7 +169,8 @@ dfr dependencies ~/projects/web --storage
 명령이나 패키지 매니저를 실행하지 않고, 네트워크 및 프로젝트 파일 변경도 사용하지
 않습니다.
 
-데스크톱 앱에서는 **취약점 DB 조회 (OSV)** 버튼을 눌렀을 때만 알려진 취약점(CVE,
+데스크톱 앱에서는 **취약점 DB 조회 (OSV)** 버튼을 눌렀을 때만, 명령에서는
+`security vulnerabilities`에 `--online`을 붙였을 때만 알려진 취약점(CVE,
 GHSA, RustSec)을 조회합니다. lockfile에 있는 패키지의 생태계·이름·정확한 버전만
 [OSV.dev](https://osv.dev)로 보내며 코드, 경로, 환경변수는 보내지 않습니다. lockfile이
 Git, URL, 다른 레지스트리에서 받았다고 기록한 패키지는 보내지 않고 미검사로 셉니다.

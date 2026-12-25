@@ -1,10 +1,11 @@
 use dustfril_core::{
     api,
+    error::DustResult,
     models::{LeftoverKind, LeftoverReview, ReviewCandidate, Verdict},
     operation::CancellationToken,
 };
 
-use crate::format::format_size;
+use crate::{cli::LeftoverArgs, commands::clean, format::format_size};
 
 const GROUPS: [(Verdict, &str); 4] = [
     (Verdict::Safe, "Safe to remove"),
@@ -13,12 +14,9 @@ const GROUPS: [(Verdict, &str); 4] = [
     (Verdict::Keep, "Keep"),
 ];
 
-pub fn execute() -> bool {
-    match api::leftovers::review(&CancellationToken::default()) {
-        Ok(review) => {
-            print_review(&review);
-            true
-        }
+pub fn execute(args: &LeftoverArgs) -> bool {
+    match run(args) {
+        Ok(succeeded) => succeeded,
         Err(error) => {
             eprintln!("{error}");
             false
@@ -26,33 +24,61 @@ pub fn execute() -> bool {
     }
 }
 
-fn print_review(result: &LeftoverReview) {
+fn run(args: &LeftoverArgs) -> DustResult<bool> {
+    let result = api::leftovers::review(&CancellationToken::default())?;
+    let listed = in_order(&result.review.candidates);
+    if !args.selection.clean.is_empty() {
+        return clean::by_number(&result.review.id, &listed, &args.selection);
+    }
+    print_review(&result, &listed);
+    if let Some(file) = &args.export.json {
+        api::export::write_json(file, &result, args.export.include_paths)?;
+    }
+    Ok(true)
+}
+
+/// The order of the list, which the numbers follow.
+fn in_order(candidates: &[ReviewCandidate]) -> Vec<&ReviewCandidate> {
+    GROUPS
+        .iter()
+        .flat_map(|(verdict, _)| {
+            candidates
+                .iter()
+                .filter(move |candidate| verdict_of(candidate) == Some(*verdict))
+        })
+        .collect()
+}
+
+fn verdict_of(candidate: &ReviewCandidate) -> Option<Verdict> {
+    Some(candidate.judgement.as_ref()?.verdict)
+}
+
+fn print_review(result: &LeftoverReview, listed: &[&ReviewCandidate]) {
     if !result.supported {
         println!("Leftovers can only be looked for on macOS.");
         return;
     }
-    let candidates = &result.review.candidates;
     for warning in &result.review.warnings {
         println!("{warning}");
     }
     println!(
         "{} items that no installed application claims. Nothing was changed.",
-        candidates.len()
+        listed.len()
     );
     for (verdict, title) in GROUPS {
-        let group = candidates
-            .iter()
-            .filter(|candidate| {
-                candidate
-                    .judgement
-                    .as_ref()
-                    .is_some_and(|judgement| judgement.verdict == verdict)
-            })
+        let group = (1..)
+            .zip(listed)
+            .filter(|(_, candidate)| verdict_of(candidate) == Some(verdict))
             .collect::<Vec<_>>();
         if !group.is_empty() {
             println!("\n== {title} ({}) ==", group.len());
-            group.into_iter().for_each(print_candidate);
+            for (number, candidate) in group {
+                print_candidate(number, candidate);
+            }
         }
+    }
+    if !listed.is_empty() {
+        println!("\nRemove items with `dfr leftovers --clean <number>`. You see the plan first.");
     }
     if !result.unreadable.is_empty() {
         println!("\nNot checked, because they could not be read:");
@@ -62,12 +88,12 @@ fn print_review(result: &LeftoverReview) {
     }
 }
 
-fn print_candidate(candidate: &ReviewCandidate) {
+fn print_candidate(number: usize, candidate: &ReviewCandidate) {
     let Some(judgement) = &candidate.judgement else {
         return;
     };
     println!(
-        "\n{}  {}  {}",
+        "\n{number:>3}. {}  {}  {}",
         kind(judgement.kind),
         candidate.path.display(),
         if candidate.footprint.partial && candidate.footprint.logical_bytes == 0 {

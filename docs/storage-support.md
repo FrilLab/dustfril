@@ -148,7 +148,8 @@ Explorer, and its results cannot be selected.
 
 `Cleanup > Leftovers` and `dfr leftovers` list items on macOS that no installed
 application claims, and decide for each whether it can be removed. The search is
-offline and reads fixed folders only. `dfr leftovers` removes nothing.
+offline and reads fixed folders only. `dfr leftovers --clean <number>` removes
+items of its list after the same review and confirmation as in the app.
 
 | Looked at | Listed when |
 | --- | --- |
