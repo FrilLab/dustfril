@@ -93,6 +93,9 @@ DustFril uses a compact two-column desktop shell:
 - List up to five largest artifacts with direct navigation into Workspace inspection,
   followed by saved workspaces, kept and excluded folders, volumes, and a concise
   recent cleanup row.
+- **What can be removed** runs every check on request and groups the result as
+  `Safe to remove`, `Check first`, and `Unknown`. Each line opens the page where the
+  items are chosen. Never select or remove here, and say when a check is missing.
 - While scanning, show counters and a **Stop** action. Show a percentage only once every
   artifact is known.
 - Say plainly when a result is stopped or incomplete.

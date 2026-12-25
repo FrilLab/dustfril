@@ -29,8 +29,10 @@ not contain most of them; see the [v0.2 notes](docs/releases/v0.2.0.md).
 - Save several workspaces and scan them together, with progress and a working stop
 - Find build output of Rust, Node.js, Java, CMake, .NET, Python, Swift,
   Dart/Flutter, Kotlin, PHP, Elixir, and Zig projects
+- See in one place what can be removed, grouped by how sure DustFril is
 - Measure and clean caches of Cargo, npm, pnpm, Yarn, Bun, Gradle, pip, Xcode,
-  and build tools inside projects
+  Go, CocoaPods, Swift packages, Dart and Flutter, NuGet, Composer, Deno, and
+  build tools inside projects
 - List what provably belongs to one project, file, or macOS application
 - Explore the largest folders and files of a folder you choose
 - Select only as much as is needed to free a given amount
@@ -47,6 +49,7 @@ not contain most of them; see the [v0.2 notes](docs/releases/v0.2.0.md).
 
 - Every cleanup is reviewed first, works once, and checks each item again
 - The Trash is the default, and a failed move never becomes a permanent deletion
+- Items in the Trash can be put back from the app, and nothing is ever replaced
 - Shared, uncertain, recent, and incompletely measured items are not preselected
 - Sizes that cannot be proven are shown as unknown
 
@@ -181,8 +184,18 @@ Commands:
 - `dependencies [path] [--compare] [--accept-baseline] [--storage] [--json <file>]`
 - `unused [path] [--run knip|cargo-machete]`
 - `audit [path] [--node]`, `security scan [path]`, `security workflows [path]`
-- `integrity scan [--tool <name>]...`
-- `history`
+- `integrity scan [--tool <name>]...`, `integrity accept <name>...`
+- `history [--recover]`
+
+Sizes use the same units as Finder: 1 GB is 1,000,000,000 bytes, also in
+`--free` and `--min-mb`. `--free` accepts `GiB` for binary units.
+
+`scan`, `analyze`, `clean`, and `snapshot` skip the folders you excluded with
+`workspaces exclude`. When the saved settings cannot be read, they stop instead
+of scanning everything.
+
+`history --recover` helps when the history file is damaged. It renames the file,
+says where it is, and starts a new history. The damaged file is never deleted.
 
 `security scan` is a read-only, offline check of `package.json`, `Cargo.toml`,
 `package-lock.json`, `pnpm-lock.yaml`, `bun.lock`, and `Cargo.lock`. It reports
@@ -246,7 +259,9 @@ as explicitly unsupported until platform-specific verifiers are added. Default
 tools are `node`, `bun`, `cargo`, `rustc`, `git`, `java`, and `gradle`; use
 repeated `--tool` flags to select a subset. A changed path or hash is reported
 as an integrity change, not as proof of malware, and a signature result is not
-a general software-trust verdict.
+a general software-trust verdict. The change is reported by every scan until you
+accept it with `integrity accept <name>` or in the app. The app and the command
+look in the same places, so both find the same program.
 
 `snapshot` runs one scan/analyze workflow and stores the existing scanner-owned
 generated artifacts (`target/`, `node_modules/`, and `build/`) in the local,
@@ -269,13 +284,13 @@ comparison as unavailable instead of presenting a misleading new baseline.
 
 | Page | What it does |
 | --- | --- |
-| Overview | Volume capacity, last results, saved workspaces, kept and excluded folders, low-space warnings |
+| Overview | Volume capacity, everything that can be removed, last results, saved workspaces, kept and excluded folders, low-space warnings |
 | Workspace | Contents of the open folder with sizes, build output of your projects, reasons, goal selection, and cleanup |
 | Explorer | Largest folders and files of a folder you choose |
 | Dependencies | Inventory, installed size, and possibly unused dependencies |
 | Cleanup | Caches, related files, leftovers of removed applications (macOS), Docker, models and browsers, old files |
 | Security | Supply chain, GitHub Actions, and executable integrity |
-| History | Past scans and cleanups, and artifact sizes over time |
+| History | Past scans and cleanups, putting items back from the Trash, and artifact sizes over time |
 
 Navigation, actions, and everything that confirms a cleanup are available in
 English, Korean, and Japanese. So are the Workspace,
