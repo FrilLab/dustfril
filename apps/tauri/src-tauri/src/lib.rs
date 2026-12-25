@@ -11,7 +11,10 @@ mod paths;
 mod vulnerabilities;
 mod workspaces;
 
-use std::{fmt::Display, path::Path};
+use std::{
+    fmt::Display,
+    path::{Path, PathBuf},
+};
 
 use contract::{
     artifact_analysis_to_dto, artifact_path, artifact_snapshot_history_to_dto,
@@ -288,6 +291,24 @@ async fn clear_activity_history() -> Result<(), String> {
         .map_err(|error| error.to_string())?
 }
 
+/// Why the history cannot be understood, or `None` when it can.
+#[tauri::command]
+async fn damaged_activity_history() -> Result<Option<String>, String> {
+    tokio::task::spawn_blocking(history::damage)
+        .await
+        .map_err(|error| error.to_string())
+}
+
+/// Keeps a damaged history under another name and starts a new one.
+#[tauri::command]
+async fn set_aside_activity_history() -> Result<PathBuf, String> {
+    tokio::task::spawn_blocking(|| {
+        api::history::set_aside_damaged().map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 #[tauri::command]
 async fn load_cleanup_history() -> Result<Vec<CleanupHistoryEntryDto>, String> {
     tokio::task::spawn_blocking(|| {
@@ -454,6 +475,23 @@ async fn integrity_scan(options: IntegrityScanOptions) -> Result<IntegrityScanRe
     .map_err(|error| error.to_string())?
 }
 
+/// Accepts one reported change as the new baseline of a tool. Core refuses
+/// when the tool is no longer in the state that was shown.
+#[tauri::command]
+async fn accept_integrity_change(
+    tool: String,
+    resolved_path: PathBuf,
+    sha256: String,
+) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || {
+        let baseline_path = api::integrity::state_path().map_err(|error| error.to_string())?;
+        api::integrity::accept(&tool.into(), &resolved_path, &sha256, &baseline_path)
+            .map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 /// Runs the local, read-only GitHub Actions workflow security scan.
 ///
 /// The command deliberately does not record activity history: workflow
@@ -512,6 +550,8 @@ pub fn run() {
             refresh_storage_volume,
             load_activity_history,
             clear_activity_history,
+            damaged_activity_history,
+            set_aside_activity_history,
             load_cleanup_history,
             load_artifact_snapshot_history,
             load_dependency_inventory,
@@ -521,6 +561,7 @@ pub fn run() {
             security_scan,
             vulnerabilities::scan_vulnerabilities,
             integrity_scan,
+            accept_integrity_change,
             workflow_scan,
         ])
         .run(tauri::generate_context!())
@@ -529,8 +570,6 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
-
     use super::*;
 
     #[test]

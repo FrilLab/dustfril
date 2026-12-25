@@ -8,17 +8,19 @@ use crate::{
 };
 
 pub fn scan(root: &Path, ecosystems: &[Ecosystem]) -> DustResult<ScanResult> {
+    scan_with(root, ecosystems, &WalkOptions::default())
+}
+
+pub(crate) fn scan_with(
+    root: &Path,
+    ecosystems: &[Ecosystem],
+    options: &WalkOptions,
+) -> DustResult<ScanResult> {
     let mut result = ScanResult {
         access_summary: ScanAccessSummary::new(root),
         ..ScanResult::default()
     };
-    match discover(
-        root,
-        ecosystems,
-        &WalkOptions::default(),
-        &mut result,
-        |_| {},
-    ) {
+    match discover(root, ecosystems, options, &mut result, |_| {}) {
         Ok(()) => Ok(result),
         Err(source @ DustError::InvalidPath(_)) => Err(source),
         Err(source) => Err(DustError::ScanAccess {

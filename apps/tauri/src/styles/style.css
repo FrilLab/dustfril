@@ -3044,3 +3044,16 @@ button.scope-open:hover:not(:disabled) strong {
     transition-duration: 0.01ms !important;
   }
 }
+
+.integrity-accept {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.banner-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}

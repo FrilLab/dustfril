@@ -718,8 +718,6 @@ export const ko: Record<string, string> = {
   'Not observed': '확인되지 않음',
 
   // Executable integrity
-  'Compare PATH-resolved developer tools against the local baseline. Reads metadata and bytes only; never launches a tool.':
-    'PATH에서 찾은 개발 도구를 로컬 기준과 비교합니다. 메타데이터와 파일 내용만 읽고 도구를 실행하지 않습니다.',
   'Restore defaults': '기본값 복원',
   'Run integrity scan': '무결성 스캔 실행',
   'Executable integrity scan controls': '실행 파일 무결성 스캔 설정',
@@ -733,8 +731,6 @@ export const ko: Record<string, string> = {
   'Comparing a new scan with the previous result…': '새 스캔을 이전 결과와 비교하는 중…',
   'The latest scan failed: {error}. The result below is from the previous completed scan.':
     '최근 스캔이 실패했습니다: {error}. 아래는 이전에 완료한 스캔 결과입니다.',
-  'A changed path or hash is integrity evidence for review, not proof of malware or compromise. Unsigned, invalid, and unsupported signature states are reported as evidence only. Core persists each successful observation as the next baseline.':
-    '경로나 해시가 바뀌었다고 해서 악성 코드나 침해가 확인된 것은 아니며, 검토에 참고할 근거입니다. 서명 없음, 잘못된 서명, 지원하지 않는 서명도 참고용으로만 표시합니다. 검사에 성공하면 그 결과가 다음 기준이 됩니다.',
   Checked: '확인함',
   '{count} tool checked': '도구 {count}개 확인함',
   '{count} tools checked': '도구 {count}개 확인함',
@@ -1327,6 +1323,28 @@ export const ko: Record<string, string> = {
   '{path} is excluded from scans': '{path}은(는) 스캔에서 제외되어 있음',
   'already included in {path}': '이미 {path}에 포함되어 있음',
   '{reason} ({kind})': '{reason} ({kind})',
+
+  // Executable integrity: accepting a change
+  'A changed path or hash is integrity evidence for review, not proof of malware or compromise. Unsigned, invalid, and unsupported signature states are reported as evidence only. A change is reported again on every scan until you accept it.':
+    '경로나 해시가 바뀐 것은 확인해 볼 근거일 뿐, 악성코드나 침해의 증거가 아닙니다. 서명 없음, 잘못된 서명, 지원 안 함도 참고 정보로만 표시합니다. 바뀐 내용은 받아들일 때까지 스캔할 때마다 다시 알립니다.',
+  'Compare developer tools with the local baseline. DustFril looks in PATH and the usual install folders. Reads metadata and bytes only; never launches a tool.':
+    '개발 도구를 저장된 기준과 비교합니다. PATH와 일반적인 설치 폴더에서 찾습니다. 메타데이터와 내용만 읽고 도구를 실행하지 않습니다.',
+  'The change was not accepted: {error}': '변경을 받아들이지 못했습니다: {error}',
+  'Accept it only if you know why it changed, for example after an update. This path and hash become the new baseline.':
+    '업데이트처럼 바뀐 이유를 알 때만 받아들이세요. 지금의 경로와 해시가 새 기준이 됩니다.',
+  'Accept this change': '이 변경 받아들이기',
+  'Accept the change of {tool}': '{tool} 변경 받아들이기',
+  'Review again: {tool} changed since it was checked': '{tool}이(가) 검사한 뒤에 또 바뀌었습니다. 다시 스캔하세요.',
+
+  // Damaged activity history
+  'The activity history {path} cannot be read: {error}': '활동 기록 파일 {path}을(를) 읽을 수 없습니다: {error}',
+  'Until this is solved, no new activity is recorded. DustFril can keep the damaged file under another name and start a new history.':
+    '해결할 때까지 새 활동이 기록되지 않습니다. 깨진 파일은 다른 이름으로 남겨 두고 새 기록을 시작할 수 있습니다.',
+  'The earlier activity will no longer be shown here. Continue?': '이전 활동은 더 이상 여기에 표시되지 않습니다. 계속할까요?',
+  'Keep the file and start over': '파일을 남기고 새로 시작',
+  'Start a new history…': '새 기록 시작…',
+  'A new history was started. The damaged file was kept as {path}.':
+    '새 기록을 시작했습니다. 깨진 파일은 {path}에 남겨 두었습니다.',
 };
 
 export const ja: Record<string, string> = {
@@ -2045,8 +2063,6 @@ export const ja: Record<string, string> = {
   'Not observed': '確認されていません',
 
   // Executable integrity
-  'Compare PATH-resolved developer tools against the local baseline. Reads metadata and bytes only; never launches a tool.':
-    'PATHで見つかった開発ツールをローカルの基準と比較します。メタデータとファイルの内容だけを読み取り、ツールは起動しません。',
   'Restore defaults': '初期設定に戻す',
   'Run integrity scan': '整合性スキャンを実行',
   'Executable integrity scan controls': '実行ファイルの整合性スキャンの設定',
@@ -2060,8 +2076,6 @@ export const ja: Record<string, string> = {
   'Comparing a new scan with the previous result…': '新しいスキャンを前回の結果と比較中…',
   'The latest scan failed: {error}. The result below is from the previous completed scan.':
     '最新のスキャンに失敗しました: {error}。以下は前回完了したスキャンの結果です。',
-  'A changed path or hash is integrity evidence for review, not proof of malware or compromise. Unsigned, invalid, and unsupported signature states are reported as evidence only. Core persists each successful observation as the next baseline.':
-    'パスやハッシュの変更は確認のための手がかりであり、マルウェアや侵害の証拠ではありません。未署名、無効、未対応の署名も参考情報として表示します。検査に成功すると、その結果が次の基準になります。',
   Checked: '確認済み',
   '{count} tool checked': 'ツール{count}件を確認',
   '{count} tools checked': 'ツール{count}件を確認',
@@ -2654,6 +2668,27 @@ export const ja: Record<string, string> = {
   '{path} is excluded from scans': '{path}はスキャンから除外されています',
   'already included in {path}': 'すでに{path}に含まれています',
   '{reason} ({kind})': '{reason} ({kind})',
+
+  // Executable integrity: accepting a change
+  'A changed path or hash is integrity evidence for review, not proof of malware or compromise. Unsigned, invalid, and unsupported signature states are reported as evidence only. A change is reported again on every scan until you accept it.':
+    'パスやハッシュの変化は確認のための手がかりであり、マルウェアや侵害の証拠ではありません。署名なし、無効な署名、未対応も参考情報としてのみ表示します。変更は承認するまでスキャンのたびに表示されます。',
+  'Compare developer tools with the local baseline. DustFril looks in PATH and the usual install folders. Reads metadata and bytes only; never launches a tool.':
+    '開発ツールを保存済みの基準と比較します。PATHと一般的なインストール先を探します。メタデータと内容だけを読み取り、ツールは実行しません。',
+  'The change was not accepted: {error}': '変更を承認できませんでした: {error}',
+  'Accept it only if you know why it changed, for example after an update. This path and hash become the new baseline.':
+    'アップデートなど、変わった理由が分かる場合だけ承認してください。現在のパスとハッシュが新しい基準になります。',
+  'Accept this change': 'この変更を承認',
+  'Accept the change of {tool}': '{tool}の変更を承認',
+  'Review again: {tool} changed since it was checked': '{tool}はスキャン後にまた変わりました。もう一度スキャンしてください。',
+
+  // Damaged activity history
+  'The activity history {path} cannot be read: {error}': 'アクティビティ履歴 {path} を読み取れません: {error}',
+  'Until this is solved, no new activity is recorded. DustFril can keep the damaged file under another name and start a new history.':
+    '解決するまで新しいアクティビティは記録されません。壊れたファイルを別名で残し、新しい履歴を始めることができます。',
+  'The earlier activity will no longer be shown here. Continue?': '以前のアクティビティはここに表示されなくなります。続けますか？',
+  'Keep the file and start over': 'ファイルを残して新しく始める',
+  'Start a new history…': '新しい履歴を始める…',
+  'A new history was started. The damaged file was kept as {path}.': '新しい履歴を始めました。壊れたファイルは {path} に残しています。',
 };
 
 /**
@@ -2697,4 +2732,6 @@ export const messageTemplates: string[] = [
   'Installed by {package} on {date}, {present} of {files} files left',
   'Installed by {package}, {present} of {files} files left',
   '{reason} ({kind})',
+  'Review again: {tool} changed since it was checked',
+  'The activity history {path} cannot be read: {error}',
 ];

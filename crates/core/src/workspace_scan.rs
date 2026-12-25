@@ -14,8 +14,9 @@ use crate::{
     error::{DustError, DustResult},
     fs::{DirectoryMeasurement, WalkOptions, file_id},
     models::{
-        Artifact, ArtifactAnalysis, ScanAccessSummary, ScanPhase, ScanProgress, ScanResult,
-        ScannedRoot, SkippedRoot, WorkspaceScan, WorkspaceScanRequest, normalize_artifacts,
+        AnalysisResult, Artifact, ArtifactAnalysis, Ecosystem, ScanAccessSummary, ScanPhase,
+        ScanProgress, ScanResult, ScannedRoot, SkippedRoot, WorkspaceScan, WorkspaceScanRequest,
+        normalize_artifacts,
     },
     operation::CancellationToken,
     scanner,
@@ -144,6 +145,26 @@ pub(crate) fn scan(
         elapsed_ms: reporter.elapsed_ms(),
         first_result_ms: reporter.first_result_ms(),
     })
+}
+
+/// Scans and measures one folder without what the user excluded. Unlike a scan
+/// of saved workspaces, it fails when a folder below `root` cannot be read.
+pub(crate) fn scan_folder(
+    root: &Path,
+    ecosystems: &[Ecosystem],
+    exclusions: &[PathBuf],
+) -> DustResult<(ScanResult, AnalysisResult)> {
+    let canonical = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    if let Some(excluded) = exclusions.iter().find(|path| canonical.starts_with(path)) {
+        return Err(DustError::Excluded(excluded.clone()));
+    }
+    let options = WalkOptions {
+        excluded: exclusions_within(root, exclusions),
+        ..WalkOptions::default()
+    };
+    let scan = scanner::scan_with(root, ecosystems, &options)?;
+    let analysis = Analyzer::analyze_excluding(scan.clone(), &options.excluded)?;
+    Ok((scan, analysis))
 }
 
 /// Measures one artifact, or returns `None` when a cancelled measurement would

@@ -2,6 +2,7 @@ use std::path::Path;
 
 use dustfril_core::{
     api,
+    error::DustError,
     models::{ActivityKind, ActivityRecord, Ecosystem, ScanResult, SecurityReport},
 };
 use serde::Serialize;
@@ -70,6 +71,15 @@ pub fn load_entries() -> Result<Vec<ActivityRecordDto>, String> {
         .rev()
         .map(activity_record_to_dto)
         .collect()
+}
+
+/// Why the history cannot be understood. Other errors are not damage, because
+/// moving the file would not solve them.
+pub fn damage() -> Option<String> {
+    match api::history::load_all() {
+        Err(error @ DustError::DamagedHistory { .. }) => Some(error.to_string()),
+        _ => None,
+    }
 }
 
 pub fn clear() -> Result<(), String> {

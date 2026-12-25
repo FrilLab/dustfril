@@ -37,7 +37,7 @@ fn main() -> ExitCode {
 
         Commands::Workspaces(args) => commands::workspaces::execute(args.command),
 
-        Commands::History => commands::history::execute(),
+        Commands::History(args) => commands::history::execute(&args),
 
         Commands::Audit(args) => commands::audit::execute(&args),
 
@@ -58,6 +58,7 @@ fn main() -> ExitCode {
 
         Commands::Integrity(args) => match args.command {
             cli::IntegrityCommands::Scan(args) => commands::integrity::scan(&args),
+            cli::IntegrityCommands::Accept(args) => commands::integrity::accept(&args),
         },
     };
 

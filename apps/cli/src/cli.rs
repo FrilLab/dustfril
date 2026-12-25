@@ -52,7 +52,7 @@ pub enum Commands {
     Workspaces(WorkspacesArgs),
 
     /// Show the unified local activity history
-    History,
+    History(HistoryArgs),
 
     /// Audit lifecycle scripts
     Audit(PathArgs),
@@ -244,6 +244,22 @@ pub struct IntegrityArgs {
 pub enum IntegrityCommands {
     /// Inspect development-tool executables without launching them
     Scan(IntegrityScanArgs),
+    /// Accept the current state of changed tools as their new baseline
+    Accept(IntegrityAcceptArgs),
+}
+
+#[derive(Args)]
+pub struct IntegrityAcceptArgs {
+    /// Tool names, as shown by the scan
+    #[arg(required = true, value_name = "NAME")]
+    pub tools: Vec<String>,
+}
+
+#[derive(Args)]
+pub struct HistoryArgs {
+    /// Set a damaged history file aside and start a new one
+    #[arg(long)]
+    pub recover: bool,
 }
 
 #[derive(Args)]
@@ -557,7 +573,7 @@ mod tests {
     fn cli_parses_history_command() {
         let cli = Cli::try_parse_from(["dfr", "history"]).unwrap();
 
-        assert!(matches!(cli.command, Commands::History));
+        assert!(matches!(cli.command, Commands::History(_)));
     }
 
     #[test]
@@ -576,7 +592,9 @@ mod tests {
         let Commands::Integrity(args) = cli.command else {
             panic!("expected integrity command");
         };
-        let IntegrityCommands::Scan(args) = args.command;
+        let IntegrityCommands::Scan(args) = args.command else {
+            panic!("expected scan command");
+        };
         assert_eq!(args.tools(), vec!["node".into(), "git".into()]);
     }
 

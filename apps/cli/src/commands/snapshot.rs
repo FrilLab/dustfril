@@ -21,17 +21,10 @@ pub fn execute(args: PathArgs) -> bool {
     }
 
     let ecosystems = args.ecosystems();
-    let scan = match api::scan(&path, &ecosystems) {
-        Ok(scan) => scan,
+    let (_, analysis) = match api::workspaces::scan_folder(&path, &ecosystems) {
+        Ok(scanned) => scanned,
         Err(error) => {
             eprintln!("Snapshot scan failed: {error}");
-            return false;
-        }
-    };
-    let analysis = match api::analyze(scan) {
-        Ok(analysis) => analysis,
-        Err(error) => {
-            eprintln!("Snapshot analysis failed: {error}");
             return false;
         }
     };

@@ -5,10 +5,8 @@ import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { countLabel, useTranslate } from '../../../i18n/language';
 import { translateMessage } from '../../../i18n/messages';
-import type { AsyncOperationState } from '../../../model/async';
 import type {
   IntegrityCheck,
-  IntegrityScanResponse,
   IntegrityStatus,
   SignatureReport,
   SignatureStatus,
@@ -50,7 +48,6 @@ export function ExecutableIntegrityView({
   const t = useTranslate();
   const [selectedTools, setSelectedTools] = useState(defaultIntegrityTools);
   const [customTool, setCustomTool] = useState('');
-  const result = integrity.result;
 
   const toolChoices = useMemo(
     () => [
@@ -83,7 +80,7 @@ export function ExecutableIntegrityView({
           <h1>{t('Executable Integrity')}</h1>
           <p className="view-subtitle">
             {t(
-              'Compare PATH-resolved developer tools against the local baseline. Reads metadata and bytes only; never launches a tool.',
+              'Compare developer tools with the local baseline. DustFril looks in PATH and the usual install folders. Reads metadata and bytes only; never launches a tool.',
             )}
           </p>
         </div>
@@ -158,19 +155,14 @@ export function ExecutableIntegrityView({
         </div>
       </section>
 
-      <IntegrityScanContent operation={integrity.operation} result={result} />
+      <IntegrityScanContent integrity={integrity} />
     </div>
   );
 }
 
-function IntegrityScanContent({
-  operation,
-  result,
-}: {
-  operation: AsyncOperationState<IntegrityScanResponse>;
-  result: IntegrityScanResponse | undefined;
-}) {
+function IntegrityScanContent({ integrity }: { integrity: ExecutableIntegrityState }) {
   const t = useTranslate();
+  const { operation, result } = integrity;
   if (!result && operation.status === 'idle') {
     return (
       <AsyncStatePanel
@@ -228,11 +220,19 @@ function IntegrityScanContent({
         </StatusBanner>
       ) : null}
 
+      {integrity.acceptError ? (
+        <StatusBanner tone="danger" role="alert">
+          {t('The change was not accepted: {error}', {
+            error: translateMessage(t, integrity.acceptError),
+          })}
+        </StatusBanner>
+      ) : null}
+
       <IntegritySummary checks={result.checks} />
 
       <StatusBanner tone="neutral" role="status">
         {t(
-          'A changed path or hash is integrity evidence for review, not proof of malware or compromise. Unsigned, invalid, and unsupported signature states are reported as evidence only. Core persists each successful observation as the next baseline.',
+          'A changed path or hash is integrity evidence for review, not proof of malware or compromise. Unsigned, invalid, and unsupported signature states are reported as evidence only. A change is reported again on every scan until you accept it.',
         )}
       </StatusBanner>
 
@@ -240,6 +240,8 @@ function IntegrityScanContent({
         {result.checks.map((check) => (
           <IntegrityCheckRow
             check={check}
+            busy={integrity.busy}
+            onAccept={integrity.accept}
             key={`${check.requestedTool}-${check.observation?.resolvedPath ?? check.status}`}
           />
         ))}
@@ -286,13 +288,21 @@ function IntegritySummary({ checks }: { checks: IntegrityCheck[] }) {
   );
 }
 
-function IntegrityCheckRow({ check }: { check: IntegrityCheck }) {
+function IntegrityCheckRow({
+  check,
+  busy,
+  onAccept,
+}: {
+  check: IntegrityCheck;
+  busy: boolean;
+  onAccept: ExecutableIntegrityState['accept'];
+}) {
   const t = useTranslate();
   const current = check.observation;
   const previous = check.previousObservation;
+  const changed = check.status === 'contentChanged' || check.status === 'resolvedPathChanged';
   const needsAttention =
-    check.status === 'contentChanged' ||
-    check.status === 'resolvedPathChanged' ||
+    changed ||
     check.status === 'inspectionFailed' ||
     check.signature?.status === 'invalid';
 
@@ -356,6 +366,25 @@ function IntegrityCheckRow({ check }: { check: IntegrityCheck }) {
           <StatusBanner tone="warning" role="status">
             <strong>{check.failure.kind}:</strong> {translateMessage(t, check.failure.message)}
           </StatusBanner>
+        ) : null}
+
+        {changed && current ? (
+          <div className="integrity-accept">
+            <p className="muted-copy">
+              {t(
+                'Accept it only if you know why it changed, for example after an update. This path and hash become the new baseline.',
+              )}
+            </p>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void onAccept(current)}
+              disabled={busy}
+              aria-label={t('Accept the change of {tool}', { tool: check.requestedTool })}
+            >
+              {t('Accept this change')}
+            </Button>
+          </div>
         ) : null}
 
         <SignatureEvidence report={check.signature} />

@@ -362,6 +362,9 @@ export function AppShell() {
                   entries={app.historyEntries}
                   busy={app.busyAction !== null}
                   error={app.error}
+                  damage={app.historyDamage}
+                  keptAs={app.historyKeptAs}
+                  onSetAside={app.handleSetAsideHistory}
                   onClearHistory={app.handleClearHistory}
                 />
               ) : null}

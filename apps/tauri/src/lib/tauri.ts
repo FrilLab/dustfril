@@ -64,6 +64,7 @@ const commands = {
   securityScan: 'security_scan',
   scanVulnerabilities: 'scan_vulnerabilities',
   integrityScan: 'integrity_scan',
+  acceptIntegrityChange: 'accept_integrity_change',
   workflowScan: 'workflow_scan',
   suggestForGoal: 'suggest_for_goal',
   prepareCleanup: 'prepare_cleanup',
@@ -90,6 +91,8 @@ const commands = {
   searchExplored: 'search_explored',
   loadActivityHistory: 'load_activity_history',
   clearActivityHistory: 'clear_activity_history',
+  damagedActivityHistory: 'damaged_activity_history',
+  setAsideActivityHistory: 'set_aside_activity_history',
   loadCleanupHistory: 'load_cleanup_history',
   loadArtifactSnapshotHistory: 'load_artifact_snapshot_history',
   loadDependencyInventory: 'load_dependency_inventory',
@@ -283,6 +286,11 @@ export function scanExecutableIntegrity(options: IntegrityScanOptions) {
   return invoke<IntegrityScanResponse>(commands.integrityScan, { options });
 }
 
+/** Accepts the reported state of one tool. Rejects when it changed again. */
+export function acceptIntegrityChange(tool: string, resolvedPath: string, sha256: string) {
+  return invoke<void>(commands.acceptIntegrityChange, { tool, resolvedPath, sha256 });
+}
+
 export function workflowSecurityScan(options: RunOptions) {
   return invoke<WorkflowScanResponse>(commands.workflowScan, { options });
 }
@@ -324,6 +332,16 @@ export function loadActivityHistory() {
 
 export function clearActivityHistory() {
   return invoke<void>(commands.clearActivityHistory);
+}
+
+/** Why the history cannot be understood, or `null` when it can. */
+export function damagedActivityHistory() {
+  return invoke<string | null>(commands.damagedActivityHistory);
+}
+
+/** Keeps a damaged history under another name. Resolves to where it is now. */
+export function setAsideActivityHistory() {
+  return invoke<string>(commands.setAsideActivityHistory);
 }
 
 export function loadArtifactSnapshotHistory(root: string) {

@@ -140,6 +140,14 @@ pub fn clear() -> DustResult<()> {
     persist::with_lock(&path, || clear_file(&path))
 }
 
+/// Moves a damaged history aside so that recording works again, and returns
+/// where it is now. A readable history is left alone.
+pub fn set_aside_damaged() -> DustResult<PathBuf> {
+    let path = history_path()?;
+
+    persist::with_lock(&path, || set_aside_file(&path))
+}
+
 pub fn history_path() -> io::Result<PathBuf> {
     persist::state_path("history.json")
 }
@@ -149,8 +157,11 @@ fn load_unlocked(path: &Path) -> DustResult<Vec<ActivityRecord>> {
         return Ok(Vec::new());
     }
 
-    let json = fs::read_to_string(path)?;
-    let (mut records, was_legacy) = decode(&json)?;
+    let (mut records, was_legacy) =
+        decode(&fs::read(path)?).map_err(|reason| DustError::DamagedHistory {
+            path: path.to_path_buf(),
+            reason,
+        })?;
 
     if was_legacy || records.len() > MAX_HISTORY_RECORDS {
         retain_latest(&mut records);
@@ -191,8 +202,19 @@ fn clear_file(path: &Path) -> DustResult<()> {
     }
 }
 
-fn decode(json: &str) -> DustResult<(Vec<ActivityRecord>, bool)> {
-    let value: Value = serde_json::from_str(json).map_err(json_error)?;
+fn set_aside_file(path: &Path) -> DustResult<PathBuf> {
+    match load_unlocked(path) {
+        Err(DustError::DamagedHistory { .. }) => Ok(persist::set_aside(path)?),
+        Err(error) => Err(error),
+        Ok(_) => Err(DustError::Io(io::Error::other(
+            "The activity history is readable, so it was not set aside",
+        ))),
+    }
+}
+
+fn decode(json: &[u8]) -> Result<(Vec<ActivityRecord>, bool), String> {
+    let json_error = |error: serde_json::Error| error.to_string();
+    let value: Value = serde_json::from_slice(json).map_err(json_error)?;
 
     if value.is_array() {
         let legacy_entries: Vec<CleanupHistoryEntry> =
@@ -209,10 +231,10 @@ fn decode(json: &str) -> DustResult<(Vec<ActivityRecord>, bool)> {
     let history: ActivityHistoryFile = serde_json::from_value(value).map_err(json_error)?;
 
     if history.version != HISTORY_VERSION {
-        return Err(DustError::Io(io::Error::other(format!(
+        return Err(format!(
             "Unsupported activity history version: {}",
             history.version
-        ))));
+        ));
     }
 
     Ok((history.records, false))
@@ -320,6 +342,39 @@ mod tests {
     }
 
     #[test]
+    fn a_damaged_history_is_set_aside_and_recording_works_again() {
+        let temp = TempDir::new().unwrap();
+        let path = temp.path().join("history.json");
+        let newer = br#"{"version": 99, "records": []}"#;
+
+        for damaged in [b"".as_slice(), b"not json", b"\xff\xfe", newer] {
+            fs::write(&path, damaged).unwrap();
+            assert!(matches!(
+                record_to(&path, activity("lost")),
+                Err(DustError::DamagedHistory { .. })
+            ));
+
+            let kept = set_aside_file(&path).unwrap();
+
+            assert_eq!(fs::read(kept).unwrap(), damaged);
+            record_to(&path, activity("new")).unwrap();
+            assert_eq!(load_unlocked(&path).unwrap().len(), 1);
+        }
+    }
+
+    #[test]
+    fn a_readable_or_missing_history_is_not_set_aside() {
+        let temp = TempDir::new().unwrap();
+        let path = temp.path().join("history.json");
+        assert!(set_aside_file(&path).is_err());
+
+        record_to(&path, activity("kept")).unwrap();
+        assert!(set_aside_file(&path).is_err());
+
+        assert_eq!(load_unlocked(&path).unwrap()[0].id, "kept");
+    }
+
+    #[test]
     fn clearing_malformed_history_reports_an_explicit_error() {
         let temp = TempDir::new().unwrap();
         let path = temp.path().join("history.json");
@@ -422,7 +477,7 @@ mod tests {
 
         let result = load_unlocked(&path);
 
-        assert!(matches!(result, Err(DustError::Io(_))));
+        assert!(matches!(result, Err(DustError::DamagedHistory { .. })));
         assert_eq!(std::fs::read_to_string(path).unwrap(), original);
     }
 
@@ -435,7 +490,7 @@ mod tests {
         let result = load_unlocked(&path);
 
         assert!(
-            matches!(result, Err(DustError::Io(error)) if error.to_string().contains("Unsupported activity history version: 2"))
+            matches!(result, Err(DustError::DamagedHistory { reason, .. }) if reason.contains("Unsupported activity history version: 2"))
         );
     }
 

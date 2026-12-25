@@ -22,6 +22,9 @@ describe('HistoryView', () => {
       <HistoryView
         entries={[entry]}
         busy={false}
+        damage={null}
+        keptAs={null}
+        onSetAside={() => undefined}
         error={null}
         onClearHistory={onClearHistory}
       />,
@@ -46,6 +49,9 @@ describe('HistoryView', () => {
         <HistoryView
           entries={entries}
           busy={false}
+          damage={null}
+          keptAs={null}
+          onSetAside={() => undefined}
           error={null}
           onClearHistory={async () => setEntries([])}
         />
@@ -69,6 +75,9 @@ describe('HistoryView', () => {
         <HistoryView
           entries={[entry]}
           busy={false}
+          damage={null}
+          keptAs={null}
+          onSetAside={() => undefined}
           error={error}
           onClearHistory={async () => {
             const message = 'History is unavailable.';
@@ -86,5 +95,51 @@ describe('HistoryView', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('History is unavailable.'));
     expect(screen.getByText('dustfril')).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('sets a damaged history aside only after a confirmation', () => {
+    const onSetAside = vi.fn();
+    const props = {
+      entries: [],
+      busy: false,
+      error: null,
+      keptAs: null,
+      onSetAside,
+      onClearHistory: vi.fn(),
+    };
+    const { rerender } = render(
+      <HistoryView
+        {...props}
+        damage="The activity history /data/history.json cannot be read: expected value"
+      />,
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent('/data/history.json');
+    // An empty list would look like a history without activity.
+    expect(screen.queryByText('No activity yet')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Start a new history…' }));
+    expect(onSetAside).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep the file and start over' }));
+    expect(onSetAside).toHaveBeenCalledOnce();
+
+    rerender(<HistoryView {...props} damage={null} keptAs="/data/history.json.damaged-1" />);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('/data/history.json.damaged-1');
+  });
+
+  it('offers nothing to recover for a readable history', () => {
+    render(
+      <HistoryView
+        entries={[]}
+        busy={false}
+        error={null}
+        damage={null}
+        keptAs={null}
+        onSetAside={vi.fn()}
+        onClearHistory={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Start a new history…' })).not.toBeInTheDocument();
   });
 });

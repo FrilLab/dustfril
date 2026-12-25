@@ -33,8 +33,15 @@ pub enum DustError {
     /// Indicates that a review or its one-time token is unknown, expired, or
     /// already used, so the target must be reviewed again.
     StaleReview(String),
+    /// Indicates that the user excluded this folder from scans.
+    Excluded(std::path::PathBuf),
     /// Indicates that persisted workspace preferences are invalid.
     Preferences(String),
+    /// Indicates that the activity history file cannot be understood.
+    DamagedHistory {
+        path: std::path::PathBuf,
+        reason: String,
+    },
     /// Indicates that the operation stopped because the caller cancelled it.
     Cancelled,
     /// Indicates that Git status could not be read for an integrity check.
@@ -95,9 +102,19 @@ impl fmt::Display for DustError {
             DustError::InvalidCleanupSelection(message) => {
                 write!(f, "Invalid cleanup selection: {message}")
             }
+            DustError::Excluded(path) => {
+                write!(f, "{} is excluded from scans", path.display())
+            }
             DustError::StaleReview(message) => write!(f, "Review again: {message}"),
             DustError::Preferences(message) => {
                 write!(f, "Workspace preferences error: {message}")
+            }
+            DustError::DamagedHistory { path, reason } => {
+                write!(
+                    f,
+                    "The activity history {} cannot be read: {reason}",
+                    path.display()
+                )
             }
             DustError::Cancelled => write!(f, "Operation cancelled"),
             DustError::Git(message) => {

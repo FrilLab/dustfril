@@ -21,7 +21,8 @@ pub fn state_path() -> std::io::Result<PathBuf> {
     integrity::state_path()
 }
 
-/// Resolves and compares selected tools against a local baseline using PATH.
+/// Resolves and compares selected tools against a local baseline. A changed
+/// tool stays changed until `accept` is called for it.
 pub fn scan(tools: &[ToolSpec], baseline_path: &Path) -> DustResult<IntegrityReport> {
     integrity::scan(tools, baseline_path)
 }
@@ -44,6 +45,17 @@ pub fn scan_with_path_value(
 ) -> DustResult<IntegrityReport> {
     let resolver = integrity::ToolResolver::from_path(path);
     integrity::scan_with_resolver(tools, &resolver, baseline_path)
+}
+
+/// Accepts a reported change as the new baseline of one tool. Fails when the
+/// tool is no longer in the state that was reported.
+pub fn accept(
+    tool: &ToolSpec,
+    resolved_path: &Path,
+    sha256: &str,
+    baseline_path: &Path,
+) -> DustResult<()> {
+    integrity::accept(tool, resolved_path, sha256, baseline_path)
 }
 
 /// Inspects one tool without comparing or persisting it.

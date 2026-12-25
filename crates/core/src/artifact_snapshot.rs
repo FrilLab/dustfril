@@ -1,13 +1,10 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fs::{self, OpenOptions},
-    io::{self, Write},
+    fs, io,
     path::{Path, PathBuf},
-    sync::{Mutex, OnceLock},
 };
 
 use chrono::Utc;
-use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -19,10 +16,8 @@ use crate::{
         MAX_ARTIFACT_SNAPSHOTS_PER_WORKSPACE, compare_artifact_snapshots,
         is_scanner_owned_artifact,
     },
+    persist,
 };
-
-static NEXT_TEMP_FILE_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-static SNAPSHOT_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct ArtifactSnapshotState {
@@ -69,12 +64,11 @@ impl ArtifactSnapshotStore {
 
     /// Loads all retained snapshots in deterministic workspace order.
     pub fn load_all(&self) -> DustResult<Vec<ArtifactSnapshot>> {
-        let _guard = snapshot_lock()
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        let state = load_state(&self.path)?;
+        persist::with_lock(&self.path, || {
+            let state = load_state(&self.path)?;
 
-        Ok(state.workspaces.into_values().flatten().collect())
+            Ok(state.workspaces.into_values().flatten().collect())
+        })
     }
 
     /// Forgets the snapshots of one workspace if they are still `expected`.
@@ -83,19 +77,18 @@ impl ArtifactSnapshotStore {
         workspace_id: &str,
         expected: &[ArtifactSnapshot],
     ) -> DustResult<bool> {
-        let _guard = snapshot_lock()
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        let mut state = load_state(&self.path)?;
-        if state.workspaces.get(workspace_id).map(Vec::as_slice) != Some(expected) {
-            return Ok(false);
-        }
-        state.workspaces.remove(workspace_id);
-        if let Some(metadata) = &mut state.retention_metadata {
-            metadata.remove(workspace_id);
-        }
-        save_state(&self.path, &state)?;
-        Ok(true)
+        persist::with_lock(&self.path, || {
+            let mut state = load_state(&self.path)?;
+            if state.workspaces.get(workspace_id).map(Vec::as_slice) != Some(expected) {
+                return Ok(false);
+            }
+            state.workspaces.remove(workspace_id);
+            if let Some(metadata) = &mut state.retention_metadata {
+                metadata.remove(workspace_id);
+            }
+            save_state(&self.path, &state)?;
+            Ok(true)
+        })
     }
 
     /// Loads retained snapshots for one canonical workspace.
@@ -111,24 +104,23 @@ impl ArtifactSnapshotStore {
         workspace_path: &Path,
     ) -> DustResult<RetainedArtifactSnapshots> {
         let workspace_id = workspace_id(workspace_path)?;
-        let _guard = snapshot_lock()
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        let state = load_state(&self.path)?;
-        let snapshots = state
-            .workspaces
-            .get(&workspace_id)
-            .cloned()
-            .unwrap_or_default();
-        let history_truncated = state
-            .retention_metadata
-            .as_ref()
-            .and_then(|metadata| metadata.get(&workspace_id).copied())
-            .unwrap_or(snapshots.len() >= MAX_ARTIFACT_SNAPSHOTS_PER_WORKSPACE);
+        persist::with_lock(&self.path, || {
+            let state = load_state(&self.path)?;
+            let snapshots = state
+                .workspaces
+                .get(&workspace_id)
+                .cloned()
+                .unwrap_or_default();
+            let history_truncated = state
+                .retention_metadata
+                .as_ref()
+                .and_then(|metadata| metadata.get(&workspace_id).copied())
+                .unwrap_or(snapshots.len() >= MAX_ARTIFACT_SNAPSHOTS_PER_WORKSPACE);
 
-        Ok(RetainedArtifactSnapshots {
-            snapshots,
-            history_truncated,
+            Ok(RetainedArtifactSnapshots {
+                snapshots,
+                history_truncated,
+            })
         })
     }
 
@@ -178,60 +170,62 @@ impl ArtifactSnapshotStore {
     ) -> DustResult<ArtifactSnapshotResult> {
         validate_snapshot(&snapshot)?;
 
-        let _guard = snapshot_lock()
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        let state = load_state(&self.path)?;
-        let previous_snapshot = state
-            .workspaces
-            .get(&snapshot.workspace_id)
-            .and_then(|snapshots| snapshots.last())
-            .cloned();
-        let snapshot =
-            merge_unselected_artifacts(previous_snapshot.as_ref(), snapshot, selected_ecosystems);
-        validate_snapshot(&snapshot)?;
-        let status = if previous_snapshot.is_some() {
-            ArtifactSnapshotStatus::Compared
-        } else {
-            ArtifactSnapshotStatus::BaselineCreated
-        };
-        let changes = previous_snapshot
-            .as_ref()
-            .map(|previous| compare_artifact_snapshots(previous, &snapshot))
-            .unwrap_or_default();
+        persist::with_lock(&self.path, || {
+            let state = load_state(&self.path)?;
+            let previous_snapshot = state
+                .workspaces
+                .get(&snapshot.workspace_id)
+                .and_then(|snapshots| snapshots.last())
+                .cloned();
+            let snapshot = merge_unselected_artifacts(
+                previous_snapshot.as_ref(),
+                snapshot,
+                selected_ecosystems,
+            );
+            validate_snapshot(&snapshot)?;
+            let status = if previous_snapshot.is_some() {
+                ArtifactSnapshotStatus::Compared
+            } else {
+                ArtifactSnapshotStatus::BaselineCreated
+            };
+            let changes = previous_snapshot
+                .as_ref()
+                .map(|previous| compare_artifact_snapshots(previous, &snapshot))
+                .unwrap_or_default();
 
-        let mut next_state = state;
-        let existing_snapshot_count = next_state
-            .workspaces
-            .get(&snapshot.workspace_id)
-            .map_or(0, Vec::len);
-        let history_truncated = next_state
-            .retention_metadata
-            .as_ref()
-            .and_then(|metadata| metadata.get(&snapshot.workspace_id).copied())
-            .unwrap_or(false)
-            || existing_snapshot_count >= MAX_ARTIFACT_SNAPSHOTS_PER_WORKSPACE;
-        let snapshots = next_state
-            .workspaces
-            .entry(snapshot.workspace_id.clone())
-            .or_default();
-        snapshots.push(snapshot.clone());
-        if snapshots.len() > MAX_ARTIFACT_SNAPSHOTS_PER_WORKSPACE {
-            let first_retained = snapshots.len() - MAX_ARTIFACT_SNAPSHOTS_PER_WORKSPACE;
-            snapshots.drain(..first_retained);
-        }
-        next_state
-            .retention_metadata
-            .get_or_insert_with(BTreeMap::new)
-            .insert(snapshot.workspace_id.clone(), history_truncated);
+            let mut next_state = state;
+            let existing_snapshot_count = next_state
+                .workspaces
+                .get(&snapshot.workspace_id)
+                .map_or(0, Vec::len);
+            let history_truncated = next_state
+                .retention_metadata
+                .as_ref()
+                .and_then(|metadata| metadata.get(&snapshot.workspace_id).copied())
+                .unwrap_or(false)
+                || existing_snapshot_count >= MAX_ARTIFACT_SNAPSHOTS_PER_WORKSPACE;
+            let snapshots = next_state
+                .workspaces
+                .entry(snapshot.workspace_id.clone())
+                .or_default();
+            snapshots.push(snapshot.clone());
+            if snapshots.len() > MAX_ARTIFACT_SNAPSHOTS_PER_WORKSPACE {
+                let first_retained = snapshots.len() - MAX_ARTIFACT_SNAPSHOTS_PER_WORKSPACE;
+                snapshots.drain(..first_retained);
+            }
+            next_state
+                .retention_metadata
+                .get_or_insert_with(BTreeMap::new)
+                .insert(snapshot.workspace_id.clone(), history_truncated);
 
-        save_state(&self.path, &next_state)?;
+            save_state(&self.path, &next_state)?;
 
-        Ok(ArtifactSnapshotResult {
-            status,
-            snapshot,
-            previous_snapshot,
-            changes,
+            Ok(ArtifactSnapshotResult {
+                status,
+                snapshot,
+                previous_snapshot,
+                changes,
+            })
         })
     }
 }
@@ -307,11 +301,7 @@ fn merge_unselected_artifacts(
 
 /// Returns the OS-specific local path used for artifact snapshots.
 pub fn default_state_path() -> io::Result<PathBuf> {
-    let dirs = ProjectDirs::from("dev", "FrilLab", "DustFril")
-        .ok_or_else(|| io::Error::other("Failed to determine data directory"))?;
-
-    fs::create_dir_all(dirs.data_dir())?;
-    Ok(dirs.data_dir().join("artifact-snapshots.json"))
+    persist::state_path("artifact-snapshots.json")
 }
 
 fn workspace_id(path: &Path) -> io::Result<String> {
@@ -368,71 +358,9 @@ fn save_state(path: &Path, state: &ArtifactSnapshotState) -> DustResult<()> {
         )));
     }
 
-    if let Some(parent) = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-    {
-        fs::create_dir_all(parent)?;
-    }
-
     let json = serde_json::to_string_pretty(state).map_err(state_serialize_error)?;
-    let temporary_path = temporary_path(path);
-    let write_result = (|| -> io::Result<()> {
-        let mut file = OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .open(&temporary_path)?;
-        file.write_all(json.as_bytes())?;
-        file.sync_all()?;
-        replace_file(&temporary_path, path)
-    })();
-
-    if let Err(error) = write_result {
-        let _ = fs::remove_file(&temporary_path);
-        return Err(error.into());
-    }
-
+    persist::write_atomic(path, json.as_bytes())?;
     Ok(())
-}
-
-#[cfg(not(windows))]
-fn replace_file(source: &Path, destination: &Path) -> io::Result<()> {
-    fs::rename(source, destination)
-}
-
-#[cfg(windows)]
-fn replace_file(source: &Path, destination: &Path) -> io::Result<()> {
-    use std::os::windows::ffi::OsStrExt;
-    use windows_sys::Win32::Storage::FileSystem::{
-        MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW,
-    };
-
-    let source = source
-        .as_os_str()
-        .encode_wide()
-        .chain(std::iter::once(0))
-        .collect::<Vec<_>>();
-    let destination = destination
-        .as_os_str()
-        .encode_wide()
-        .chain(std::iter::once(0))
-        .collect::<Vec<_>>();
-
-    // SAFETY: both buffers are null-terminated UTF-16 paths that remain alive
-    // for the duration of the call, and the flags request replacement with a
-    // write-through move so an existing destination is replaced atomically.
-    let result = unsafe {
-        MoveFileExW(
-            source.as_ptr(),
-            destination.as_ptr(),
-            MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
-        )
-    };
-    if result == 0 {
-        Err(io::Error::last_os_error())
-    } else {
-        Ok(())
-    }
 }
 
 fn validate_snapshot(snapshot: &ArtifactSnapshot) -> DustResult<()> {
@@ -461,16 +389,6 @@ fn validate_snapshot(snapshot: &ArtifactSnapshot) -> DustResult<()> {
     Ok(())
 }
 
-fn temporary_path(path: &Path) -> PathBuf {
-    let file_name = path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("artifact-snapshots.json");
-    let id = NEXT_TEMP_FILE_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-
-    path.with_file_name(format!(".{file_name}.{}.{}.tmp", std::process::id(), id))
-}
-
 fn state_error(error: serde_json::Error) -> DustError {
     DustError::ArtifactSnapshotState(error.to_string())
 }
@@ -479,10 +397,6 @@ fn state_serialize_error(error: serde_json::Error) -> DustError {
     DustError::ArtifactSnapshotState(format!(
         "could not serialize artifact snapshot state: {error}"
     ))
-}
-
-fn snapshot_lock() -> &'static Mutex<()> {
-    SNAPSHOT_LOCK.get_or_init(|| Mutex::new(()))
 }
 
 #[cfg(test)]
@@ -845,5 +759,35 @@ mod tests {
         assert!(!retained.history_truncated);
         let history = artifact_snapshot_history(retained.snapshots, retained.history_truncated);
         assert_eq!(history[0].status, ArtifactSnapshotStatus::BaselineCreated);
+    }
+
+    #[test]
+    fn snapshots_saved_by_two_processes_are_both_kept() {
+        const EACH: usize = 20;
+        let other = persist::other_process_state();
+        let temp = TempDir::new().unwrap();
+        let state = other
+            .clone()
+            .unwrap_or_else(|| temp.path().join("snapshots.json"));
+        let mut child = other.is_none().then(|| {
+            persist::run_in_other_process(
+                "artifact_snapshot::tests::snapshots_saved_by_two_processes_are_both_kept",
+                &state,
+            )
+        });
+
+        let store = ArtifactSnapshotStore::new(&state);
+        for index in 0..EACH {
+            let workspace = temp.path().join(format!("workspace-{index}"));
+            fs::create_dir(&workspace).unwrap();
+            store
+                .record(&workspace, &AnalysisResult::default())
+                .unwrap();
+        }
+
+        if let Some(child) = &mut child {
+            assert!(child.wait().unwrap().success());
+            assert_eq!(store.load_all().unwrap().len(), EACH * 2);
+        }
     }
 }

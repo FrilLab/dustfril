@@ -102,6 +102,12 @@ pub fn clear() -> DustResult<()> {
     history::clear()
 }
 
+/// Moves a damaged history aside, so that recording works again, and returns
+/// where the old file is now. Fails when the history is readable.
+pub fn set_aside_damaged() -> DustResult<std::path::PathBuf> {
+    history::set_aside_damaged()
+}
+
 /// Loads only cleanup entries for callers that still use the legacy model.
 pub fn load_cleanup_history() -> DustResult<Vec<CleanupHistoryEntry>> {
     Ok(history::load_all()?

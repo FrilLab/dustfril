@@ -1,6 +1,6 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { scanExecutableIntegrity } from '../../../lib/tauri';
+import { acceptIntegrityChange, scanExecutableIntegrity } from '../../../lib/tauri';
 import type {
   ExecutableObservation,
   IntegrityScanResponse,
@@ -10,6 +10,7 @@ import { defaultIntegrityTools, useExecutableIntegrity } from '../hooks/useExecu
 import { ExecutableIntegrityView } from './ExecutableIntegrityView';
 
 vi.mock('../../../lib/tauri', () => ({
+  acceptIntegrityChange: vi.fn(),
   scanExecutableIntegrity: vi.fn(),
 }));
 
@@ -119,6 +120,39 @@ describe('ExecutableIntegrityView', () => {
     expect(scanExecutableIntegrity).toHaveBeenCalledWith({
       tools: [...defaultIntegrityTools.filter((tool) => tool !== 'git'), '/tmp/tools/my tool'],
     });
+  });
+
+  it('accepts one reported change and keeps the others', async () => {
+    vi.mocked(scanExecutableIntegrity).mockResolvedValue(scanResponse);
+    vi.mocked(acceptIntegrityChange).mockResolvedValue(undefined);
+    render(<TestExecutableIntegrityView />);
+    fireEvent.click(screen.getByRole('button', { name: 'Run integrity scan' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Accept the change of cargo' }));
+
+    await waitFor(() => expect(screen.queryByText('Content changed')).not.toBeInTheDocument());
+    expect(acceptIntegrityChange).toHaveBeenCalledWith(
+      'cargo',
+      '/Users/dev tools/bin/cargo',
+      'b'.repeat(64),
+    );
+    expect(screen.getByText('Resolved path changed')).toBeInTheDocument();
+    // Tools without a change have nothing to accept.
+    expect(screen.getAllByRole('button', { name: /^Accept the change/ })).toHaveLength(1);
+  });
+
+  it('keeps reporting a change that could not be accepted', async () => {
+    vi.mocked(scanExecutableIntegrity).mockResolvedValue(scanResponse);
+    vi.mocked(acceptIntegrityChange).mockRejectedValue(
+      'Review again: cargo changed since it was checked',
+    );
+    render(<TestExecutableIntegrityView />);
+    fireEvent.click(screen.getByRole('button', { name: 'Run integrity scan' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Accept the change of cargo' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('cargo changed since it was checked');
+    expect(screen.getByText('Content changed')).toBeInTheDocument();
   });
 
   it('does not let an older scan overwrite a newer result', async () => {
