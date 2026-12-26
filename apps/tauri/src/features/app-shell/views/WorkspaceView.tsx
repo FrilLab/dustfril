@@ -21,8 +21,9 @@ import { translateMessage } from '../../../i18n/messages';
 import { DiskSize } from '../../../components/DiskSize';
 import { formatAge, formatBytes, formatCount, formatDate, formatDay } from '../../../lib/format';
 import {
-  artifactDetailLines,
   artifactLabel,
+  artifactSummaryLines,
+  artifactTechnicalLines,
   canonicalEcosystemLabel,
   leafName,
   recommendationLabel,
@@ -184,13 +185,37 @@ export function WorkspaceView(props: WorkspaceViewProps) {
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [props.onCloseInspector, selectedArtifact]);
 
+  /** What the filters leave. The status bar counts everything. */
+  const totals = (
+    <span className="workspace-totals" aria-live="polite">
+      <strong>
+        {countLabel(t, visibleArtifacts.length, '{count} artifact', '{count} artifacts')}
+      </strong>{' '}
+      · <strong>{t('{size} total', { size: formatBytes(visibleTotalSizeBytes) })}</strong>
+    </span>
+  );
+  const summary =
+    mode === 'artifacts' && props.analysisReady ? (
+      <>
+        {totals}
+        {visibleArtifacts.length ? (
+          <ExportReport
+            fileName="dustfril-workspace.json"
+            report={{ totalSizeBytes: visibleTotalSizeBytes, artifacts: visibleArtifacts }}
+          />
+        ) : null}
+      </>
+    ) : null;
   const modeTabs = props.folders ? (
     <SubNavTabs
       label="Workspace views"
       options={workspaceModes}
       value={mode}
       onChange={setChoice}
+      trailing={summary}
     />
+  ) : summary ? (
+    <div className="subnav-bar subnav-trailing">{summary}</div>
   ) : null;
   const errorBanner = props.error ? (
     <div className="workspace-banner-wrap">
@@ -286,21 +311,6 @@ export function WorkspaceView(props: WorkspaceViewProps) {
         </div>
       </div>
 
-      <div className="workspace-summary-strip" aria-live="polite">
-        <span>
-          <strong>
-            {countLabel(t, visibleArtifacts.length, '{count} artifact', '{count} artifacts')}
-          </strong>{' '}
-          · <strong>{t('{size} total', { size: formatBytes(visibleTotalSizeBytes) })}</strong>
-        </span>
-        {props.analysisReady && visibleArtifacts.length ? (
-          <ExportReport
-            fileName="dustfril-workspace.json"
-            report={{ totalSizeBytes: visibleTotalSizeBytes, artifacts: visibleArtifacts }}
-          />
-        ) : null}
-      </div>
-
       {errorBanner}
 
       <div
@@ -321,18 +331,6 @@ export function WorkspaceView(props: WorkspaceViewProps) {
             onSelectItem={props.onSelectItem}
             onSelect={(next) => props.onSelectPaths([...next])}
           />
-
-          {props.goal}
-          <SelectionBar
-            items={items}
-            shown={shownItems}
-            selected={selected}
-            onSelect={(next) => props.onSelectPaths([...next])}
-            mode={props.deleteMode}
-            onModeChange={props.onDeleteModeChange}
-            busy={props.cleanupBlocked}
-            onReview={props.onRequestCleanup}
-          />
         </section>
 
         {selectedArtifact ? (
@@ -347,6 +345,18 @@ export function WorkspaceView(props: WorkspaceViewProps) {
           />
         ) : null}
       </div>
+
+      <SelectionBar
+        items={items}
+        shown={shownItems}
+        selected={selected}
+        onSelect={(next) => props.onSelectPaths([...next])}
+        mode={props.deleteMode}
+        onModeChange={props.onDeleteModeChange}
+        busy={props.cleanupBlocked}
+        goal={props.goal}
+        onReview={props.onRequestCleanup}
+      />
     </div>
   );
 }
@@ -628,49 +638,58 @@ function Inspector({
           </StatusBanner>
         ) : null}
         <div className="inspector-title-block">
-          <strong className="inspector-title">{artifact.project.displayName}</strong>
-          <span className="inspector-subtitle">{artifactLabel(artifact)}</span>
+          <strong className="inspector-title mono">{leafName(artifact.path)}</strong>
+          <span className="inspector-subtitle">
+            {artifact.project.displayName} · {technologyLabel(artifact)}
+          </span>
           <Badge tone={recommendationTone(artifact.recommendation)}>
             {t(recommendationLabel(artifact.recommendation))}
           </Badge>
         </div>
-        <dl className="inspector-details">
-          {artifactDetailLines(
-            artifact,
-            candidate,
-            Boolean(candidate) && selected,
-            t,
-          ).map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd title={value}>{value}</dd>
-            </div>
-          ))}
-        </dl>
         {candidate?.blocked ? (
           <StatusBanner>
             {t('Protected: {reason}', { reason: translateMessage(t, candidate.blocked) })}
           </StatusBanner>
         ) : null}
+        <DetailList lines={artifactSummaryLines(artifact, t)} />
         <PathActions path={artifact.path} />
-        {onReviewRelated ? (
-          <Button
-            variant="secondary"
-            size="sm"
-            title={artifact.project.root}
-            onClick={() => onReviewRelated(artifact.project.root)}
-          >
-            {t('Review related files')}
-          </Button>
-        ) : null}
-        {onKeep && candidate && !candidate.blocked ? (
-          <Button variant="secondary" size="sm" onClick={() => onKeep(artifact.project.root)}>
-            {t('Keep this project')}
-          </Button>
-        ) : null}
         {facts}
+        <div className="inspector-project-actions">
+          {onReviewRelated ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              title={artifact.project.root}
+              onClick={() => onReviewRelated(artifact.project.root)}
+            >
+              {t('Review related files')}
+            </Button>
+          ) : null}
+          {onKeep && candidate && !candidate.blocked ? (
+            <Button variant="ghost" size="sm" onClick={() => onKeep(artifact.project.root)}>
+              {t('Keep this project')}
+            </Button>
+          ) : null}
+        </div>
+        <details className="quiet-details">
+          <summary>{t('Technical details')}</summary>
+          <DetailList lines={artifactTechnicalLines(artifact, t)} />
+        </details>
       </div>
     </aside>
+  );
+}
+
+function DetailList({ lines }: { lines: Array<[string, string]> }) {
+  return (
+    <dl className="inspector-details">
+      {lines.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd title={value}>{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { Sidebar, type SidebarEntry } from './Sidebar';
@@ -63,23 +63,5 @@ describe('Sidebar information hierarchy', () => {
 
     expect(screen.getByRole('button', { name: 'Caches' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('button', { name: /^Workspace/ })).not.toHaveAttribute('aria-current');
-  });
-
-  it('switches between light and dark themes via the theme controls', () => {
-    render(
-      <ThemeProvider>
-        <Sidebar
-          entries={entries}
-          activeCategory="overview"
-          onCategoryChange={vi.fn()} onOpenPalette={vi.fn()} onOpenSettings={vi.fn()}
-        />
-      </ThemeProvider>,
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Dark theme' }));
-    expect(document.documentElement.dataset.theme).toBe('dark');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Light theme' }));
-    expect(document.documentElement.dataset.theme).toBe('light');
   });
 });

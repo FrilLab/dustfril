@@ -142,32 +142,6 @@ export function HistoryIcon() {
   );
 }
 
-export function SunIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className="ui-icon-sm" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 3v2M12 19v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M3 12h2M19 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
-    </svg>
-  );
-}
-
-export function MoonIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className="ui-icon-sm" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-      <path d="M20 14.5A7.5 7.5 0 0 1 9.5 4a7.5 7.5 0 1 0 10.5 10.5Z" />
-    </svg>
-  );
-}
-
-export function MonitorIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className="ui-icon-sm" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-      <rect x="3.5" y="4.5" width="17" height="11.5" rx="1.5" />
-      <path d="M8.5 19.5h7M12 16v3.5" />
-    </svg>
-  );
-}
-
 export function RevealIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" className="ui-icon" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

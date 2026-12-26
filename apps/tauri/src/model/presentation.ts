@@ -4,7 +4,7 @@ import type {
   Recommendation,
 } from '../types/workflow';
 import { english, type Translate } from '../i18n/language';
-import { formatAge, formatBytes, formatDate } from '../lib/format';
+import { differentDiskSize, formatAge, formatBytes, formatDate } from '../lib/format';
 
 export type WorkspaceSummary = {
   artifactCount: number;
@@ -131,46 +131,42 @@ export function recommendationClass(recommendation: Recommendation) {
   }
 }
 
-export function artifactDetailLines(
-  artifact: ArtifactAnalysis,
-  candidate: CleanupCandidate | undefined,
-  selected: boolean,
-  t: Translate = english,
-) {
-  const lines = [
-    ['Project', artifact.project.displayName],
-    ['Project root', artifact.project.root],
-    ['Type', technologyLabel(artifact)],
-    ['Languages', artifact.project.technology?.languages.join(', ') || technologyLabel(artifact)],
-    ...(artifact.project.technology?.runtime
-      ? [['Runtime', artifact.project.technology.runtime]]
-      : []),
-    ...(artifact.project.technology?.buildSystem
-      ? [['Build system', artifact.project.technology.buildSystem]]
-      : []),
-    ...(artifact.project.technology?.evidence.length
-      ? [['Evidence', artifact.project.technology.evidence.map((item) => `${item.path} (${item.detail})`).join('; ')]]
-      : []),
-    ['Artifact', leafName(artifact.path)],
+/** What decides whether an artifact can go. */
+export function artifactSummaryLines(artifact: ArtifactAnalysis, t: Translate = english) {
+  const diskSize = differentDiskSize(artifact.sizeBytes, artifact.footprint);
+  return translated(t, [
+    ['Size', formatBytes(artifact.sizeBytes)],
+    ...(diskSize ? [['Size on disk', diskSize]] : []),
+    ...(artifact.footprint ? [['Expected to free', reclaimEstimateLabel(artifact, t)]] : []),
+    [
+      'Modified',
+      artifact.lastModifiedMs === null
+        ? formatAge(artifact.ageDays, t)
+        : `${formatDate(artifact.lastModifiedMs, t)} · ${formatAge(artifact.ageDays, t)}`,
+    ],
     ['Path', artifact.path],
+  ]);
+}
+
+/** How the artifact and its project were recognized. */
+export function artifactTechnicalLines(artifact: ArtifactAnalysis, t: Translate = english) {
+  const { root, technology } = artifact.project;
+  return translated(t, [
+    ['Project root', root],
     [
       'Kind',
       t('{technology} artifact', { technology: canonicalEcosystemLabel(artifact.ecosystem) }),
     ],
-    ['Size', formatBytes(artifact.sizeBytes)],
-    ...(typeof artifact.footprint?.allocatedBytes === 'number'
-      ? [['Size on disk', formatBytes(artifact.footprint.allocatedBytes)]]
+    ['Languages', technology?.languages.join(', ') || technologyLabel(artifact)],
+    ...(technology?.runtime ? [['Runtime', technology.runtime]] : []),
+    ...(technology?.buildSystem ? [['Build system', technology.buildSystem]] : []),
+    ...(technology?.evidence.length
+      ? [['Evidence', technology.evidence.map((item) => `${item.path} (${item.detail})`).join('; ')]]
       : []),
-    ...(artifact.footprint
-      ? [['Expected to free', reclaimEstimateLabel(artifact, t)]]
-      : []),
-    ['Modified', formatDate(artifact.lastModifiedMs, t)],
-    ['Age', formatAge(artifact.ageDays, t)],
-    ['Recommendation', t(recommendationLabel(artifact.recommendation))],
-    ...(candidate
-      ? [['Cleanup selection', t(selected ? 'Selected for review' : 'Not selected')]]
-      : []),
-  ] as Array<[string, string]>;
+  ]);
+}
+
+function translated(t: Translate, lines: string[][]) {
   return lines.map(([label, value]): [string, string] => [t(label), value]);
 }
 

@@ -18,7 +18,6 @@ import { sortArtifacts } from '../../../model/sorting';
 import type {
   ActivityRecord,
   ArtifactAnalysis,
-  CleanupCandidate,
   Recommendation,
   StorageSummary,
   VolumeStorage,
@@ -31,12 +30,13 @@ type OverviewViewProps = {
   /** Capacity of the workspace volume, read without scanning. */
   volume?: VolumeStorage | null;
   artifacts: ArtifactAnalysis[];
-  candidates: CleanupCandidate[];
   reclaimableBytes: number;
   historyEntries: ActivityRecord[];
   error: string | null;
   onInspectArtifact: (path: string) => void;
   onOpenHistory: () => void;
+  /** Warnings that come before everything else. */
+  notice?: ReactNode;
   /** What can be removed, shown before everything else that needs a scan. */
   cleanup?: ReactNode;
   /** Saved scope, shown before the activity section. */
@@ -45,9 +45,6 @@ type OverviewViewProps = {
 
 export function OverviewView(props: OverviewViewProps) {
   const t = useTranslate();
-  const reclaimableCandidates = props.candidates.filter(
-    (candidate) => candidate.selectedByDefault,
-  );
   const needsReviewArtifacts = props.artifacts.filter(
     (artifact) => artifact.recommendation === 'NeedsReview',
   );
@@ -84,60 +81,7 @@ export function OverviewView(props: OverviewViewProps) {
 
   return (
     <div className="view-scroll overview-view">
-      <section className="summary-strip" aria-label={t('Workspace summary')}>
-        <SummaryCell
-          label="Detected storage"
-          value={props.analysisReady ? formatBytes(totalDetectedBytes) : null}
-          detail={
-            props.analysisReady
-              ? artifactCount(props.artifacts.length, t)
-              : undefined
-          }
-          placeholder="Not analyzed"
-        />
-        <SummaryCell
-          label="Recommended cleanup"
-          value={props.analysisReady ? formatBytes(props.reclaimableBytes) : null}
-          detail={
-            props.analysisReady
-              ? artifactCount(reclaimableCandidates.length, t)
-              : undefined
-          }
-          placeholder="Not analyzed"
-        />
-        <SummaryCell
-          label="Needs review"
-          value={props.analysisReady ? formatBytes(needsReviewBytes) : null}
-          detail={
-            props.analysisReady
-              ? artifactCount(needsReviewArtifacts.length, t)
-              : undefined
-          }
-          placeholder="Not analyzed"
-        />
-        <SummaryCell
-          label="Available storage"
-          value={volume ? formatBytes(volume.availableBytes) : null}
-          detail={
-            volume ? t('{size} volume', { size: formatBytes(volume.totalBytes) }) : undefined
-          }
-          placeholder="Unavailable"
-        />
-      </section>
-
-      {props.cleanup}
-
-      {!props.analysisReady ? (
-        <StatusBanner tone="neutral" role="status">
-          {t('Analyze this workspace to see storage and cleanup insights.')}
-        </StatusBanner>
-      ) : null}
-
-      {props.error ? (
-        <StatusBanner tone="warning" role="status">
-          {translateMessage(t, props.error)}
-        </StatusBanner>
-      ) : null}
+      {props.notice}
 
       <StorageSection
         analysisReady={props.analysisReady}
@@ -145,6 +89,15 @@ export function OverviewView(props: OverviewViewProps) {
         volume={volume}
       />
 
+      {props.cleanup}
+
+      {props.error ? (
+        <StatusBanner tone="warning" role="status">
+          {translateMessage(t, props.error)}
+        </StatusBanner>
+      ) : null}
+
+      {props.analysisReady || largestArtifacts.length ? (
       <section className="view-section" aria-labelledby="largest-artifacts-heading">
         <div className="view-section-header">
           <h2 id="largest-artifacts-heading">{t('Largest artifacts')}</h2>
@@ -156,9 +109,16 @@ export function OverviewView(props: OverviewViewProps) {
             </span>
           ) : null}
         </div>
-        {!props.analysisReady && !largestArtifacts.length ? (
-          <EmptyState compact message={t('Analyze this workspace to load artifacts.')} />
-        ) : largestArtifacts.length ? (
+        {props.analysisReady && largestArtifacts.length ? (
+          <p className="muted-copy">
+            {[
+              `${artifactCount(props.artifacts.length, t)} · ${formatBytes(totalDetectedBytes)}`,
+              `${t('Recommended cleanup')} ${formatBytes(props.reclaimableBytes)}`,
+              `${t('Needs review')} ${formatBytes(needsReviewBytes)}`,
+            ].join(' · ')}
+          </p>
+        ) : null}
+        {largestArtifacts.length ? (
           <div className="overview-artifact-table" role="table" aria-label={t('Largest artifacts')}>
             <div className="overview-artifact-row overview-artifact-row-header" role="row">
               <span role="columnheader">{t('Project')}</span>
@@ -197,6 +157,7 @@ export function OverviewView(props: OverviewViewProps) {
           <EmptyState compact message={t('No supported development artifacts were found.')} />
         )}
       </section>
+      ) : null}
 
       {props.children}
 
@@ -228,33 +189,6 @@ function usedOf({ usedBytes, totalBytes }: VolumeStorage, t: Translate) {
   });
 }
 
-function SummaryCell({
-  label,
-  value,
-  detail,
-  placeholder,
-}: {
-  label: string;
-  value: string | null;
-  detail?: string;
-  placeholder: string;
-}) {
-  const t = useTranslate();
-  return (
-    <div className="summary-cell">
-      <span className="summary-cell-label">{t(label)}</span>
-      {value !== null ? (
-        <>
-          <strong className="summary-cell-value">{value}</strong>
-          {detail ? <span className="summary-cell-detail">{detail}</span> : null}
-        </>
-      ) : (
-        <span className="summary-cell-value summary-cell-value-muted">{t(placeholder)}</span>
-      )}
-    </div>
-  );
-}
-
 function StorageSection({
   analysisReady,
   summary,
@@ -266,22 +200,21 @@ function StorageSection({
 }) {
   const t = useTranslate();
   if (!analysisReady) {
-    return volume ? (
-      <section className="view-section" aria-labelledby="storage-heading">
-        <div className="view-section-header">
-          <h2 id="storage-heading">{t('Volume storage')}</h2>
-        </div>
-        <VolumeOnlyStorage volume={volume} />
+    return (
+      <section aria-label={t('Volume storage')}>
+        {volume ? (
+          <VolumeOnlyStorage volume={volume} />
+        ) : (
+          <p className="muted-copy">
+            {t('Available storage')}: {t('Unavailable')}
+          </p>
+        )}
       </section>
-    ) : null;
+    );
   }
 
   return (
-    <section className="view-section" aria-labelledby="storage-heading">
-      <div className="view-section-header">
-        <h2 id="storage-heading">{t('Volume storage')}</h2>
-      </div>
-
+    <section aria-label={t('Volume storage')}>
       {summary?.status === 'unavailable' ? (
         <StatusBanner tone="neutral" role="status">
           <strong>{t('Storage unavailable:')}</strong> {translateMessage(t, summary.reason)}
@@ -309,7 +242,9 @@ function VolumeOnlyStorage({ volume }: { volume: VolumeStorage }) {
         <strong>
           {usedOf(volume, t)}
         </strong>
-        <span>{t('Contents not scanned')}</span>
+        <span>
+          {t('Available')} {formatBytes(volume.availableBytes)}
+        </span>
       </div>
       <div
         className="storage-bar-track"

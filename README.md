@@ -325,7 +325,7 @@ comparison as unavailable instead of presenting a misleading new baseline.
 | Explorer | Largest folders and files of a folder you choose |
 | Dependencies | Inventory, installed size, and possibly unused dependencies |
 | Cleanup | Caches, related files, leftovers of removed applications (macOS), Docker, models and browsers, old files |
-| Security | Supply chain, GitHub Actions, developer environment, and executable integrity |
+| Security | Supply chain, GitHub Actions, developer environment, and executable integrity, one by one or with **Run all checks** |
 | History | Past scans and cleanups, putting items back from the Trash, and artifact sizes over time |
 
 Every page, explanation, and date is available in English, Korean, and Japanese.

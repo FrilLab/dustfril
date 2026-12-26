@@ -66,39 +66,44 @@ DustFril uses a compact two-column desktop shell:
     2. **Workspace** — Primary artifact table, ecosystem filters, search, age policy, cleanup bar, and on-demand inspector. A read-only **Folder view** lists what is directly in the open folder.
     3. **Explorer** — Largest folders and files of a folder the user chooses. Read-only.
     4. **Dependencies** — Three views. **Inventory**: lockfile inventory and explicit baseline. **Installed Size**: packages, crates, and global packages on disk. **Possibly Unused**: opt-in analyzers.
-    5. **Cleanup** — Six views. **Caches**: tool and project caches, scanned only on request. **Related Files**: installed applications to pick from, drag and drop, and what belongs to one project, file, folder, tool cache, or application. **Leftovers**: what removed applications left behind, grouped by whether it can go. Docker, Models & Browsers, and Old Files are reports without selection or removal.
+    5. **Cleanup** — Six views. **Caches**: tool and project caches, scanned only on request. **Related Files**: installed applications to pick from, drag and drop, and what belongs to one project, file, folder, tool cache, or application. **Leftovers**: what removed applications left behind, grouped by whether it can go. Docker, Models & Browsers, and Old Files are reports without selection or removal, and a line separates their tabs.
     6. **Security** — Tabbed sub-navigation for **Supply Chain**, **GitHub Actions**, **Developer Environment**, and **Executable Integrity**.
     7. **History** — Tabbed sub-navigation for **Activity** and **Artifact History**.
-  - Footer: quick navigation, **Settings**, the language, and the theme switcher (`Light` / `Dark` / `Auto`).
+  - Only **Workspace** has a count, once it is analyzed. Footer: quick navigation and
+    **Settings**, which also holds the language and the color theme.
 - **Top bar** (`44px`):
   - Editable path field for the open folder. It accepts `~`, suggests folders while typing, and lists the saved workspaces (with **All saved workspaces** on `Overview` and `Workspace`) and the home folder. An invalid path keeps the open folder and is explained below the field.
   - `Open Folder…` opens the system dialog without saving. `Add Workspace` saves the open folder and appears only while it is not saved.
   - Without a saved workspace the app opens on the home folder. Opening a folder never starts an analysis. The Workspace folder view measures the folder on screen.
   - Live busy indicator.
-  - Contextual primary action (`Analyze Workspace` or `Analyze All`) shown only on `Overview` and `Workspace`.
+  - Contextual primary action (`Analyze Workspace` or `Analyze All`) shown only on `Overview` and `Workspace`. On `Overview` it is a secondary button, because **Check everything** includes it.
 - **Status bar** (`28px`):
   - Active workspace path breadcrumb (displayed once rather than repeated in every view header) and analyzed artifact summary.
 
 ## View guidelines
 
+A selected tab is the visible title of its page. The heading stays for screen readers.
+
 ### Overview
 
-- Present a single flat summary strip for **Detected storage**, **Recommended cleanup**,
-  **Needs review**, and **Available storage**. Never duplicate the same metric across
-  multiple sections.
-- Never present unanalyzed or unavailable filesystem metrics as zero; show explicit
-  `Not analyzed` or `Unavailable` states.
-- Use a single compact horizontal storage bar distinguishing workspace artifacts,
+- One main action: **Check everything**. Show each number once, and a section only when
+  it has something to say. Never use a row of `Not analyzed` as a placeholder.
+- Never present unanalyzed or unavailable filesystem metrics as zero. Leave out what is
+  not known yet, and say `Unavailable` when it cannot be known.
+- Start with a single compact horizontal storage bar distinguishing workspace artifacts,
   other used space, and available volume capacity.
-- List up to five largest artifacts with direct navigation into Workspace inspection,
-  followed by saved workspaces, kept and excluded folders, volumes, and a concise
-  recent cleanup row.
+- After an analysis, list up to five largest artifacts with direct navigation into
+  Workspace inspection and one line of totals. Saved workspaces and a concise recent
+  cleanup row follow. Kept folders, excluded folders, and low-space limits are settings,
+  so they fold into one row that shows how many there are. A low-space warning itself
+  is always at the top.
 - **What can be removed** runs every check on request and groups the result as
   `Safe to remove`, `Check first`, and `Unknown`. Each line opens the page where the
   items are chosen. Never select or remove here, and say when a check is missing.
 - While scanning, show counters and a **Stop** action. Show a percentage only once every
   artifact is known.
-- Say plainly when a result is stopped or incomplete.
+- Say plainly when a result is stopped or incomplete. The list of checks folds away only
+  when all of them are complete.
 - Every check can be stopped. A check that runs on after the page changes has its
   **Stop** in the top bar, beside what is running.
 - Show an error on the page of the operation that failed, until that operation runs
@@ -110,10 +115,12 @@ DustFril uses a compact two-column desktop shell:
   sortable headers, and right-aligned tabular sizes.
 - Ecosystem filtering (`All`, plus discovered ecosystems with counts), artifact search,
   and inactivity age policy live contextually in the Workspace toolbar.
-- Keep cleanup mode selection (`Move to Trash` vs. `Delete permanently`), selection
-  totals, and the `Cleanup` trigger anchored directly beneath the artifact table.
-- Show full paths, technology evidence, and metadata in the contextual right-hand
-  inspector only when a row is selected; dismiss via close button or `Escape`.
+- Two bars above the table at most: the views with the totals and the export, and the
+  filters. One bar below it, over the full width, so that the inspector never covers it:
+  ways to select on the left, totals, mode, and **Review cleanup** on the right.
+- Show details in the contextual right-hand inspector only when a row is selected;
+  dismiss via close button or `Escape`. What decides whether the artifact can go comes
+  first, then the project. How it was recognized folds under **Technical details**.
 - The inspector also shows facts about the project. Reuse results of other checks, say
   which fact is not known yet, link each one to its page, and never add them up to a score.
 - Without an analysis, and whenever the user picks **Folder view**, list the direct
@@ -161,6 +168,9 @@ DustFril uses a compact two-column desktop shell:
 
 ### Security and Integrity
 
+- **Run all checks** runs the local checks one after another, and never the OSV lookup.
+  Each tab shows how many findings its last result has.
+- List only categories with findings, and name the others in one line.
 - Require explicit user triggers for every security scan; navigating between views
   never starts a scan.
 - Keep the OSV lookup on its own button. It opens the exact list of what is sent and what
@@ -189,6 +199,10 @@ DustFril uses a compact two-column desktop shell:
 
 ### Selecting and working on after a cleanup
 
+- A row is two lines: name, size, and actions, then what happens after removal with the
+  details behind it. A badge is shown only when it sets the item apart: a kind that the
+  heading does not name, less than high confidence, or a warning. Warnings are never
+  folded away. Related files always show their confidence.
 - Every list that can be cleaned uses `components/Selection.tsx`: a checkbox above
   the list and above each group, Shift-click, `Cmd/Ctrl+A`, and the arrow keys.
 - Selecting many items never adds what is protected, for review only, or marked

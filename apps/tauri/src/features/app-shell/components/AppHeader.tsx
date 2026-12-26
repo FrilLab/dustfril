@@ -17,6 +17,8 @@ type AppHeaderProps = {
   /** The running check, if it can be stopped. */
   check: { stop: () => void; stopping: boolean } | null;
   showAnalyzeAction: boolean;
+  /** Another control of the page is the main one. */
+  analyzeIsSecondary: boolean;
   canAnalyze: boolean;
   onSelectScope: (scope: string) => void;
   onOpenPath: (path: string) => Promise<void>;
@@ -76,7 +78,7 @@ export function AppHeader(props: AppHeaderProps) {
       <div className="topbar-right">
         {props.showAnalyzeAction ? (
           <Button
-            variant="primary"
+            variant={props.analyzeIsSecondary ? 'secondary' : 'primary'}
             size="sm"
             title={
               !showAll && props.root && props.root === props.home
