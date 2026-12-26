@@ -331,7 +331,7 @@ mod tests {
             token("ghp_", 20),
             "fn npm_packages_are_compared_with_the_lockfile_1_2() {".to_owned(),
             "let sk_live_customers_are_never_charged_twice = 1;".to_owned(),
-            "class glpat-button-with-a-long-class-name".to_owned(),
+            format!("class {}-button-with-a-long-class-name", "glpat"),
             token("wordghp_", 36),
             format!("{}\";\nlet end = 1;", key_header("")),
         ] {
