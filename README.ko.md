@@ -143,6 +143,7 @@ dfr dependencies ~/projects/web --storage
 - `dependencies [path] [--compare] [--accept-baseline] [--storage] [--json <file>]`
 - `unused [path] [--run knip|cargo-machete]`
 - `audit [path] [--node]`, `security scan [path]`, `security workflows [path]`
+- `security environment [path]... [--json <file>]`, `project [path] [--json <file>]`
 - `security vulnerabilities [path] --list | --online [--leave-out <name>]...`
 - `integrity scan [--tool <name>]...`, `integrity accept <name>...`
 - `history [--json|--table] [--recover]`
@@ -224,24 +225,38 @@ activity history와 분리된 버전 형식의 baseline을 저장합니다. macO
 `integrity accept <name>`이나 앱에서 받아들일 때까지 스캔할 때마다 보고합니다. 앱과
 명령은 같은 위치에서 도구를 찾으므로 같은 프로그램을 검사합니다.
 
-security workflows는 직접적인 .github/workflows/*.yml, *.yaml 파일만
-구조적으로 읽습니다. 워크플로·job·step 구조와 환경 변수, action 입력 메타데이터를
+`security workflows`는 폴더와 그 아래 모든 Git 저장소의 `.github/workflows/*.yml`,
+`*.yaml` 파일을 구조적으로 읽습니다. 제외한 폴더는 보지 않습니다. 워크플로·job·step 구조와 환경 변수, action 입력 메타데이터를
 보존하고 기존 의심 명령 규칙을 run 내용에만 적용하며, 유효한 토큰 권한 범위와 넓은
-쓰기 권한을 점검합니다. 선언되지 않았거나 지원하지 않는 권한 의미는 추측하지 않고
+쓰기 권한, 커밋으로 고정하지 않은 외부 action, `pull_request_target`과 `workflow_run`
+워크플로를 점검합니다. 풀 리퀘스트의 코드를 가져오면 높은 위험으로 표시합니다. 선언되지 않았거나 지원하지 않는 권한 의미는 추측하지 않고
 partial 분석 notice로 출력합니다. 워크플로·action을 실행하거나 expression을
 평가하지 않으며, GitHub 네트워크 및 저장소 파일도 변경하지 않습니다. 잘못되었거나
-읽을 수 없는 워크플로 파일은 명령 실패로 구분됩니다.
+읽을 수 없는 워크플로 파일이 폴더 바로 아래에 있으면 명령이 실패하고, 하위 저장소에
+있으면 미검사 항목으로 표시합니다.
+
+`security environment`는 저장한 작업 폴더나 지정한 폴더와 현재 계정을 점검합니다.
+프로그램을 실행하거나 주소를 바꾸는 저장소의 Git 설정, 활성화된 Git 훅, 안전하지 않은
+`PATH` 폴더, 여러 개 발견되는 개발 도구, 다른 계정이 읽을 수 있는 로그인 파일, 토큰이나
+개인 키로 보이는 문자열을 알려 줍니다. 비밀 정보는 파일, 줄, 종류만 표시합니다. 정해진
+형식만 엄격하게 찾으므로 결과가 없어도 비밀 정보가 없다는 증명은 아닙니다. Git 기록,
+1MB가 넘는 파일, 설치된 패키지, 빌드 결과물은 찾지 않습니다. 아무것도 실행하거나
+바꾸거나 보내지 않습니다.
+
+`project`는 프로젝트 하나의 크기, 빌드 결과물, 설치된 패키지, 마지막 변경, lockfile,
+공급망 점검 결과를 모아 보여 줍니다. 점수는 매기지 않습니다. 앱에서는 산출물을 고르면 옆에
+같은 정보가 나옵니다.
 
 ## 데스크톱 앱
 
 | 화면 | 내용 |
 | --- | --- |
 | 개요 | 볼륨 용량, 지울 수 있는 항목 전체, 최근 결과, 저장한 작업 폴더, 유지·제외 폴더, 용량 부족 경고 |
-| 작업 폴더 | 연 폴더의 내용과 크기, 프로젝트 산출물과 근거, 목표 용량 선택, 정리 |
+| 작업 폴더 | 연 폴더의 내용과 크기, 프로젝트 산출물과 근거, 프로젝트 정보, 목표 용량 선택, 정리 |
 | 탐색기 | 선택한 폴더에서 가장 큰 폴더와 파일 |
 | 의존성 | 목록, 설치 용량, 미사용 가능성 |
 | 정리 | 캐시, 관련 파일, 삭제한 앱이 남긴 파일(macOS), Docker, 모델 및 브라우저, 오래된 파일 |
-| 보안 | 공급망, GitHub Actions, 실행 파일 무결성 |
+| 보안 | 공급망, GitHub Actions, 개발 환경, 실행 파일 무결성 |
 | 기록 | 스캔과 정리 기록, 휴지통에서 되돌리기, 산출물 용량 변화 |
 
 모든 화면과 설명, 날짜를 한국어, 영어, 일본어로 제공합니다. Docker나 분석 도구가

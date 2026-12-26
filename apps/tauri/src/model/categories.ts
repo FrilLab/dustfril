@@ -7,7 +7,11 @@ export type SidebarCategory =
   | 'security'
   | 'history';
 
-export type SecuritySubView = 'supply-chain' | 'github-actions' | 'executable-integrity';
+export type SecuritySubView =
+  | 'supply-chain'
+  | 'github-actions'
+  | 'developer-environment'
+  | 'executable-integrity';
 export type HistorySubView = 'activity' | 'artifact-history';
 
 export type CategoryConfig = {
@@ -45,7 +49,7 @@ export const categoryConfigs: CategoryConfig[] = [
   {
     key: 'security',
     title: 'Security',
-    description: 'Offline supply-chain, GitHub Actions, and executable integrity inspection',
+    description: 'Offline supply-chain, GitHub Actions, developer environment, and executable integrity inspection',
   },
   {
     key: 'history',
@@ -57,6 +61,7 @@ export const categoryConfigs: CategoryConfig[] = [
 export const securitySubViews: ReadonlyArray<{ id: SecuritySubView; label: string }> = [
   { id: 'supply-chain', label: 'Supply Chain' },
   { id: 'github-actions', label: 'GitHub Actions' },
+  { id: 'developer-environment', label: 'Developer Environment' },
   { id: 'executable-integrity', label: 'Executable Integrity' },
 ];
 

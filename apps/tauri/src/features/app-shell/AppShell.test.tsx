@@ -83,6 +83,8 @@ vi.mock('../../lib/tauri', () => ({
   suggestForGoal: vi.fn(),
   exportReport: vi.fn(),
   inspectDocker: vi.fn(),
+  checkEnvironment: vi.fn(),
+  inspectProject: vi.fn(),
   listToolStores: vi.fn(),
   listOldFiles: vi.fn(),
   listFolder: vi.fn((path: string | null) =>

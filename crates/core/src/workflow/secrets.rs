@@ -535,6 +535,7 @@ mod tests {
         Workflow {
             path: PathBuf::from(".github/workflows/test.yml"),
             name: Some("Test".to_owned()),
+            triggers: Default::default(),
             permissions: None,
             env: yaml_map(workflow_env),
             jobs: BTreeMap::from([(
@@ -735,6 +736,7 @@ mod tests {
         let workflow = Workflow {
             path: PathBuf::from(".github/workflows/test.yml"),
             name: None,
+            triggers: Default::default(),
             permissions: None,
             env: yaml_map(&[("DEPLOY_TOKEN", "${{ secrets.DEPLOY_TOKEN }}")]),
             jobs: BTreeMap::from([(

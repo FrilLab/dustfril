@@ -493,7 +493,9 @@ export type WorkflowAnalysisStatus = 'analyzed';
 export type WorkflowFindingCategory =
   | 'suspiciousCommand'
   | 'tokenPermissions'
-  | 'secretExposure';
+  | 'secretExposure'
+  | 'unpinnedAction'
+  | 'untrustedCode';
 export type WorkflowExposureSink = 'stdout' | 'networkRequest';
 
 export type WorkflowJobSummary = {

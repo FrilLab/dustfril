@@ -59,7 +59,10 @@ fn main() -> ExitCode {
                 commands::security::vulnerabilities(&args)
             }
             cli::SecurityCommands::Workflows(args) => commands::security::workflows(&args),
+            cli::SecurityCommands::Environment(args) => commands::environment::execute(&args),
         },
+
+        Commands::Project(args) => commands::project::execute(&args),
 
         Commands::Integrity(args) => match args.command {
             cli::IntegrityCommands::Scan(args) => commands::integrity::scan(&args),

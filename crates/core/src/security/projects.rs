@@ -149,7 +149,7 @@ fn project_file_names(scope: &Scope<'_>) -> Vec<&'static str> {
 
 /// Hidden folders hold tool stores, virtual environments, and caches. Only
 /// `.github` is known to hold projects, namely local actions.
-fn is_project_location(root: &Path, directory: &Path) -> bool {
+pub(crate) fn is_project_location(root: &Path, directory: &Path) -> bool {
     directory
         .strip_prefix(root)
         .unwrap_or(directory)

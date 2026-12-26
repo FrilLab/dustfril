@@ -1,4 +1,5 @@
 mod applications;
+mod checks;
 mod cleanup;
 mod contract;
 mod dependency_storage;
@@ -394,9 +395,13 @@ async fn workflow_scan(
 
     tokio::task::spawn_blocking(move || {
         let operation = Operation::start(operation_id);
-        api::workflow_security_scan_cancellable(&root, &operation.cancellation)
-            .map(Into::into)
-            .map_err(|error| error.to_string())
+        api::workflow_security_scan_repositories(
+            &root,
+            &checks::exclusions()?,
+            &operation.cancellation,
+        )
+        .map(Into::into)
+        .map_err(|error| error.to_string())
     })
     .await
     .map_err(|error| error.to_string())?
@@ -459,6 +464,8 @@ pub fn run() {
             integrity_scan,
             accept_integrity_change,
             workflow_scan,
+            checks::check_environment,
+            checks::inspect_project,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

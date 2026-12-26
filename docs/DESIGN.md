@@ -67,7 +67,7 @@ DustFril uses a compact two-column desktop shell:
     3. **Explorer** — Largest folders and files of a folder the user chooses. Read-only.
     4. **Dependencies** — Three views. **Inventory**: lockfile inventory and explicit baseline. **Installed Size**: packages, crates, and global packages on disk. **Possibly Unused**: opt-in analyzers.
     5. **Cleanup** — Six views. **Caches**: tool and project caches, scanned only on request. **Related Files**: installed applications to pick from, drag and drop, and what belongs to one project, file, folder, tool cache, or application. **Leftovers**: what removed applications left behind, grouped by whether it can go. Docker, Models & Browsers, and Old Files are reports without selection or removal.
-    6. **Security** — Tabbed sub-navigation for **Supply Chain**, **GitHub Actions**, and **Executable Integrity**.
+    6. **Security** — Tabbed sub-navigation for **Supply Chain**, **GitHub Actions**, **Developer Environment**, and **Executable Integrity**.
     7. **History** — Tabbed sub-navigation for **Activity** and **Artifact History**.
   - Footer: quick navigation, **Settings**, the language, and the theme switcher (`Light` / `Dark` / `Auto`).
 - **Top bar** (`44px`):
@@ -114,6 +114,8 @@ DustFril uses a compact two-column desktop shell:
   totals, and the `Cleanup` trigger anchored directly beneath the artifact table.
 - Show full paths, technology evidence, and metadata in the contextual right-hand
   inspector only when a row is selected; dismiss via close button or `Escape`.
+- The inspector also shows facts about the project. Reuse results of other checks, say
+  which fact is not known yet, link each one to its page, and never add them up to a score.
 - Without an analysis, and whenever the user picks **Folder view**, list the direct
   children of the open folder, hidden ones included, or every saved workspace for
   **All saved workspaces**. An analysis switches to **Artifacts**.
@@ -168,6 +170,8 @@ DustFril uses a compact two-column desktop shell:
   not affected, or unknown, and call it the version of the lockfile, not the installed one.
 - Links open through Core's list of known sites (`api::links`). An address from an answer
   of a service is never opened.
+- Show the file, the line, and the kind of a secret. Never show the secret or the value
+  of a setting, also not in an export or in the history.
 - Order findings, lockfiles, workflows, and hooks from the highest risk to the lowest,
   and show the findings before the inspected inputs.
 - Explain each supply-chain finding from Core's offline guidance: threat type, when it

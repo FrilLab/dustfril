@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::{
     error::DustResult,
@@ -25,6 +25,16 @@ pub fn workflow_security_scan_cancellable(
     cancellation: &CancellationToken,
 ) -> DustResult<WorkflowScanReport> {
     workflow::scan(root, cancellation)
+}
+
+/// Checks the root and every repository below it, without excluded folders.
+/// Stopping it is an error.
+pub fn workflow_security_scan_repositories(
+    root: &Path,
+    exclusions: &[PathBuf],
+    cancellation: &CancellationToken,
+) -> DustResult<WorkflowScanReport> {
+    workflow::scan_repositories(root, exclusions, cancellation)
 }
 
 #[cfg(test)]

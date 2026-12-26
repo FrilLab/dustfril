@@ -1,4 +1,8 @@
-use std::{collections::BTreeMap, fmt, path::PathBuf};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt,
+    path::PathBuf,
+};
 
 use serde::{Deserialize, Serialize};
 use serde_yaml::Value;
@@ -18,6 +22,9 @@ pub struct Workflow {
     pub path: PathBuf,
     /// The optional display name declared by the workflow.
     pub name: Option<String>,
+    /// Names of the events that start the workflow.
+    #[serde(default)]
+    pub triggers: BTreeSet<String>,
     /// The workflow-level token permission declaration, if present.
     pub permissions: Option<WorkflowPermissions>,
     /// Workflow-level environment variables.
@@ -124,6 +131,10 @@ pub enum WorkflowFindingCategory {
     SuspiciousCommand,
     TokenPermissions,
     SecretExposure,
+    /// An action whose code can change without a change of the workflow.
+    UnpinnedAction,
+    /// Code or text of others that runs with the rights of the repository.
+    UntrustedCode,
 }
 
 impl fmt::Display for WorkflowFindingCategory {
@@ -132,6 +143,8 @@ impl fmt::Display for WorkflowFindingCategory {
             Self::SuspiciousCommand => f.write_str("Suspicious command"),
             Self::TokenPermissions => f.write_str("Token permissions"),
             Self::SecretExposure => f.write_str("Secret exposure"),
+            Self::UnpinnedAction => f.write_str("Unpinned action"),
+            Self::UntrustedCode => f.write_str("Untrusted code"),
         }
     }
 }

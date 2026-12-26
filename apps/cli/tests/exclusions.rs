@@ -96,3 +96,53 @@ fn find(directory: &Path, name: &str) -> Option<std::path::PathBuf> {
         find(&entry.path(), name)
     })
 }
+
+#[test]
+fn local_checks_leave_out_excluded_folders_and_never_print_a_secret() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path().join("home");
+    let work = temp.path().join("work");
+    fs::create_dir_all(&home).unwrap();
+    project(&work, "visible");
+    project(&work, "private");
+    // Put together here, so that this file holds nothing like a token.
+    let secret = ["aB3dE5fG7hJ9", "kL2mN4pQ6rS8", "tU1vW0xYzZ99"].concat();
+    for name in ["visible", "private"] {
+        let workflows = work.join(name).join(".github/workflows");
+        fs::create_dir_all(&workflows).unwrap();
+        fs::create_dir(work.join(name).join(".git")).unwrap();
+        fs::write(
+            workflows.join("ci.yml"),
+            "on: push\npermissions: write-all\njobs: {}\n",
+        )
+        .unwrap();
+        fs::write(
+            work.join(name).join("notes.txt"),
+            format!("\nghp_{secret}\n"),
+        )
+        .unwrap();
+    }
+    let private = work.join("private");
+    let (root, private) = (work.to_str().unwrap(), private.to_str().unwrap());
+    assert!(dfr(&home, &["workspaces", "exclude", private]).0);
+
+    let (succeeded, output) = dfr(&home, &["security", "environment", root]);
+    assert!(succeeded, "{output}");
+    assert!(output.contains("visible/notes.txt:2"), "{output}");
+    assert!(!output.contains("private/notes.txt"), "{output}");
+    assert!(!output.contains(&secret[..8]), "{output}");
+
+    let (succeeded, output) = dfr(&home, &["security", "workflows", root]);
+    assert!(succeeded, "{output}");
+    assert!(
+        output.contains("visible/.github/workflows/ci.yml"),
+        "{output}"
+    );
+    assert!(!output.contains("private/.github"), "{output}");
+
+    let visible = work.join("visible");
+    let (succeeded, output) = dfr(&home, &["project", visible.to_str().unwrap()]);
+    assert!(succeeded, "{output}");
+    assert!(output.contains("no lockfile"), "{output}");
+    assert!(!dfr(&home, &["project", private]).0);
+}

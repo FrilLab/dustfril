@@ -52,7 +52,7 @@ export function GithubActionsView(props: GithubActionsViewProps) {
         <AsyncStatePanel
           status="idle"
           title="Ready for an explicit scan"
-          description="Choose Scan Workflows to inspect only .github/workflows/*.yml and *.yaml files in the selected workspace."
+          description="Choose Scan Workflows to inspect .github/workflows/*.yml and *.yaml files of the open folder and of every Git repository in it."
         />
       ) : null}
 
@@ -109,6 +109,16 @@ const findingSections: Array<{
       'Only direct references reaching supported stdout or network sinks are reported as findings.',
     category: 'secretExposure',
   },
+  {
+    title: 'Code from pull requests',
+    description: 'Workflows that a pull request from anyone starts with the rights of the repository.',
+    category: 'untrustedCode',
+  },
+  {
+    title: 'Movable actions',
+    description: 'Actions of others that are named by a tag or branch instead of a commit.',
+    category: 'unpinnedAction',
+  },
 ];
 
 function WorkflowResults({
@@ -130,7 +140,7 @@ function WorkflowResults({
         <AsyncStatePanel
           status={report.notices.length ? 'partial' : 'empty'}
           title="No workflow files found"
-          description="This workspace has no direct .github/workflows/*.yml or *.yaml files. That is an empty inspection result, not a clean security verdict."
+          description="The open folder and the Git repositories in it have no .github/workflows/*.yml or *.yaml files. That is an empty inspection result, not a clean security verdict."
           warnings={notices}
         />
       </>
@@ -151,6 +161,8 @@ function WorkflowResults({
     findingSections,
     ({ category }) => findingsByCategory[category][0]?.riskLevel ?? null,
   );
+  const hasFindings = ({ category }: { category: WorkflowFindingCategory }) =>
+    findingsByCategory[category].length > 0;
   const partial = report.notices.length > 0 || operationStatus === 'partial';
 
   return (
@@ -184,13 +196,24 @@ function WorkflowResults({
         </div>
       </section>
 
-      {sections.map((section) => (
+      {sections.filter(hasFindings).map((section) => (
         <FindingSection
           key={section.category}
           {...section}
           findings={findingsByCategory[section.category]}
         />
       ))}
+
+      {report.findings.length && !sections.every(hasFindings) ? (
+        <p className="muted-copy">
+          {t('Checked without findings: {checks}', {
+            checks: sections
+              .filter((section) => !hasFindings(section))
+              .map(({ title }) => t(title))
+              .join(', '),
+          })}
+        </p>
+      ) : null}
 
       <section className="view-section" aria-labelledby="workflow-overview-heading">
         <div className="view-section-header">
@@ -274,18 +297,14 @@ function FindingSection({
         <span className="view-section-meta">{findings.length}</span>
       </div>
       <p className="section-caption">{t(description)}</p>
-      {findings.length ? (
-        <div className="disclosure-list">
-          {findings.map((finding, index) => (
-            <FindingRow
-              finding={finding}
-              key={`${finding.workflowPath}-${finding.ruleId}-${index}`}
-            />
-          ))}
-        </div>
-      ) : (
-        <p className="muted-copy">{t('No findings in this category.')}</p>
-      )}
+      <div className="disclosure-list">
+        {findings.map((finding, index) => (
+          <FindingRow
+            finding={finding}
+            key={`${finding.workflowPath}-${finding.ruleId}-${index}`}
+          />
+        ))}
+      </div>
     </section>
   );
 }
@@ -375,6 +394,8 @@ function groupFindings(findings: WorkflowFinding[]) {
       suspiciousCommand: [],
       tokenPermissions: [],
       secretExposure: [],
+      untrustedCode: [],
+      unpinnedAction: [],
     } as Record<WorkflowFindingCategory, WorkflowFinding[]>,
   );
 }
@@ -387,6 +408,10 @@ function categoryLabel(category: WorkflowFindingCategory) {
       return 'Token permissions';
     case 'secretExposure':
       return 'Secret exposure';
+    case 'untrustedCode':
+      return 'Code from pull requests';
+    case 'unpinnedAction':
+      return 'Movable action';
   }
 }
 

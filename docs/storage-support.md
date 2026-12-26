@@ -238,8 +238,9 @@ After a cleanup that used the Trash, the result and `History > Activity` have a
 
 - DustFril remembers where the item was and which item it was. It puts back
   exactly that item, or nothing.
-- It never replaces anything. When something else is at the old place, or the
-  old folder is gone, it says so and changes nothing.
+- It never replaces anything. When something else is at the old place, it changes
+  nothing until you choose **Keep both**, which gives the item a free name beside it.
+- When the old folder is gone, **Create the folder** makes it again first.
 - An item that is no longer in the Trash, or that was deleted permanently, cannot
   be put back.
 - The first 200 items of a cleanup can be put back this way. For others, use

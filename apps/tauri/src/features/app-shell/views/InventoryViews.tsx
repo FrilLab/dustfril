@@ -25,7 +25,7 @@ type InventoryPageProps = {
   description: string;
   action: string;
   empty: string;
-  scan: Omit<ReviewScan<never, unknown>, 'reviewed'>;
+  scan: Omit<ReviewScan<never, unknown>, 'reviewed' | 'scan'>;
   disabled: boolean;
   onScan: () => void;
   extraAction?: ReactNode;
@@ -33,7 +33,7 @@ type InventoryPageProps = {
 };
 
 /** Frame of a report that is made on request and offers nothing for removal. */
-function InventoryPage(props: InventoryPageProps) {
+export function InventoryPage(props: InventoryPageProps) {
   const t = useTranslate();
   const { scan } = props;
   return (
