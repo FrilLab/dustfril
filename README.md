@@ -186,6 +186,7 @@ Commands:
 - `dependencies [path] [--compare] [--accept-baseline] [--storage] [--json <file>]`
 - `unused [path] [--run knip|cargo-machete]`
 - `audit [path] [--node]`, `security scan [path]`, `security workflows [path]`
+- `security environment [path]... [--json <file>]`, `project [path] [--json <file>]`
 - `security vulnerabilities [path] --list | --online [--leave-out <name>]...`
 - `integrity scan [--tool <name>]...`, `integrity accept <name>...`
 - `history [--json|--table] [--recover]`
@@ -242,10 +243,25 @@ shown as unchecked, never as clean.
 and `*.yaml` files. It parses workflow, job, and step structure,
 retains environment and action-input metadata for downstream analysis, applies
 the shared suspicious-command rules to `run:` steps, and reports
-effective broad token permissions. Undeclared or unsupported permission
+effective broad token permissions, actions of others that are not pinned to a commit,
+and `pull_request_target` or `workflow_run` workflows, with high risk when they check
+out the code of the pull request. Undeclared or unsupported permission
 semantics are shown as partial-analysis notices. It never executes a workflow
 or action, evaluates expressions, contacts GitHub, or modifies repository
 files; malformed or unreadable workflow files fail the command.
+
+`security environment` checks saved workspaces, or the folders you name, and this
+account. It reports Git settings of a repository that start a program or replace
+addresses, active Git hooks, unsafe folders in `PATH`, development tools that are
+found more than once, sign-in files that other accounts can read, and text that
+looks like a token or private key. Only the file, the line, and the kind of a secret
+are shown. The patterns are few and strict, so an empty result does not prove that
+there is no secret. Git history, files over 1 MB, installed packages, and build
+output are not searched. Nothing is started, changed, or sent.
+
+`project` joins the size, build output, installed packages, last change, lockfiles,
+and supply-chain findings of one project. There is no score. The app shows the same
+facts beside an artifact of the project.
 
 `dependencies` reports direct dependency categories, resolved lockfile nodes,
 transitive nodes where the format preserves that distinction, and packages
@@ -304,11 +320,11 @@ comparison as unavailable instead of presenting a misleading new baseline.
 | Page | What it does |
 | --- | --- |
 | Overview | Volume capacity, everything that can be removed, last results, saved workspaces, kept and excluded folders, low-space warnings |
-| Workspace | Contents of the open folder with sizes, build output of your projects, reasons, goal selection, and cleanup |
+| Workspace | Contents of the open folder with sizes, build output of your projects, reasons, facts about each project, goal selection, and cleanup |
 | Explorer | Largest folders and files of a folder you choose |
 | Dependencies | Inventory, installed size, and possibly unused dependencies |
 | Cleanup | Caches, related files, leftovers of removed applications (macOS), Docker, models and browsers, old files |
-| Security | Supply chain, GitHub Actions, and executable integrity |
+| Security | Supply chain, GitHub Actions, developer environment, and executable integrity |
 | History | Past scans and cleanups, putting items back from the Trash, and artifact sizes over time |
 
 Every page, explanation, and date is available in English, Korean, and Japanese.
