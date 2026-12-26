@@ -35,7 +35,7 @@ use crate::{
 };
 
 use projects::ParentLockfiles;
-pub(crate) use projects::Scope;
+pub(crate) use projects::{Scope, is_project_location};
 use registries::Registries;
 
 const NODE_DEPENDENCY_SECTIONS: &[&str] = &[

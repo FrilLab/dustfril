@@ -246,7 +246,14 @@ pub fn workflows(args: &WorkflowPathArgs) -> bool {
         return false;
     }
 
-    let report = match api::workflow_security_scan(&path) {
+    let report = api::workspaces::load().and_then(|preferences| {
+        api::workflow_security_scan_repositories(
+            &path,
+            &preferences.exclusions,
+            &CancellationToken::default(),
+        )
+    });
+    let report = match report {
         Ok(report) => report,
         Err(error) => {
             eprintln!("Workflow security scan failed: {error}");

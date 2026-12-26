@@ -395,9 +395,13 @@ async fn workflow_scan(
 
     tokio::task::spawn_blocking(move || {
         let operation = Operation::start(operation_id);
-        api::workflow_security_scan_cancellable(&root, &operation.cancellation)
-            .map(Into::into)
-            .map_err(|error| error.to_string())
+        api::workflow_security_scan_repositories(
+            &root,
+            &checks::exclusions()?,
+            &operation.cancellation,
+        )
+        .map(Into::into)
+        .map_err(|error| error.to_string())
     })
     .await
     .map_err(|error| error.to_string())?

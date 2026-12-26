@@ -239,8 +239,8 @@ private packages at npmjs.com look like public ones, so read the list first.
 Kept back packages, failed requests, and unsupported or missing lockfiles are
 shown as unchecked, never as clean.
 
-`security workflows` inspects only direct `.github/workflows/*.yml`
-and `*.yaml` files. It parses workflow, job, and step structure,
+`security workflows` inspects `.github/workflows/*.yml` and `*.yaml` files of the
+folder and of every Git repository below it, without excluded folders. It parses workflow, job, and step structure,
 retains environment and action-input metadata for downstream analysis, applies
 the shared suspicious-command rules to `run:` steps, and reports
 effective broad token permissions, actions of others that are not pinned to a commit,
@@ -248,7 +248,8 @@ and `pull_request_target` or `workflow_run` workflows, with high risk when they 
 out the code of the pull request. Undeclared or unsupported permission
 semantics are shown as partial-analysis notices. It never executes a workflow
 or action, evaluates expressions, contacts GitHub, or modifies repository
-files; malformed or unreadable workflow files fail the command.
+files; a malformed or unreadable workflow file of the folder fails the command, and one of a
+repository below it is listed as not inspected.
 
 `security environment` checks saved workspaces, or the folders you name, and this
 account. It reports Git settings of a repository that start a program or replace

@@ -225,14 +225,15 @@ activity history와 분리된 버전 형식의 baseline을 저장합니다. macO
 `integrity accept <name>`이나 앱에서 받아들일 때까지 스캔할 때마다 보고합니다. 앱과
 명령은 같은 위치에서 도구를 찾으므로 같은 프로그램을 검사합니다.
 
-security workflows는 직접적인 .github/workflows/*.yml, *.yaml 파일만
-구조적으로 읽습니다. 워크플로·job·step 구조와 환경 변수, action 입력 메타데이터를
+`security workflows`는 폴더와 그 아래 모든 Git 저장소의 `.github/workflows/*.yml`,
+`*.yaml` 파일을 구조적으로 읽습니다. 제외한 폴더는 보지 않습니다. 워크플로·job·step 구조와 환경 변수, action 입력 메타데이터를
 보존하고 기존 의심 명령 규칙을 run 내용에만 적용하며, 유효한 토큰 권한 범위와 넓은
 쓰기 권한, 커밋으로 고정하지 않은 외부 action, `pull_request_target`과 `workflow_run`
 워크플로를 점검합니다. 풀 리퀘스트의 코드를 가져오면 높은 위험으로 표시합니다. 선언되지 않았거나 지원하지 않는 권한 의미는 추측하지 않고
 partial 분석 notice로 출력합니다. 워크플로·action을 실행하거나 expression을
 평가하지 않으며, GitHub 네트워크 및 저장소 파일도 변경하지 않습니다. 잘못되었거나
-읽을 수 없는 워크플로 파일은 명령 실패로 구분됩니다.
+읽을 수 없는 워크플로 파일이 폴더 바로 아래에 있으면 명령이 실패하고, 하위 저장소에
+있으면 미검사 항목으로 표시합니다.
 
 `security environment`는 저장한 작업 폴더나 지정한 폴더와 현재 계정을 점검합니다.
 프로그램을 실행하거나 주소를 바꾸는 저장소의 Git 설정, 활성화된 Git 훅, 안전하지 않은

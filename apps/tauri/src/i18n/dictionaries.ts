@@ -537,8 +537,8 @@ export const ko: Record<string, string> = {
   'Reference name unavailable': '참조 이름을 알 수 없음',
   'Known sink': '노출 경로',
   'Supported sink': '지원하는 출력 경로',
-  'Choose Scan Workflows to inspect only .github/workflows/*.yml and *.yaml files in the selected workspace.':
-    '워크플로 스캔을 누르면 선택한 작업 폴더의 .github/workflows/*.yml, *.yaml 파일만 검사합니다.',
+  'Choose Scan Workflows to inspect .github/workflows/*.yml and *.yaml files of the open folder and of every Git repository in it.':
+    '워크플로 스캔을 누르면 연 폴더와 그 안의 모든 Git 저장소에서 .github/workflows/*.yml, *.yaml 파일을 검사합니다.',
   'Inspecting workflows': '워크플로 검사 중',
   'DustFril is parsing local workflow structure and applying supported static rules.':
     '로컬 워크플로 구조를 분석하고 지원하는 정적 규칙으로 검사하고 있습니다.',
@@ -554,8 +554,8 @@ export const ko: Record<string, string> = {
   'Only direct references reaching supported stdout or network sinks are reported as findings.':
     '표준 출력이나 네트워크로 직접 전달되는 참조만 문제로 표시합니다.',
   'No workflow files found': '워크플로 파일 없음',
-  'This workspace has no direct .github/workflows/*.yml or *.yaml files. That is an empty inspection result, not a clean security verdict.':
-    '이 작업 폴더에는 .github/workflows/*.yml, *.yaml 파일이 없습니다. 검사할 파일이 없다는 뜻이며, 안전하다는 뜻은 아닙니다.',
+  'The open folder and the Git repositories in it have no .github/workflows/*.yml or *.yaml files. That is an empty inspection result, not a clean security verdict.':
+    '연 폴더와 그 안의 Git 저장소에 .github/workflows/*.yml, *.yaml 파일이 없습니다. 검사할 것이 없다는 뜻이며, 안전하다는 판정은 아닙니다.',
   'Analysis is partial': '일부만 분석함',
   'Some workflow semantics are outside the supported offline rules. The notices below do not claim those paths are safe or leaked.':
     '일부 워크플로 동작은 오프라인 규칙으로 판단할 수 없습니다. 아래 알림은 안전하거나 유출되었다는 뜻이 아닙니다.',
@@ -2047,6 +2047,7 @@ export const ko: Record<string, string> = {
   'Run all checks': '모두 점검',
   'Stop all': '모두 중지',
   'Runs the four local checks one after another. Nothing is sent.': '로컬 점검 네 가지를 차례로 실행합니다. 아무것도 보내지 않습니다.',
+  '{count} folders could not be opened.': '폴더 {count}개를 열 수 없었습니다.',
   'Checked without findings: {checks}': '발견 없음: {checks}',
   'Developer Environment': '개발 환경',
   'Offline supply-chain, GitHub Actions, developer environment, and executable integrity inspection': '공급망, GitHub Actions, 개발 환경, 실행 파일 무결성 오프라인 점검',
@@ -2670,8 +2671,8 @@ export const ja: Record<string, string> = {
   'Reference name unavailable': '参照名は不明',
   'Known sink': '出力先',
   'Supported sink': '対応する出力先',
-  'Choose Scan Workflows to inspect only .github/workflows/*.yml and *.yaml files in the selected workspace.':
-    '「ワークフローをスキャン」を押すと、選択したワークスペースの .github/workflows/*.yml と *.yaml だけを検査します。',
+  'Choose Scan Workflows to inspect .github/workflows/*.yml and *.yaml files of the open folder and of every Git repository in it.':
+    'ワークフローをスキャンを選ぶと、開いているフォルダとその中のすべてのGitリポジトリの.github/workflows/*.ymlと*.yamlを検査します。',
   'Inspecting workflows': 'ワークフローを検査中',
   'DustFril is parsing local workflow structure and applying supported static rules.':
     'ローカルのワークフロー構造を解析し、対応する静的ルールで検査しています。',
@@ -2687,8 +2688,8 @@ export const ja: Record<string, string> = {
   'Only direct references reaching supported stdout or network sinks are reported as findings.':
     '標準出力またはネットワークに直接渡される参照だけを報告します。',
   'No workflow files found': 'ワークフローファイルがありません',
-  'This workspace has no direct .github/workflows/*.yml or *.yaml files. That is an empty inspection result, not a clean security verdict.':
-    'このワークスペースには .github/workflows/*.yml または *.yaml がありません。検査対象がないだけで、安全という意味ではありません。',
+  'The open folder and the Git repositories in it have no .github/workflows/*.yml or *.yaml files. That is an empty inspection result, not a clean security verdict.':
+    '開いているフォルダとその中のGitリポジトリには、.github/workflows/*.ymlや*.yamlがありません。検査対象がないという結果であり、安全という判定ではありません。',
   'Analysis is partial': '解析は一部のみです',
   'Some workflow semantics are outside the supported offline rules. The notices below do not claim those paths are safe or leaked.':
     '一部の動作はオフラインルールでは判断できません。以下の通知は、安全または漏えいを示すものではありません。',
@@ -4183,6 +4184,7 @@ export const ja: Record<string, string> = {
   'Run all checks': 'すべてチェック',
   'Stop all': 'すべて停止',
   'Runs the four local checks one after another. Nothing is sent.': 'ローカルの4つのチェックを順に実行します。何も送信しません。',
+  '{count} folders could not be opened.': '{count}個のフォルダを開けませんでした。',
   'Checked without findings: {checks}': '検出なし: {checks}',
   'Developer Environment': '開発環境',
   'Offline supply-chain, GitHub Actions, developer environment, and executable integrity inspection': 'サプライチェーン、GitHub Actions、開発環境、実行ファイル整合性のオフライン検査',
@@ -4277,6 +4279,7 @@ export const ja: Record<string, string> = {
 export const messageTemplates: string[] = [
   'Git data could not be read: {detail}',
   '{count} more folders could not be opened.',
+  '{count} folders could not be opened.',
   '{count} folder(s) stored in the cloud were not inspected.',
   '{count} folder(s) on other volumes were not inspected.',
   'Activity must be kept for at least one day',
