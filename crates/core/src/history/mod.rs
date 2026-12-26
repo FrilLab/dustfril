@@ -9,8 +9,8 @@ use serde_json::Value;
 use crate::{
     error::{DustError, DustResult},
     models::{
-        ActivityRecord, CleanupHistoryEntry, DeleteMode, Ecosystem, ScanAccessSummary, ScanResult,
-        SecurityReport,
+        ActivityRecord, CleanupHistoryEntry, DeleteMode, Ecosystem, PutBackChoice, PutBackOutcome,
+        ScanAccessSummary, ScanResult, SecurityReport,
     },
     persist,
     review::restore,
@@ -116,10 +116,10 @@ pub fn set_aside_damaged() -> DustResult<PathBuf> {
 }
 
 /// Puts an item of a recorded cleanup back from the Trash.
-pub fn put_back(record_id: &str, item: usize) -> DustResult<()> {
+pub fn put_back(record_id: &str, item: usize, choice: PutBackChoice) -> DustResult<PutBackOutcome> {
     let path = history_path()?;
 
-    persist::with_lock(&path, || put_back_from(&path, record_id, item))
+    persist::with_lock(&path, || put_back_from(&path, record_id, item, choice))
 }
 
 pub fn history_path() -> io::Result<PathBuf> {
@@ -159,23 +159,30 @@ fn retain_latest(records: &mut Vec<ActivityRecord>) {
     }
 }
 
-fn put_back_from(path: &Path, record_id: &str, item: usize) -> DustResult<()> {
+fn put_back_from(
+    path: &Path,
+    record_id: &str,
+    item: usize,
+    choice: PutBackChoice,
+) -> DustResult<PutBackOutcome> {
     let mut records = load_unlocked(path)?;
     let record = records
         .iter_mut()
         .find(|record| record.id == record_id)
         .ok_or_else(|| DustError::PutBack("This cleanup is no longer in the history".to_owned()))?;
-    if record.was_put_back(item) {
-        return Ok(());
+    if let Some(place) = record.was_put_back(item) {
+        return Ok(PutBackOutcome::Restored(place));
     }
     let origin = record.origin(item).ok_or_else(|| {
         DustError::PutBack("DustFril does not know where this item was".to_owned())
     })?;
-    restore::put_back(&origin).map_err(DustError::PutBack)?;
-    record.mark_put_back(item);
-    // The item is back even when this cannot be noted. Asking again succeeds.
-    let _ = save(path, &records);
-    Ok(())
+    let outcome = restore::put_back(&origin, choice).map_err(DustError::PutBack)?;
+    if let PutBackOutcome::Restored(place) = &outcome {
+        record.mark_put_back(item, place);
+        // The item is back even when this cannot be noted.
+        let _ = save(path, &records);
+    }
+    Ok(outcome)
 }
 
 fn clear_file(path: &Path) -> DustResult<()> {
@@ -383,16 +390,19 @@ mod tests {
         assert_eq!(shown()["items"][0]["canPutBack"], true);
         assert!(!shown().to_string().contains("abc"));
 
-        assert!(put_back_from(&path, "unknown", 0).is_err());
-        assert!(put_back_from(&path, &id, 1).is_err());
+        let put_back = |id: &str, item| put_back_from(&path, id, item, PutBackChoice::OldPlace);
+        assert!(put_back("unknown", 0).is_err());
+        assert!(put_back(&id, 1).is_err());
         assert!(trashed.exists());
-        put_back_from(&path, &id, 0).unwrap();
+        let outcome = put_back(&id, 0).unwrap();
+        assert!(matches!(outcome, PutBackOutcome::Restored(_)));
 
         assert!(old.exists() && !trashed.exists());
         assert_eq!(shown()["items"][0]["putBack"], true);
         assert!(shown()["items"][0].get("canPutBack").is_none());
         // A list that is not up to date can ask again.
-        put_back_from(&path, &id, 0).unwrap();
+        let outcome = put_back(&id, 0).unwrap();
+        assert!(matches!(outcome, PutBackOutcome::Restored(_)));
     }
 
     #[test]
@@ -406,7 +416,7 @@ mod tests {
             load_unlocked(&path).unwrap()[0].shown_details(),
             old.result.details
         );
-        let error = put_back_from(&path, &old.id, 0).unwrap_err();
+        let error = put_back_from(&path, &old.id, 0, PutBackChoice::OldPlace).unwrap_err();
         assert!(error.to_string().contains("does not know"));
     }
 

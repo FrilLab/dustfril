@@ -65,3 +65,13 @@ pub fn execute(
 ) -> DustResult<ReviewExecution> {
     review::engine().execute(token, acknowledged, cancellation, progress)
 }
+
+/// Brings a review up to date after a cleanup or a restore. Only what changed
+/// is read again. `None` means that nothing in the review was touched, so it
+/// is still valid.
+pub fn bring_up_to_date(
+    review_id: &str,
+    cancellation: &CancellationToken,
+) -> DustResult<Option<Review>> {
+    review::engine().bring_up_to_date(review_id, cancellation)
+}

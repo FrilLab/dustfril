@@ -355,13 +355,24 @@ impl ActivityRecord {
             .find(|origin| origin.item == item)
     }
 
-    pub(crate) fn was_put_back(&self, item: usize) -> bool {
-        self.result.details["items"][item]["putBack"] == true
+    /// Where the item was put back, if it was.
+    pub(crate) fn was_put_back(&self, item: usize) -> Option<PathBuf> {
+        let entry = &self.result.details["items"][item];
+        (entry["putBack"] == true).then(|| {
+            entry["putBackAt"]
+                .as_str()
+                .or_else(|| entry["path"].as_str())
+                .unwrap_or_default()
+                .into()
+        })
     }
 
-    /// Notes that an item is at its old place again.
-    pub(crate) fn mark_put_back(&mut self, item: usize) {
+    /// Notes that an item is back, and where when that is another place.
+    pub(crate) fn mark_put_back(&mut self, item: usize, place: &Path) {
         let mut origins = self.origins();
+        let is_elsewhere = origins
+            .iter()
+            .any(|origin| origin.item == item && !origin.is_from(place));
         origins.retain(|origin| origin.item != item);
         self.result.details[ORIGINS] = json!(origins);
         if let Some(entry) = self
@@ -371,6 +382,9 @@ impl ActivityRecord {
             .and_then(|items| items.get_mut(item))
         {
             entry["putBack"] = json!(true);
+            if is_elsewhere {
+                entry["putBackAt"] = json!(place.display().to_string());
+            }
         }
     }
 

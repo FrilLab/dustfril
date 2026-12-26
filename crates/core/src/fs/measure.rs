@@ -84,11 +84,7 @@ impl DirectoryMeasurement {
 pub fn combined_footprint<'a>(
     measurements: impl IntoIterator<Item = &'a DirectoryMeasurement>,
 ) -> StorageFootprint {
-    let mut total = StorageFootprint {
-        allocated_bytes: Some(0),
-        exclusive_bytes: Some(0),
-        ..StorageFootprint::default()
-    };
+    let mut total = StorageFootprint::none();
     let mut linked = HashMap::<FileId, LinkedFile>::new();
 
     for measurement in measurements {

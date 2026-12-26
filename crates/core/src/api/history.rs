@@ -1,11 +1,13 @@
 use std::path::Path;
 
 use crate::{
-    error::DustResult,
+    error::{DustError, DustResult},
     history,
     models::{
-        ActivityRecord, DeleteMode, Ecosystem, ScanAccessSummary, ScanResult, SecurityReport,
+        ActivityRecord, DeleteMode, Ecosystem, PutBackChoice, PutBackOutcome, ScanAccessSummary,
+        ScanResult, SecurityReport,
     },
+    review,
 };
 
 pub use crate::history::MAX_HISTORY_RECORDS;
@@ -74,7 +76,30 @@ pub fn clear() -> DustResult<()> {
 /// Moves an item of a recorded cleanup from the Trash to its old place.
 /// `item` is its position in the record. Nothing at the old place is replaced.
 pub fn put_back(record_id: &str, item: usize) -> DustResult<()> {
-    history::put_back(record_id, item)
+    match put_back_as(record_id, item, PutBackChoice::OldPlace)? {
+        PutBackOutcome::Restored(_) => Ok(()),
+        PutBackOutcome::Occupied(_) => Err(DustError::PutBack(
+            "Something else is at its old place now. Nothing was replaced".to_owned(),
+        )),
+        PutBackOutcome::FolderMissing(folder) => Err(DustError::PutBack(format!(
+            "Its old folder {} does not exist anymore",
+            folder.display()
+        ))),
+    }
+}
+
+/// Like [`put_back`], but reports an occupied place or a missing folder as an
+/// outcome, so that the user can choose what to do instead.
+pub fn put_back_as(
+    record_id: &str,
+    item: usize,
+    choice: PutBackChoice,
+) -> DustResult<PutBackOutcome> {
+    let outcome = history::put_back(record_id, item, choice)?;
+    if let PutBackOutcome::Restored(place) = &outcome {
+        review::engine().note_restored(place.clone());
+    }
+    Ok(outcome)
 }
 
 /// Moves a damaged history aside, so that recording works again, and returns

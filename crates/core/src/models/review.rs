@@ -168,6 +168,25 @@ pub struct ReviewCandidate {
     /// removal is safe.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub explanations: Vec<Explanation>,
+    /// Selecting many items at once leaves this one out. The user decides
+    /// about it alone, because something can be lost or its owner is a guess.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub individual_only: bool,
+}
+
+impl ReviewCandidate {
+    pub(crate) fn needs_own_decision(&self) -> bool {
+        let has = |kind| self.evidence.iter().any(|evidence| evidence.kind == kind);
+        self.category.needs_acknowledgement()
+            || !self.consequences.is_empty()
+            || self.confidence == Confidence::Low
+            || (has(EvidenceKind::ApplicationNameMatch)
+                && !has(EvidenceKind::BundleIdentifierMatch))
+            || self
+                .judgement
+                .as_ref()
+                .is_some_and(|judgement| judgement.verdict != Verdict::Safe)
+    }
 }
 
 /// An entry of the offline dictionary that fits an item.
@@ -203,6 +222,10 @@ pub struct Review {
     /// The inspected item, for a review of related files.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target: Option<RelatedTarget>,
+    /// The review this one brings up to date after a cleanup or a restore. It
+    /// is not a new scan, so nothing in it is a new recommendation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub continues: Option<String>,
 }
 
 /// One selected item of a plan.
