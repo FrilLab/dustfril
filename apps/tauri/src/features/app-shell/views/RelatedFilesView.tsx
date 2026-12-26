@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
 import { ReviewList } from '../../../components/ReviewList/ReviewList';
+import type { ListState } from '../../../components/ReviewList/useListState';
 import { Badge } from '../../../components/ui/Badge';
-import { ScanError } from '../../../components/OperationNotice';
+import { ScanError, UpdateNotice } from '../../../components/OperationNotice';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { useTranslate } from '../../../i18n/language';
@@ -12,15 +13,17 @@ import { targetKindLabels } from '../../../model/review';
 import type { CleanupResultResponse } from '../../../types/workflow';
 import { InstalledApplications } from '../components/InstalledApplications';
 import { useInstalledApplications } from '../hooks/useInstalledApplications';
-import type { ReviewScan } from '../hooks/useReviewScan';
+import type { CleanableScan } from '../hooks/useReviewScan';
 
 type DragEvent = Parameters<Parameters<typeof onFileDrag>[0]>[0];
 
 type RelatedFilesViewProps = {
-  scan: ReviewScan<string>;
+  scan: CleanableScan<string>;
   busy: boolean;
   onRunningChange: (running: boolean) => void;
-  onCleanupFinished: () => unknown;
+  /** Follows what the cleanup changed, on every page. */
+  onCleanupFinished: (result: CleanupResultResponse | null) => unknown;
+  list?: ListState;
   /** Opens the Explorer with a name to search for in a folder the user picks. */
   onSearch: (name: string) => void;
 };
@@ -95,15 +98,12 @@ export function RelatedFilesView(props: RelatedFilesViewProps) {
     };
   }, []);
 
-  async function finish(result: CleanupResultResponse) {
-    const outcome = result.items?.find((item) => item.path === target?.path);
+  function finish(result: CleanupResultResponse | null) {
+    const outcome = result?.items?.find((item) => item.path === target?.path);
     targetRemoved.current =
       outcome?.status === 'movedToTrash' || outcome?.status === 'removed';
-    await Promise.all([
-      targetRemoved.current || !target ? null : scan.scan(target.path),
-      installed.refresh(),
-      props.onCleanupFinished(),
-    ]);
+    void installed.refresh();
+    props.onCleanupFinished(result);
   }
 
   return (
@@ -163,6 +163,7 @@ export function RelatedFilesView(props: RelatedFilesViewProps) {
         </StatusBanner>
       ) : null}
       <ScanError error={error} />
+      <UpdateNotice error={scan.updateError} onRetry={scan.update} />
       {scan.running ? (
         <StatusBanner tone="neutral" role="status">
           {t('Looking for related files…')}
@@ -228,6 +229,7 @@ export function RelatedFilesView(props: RelatedFilesViewProps) {
             review={review}
             busy={props.busy || scan.running}
             onRunningChange={props.onRunningChange}
+            list={props.list}
             onFinished={finish}
             onOpened={() => {
               cleanupOpen.current = true;

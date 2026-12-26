@@ -4,7 +4,7 @@ import { LanguageProvider } from '../../../i18n/LanguageProvider';
 import { prepareCleanup, reviewLeftovers } from '../../../lib/tauri';
 import { reviewCandidate, reviewPlan } from '../../../test/review';
 import type { LeftoverReview, ReviewCandidate } from '../../../types/review';
-import { useReviewScan } from '../hooks/useReviewScan';
+import { useCleanableScan } from '../hooks/useReviewScan';
 import { LeftoversView } from './LeftoversView';
 
 vi.mock('../../../lib/tauri', () => ({
@@ -83,7 +83,10 @@ const result: LeftoverReview = {
 };
 
 function View() {
-  const scan = useReviewScan(reviewLeftovers);
+  const scan = useCleanableScan(reviewLeftovers, {
+    get: ({ review }) => review,
+    set: (result, review) => ({ ...result, review }),
+  });
   return (
     <LeftoversView scan={scan} busy={false} onRunningChange={vi.fn()} onCleanupFinished={vi.fn()} />
   );

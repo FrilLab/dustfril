@@ -180,18 +180,6 @@ export function sizeLabel({ footprint }: ReviewCandidate, t: Translate = english
   return footprint.partial ? t('{size} or more', { size }) : size;
 }
 
-/** Total of a selection, counting items inside a selected folder once. */
-export function selectedTotal(selected: ReviewCandidate[]) {
-  const ids = new Set(selected.map((candidate) => candidate.id));
-  const outermost = selected.filter(
-    (candidate) => !candidate.containedIn?.some((id) => ids.has(id)),
-  );
-  return {
-    bytes: outermost.reduce((total, { footprint }) => total + footprint.logicalBytes, 0),
-    incomplete: outermost.filter(({ footprint }) => footprint.partial).length,
-  };
-}
-
 export function outcomeLabel(status: CleanupItemStatus) {
   switch (status) {
     case 'movedToTrash':
@@ -229,13 +217,6 @@ export function canLookUp({ judgement, explanations }: ReviewCandidate) {
 
 export function isSelectable(candidate: ReviewCandidate) {
   return candidate.action !== 'reviewOnly' && !candidate.blocked;
-}
-
-/** Whether the listing no longer matches the disk for reasons beyond success. */
-export function needsRescan(result: CleanupResultResponse) {
-  return (result.items ?? []).some((item) =>
-    ['partiallyRemoved', 'changed', 'missing'].includes(item.status),
-  );
 }
 
 export function observedChangeLabel(result: CleanupResultResponse, t: Translate) {

@@ -35,7 +35,6 @@ export { historyStatusLabel } from '../../model/activity';
 type HistoryListProps = {
   entries: ActivityRecord[];
   /** Called after an item returned from the Trash. */
-  onPutBack?: () => void;
 };
 
 export function HistoryList(props: HistoryListProps) {
@@ -141,7 +140,6 @@ export function HistoryList(props: HistoryListProps) {
         <HistoryDetailsDrawer
           entry={selectedEntry}
           onClose={() => setSelectedEntryId(null)}
-          onPutBack={props.onPutBack}
         />
       ) : null}
     </div>
@@ -200,11 +198,9 @@ function HistoryRow({
 function HistoryDetailsDrawer({
   entry,
   onClose,
-  onPutBack,
 }: {
   entry: ActivityRecord;
   onClose: () => void;
-  onPutBack?: () => void;
 }) {
   const t = useTranslate();
   const title = t('{kind} details', { kind: t(entry.kind) });
@@ -230,7 +226,7 @@ function HistoryDetailsDrawer({
         {entry.kind === 'Scan' ? <ScanDetails details={entry.result.details} /> : null}
         {entry.kind === 'Cleanup' ? (
           // Without the key, a message about one record would stay for the next.
-          <CleanupDetails key={entry.id} entry={entry} onPutBack={onPutBack} />
+          <CleanupDetails key={entry.id} entry={entry} />
         ) : null}
         {entry.kind === 'Security' ? <SecurityDetails details={entry.result.details} /> : null}
       </div>
@@ -278,7 +274,7 @@ function ScanAccessDetails({ summary }: { summary: ScanAccessSummary }) {
   );
 }
 
-function CleanupDetails({ entry, onPutBack }: { entry: ActivityRecord; onPutBack?: () => void }) {
+function CleanupDetails({ entry }: { entry: ActivityRecord }) {
   const t = useTranslate();
   const { details } = entry.result;
   const items = cleanupItems(details);
@@ -319,7 +315,6 @@ function CleanupDetails({ entry, onPutBack }: { entry: ActivityRecord; onPutBack
                   recordId={entry.id}
                   item={index}
                   path={item.path}
-                  onPutBack={onPutBack}
                 />
               ) : null}
             </CleanupItem>

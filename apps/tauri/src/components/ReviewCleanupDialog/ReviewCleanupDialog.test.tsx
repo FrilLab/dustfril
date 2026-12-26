@@ -53,7 +53,7 @@ describe('ReviewCleanupDialog', () => {
 
   it('offers to put back the items that the record remembers', async () => {
     vi.mocked(prepareCleanup).mockResolvedValue(reviewPlan());
-    vi.mocked(putBackFromTrash).mockResolvedValue(undefined);
+    vi.mocked(putBackFromTrash).mockResolvedValue({ status: 'restored', path: '/work/target' });
     vi.mocked(executeCleanup).mockResolvedValue({
       ...finished,
       historyId: 'activity-1',
@@ -68,7 +68,7 @@ describe('ReviewCleanupDialog', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Put back/ }));
 
     expect(await screen.findByText('Back at its old place')).toBeInTheDocument();
-    expect(putBackFromTrash).toHaveBeenCalledExactlyOnceWith('activity-1', 1);
+    expect(putBackFromTrash).toHaveBeenCalledExactlyOnceWith('activity-1', 1, undefined);
   });
 
   it('warns that permanent deletion cannot be undone', async () => {

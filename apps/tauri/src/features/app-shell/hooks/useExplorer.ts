@@ -21,6 +21,7 @@ export type Explorer = ReturnType<typeof useExplorer>;
 export function useExplorer() {
   const t = useTranslate();
   const [exploration, setExploration] = useState<Exploration | null>(null);
+  const [exploredAt, setExploredAt] = useState<number | null>(null);
   const [listing, setListing] = useState<ExplorerListing | null>(null);
   const [results, setResults] = useState<ExplorerEntry[] | null>(null);
   const [progress, setProgress] = useState<ExplorerProgress | null>(null);
@@ -50,6 +51,7 @@ export function useExplorer() {
       const top = await listExploredFolder(result.id, result.root.path);
       if (operationRef.current === operationId) {
         setExploration(result);
+        setExploredAt(Date.now());
         setListing(top);
         setResults(null);
       }
@@ -102,6 +104,7 @@ export function useExplorer() {
 
   return {
     exploration,
+    exploredAt,
     listing,
     results,
     progress,

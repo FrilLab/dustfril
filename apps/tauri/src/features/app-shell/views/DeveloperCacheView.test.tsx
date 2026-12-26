@@ -8,7 +8,7 @@ import {
 } from '../../../lib/tauri';
 import { reviewCandidate, reviewPlan } from '../../../test/review';
 import type { Review } from '../../../types/review';
-import { useReviewScan } from '../hooks/useReviewScan';
+import { useCleanableScan } from '../hooks/useReviewScan';
 import { DeveloperCacheView } from './DeveloperCacheView';
 
 vi.mock('../../../lib/tauri', () => ({
@@ -57,14 +57,19 @@ const review: Review = {
 };
 
 function View({ onCleanupFinished = vi.fn() }: { onCleanupFinished?: () => void }) {
-  const scan = useReviewScan(reviewDeveloperCaches);
+  const scan = useCleanableScan(reviewDeveloperCaches);
   return (
     <DeveloperCacheView
       scan={scan}
       workspaces={['/work']}
       busy={false}
       onRunningChange={vi.fn()}
-      onCleanupFinished={onCleanupFinished}
+      onCleanupFinished={(result) => {
+        if (result) {
+          scan.drop(result);
+        }
+        onCleanupFinished();
+      }}
     />
   );
 }
@@ -118,8 +123,7 @@ describe('DeveloperCacheView', () => {
 
   it('keeps the result readable after the last cache was removed', async () => {
     vi.mocked(reviewDeveloperCaches)
-      .mockResolvedValueOnce({ ...review, candidates: [registry] })
-      .mockResolvedValue({ ...review, id: 'review-2', candidates: [] });
+      .mockResolvedValueOnce({ ...review, candidates: [registry] });
     vi.mocked(prepareCleanup).mockResolvedValue(
       reviewPlan({ items: [{ candidate: registry, useState: { state: 'notObserved' } }] }),
     );
@@ -132,13 +136,13 @@ describe('DeveloperCacheView', () => {
 
     render(<View />);
     fireEvent.click(screen.getByRole('button', { name: 'Scan Caches' }));
-    fireEvent.click(await screen.findByRole('checkbox'));
+    fireEvent.click(await screen.findByRole('checkbox', { name: /^Select Cargo/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Review cleanup' }));
     const dialog = screen.getByRole('dialog');
     await waitFor(() => expect(dialog).toHaveTextContent(registry.path));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Move to Trash' }));
 
-    expect(await screen.findByText('No caches were found')).toBeInTheDocument();
+    expect(await screen.findByText('Nothing is left in this list')).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toHaveTextContent('Moved 4.1 KB to the Trash');
   });
 

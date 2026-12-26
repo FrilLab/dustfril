@@ -14,7 +14,7 @@ import {
   reviewRelated,
 } from '../../../lib/tauri';
 import type { Review, ReviewCandidate } from '../../../types/review';
-import { useReviewScan } from '../hooks/useReviewScan';
+import { useCleanableScan } from '../hooks/useReviewScan';
 import { RelatedFilesView } from './RelatedFilesView';
 
 vi.mock('../../../lib/tauri', () => ({
@@ -186,7 +186,7 @@ const onSearch = vi.fn();
 function View({ busy = false }: { busy?: boolean }) {
   return (
     <RelatedFilesView
-      scan={useReviewScan(reviewRelated)}
+      scan={useCleanableScan(reviewRelated)}
       busy={busy}
       onRunningChange={() => undefined}
       onCleanupFinished={() => undefined}
@@ -291,7 +291,7 @@ describe('RelatedFilesView', () => {
       });
     vi.mocked(chooseFile).mockResolvedValue('/work/b.js');
     function Harness() {
-      const scan = useReviewScan(reviewRelated);
+      const scan = useCleanableScan(reviewRelated);
       return (
         <>
           <button onClick={() => void scan.scan('/first')}>first</button>
@@ -346,7 +346,7 @@ describe('RelatedFilesView', () => {
     expect(await screen.findByText('2 changed files are not committed.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('checkbox', { name: /I reviewed the items/ }));
     fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Move to Trash' }),
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Move to Trash' }),
     );
 
     expect(await screen.findByText('Moved to Trash')).toBeInTheDocument();

@@ -94,7 +94,6 @@ export const ko: Record<string, string> = {
   Mode: '방식',
   'Move to Trash': '휴지통으로 이동',
   'Delete permanently': '영구 삭제',
-  'Review Cleanup': '정리 검토',
   'Review cleanup': '정리 검토',
   'Select recommended': '권장 항목 선택',
   'Clear selection': '선택 해제',
@@ -1500,12 +1499,6 @@ export const ko: Record<string, string> = {
   'It did not finish, so there is no result. This does not mean that nothing was found.':
     '끝나지 않아 결과가 없습니다. 문제가 없다는 뜻이 아닙니다.',
   'Checked {checked} of {total} items…': '{total}개 항목 중 {checked}개 확인함…',
-  'Measuring sizes again…': '크기 다시 측정 중…',
-  'Sizes were not measured again, so files that several folders share may be counted wrong. Analyze the workspace again for current sizes.':
-    '크기를 다시 측정하지 않아 여러 폴더가 함께 쓰는 파일이 잘못 계산되었을 수 있습니다. 현재 크기를 보려면 작업 폴더를 다시 분석하세요.',
-  'Sizes could not be measured again: {reason}': '크기를 다시 측정하지 못했습니다: {reason}',
-  'Some items changed while they were being reviewed. Analyze the workspace again for current sizes.':
-    '검토하는 동안 일부 항목이 변경되었습니다. 현재 크기를 보려면 작업 폴더를 다시 분석하세요.',
 
   // Pages that were still in English
   'Primary navigation': '주요 메뉴',
@@ -1934,6 +1927,53 @@ export const ko: Record<string, string> = {
   'Without a lockfile the installed versions are unknown.': '락파일이 없으면 설치된 버전을 알 수 없습니다.',
   'It printed no explanation.': '설명을 출력하지 않았습니다.',
 
+  'Open Trash': '휴지통 열기',
+  'What was removed is gone from the list, but the other sizes could not be checked again: {reason}':
+    '정리한 항목은 목록에서 빠졌지만 나머지 크기를 다시 확인하지 못했습니다: {reason}',
+  'Check again': '다시 확인',
+  'Something shown here was removed after this scan. Scan again for current sizes.':
+    '이 검사 이후에 여기 표시된 항목 일부가 정리되었습니다. 현재 크기를 보려면 다시 검사하세요.',
+  'Put back as {path}': '{path}(으)로 되돌렸습니다',
+  'Something else is there now': '그 자리에 다른 항목이 있습니다',
+  'The old folder is gone': '원래 폴더가 없어졌습니다',
+  'Another item is at the old place. DustFril never replaces it. The item from the Trash can go beside it under another name.':
+    '원래 위치에 다른 항목이 있습니다. DustFril은 이 항목을 덮어쓰지 않습니다. 휴지통의 항목은 다른 이름으로 그 옆에 둘 수 있습니다.',
+  'The folder that held this item does not exist anymore. DustFril can create it again and put the item there.':
+    '이 항목이 있던 폴더가 더 이상 없습니다. DustFril이 폴더를 다시 만들고 항목을 그 안에 넣을 수 있습니다.',
+  'Leave in the Trash': '휴지통에 두기',
+  'Keep both': '둘 다 보관',
+  'Create the folder': '폴더 만들기',
+  'DustFril does not know how far the cleanup came. The list is being checked again, and nothing is removed twice.':
+    '정리가 어디까지 진행되었는지 알 수 없습니다. 목록을 다시 확인하고 있으며, 같은 항목을 두 번 지우지 않습니다.',
+  'The current item takes long. DustFril is waiting for the system and has not finished.':
+    '현재 항목이 오래 걸리고 있습니다. 시스템의 응답을 기다리는 중이며 아직 끝나지 않았습니다.',
+  'Review the rest again': '남은 항목 다시 검토',
+  'Cleanup partly finished': '일부만 정리했습니다',
+  'Nothing was cleaned': '정리한 항목이 없습니다',
+  'Checking changed items again…': '바뀐 항목 다시 확인 중…',
+  'Largest first': '큰 순서',
+  'By name': '이름 순서',
+  'Oldest first': '오래된 순서',
+  'Select all shown': '표시된 항목 모두 선택',
+  'Select all': '모두 선택',
+  'Filter by name or path': '이름이나 경로로 찾기',
+  'Sort order': '정렬 순서',
+  'Nothing in this list matches the filter.': '조건에 맞는 항목이 없습니다.',
+  'Select all in {group}': '{group}에서 모두 선택',
+  'Choose this one on its own': '직접 하나씩 선택하는 항목',
+  'Selection': '선택',
+  'Also selects items that the filter hides': '필터로 가려진 항목도 함께 선택합니다',
+  'Select all {count} in the list': '목록 전체 {count}개 선택',
+  'About {size} can be freed': '약 {size} 확보 가능',
+  '{count} without an estimate': '{count}개는 예상 불가',
+  '{count} more selected items are hidden by the filter and stay untouched':
+    '선택한 항목 {count}개가 필터로 가려져 있으며 정리하지 않습니다',
+  'Its old folder {path} cannot be created here': '원래 있던 폴더 {path}을(를) 이 위치에 만들 수 없습니다',
+  'No free name was found beside its old place. Nothing was replaced':
+    '원래 위치 옆에 쓸 수 있는 이름을 찾지 못했습니다. 아무것도 덮어쓰지 않았습니다',
+  'Open the Trash from your desktop.': '바탕 화면에서 휴지통을 여세요.',
+  'The home folder is unknown.': '홈 폴더를 알 수 없습니다.',
+  'Nothing is left in this list': '이 목록에 남은 항목이 없습니다',
   // Nouns inside sentences
   'repository': '저장소',
   'repositories': '저장소',
@@ -2031,7 +2071,6 @@ export const ja: Record<string, string> = {
   Mode: '方法',
   'Move to Trash': 'ゴミ箱に入れる',
   'Delete permanently': '完全に削除',
-  'Review Cleanup': 'クリーンアップを確認',
   'Review cleanup': 'クリーンアップを確認',
   'Select recommended': '推奨項目を選択',
   'Clear selection': '選択を解除',
@@ -3436,12 +3475,6 @@ export const ja: Record<string, string> = {
   'It did not finish, so there is no result. This does not mean that nothing was found.':
     '完了していないため結果はありません。問題がないという意味ではありません。',
   'Checked {checked} of {total} items…': '{total} 項目中 {checked} 項目を確認しました…',
-  'Measuring sizes again…': 'サイズを再測定中…',
-  'Sizes were not measured again, so files that several folders share may be counted wrong. Analyze the workspace again for current sizes.':
-    'サイズを再測定していないため、複数のフォルダで共有されるファイルが正しく計算されていない可能性があります。現在のサイズを確認するには、ワークスペースをもう一度分析してください。',
-  'Sizes could not be measured again: {reason}': 'サイズを再測定できませんでした: {reason}',
-  'Some items changed while they were being reviewed. Analyze the workspace again for current sizes.':
-    '確認中に一部の項目が変更されました。現在のサイズを確認するには、ワークスペースをもう一度分析してください。',
 
   // Pages that were still in English
   'Primary navigation': 'メインメニュー',
@@ -3876,6 +3909,53 @@ export const ja: Record<string, string> = {
   'Without a lockfile the installed versions are unknown.': 'ロックファイルがないと、インストールされているバージョンはわかりません。',
   'It printed no explanation.': '説明は出力されませんでした。',
 
+  'Open Trash': 'ゴミ箱を開く',
+  'What was removed is gone from the list, but the other sizes could not be checked again: {reason}':
+    '削除した項目は一覧から外れましたが、残りのサイズを再確認できませんでした: {reason}',
+  'Check again': 'もう一度確認',
+  'Something shown here was removed after this scan. Scan again for current sizes.':
+    'このスキャンのあとに、ここに表示されている項目の一部が削除されました。現在のサイズを見るには再スキャンしてください。',
+  'Put back as {path}': '{path}として戻しました',
+  'Something else is there now': '元の場所に別の項目があります',
+  'The old folder is gone': '元のフォルダがありません',
+  'Another item is at the old place. DustFril never replaces it. The item from the Trash can go beside it under another name.':
+    '元の場所に別の項目があります。DustFrilは置き換えません。ゴミ箱の項目は、別の名前でその隣に置けます。',
+  'The folder that held this item does not exist anymore. DustFril can create it again and put the item there.':
+    'この項目が入っていたフォルダはもうありません。DustFrilがフォルダを作り直し、項目をその中に戻せます。',
+  'Leave in the Trash': 'ゴミ箱に残す',
+  'Keep both': '両方とも残す',
+  'Create the folder': 'フォルダを作成',
+  'DustFril does not know how far the cleanup came. The list is being checked again, and nothing is removed twice.':
+    'クリーンアップがどこまで進んだかわかりません。一覧を再確認しています。同じ項目を二度削除することはありません。',
+  'The current item takes long. DustFril is waiting for the system and has not finished.':
+    '現在の項目に時間がかかっています。システムの応答を待っており、まだ終わっていません。',
+  'Review the rest again': '残りをもう一度確認',
+  'Cleanup partly finished': '一部だけクリーンアップしました',
+  'Nothing was cleaned': '何もクリーンアップしていません',
+  'Checking changed items again…': '変わった項目を再確認中…',
+  'Largest first': '大きい順',
+  'By name': '名前順',
+  'Oldest first': '古い順',
+  'Select all shown': '表示中をすべて選択',
+  'Select all': 'すべて選択',
+  'Filter by name or path': '名前またはパスで絞り込み',
+  'Sort order': '並べ替え',
+  'Nothing in this list matches the filter.': '条件に合う項目はありません。',
+  'Select all in {group}': '{group}をすべて選択',
+  'Choose this one on its own': '個別に選ぶ項目',
+  'Selection': '選択',
+  'Also selects items that the filter hides': 'フィルターで隠れている項目も選択します',
+  'Select all {count} in the list': '一覧の{count}件をすべて選択',
+  'About {size} can be freed': '約{size}を解放できます',
+  '{count} without an estimate': '{count}件は見積もり不可',
+  '{count} more selected items are hidden by the filter and stay untouched':
+    '選択した{count}件はフィルターで隠れており、クリーンアップしません',
+  'Its old folder {path} cannot be created here': '元のフォルダ{path}をここに作成できません',
+  'No free name was found beside its old place. Nothing was replaced':
+    '元の場所の隣に使える名前が見つかりませんでした。何も置き換えていません',
+  'Open the Trash from your desktop.': 'デスクトップからゴミ箱を開いてください。',
+  'The home folder is unknown.': 'ホームフォルダがわかりません。',
+  'Nothing is left in this list': 'この一覧に残っている項目はありません',
   // Nouns inside sentences
   'repository': 'リポジトリ',
   'repositories': 'リポジトリ',
@@ -3886,6 +3966,7 @@ export const ja: Record<string, string> = {
  * and translated with the entries above.
  */
 export const messageTemplates: string[] = [
+  'Its old folder {path} cannot be created here',
   '{reason} Lifecycle hook: {hook}.',
   'Dependency uses a non-registry source ({source}); review and pin the source before installation.',
   'Cargo dependency uses a non-crates.io source ({source}); review the source and pin the revision.',
@@ -3926,7 +4007,6 @@ export const messageTemplates: string[] = [
   'The activity history {path} cannot be read: {error}',
   'Its old folder {path} does not exist anymore',
   'Finder can put it back from the Trash. DustFril could not: {reason}',
-  'Sizes could not be measured again: {reason}',
   '{impact} Cargo 1.88 and later also removes files it has not used for a while.',
   'Cargo build output was skipped: {reason}',
   'Build output: {profile}',

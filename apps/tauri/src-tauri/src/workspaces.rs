@@ -6,11 +6,15 @@ use std::{
 };
 
 use dustfril_core::{
-    api::{self, workspaces::PreferenceChange},
+    api::{
+        self,
+        workspaces::{KnownScan, PreferenceChange},
+    },
     models::{
         AnalysisResult, Ecosystem, MountedVolume, Preferences, ScanPhase, ScanProgress,
         SkippedRoot, WorkspaceScan, WorkspaceScanRequest,
     },
+    operation::CancellationToken,
 };
 use serde::Serialize;
 use tauri::ipc::Channel;
@@ -149,15 +153,28 @@ pub(crate) async fn analyze_workspace(
 }
 
 /// The last scan with the review that was made from it.
+#[derive(Clone)]
 struct LastScan {
     review_id: String,
-    scan: WorkspaceScan,
+    known: KnownScan,
 }
 
 static LAST_SCAN: Mutex<Option<LastScan>> = Mutex::new(None);
 
+fn last_scan(review_id: &str) -> Result<KnownScan, String> {
+    LAST_SCAN
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .as_ref()
+        .filter(|last| last.review_id == review_id)
+        .map(|last| last.known.clone())
+        .ok_or_else(|| {
+            "This result is no longer available. Analyze the workspace again.".to_owned()
+        })
+}
+
 /// Recommends for another age from what the last scan measured. No project is
-/// read again.
+/// read again, except for what a cleanup changed.
 #[tauri::command]
 pub(crate) async fn change_cleanup_age(
     review_id: String,
@@ -165,15 +182,36 @@ pub(crate) async fn change_cleanup_age(
 ) -> Result<WorkspaceAnalysisResponse, String> {
     let policy = recommendation_policy(cleanup_age_days)?;
     tokio::task::spawn_blocking(move || {
-        let mut scan = LAST_SCAN
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .as_ref()
-            .filter(|last| last.review_id == review_id)
-            .map(|last| last.scan.clone())
-            .ok_or("This result is no longer available. Analyze the workspace again.")?;
-        scan.analysis = api::apply_policy(&scan.analysis, policy);
-        response(scan, Records::default())
+        let known = last_scan(&review_id)?;
+        let cancellation = CancellationToken::default();
+        let mut known =
+            api::workspaces::bring_up_to_date(&known, &review_id, policy, &cancellation)
+                .map_err(|error| error.to_string())?
+                .unwrap_or(known);
+        known.scan.analysis = api::apply_policy(&known.scan.analysis, policy);
+        respond(known, Records::default(), Some(&review_id))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+/// Brings the last scan up to date after a cleanup or a restore. Only artifacts
+/// that it touched, or that share files with one, are measured again. `None`
+/// means that the result is still valid as it is.
+#[tauri::command]
+pub(crate) async fn continue_workspace(
+    review_id: String,
+    cleanup_age_days: u64,
+    operation_id: String,
+) -> Result<Option<WorkspaceAnalysisResponse>, String> {
+    let policy = recommendation_policy(cleanup_age_days)?;
+    tokio::task::spawn_blocking(move || {
+        let operation = Operation::start(operation_id);
+        let known = last_scan(&review_id)?;
+        api::workspaces::bring_up_to_date(&known, &review_id, policy, &operation.cancellation)
+            .map_err(|error| error.to_string())?
+            .map(|known| respond(known, Records::default(), Some(&review_id)))
+            .transpose()
     })
     .await
     .map_err(|error| error.to_string())?
@@ -218,6 +256,16 @@ fn record(
 }
 
 fn response(scan: WorkspaceScan, records: Records) -> Result<WorkspaceAnalysisResponse, String> {
+    let gone = Vec::new();
+    respond(KnownScan { scan, gone }, records, None)
+}
+
+fn respond(
+    known: KnownScan,
+    records: Records,
+    continues: Option<&str>,
+) -> Result<WorkspaceAnalysisResponse, String> {
+    let scan = known.scan.clone();
     let scope = scan
         .roots
         .first()
@@ -225,10 +273,15 @@ fn response(scan: WorkspaceScan, records: Records) -> Result<WorkspaceAnalysisRe
         .unwrap_or_default();
     let cleanup_plan = crate::cleanup_plan_response(&scope, &scan.analysis)?;
     let partial = scan.is_partial();
-    *LAST_SCAN.lock().unwrap_or_else(|error| error.into_inner()) = Some(LastScan {
-        review_id: cleanup_plan.review_id.clone(),
-        scan: scan.clone(),
-    });
+    let mut last = LAST_SCAN.lock().unwrap_or_else(|error| error.into_inner());
+    // A scan that finished in the meantime is newer than a continued result.
+    if continues.is_none() || last.as_ref().map(|last| last.review_id.as_str()) == continues {
+        *last = Some(LastScan {
+            review_id: cleanup_plan.review_id.clone(),
+            known,
+        });
+    }
+    drop(last);
 
     Ok(WorkspaceAnalysisResponse {
         storage_summary: storage_summary(&scope, &scan),

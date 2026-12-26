@@ -26,7 +26,7 @@ use contract::{
 use dustfril_core::{
     api,
     error::DustError,
-    models::{AnalysisResult, DependencyReport, Ecosystem},
+    models::{AnalysisResult, DependencyReport, Ecosystem, PutBackChoice, PutBackOutcome},
 };
 use operations::Operation;
 use paths::resolve_root;
@@ -53,6 +53,9 @@ fn cleanup_plan_response(
             recommendation: artifact.recommendation.into(),
             selected_by_default: candidate.selected_by_default,
             blocked: candidate.blocked,
+            individual_only: candidate.individual_only,
+            reclaimable_bytes: candidate.reclaimable_bytes,
+            partial: candidate.footprint.partial,
         })
         .collect::<Vec<_>>();
 
@@ -149,14 +152,31 @@ async fn damaged_activity_history() -> Result<Option<String>, String> {
 }
 
 /// Moves an item of a recorded cleanup from the Trash to its old place. The
-/// frontend names the record and the position, never a path.
+/// frontend names the record and the position, never a path. When the place is
+/// occupied or its folder is gone, nothing moves until the user chooses.
 #[tauri::command]
-async fn put_back_from_trash(record_id: String, item: usize) -> Result<(), String> {
+async fn put_back_from_trash(
+    record_id: String,
+    item: usize,
+    choice: Option<PutBackChoice>,
+) -> Result<PutBackOutcome, String> {
     tokio::task::spawn_blocking(move || {
-        api::history::put_back(&record_id, item).map_err(|error| error.to_string())
+        api::history::put_back_as(&record_id, item, choice.unwrap_or_default())
+            .map_err(|error| error.to_string())
     })
     .await
     .map_err(|error| error.to_string())?
+}
+
+/// Shows the Trash in Finder. DustFril never empties it.
+#[tauri::command]
+async fn open_trash() -> Result<(), String> {
+    if !cfg!(target_os = "macos") {
+        return Err("Open the Trash from your desktop.".to_owned());
+    }
+    let home = std::env::var_os("HOME").ok_or("The home folder is unknown.")?;
+    tauri_plugin_opener::open_path(PathBuf::from(home).join(".Trash"), None::<&str>)
+        .map_err(|error| error.to_string())
 }
 
 /// Keeps a damaged history under another name and starts a new one.
@@ -395,6 +415,7 @@ pub fn run() {
             explorer::search_explored,
             workspaces::analyze_workspace,
             workspaces::change_cleanup_age,
+            workspaces::continue_workspace,
             workspaces::load_preferences,
             workspaces::change_preferences,
             workspaces::load_volumes,
@@ -402,6 +423,7 @@ pub fn run() {
             cleanup::summarize_cleanup,
             cleanup::prepare_cleanup,
             cleanup::execute_cleanup,
+            cleanup::continue_review,
             cleanup::review_developer_caches,
             cleanup::review_related,
             cleanup::review_leftovers,
@@ -414,6 +436,7 @@ pub fn run() {
             damaged_activity_history,
             set_aside_activity_history,
             put_back_from_trash,
+            open_trash,
             load_artifact_snapshot_history,
             load_dependency_inventory,
             compare_dependency_baseline,

@@ -16,7 +16,6 @@ type HistoryViewProps = {
   /** Where a damaged history file was kept. */
   keptAs: string | null;
   onSetAside: () => void | Promise<void>;
-  onPutBack?: () => void;
   onClearHistory: () => void | Promise<void>;
 };
 
@@ -112,7 +111,7 @@ export function HistoryView(props: HistoryViewProps) {
           </StatusBanner>
         </div>
       ) : null}
-      {props.damage ? null : <HistoryList entries={props.entries} onPutBack={props.onPutBack} />}
+      {props.damage ? null : <HistoryList entries={props.entries} />}
       <ClearHistoryDialog
         open={confirmOpen}
         busy={props.busy}

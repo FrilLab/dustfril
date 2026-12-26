@@ -173,6 +173,12 @@ export type CleanupCandidate = {
   selectedByDefault: boolean;
   /** Why the item cannot be cleaned, when it cannot. */
   blocked?: string;
+  /** Selecting many items at once leaves it out. */
+  individualOnly?: boolean;
+  /** What removing it should free. Missing or `null` when that is unknown. */
+  reclaimableBytes?: number | null;
+  /** Something in it could not be measured. */
+  partial?: boolean;
 };
 
 export type CleanupPlanResponse = {
@@ -184,6 +190,16 @@ export type CleanupPlanResponse = {
 export type CleanupFailure = {
   path: string;
   reason: string;
+};
+
+/** What to do when an item cannot simply return to its old place. */
+export type PutBackChoice = 'oldPlace' | 'keepBoth' | 'createFolder';
+
+/** How an attempt to put an item back ended. Nothing is ever replaced. */
+export type PutBackOutcome = {
+  status: 'restored' | 'occupied' | 'folderMissing';
+  /** Where the item is now, the occupied place, or the missing folder. */
+  path: string;
 };
 
 export type CleanupItemStatus =

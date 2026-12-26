@@ -1,19 +1,23 @@
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
 import { ReviewList } from '../../../components/ReviewList/ReviewList';
-import { ScanError } from '../../../components/OperationNotice';
+import type { ListState } from '../../../components/ReviewList/useListState';
+import { ScanError, UpdateNotice } from '../../../components/OperationNotice';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { useTranslate } from '../../../i18n/language';
 import { translateMessage } from '../../../i18n/messages';
 import { formatCount, formatDate } from '../../../lib/format';
 import type { LeftoverReview } from '../../../types/review';
-import type { ReviewScan } from '../hooks/useReviewScan';
+import type { CleanupResultResponse } from '../../../types/workflow';
+import type { CleanableScan } from '../hooks/useReviewScan';
 
 type LeftoversViewProps = {
-  scan: ReviewScan<void, LeftoverReview>;
+  scan: CleanableScan<void, LeftoverReview>;
   busy: boolean;
   onRunningChange: (running: boolean) => void;
-  onCleanupFinished: () => unknown;
+  /** Follows what the cleanup changed, on every page. */
+  onCleanupFinished: (result: CleanupResultResponse | null) => unknown;
+  list?: ListState;
 };
 
 /** What removed applications left behind, grouped by whether it can go. */
@@ -54,6 +58,7 @@ export function LeftoversView(props: LeftoversViewProps) {
       </header>
 
       <ScanError error={scan.error} />
+      <UpdateNotice error={scan.updateError} onRetry={scan.update} />
       {scan.running ? (
         <StatusBanner tone="neutral" role="status">
           {scan.progress?.total
@@ -85,15 +90,20 @@ export function LeftoversView(props: LeftoversViewProps) {
           review={result.review}
           busy={props.busy || scan.running}
           onRunningChange={props.onRunningChange}
-          onFinished={async () => {
-            await Promise.all([start(), props.onCleanupFinished()]);
-          }}
+          list={props.list}
+          onFinished={props.onCleanupFinished}
         />
       ) : null}
       {result && !result.review.candidates.length ? (
         <AsyncStatePanel
           status="empty"
-          title={t(result.supported ? 'No leftovers were found' : 'Not supported')}
+          title={t(
+            scan.cleaned
+              ? 'Nothing is left in this list'
+              : result.supported
+                ? 'No leftovers were found'
+                : 'Not supported',
+          )}
           description={t(
             result.supported
               ? 'Every item in the checked folders belongs to something that is installed.'

@@ -314,6 +314,15 @@ pub(crate) struct CleanupCandidateDto {
     /// Why the item cannot be cleaned, when it cannot.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) blocked: Option<String>,
+    /// Selecting many items at once leaves this one out.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) individual_only: bool,
+    /// What removing it should free, when that is known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) reclaimable_bytes: Option<u64>,
+    /// Something in it could not be measured.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) partial: bool,
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -1734,6 +1743,9 @@ mod tests {
                     recommendation: RecommendationDto::SafeToClean,
                     selected_by_default: true,
                     blocked: None,
+                    individual_only: false,
+                    reclaimable_bytes: None,
+                    partial: false,
                 }],
                 reclaimable_size_bytes: 42,
                 review_id: "review-1".to_string(),
@@ -1903,6 +1915,9 @@ mod tests {
                 recommendation: RecommendationDto::SafeToClean,
                 selected_by_default: true,
                 blocked: None,
+                individual_only: false,
+                reclaimable_bytes: None,
+                partial: false,
             }],
             reclaimable_size_bytes: 42,
             review_id: "review-1".to_string(),
