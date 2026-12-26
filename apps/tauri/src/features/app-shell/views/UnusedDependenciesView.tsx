@@ -210,7 +210,14 @@ function Analyzer({
         <h2>{option.name}</h2>
         <Badge tone="neutral">{t(plan ? 'Installed' : 'Not installed')}</Badge>
       </div>
-      {plan ? (
+      {plan && !plan.restricted ? (
+        <p className="muted-copy">
+          {t(
+            'DustFril does not run it on this system, because nothing would keep it from the network and your files. If you trust the project, run this yourself:',
+          )}{' '}
+          <code>{option.manualCommand}</code>
+        </p>
+      ) : plan ? (
         <>
           <dl className="kv-grid">
             <div className="kv-item">
@@ -223,11 +230,7 @@ function Analyzer({
             </div>
           </dl>
           <p className="muted-copy">
-            {t(
-              plan.restricted
-                ? 'macOS stops this command from using the network and from changing files.'
-                : 'This system does not stop the command from using the network or changing files.',
-            )}{' '}
+            {t('macOS stops this command from using the network and from changing files.')}{' '}
             {t('It ends after {seconds} seconds at the latest.', {
               seconds: plan.timeoutSeconds,
             })}

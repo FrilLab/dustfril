@@ -289,9 +289,10 @@ changes files.
 
 - The exact command and folder are shown first. A command runs once, only after
   you confirm that you trust the project, and for 120 seconds at most.
-- On macOS the system stops the command from using the network and from changing
-  files outside a temporary folder. On other systems this is not enforced, and
-  DustFril says so.
+- On macOS the system stops the command from using the network, from changing
+  files outside a temporary folder, from reading keys, tokens, mail, and browser
+  data in your home folder, and from asking other programs to do it. Other
+  systems offer no such protection here, so DustFril only shows the command.
 - The command does not receive your environment variables or home folder.
 - cargo-machete needs a version that supports `--json`. Other output is
   reported as an error, not as an empty result.
@@ -316,7 +317,7 @@ unless you choose to include full paths.
 | Trash | Validated, including the Trash of another volume | Not validated on a desktop | Not validated |
 | Putting items back from the Trash | Automated tests with a stand-in for the Trash | Not supported | Not supported |
 | Docker, models, browsers, old files | Report only | Report only, automated tests | Not validated |
-| Restricting an analyzer | Enforced by the system | Not enforced, and said so | Not enforced, and said so |
+| Restricting an analyzer | Enforced by the system: no network, no file changes, no access to keys, tokens, mail, or browser data | Not possible, so DustFril does not run it | Not possible, so DustFril does not run it |
 
 "Validated" means exercised in the real application or program on macOS 27.2.1.
 Results and gaps are in [v0.2 validation](v0.2-validation.md).

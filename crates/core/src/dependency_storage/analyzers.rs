@@ -74,6 +74,39 @@ const TOOLS: &[Tool] = &[
     },
 ];
 
+/// Places in the home folder that hold passwords, keys, tokens, and messages.
+const PRIVATE_LOCATIONS: &[&str] = &[
+    ".ssh",
+    ".gnupg",
+    ".password-store",
+    ".aws",
+    ".azure",
+    ".kube",
+    ".docker",
+    ".config/gh",
+    ".config/gcloud",
+    ".git-credentials",
+    ".netrc",
+    ".npmrc",
+    ".pypirc",
+    ".cargo/credentials",
+    ".cargo/credentials.toml",
+    ".gem/credentials",
+    ".m2/settings.xml",
+    ".gradle/gradle.properties",
+    "Library/Keychains",
+    "Library/Cookies",
+    "Library/Safari",
+    "Library/Mail",
+    "Library/Messages",
+    "Library/Containers",
+    "Library/Group Containers",
+    "Library/Application Support/Google",
+    "Library/Application Support/Firefox",
+    "Library/Application Support/BraveSoftware",
+    "Library/Application Support/Microsoft Edge",
+];
+
 struct StoredPlan {
     plan: AnalyzerPlan,
     tool: &'static Tool,
@@ -156,13 +189,15 @@ fn plan(
     let restricted = cfg!(target_os = "macos") && Path::new(SANDBOX).is_file();
     let mut command = Vec::new();
     if restricted {
+        let home = fs::canonicalize(&environment.home).unwrap_or(environment.home.clone());
         command.extend([
             SANDBOX.to_owned(),
             "-D".to_owned(),
             format!("TEMPORARY={}", temporary.display()),
+            "-D".to_owned(),
+            format!("HOME={}", home.display()),
             "-p".to_owned(),
-            "(version 1)(allow default)(deny network*)(deny file-write* (require-not (require-any (subpath \"/dev\") (subpath (param \"TEMPORARY\")))))"
-                .to_owned(),
+            sandbox_profile(),
         ]);
     }
     command.push(executable.display().to_string());
@@ -184,6 +219,22 @@ fn plan(
         temporary,
         created: Instant::now(),
     }
+}
+
+/// No network, no changes, no secrets, and no way to ask another program that
+/// is not restricted to do any of it.
+fn sandbox_profile() -> String {
+    let private: String = PRIVATE_LOCATIONS
+        .iter()
+        .map(|path| format!("(subpath (string-append (param \"HOME\") \"/{path}\"))"))
+        .collect();
+    [
+        "(version 1)(allow default)(deny network*)(deny lsopen)(deny appleevent-send)",
+        "(deny mach-lookup (global-name \"com.apple.SecurityServer\") (global-name \"com.apple.securityd.xpc\") (global-name \"com.apple.pasteboard.1\"))",
+        "(deny file-write* (require-not (require-any (subpath \"/dev\") (subpath (param \"TEMPORARY\")))))",
+        &format!("(deny file-read* {private})"),
+    ]
+    .concat()
 }
 
 fn identity(path: &Path) -> Option<(u64, Option<SystemTime>)> {
@@ -211,6 +262,12 @@ pub(crate) fn run(
         .ok_or_else(|| {
             DustError::StaleReview("this command expired or was already used".to_owned())
         })?;
+    if !stored.plan.restricted {
+        return Err(DustError::Analyzer(
+            "this system offers no way to keep the analyzer from the network and your files. Run the command yourself if you trust the project"
+                .to_owned(),
+        ));
+    }
     if stored.identity.is_none() || identity(&stored.executable) != stored.identity {
         return Err(DustError::StaleReview(
             "the analyzer changed after it was shown".to_owned(),
