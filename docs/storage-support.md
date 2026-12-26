@@ -218,14 +218,18 @@ offline and appears in Leftovers, in Related Files, and in `dfr leftovers`.
 
 ### Looking an item up on the web
 
-An item without a clear verdict and without an explanation has a button for a
-web search. It shows the search words first, and you can change them. Only then
-your browser opens DuckDuckGo with these words. DustFril itself sends nothing.
+Every item has a globe button. It offers the official page when there is one, and
+a web search with a question such as "Is it safe to remove?". The search words are
+in the language of the app. You see them and the exact address first, and you can
+change them. Only then your browser opens the search engine. DustFril itself
+sends nothing. DuckDuckGo is the default, and **Settings** also has Google, Bing,
+and Naver.
 
-The suggested words are the product or its identifier, the maker from a valid
-signature, and `macOS`. A path is never part of them. Nothing is suggested when
-the name contains your user name or an address, or is only a number or a random
-identifier.
+The suggested words are names from DustFril's own lists, such as `Cargo registry`,
+or for files of an application the product or its identifier, the maker from a
+valid signature, and `macOS`. A path is never part of them. Nothing is suggested
+for a name that may be private: a project, a folder found on the disk, a name that
+contains your user name or an address, or only a number or a random identifier.
 
 ## Putting items back from the Trash
 

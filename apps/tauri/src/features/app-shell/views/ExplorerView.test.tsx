@@ -102,7 +102,7 @@ describe('ExplorerView', () => {
     expect(await screen.findByText('a.dmg')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Open a.dmg' })).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Reveal /work/a.dmg' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show in file manager /work/a.dmg' }));
     expect(revealInFileManager).toHaveBeenCalledWith('/work/a.dmg');
   });
 

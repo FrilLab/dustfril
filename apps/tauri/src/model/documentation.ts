@@ -1,84 +1,104 @@
 import type { ReviewCandidate } from '../types/review';
+import type { SearchSubject } from './webSearch';
 
-export type Documentation = {
-  url: string;
-  /** Public words only. Nothing from the user's disk is ever added. */
-  query: string;
+export type Topic = {
+  /** Official page, or null when there is none. */
+  url: string | null;
+  /** Null when it is not known whether the name is public. */
+  subject: SearchSubject | null;
 };
 
-const tools: Record<string, Documentation> = {
-  Cargo: {
-    url: 'https://doc.rust-lang.org/cargo/guide/cargo-home.html',
-    query: 'cargo home registry cache cleanup',
-  },
+const cache = (text: string, url: string | null = null): Topic => ({
+  url,
+  subject: { text, noun: 'cache' },
+});
+
+const tools: Record<string, Topic> = {
+  Cargo: cache('Cargo registry', 'https://doc.rust-lang.org/cargo/guide/cargo-home.html'),
   'Rust toolchains': {
     url: 'https://rust-lang.github.io/rustup/concepts/toolchains.html',
-    query: 'rustup remove unused toolchains',
+    subject: { text: 'rustup toolchain' },
   },
-  npm: {
-    url: 'https://docs.npmjs.com/cli/commands/npm-cache/',
-    query: 'npm cache cleanup',
-  },
-  pnpm: { url: 'https://pnpm.io/cli/store', query: 'pnpm store prune' },
-  Yarn: { url: 'https://yarnpkg.com/cli/cache/clean', query: 'yarn cache clean' },
-  Bun: { url: 'https://bun.com/docs/pm/cli/pm', query: 'bun install cache cleanup' },
-  Gradle: {
-    url: 'https://docs.gradle.org/current/userguide/directory_layout.html',
-    query: 'gradle user home cache cleanup',
-  },
+  npm: cache('npm', 'https://docs.npmjs.com/cli/commands/npm-cache/'),
+  pnpm: { url: 'https://pnpm.io/cli/store', subject: { text: 'pnpm store' } },
+  Yarn: cache('Yarn', 'https://yarnpkg.com/cli/cache/clean'),
+  Bun: cache('Bun install', 'https://bun.com/docs/pm/cli/pm'),
+  Gradle: cache('Gradle', 'https://docs.gradle.org/current/userguide/directory_layout.html'),
   Maven: {
     url: 'https://maven.apache.org/guides/introduction/introduction-to-repositories.html',
-    query: 'maven local repository cleanup',
+    subject: { text: 'Maven local repository' },
   },
-  pip: { url: 'https://pip.pypa.io/en/stable/cli/pip_cache/', query: 'pip cache purge' },
-  uv: { url: 'https://docs.astral.sh/uv/concepts/cache/', query: 'uv cache prune' },
+  pip: cache('pip', 'https://pip.pypa.io/en/stable/cli/pip_cache/'),
+  uv: cache('Python uv', 'https://docs.astral.sh/uv/concepts/cache/'),
   Xcode: {
     url: 'https://developer.apple.com/documentation/xcode/build-system',
-    query: 'xcode derived data cleanup',
+    subject: { text: 'Xcode DerivedData' },
   },
-  Homebrew: { url: 'https://docs.brew.sh/Manpage', query: 'homebrew cleanup cache' },
+  Homebrew: cache('Homebrew', 'https://docs.brew.sh/Manpage'),
+  Go: cache('Go module'),
+  CocoaPods: cache('CocoaPods'),
+  'Swift packages': cache('Swift Package Manager'),
+  'Dart and Flutter': cache('Dart pub'),
+  NuGet: cache('NuGet'),
+  Composer: cache('Composer'),
+  Deno: cache('Deno'),
+  conda: cache('conda'),
+  Android: cache('Android SDK'),
 };
 
-const applications: Documentation = {
-  url: 'https://support.apple.com/en-us/102610',
-  query: 'uninstall mac app leftover files',
+/** Parts of a tool that people know under their own name. */
+const parts: Record<string, string> = {
+  'Xcode Archives': 'Xcode Archives',
+  'Xcode Device support files': 'Xcode iOS DeviceSupport',
+  'Xcode Simulators': 'Xcode CoreSimulator',
 };
 
-const cargoOutput: Documentation = {
-  url: 'https://doc.rust-lang.org/cargo/commands/cargo-clean.html',
-  query: 'cargo target directory cleanup',
-};
+const applications = 'https://support.apple.com/en-us/102610';
 
-const artifacts: Record<string, Documentation> = {
+const artifacts: Record<string, Topic> = {
   node_modules: {
     url: 'https://docs.npmjs.com/cli/commands/npm-ci/',
-    query: 'node_modules delete and reinstall',
+    subject: { text: 'node_modules' },
   },
   '.venv': {
     url: 'https://docs.python.org/3/library/venv.html',
-    query: 'python venv recreate',
+    subject: { text: 'Python .venv' },
   },
 };
 
-/** Official documentation from a fixed list, or null when there is none. */
-export function documentationFor(candidate: ReviewCandidate): Documentation | null {
+const cargoOutput: Topic = {
+  url: 'https://doc.rust-lang.org/cargo/commands/cargo-clean.html',
+  subject: { text: 'Cargo target' },
+};
+
+/** What can be looked up about an item without telling anything about the user. */
+export function topicOf(candidate: ReviewCandidate): Topic {
+  // An explanation comes from the built-in list, and so does its name.
+  const explained = candidate.explanations?.find(({ nameOnly }) => !nameOnly);
+  const suggested = candidate.judgement?.searchWords;
+  const subject = explained
+    ? { text: explained.name }
+    : suggested
+      ? { text: suggested }
+      : null;
   switch (candidate.provider) {
-    case 'developerCaches':
-      return tools[candidate.owner] ?? null;
+    case 'developerCaches': {
+      const topic = tools[candidate.owner];
+      const part = parts[`${candidate.owner} ${candidate.name}`];
+      return topic
+        ? { ...topic, subject: part ? { text: part } : topic.subject }
+        : { url: null, subject };
+    }
     case 'applicationFiles':
     case 'applicationCookies':
     case 'applicationLaunchAgents':
-      return applications;
+      return { url: applications, subject };
     case 'projectArtifacts':
       return candidate.name === 'target' &&
         candidate.evidence.some(({ detail }) => detail.endsWith('Cargo.toml'))
         ? cargoOutput
-        : (artifacts[candidate.name] ?? null);
+        : (artifacts[candidate.name] ?? { url: null, subject });
     default:
-      return null;
+      return { url: null, subject };
   }
-}
-
-export function searchUrl({ query }: Pick<Documentation, 'query'>) {
-  return `https://duckduckgo.com/?q=${encodeURIComponent(query)}`;
 }

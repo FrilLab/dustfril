@@ -4,6 +4,7 @@ pub mod artifact_snapshot;
 pub mod audit;
 pub mod dependency;
 pub mod dependency_storage;
+pub mod diagnostics;
 pub mod explorer;
 pub mod export;
 pub mod folder;

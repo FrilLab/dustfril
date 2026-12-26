@@ -428,6 +428,7 @@ pub fn run() {
             workspaces::continue_workspace,
             workspaces::load_preferences,
             workspaces::change_preferences,
+            workspaces::diagnostics,
             workspaces::load_volumes,
             cleanup::suggest_for_goal,
             cleanup::summarize_cleanup,

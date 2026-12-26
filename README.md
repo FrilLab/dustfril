@@ -160,6 +160,8 @@ Examples, with `dfr` standing for the command above:
 dfr workspaces add ~/projects          # save a folder
 dfr workspaces scan                    # scan all saved folders
 dfr workspaces keep ~/projects/thesis  # never clean this one
+dfr workspaces keep-history 90         # forget activity after 90 days
+dfr diagnostics                        # counts for a problem report, no names or paths
 dfr clean ~/projects --dry-run         # show the plan only
 dfr clean ~/projects --free 10GB       # select just enough
 dfr caches list

@@ -8,6 +8,7 @@ use std::{
 use dustfril_core::{
     api::{
         self,
+        diagnostics::Diagnostics,
         review::ChangeMark,
         workspaces::{KnownScan, PreferenceChange},
     },
@@ -88,6 +89,14 @@ pub(crate) async fn change_preferences(change: PreferenceChange) -> Result<Prefe
     tokio::task::spawn_blocking(move || api::workspaces::apply(change))
         .await
         .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())
+}
+
+/// Facts for a problem report. The page shows them and can save them.
+#[tauri::command]
+pub(crate) async fn diagnostics() -> Result<Diagnostics, String> {
+    tokio::task::spawn_blocking(api::diagnostics::collect)
+        .await
         .map_err(|error| error.to_string())
 }
 

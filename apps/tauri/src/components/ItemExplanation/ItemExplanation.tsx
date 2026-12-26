@@ -1,6 +1,7 @@
 import { useTranslate } from '../../i18n/language';
 import { openWebPage } from '../../lib/tauri';
 import type { Explanation } from '../../types/review';
+import { BookIcon } from '../icons';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 
@@ -37,6 +38,7 @@ export function ItemExplanation({ explanation }: { explanation: Explanation }) {
         title={explanation.source}
         onClick={() => void openWebPage(explanation.source)}
       >
+        <BookIcon />
         {t('Source, checked on {date}', { date: explanation.checked })}
       </Button>
     </section>

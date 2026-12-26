@@ -54,6 +54,9 @@ pub enum Commands {
     #[command(visible_alias = "workspace")]
     Workspaces(WorkspacesArgs),
 
+    /// Print facts for a problem report, without names or paths
+    Diagnostics,
+
     /// Show the unified local activity history
     History(HistoryArgs),
 
@@ -224,6 +227,11 @@ pub enum WorkspaceCommands {
     Keep { path: PathBuf },
     /// Allow a kept folder to be cleaned again
     Unkeep { path: PathBuf },
+    /// Forget activity that is older than this many days, or keep all of it
+    KeepHistory {
+        #[arg(value_parser = clap::value_parser!(u32).range(1..))]
+        days: Option<u32>,
+    },
     /// Scan the given folders, or every saved workspace
     Scan(WorkspaceScanArgs),
 }

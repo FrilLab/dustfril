@@ -207,14 +207,6 @@ export function reclaimLabel(bytes: number | null, t: Translate = english) {
   return bytes === null ? t('Unknown') : t('About {size}', { size: formatBytes(bytes) });
 }
 
-/** Whether the user has to find out more: no clear verdict and no explanation. */
-export function canLookUp({ judgement, explanations }: ReviewCandidate) {
-  return (
-    (judgement?.verdict === 'unknown' || judgement?.verdict === 'checkFirst') &&
-    !explanations?.length
-  );
-}
-
 export function isSelectable(candidate: ReviewCandidate) {
   return candidate.action !== 'reviewOnly' && !candidate.blocked;
 }

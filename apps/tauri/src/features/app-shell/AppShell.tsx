@@ -18,15 +18,19 @@ import {
   reviewLeftovers,
   reviewRelated,
   scanDependencyStorage,
+  openTrash,
   scanVulnerabilities,
 } from '../../lib/tauri';
 import {
+  categoryConfig,
+  categoryConfigs,
   cleanupSubViews,
   dependencySubViews,
   historySubViews,
   securitySubViews,
   type CleanupSubView,
   type DependencySubView,
+  type SidebarCategory,
 } from '../../model/categories';
 import { StatusBanner } from '../../components/ui/StatusBanner';
 import {
@@ -57,6 +61,10 @@ import { ExplorerView } from './views/ExplorerView';
 import { FolderBrowser } from './views/FolderBrowser';
 import { GithubActionsView } from './views/GithubActionsView';
 import { HistoryView } from './views/HistoryView';
+import { useShortcuts } from './hooks/useShortcuts';
+import { CommandPalette, type Command } from '../../components/CommandPalette';
+import { ErrorBoundary } from '../../components/ErrorBoundary';
+import { SettingsDialog } from '../../components/SettingsDialog';
 import { OverviewView } from './views/OverviewView';
 import { DockerView, OldFilesView, ToolStoresView } from './views/InventoryViews';
 import { LeftoversView } from './views/LeftoversView';
@@ -153,6 +161,78 @@ export function AppShell() {
     followChanges();
   }
 
+  const [overlay, setOverlay] = useState<'palette' | 'settings' | null>(null);
+  useShortcuts({
+    onPalette: () => setOverlay('palette'),
+    onSettings: () => setOverlay('settings'),
+  });
+
+  /** Every page and every check that can be started. Removing is not one of them. */
+  function commands(): Command[] {
+    const pages = t('Pages');
+    const actions = t('Actions');
+    const page = (category: SidebarCategory, title: string, open?: () => void): Command => ({
+      id: `${category}-${title.replace(/\W+/g, '-')}`,
+      label: t(title),
+      group: open ? `${pages} · ${t(categoryConfig(category)?.title ?? '')}` : pages,
+      run: () => {
+        open?.();
+        app.setActiveCategory(category);
+      },
+    });
+    const busy = app.busyAction !== null;
+    return [
+      ...categoryConfigs.map(({ key, title }) => page(key, title)),
+      ...cleanupSubViews.map(({ id, label }) =>
+        page('caches', label, () => setCleanupSubView(id)),
+      ),
+      ...dependencySubViews.map(({ id, label }) =>
+        page('dependencies', label, () => setDependencySubView(id)),
+      ),
+      ...securitySubViews.map(({ id, label }) =>
+        page('security', label, () => app.setSecuritySubView(id)),
+      ),
+      ...historySubViews.map(({ id, label }) =>
+        page('history', label, () => app.setHistorySubView(id)),
+      ),
+      {
+        id: 'analyze',
+        label: t('Analyze Workspace'),
+        group: actions,
+        disabled: !app.canAnalyze,
+        run: () => {
+          app.setActiveCategory('workspace');
+          void app.handleAnalyzeWorkspace();
+        },
+      },
+      {
+        id: 'scan-caches',
+        label: t('Scan Caches'),
+        group: actions,
+        disabled: busy || caches.running,
+        run: () => {
+          setCleanupSubView('caches');
+          app.setActiveCategory('caches');
+          void caches.scan({ workspaces: app.scopePaths });
+        },
+      },
+      {
+        id: 'open-folder',
+        label: t('Open Folder…'),
+        group: actions,
+        disabled: busy,
+        run: () => void app.handleBrowse(),
+      },
+      {
+        id: 'open-trash',
+        label: t('Open the Trash'),
+        group: actions,
+        run: () => void openTrash().catch(() => undefined),
+      },
+      { id: 'settings', label: t('Settings'), group: actions, run: () => setOverlay('settings') },
+    ];
+  }
+
   const isOutdated = (result: unknown, since: number | null) =>
     since !== null && removed.some(({ path, at }) => at > since && mentionsPath(result, path));
 
@@ -184,6 +264,8 @@ export function AppShell() {
           entries={app.sidebarEntries}
           activeCategory={app.activeCategory}
           onCategoryChange={app.setActiveCategory}
+          onOpenPalette={() => setOverlay('palette')}
+          onOpenSettings={() => setOverlay('settings')}
         />
 
         <div className="app-main-column">
@@ -228,277 +310,279 @@ export function AppShell() {
                 </StatusBanner>
               </div>
             ) : null}
-            {app.activeCategory === 'overview' ? (
-              <OverviewView
-                root={app.root}
-                analysisReady={app.analysisResult !== null}
-                storageSummary={app.storageSummary}
-                volume={app.volume}
-                artifacts={app.workspaceArtifacts}
-                candidates={app.cleanupPlan?.candidates ?? []}
-                reclaimableBytes={app.cleanupPlan?.reclaimableSizeBytes ?? 0}
-                historyEntries={app.historyEntries}
-                error={app.workspaceMessage}
-                onInspectArtifact={app.openWorkspaceArtifact}
-                onOpenHistory={app.openActivityHistory}
-                cleanup={
-                  <CleanupOverview
-                    overview={cleanupOverview}
-                    busy={app.busyAction !== null || !app.root}
-                    onOpen={openCheck}
+            <ErrorBoundary key={app.activeCategory}>
+              {app.activeCategory === 'overview' ? (
+                <OverviewView
+                  root={app.root}
+                  analysisReady={app.analysisResult !== null}
+                  storageSummary={app.storageSummary}
+                  volume={app.volume}
+                  artifacts={app.workspaceArtifacts}
+                  candidates={app.cleanupPlan?.candidates ?? []}
+                  reclaimableBytes={app.cleanupPlan?.reclaimableSizeBytes ?? 0}
+                  historyEntries={app.historyEntries}
+                  error={app.workspaceMessage}
+                  onInspectArtifact={app.openWorkspaceArtifact}
+                  onOpenHistory={app.openActivityHistory}
+                  cleanup={
+                    <CleanupOverview
+                      overview={cleanupOverview}
+                      busy={app.busyAction !== null || !app.root}
+                      onOpen={openCheck}
+                    />
+                  }
+                >
+                  <ScopePanel
+                    preferences={app.preferences}
+                    volumes={app.volumes}
+                    busy={app.busyAction !== null}
+                    onOpenWorkspace={app.handleSelectScope}
+                    onAddFolder={(kind) => void app.handleAddFolder(kind)}
+                    onChange={(change) => void app.handlePreferenceChange(change)}
+                    onRefreshVolumes={app.refreshVolumes}
                   />
-                }
-              >
-                <ScopePanel
-                  preferences={app.preferences}
-                  volumes={app.volumes}
-                  busy={app.busyAction !== null}
-                  onOpenWorkspace={app.handleSelectScope}
-                  onAddFolder={(kind) => void app.handleAddFolder(kind)}
-                  onChange={(change) => void app.handlePreferenceChange(change)}
-                  onRefreshVolumes={app.refreshVolumes}
-                />
-              </OverviewView>
-            ) : null}
+                </OverviewView>
+              ) : null}
 
-            {app.activeCategory === 'workspace' && app.workspaceUpdateError ? (
-              <div className="workspace-banner-wrap">
-                <UpdateNotice error={app.workspaceUpdateError} onRetry={app.updateWorkspace} />
-              </div>
-            ) : null}
-            {app.activeCategory === 'workspace' ? (
-              <WorkspaceView
-                allArtifacts={app.workspaceArtifacts}
-                artifacts={app.filteredArtifacts}
-                candidates={app.cleanupPlan?.candidates ?? []}
-                ecosystemFilter={app.ecosystemFilter}
-                onEcosystemFilterChange={app.setEcosystemFilter}
-                search={app.search}
-                onSearchChange={app.setSearch}
-                operationStatus={app.workspaceOperation.status}
-                selectedItemId={app.selectedItemId}
-                selectedPaths={app.selectedCleanupPaths}
-                deleteMode={app.deleteMode}
-                cleanupAgeDays={app.cleanupAgeDays}
-                busy={app.busyAction !== null}
-                cleanupBlocked={app.cleanupBlocked}
-                analysisReady={app.analysisResult !== null || app.workspaceArtifacts.length > 0}
-                onKeep={(path) => void app.handlePreferenceChange({ type: 'keep', path })}
-                error={app.workspaceMessage}
-                scope={app.allWorkspaces ? '' : app.root}
-                folders={
-                  app.allWorkspaces || app.root ? (
-                    <FolderBrowser
-                      path={app.allWorkspaces ? null : app.root}
-                      busy={app.busyAction !== null}
-                      onOpen={app.handleOpenPath}
-                      onReviewRelated={reviewRelatedFiles}
-                    />
-                  ) : null
-                }
-                onReviewRelated={reviewRelatedFiles}
-                onSelectItem={app.setSelectedItemId}
-                onCloseInspector={() => app.setSelectedItemId(null)}
-                onSelectPaths={app.setSelectedCleanupPaths}
-                onDeleteModeChange={app.setDeleteMode}
-                onCleanupAgeChange={app.handleCleanupAgeChange}
-                onRequestCleanup={app.handleRequestCleanup}
-                goal={
-                  app.cleanupPlan ? (
-                    <GoalSelect
-                      key={app.cleanupPlan.reviewId}
-                      reviewId={app.cleanupPlan.reviewId}
-                      disabled={app.busyAction !== null}
-                      onSelect={app.selectCandidates}
-                    />
-                  ) : null
-                }
-              />
-            ) : null}
-
-            {app.activeCategory === 'explorer' ? (
-              <>
-                <OutdatedNotice outdated={isExplorerOutdated} />
-                <ExplorerView
-                  explorer={explorer}
-                  folders={app.scopePaths}
+              {app.activeCategory === 'workspace' && app.workspaceUpdateError ? (
+                <div className="workspace-banner-wrap">
+                  <UpdateNotice error={app.workspaceUpdateError} onRetry={app.updateWorkspace} />
+                </div>
+              ) : null}
+              {app.activeCategory === 'workspace' ? (
+                <WorkspaceView
+                  allArtifacts={app.workspaceArtifacts}
+                  artifacts={app.filteredArtifacts}
+                  candidates={app.cleanupPlan?.candidates ?? []}
+                  ecosystemFilter={app.ecosystemFilter}
+                  onEcosystemFilterChange={app.setEcosystemFilter}
+                  search={app.search}
+                  onSearchChange={app.setSearch}
+                  operationStatus={app.workspaceOperation.status}
+                  selectedItemId={app.selectedItemId}
+                  selectedPaths={app.selectedCleanupPaths}
+                  deleteMode={app.deleteMode}
+                  cleanupAgeDays={app.cleanupAgeDays}
                   busy={app.busyAction !== null}
+                  cleanupBlocked={app.cleanupBlocked}
+                  analysisReady={app.analysisResult !== null || app.workspaceArtifacts.length > 0}
+                  onKeep={(path) => void app.handlePreferenceChange({ type: 'keep', path })}
+                  error={app.workspaceMessage}
+                  scope={app.allWorkspaces ? '' : app.root}
+                  folders={
+                    app.allWorkspaces || app.root ? (
+                      <FolderBrowser
+                        path={app.allWorkspaces ? null : app.root}
+                        busy={app.busyAction !== null}
+                        onOpen={app.handleOpenPath}
+                        onReviewRelated={reviewRelatedFiles}
+                      />
+                    ) : null
+                  }
                   onReviewRelated={reviewRelatedFiles}
+                  onSelectItem={app.setSelectedItemId}
+                  onCloseInspector={() => app.setSelectedItemId(null)}
+                  onSelectPaths={app.setSelectedCleanupPaths}
+                  onDeleteModeChange={app.setDeleteMode}
+                  onCleanupAgeChange={app.handleCleanupAgeChange}
+                  onRequestCleanup={app.handleRequestCleanup}
+                  goal={
+                    app.cleanupPlan ? (
+                      <GoalSelect
+                        key={app.cleanupPlan.reviewId}
+                        reviewId={app.cleanupPlan.reviewId}
+                        disabled={app.busyAction !== null}
+                        onSelect={app.selectCandidates}
+                      />
+                    ) : null
+                  }
                 />
-              </>
-            ) : null}
+              ) : null}
 
-            {app.activeCategory === 'dependencies' ? (
-              <div className="security-shell">
-                <SubNavTabs
-                  label="Dependency views"
-                  options={dependencySubViews}
-                  value={dependencySubView}
-                  onChange={setDependencySubView}
-                />
-                {dependencySubView === 'inventory' ? (
-                  <DependenciesView
-                    root={app.root}
-                    operation={app.dependencyOperation}
+              {app.activeCategory === 'explorer' ? (
+                <>
+                  <OutdatedNotice outdated={isExplorerOutdated} />
+                  <ExplorerView
+                    explorer={explorer}
+                    folders={app.scopePaths}
                     busy={app.busyAction !== null}
-                    onLoad={app.handleLoadDependencyInventory}
-                    onCompare={app.handleCompareDependencyBaseline}
-                    onAccept={app.handleAcceptDependencyBaseline}
+                    onReviewRelated={reviewRelatedFiles}
                   />
-                ) : null}
-                {dependencySubView === 'storage' ? (
-                  <>
-                    <OutdatedNotice
-                      outdated={isOutdated(dependencyStorage.review, dependencyStorage.scannedAt)}
-                    />
-                    <DependencyStorageView
-                      scan={dependencyStorage}
-                      workspaces={app.scopePaths}
+                </>
+              ) : null}
+
+              {app.activeCategory === 'dependencies' ? (
+                <div className="security-shell">
+                  <SubNavTabs
+                    label="Dependency views"
+                    options={dependencySubViews}
+                    value={dependencySubView}
+                    onChange={setDependencySubView}
+                  />
+                  {dependencySubView === 'inventory' ? (
+                    <DependenciesView
+                      root={app.root}
+                      operation={app.dependencyOperation}
                       busy={app.busyAction !== null}
+                      onLoad={app.handleLoadDependencyInventory}
+                      onCompare={app.handleCompareDependencyBaseline}
+                      onAccept={app.handleAcceptDependencyBaseline}
                     />
-                  </>
-                ) : null}
-                {dependencySubView === 'unused' ? (
-                  <UnusedDependenciesView root={app.root} busy={app.busyAction !== null} />
-                ) : null}
-              </div>
-            ) : null}
+                  ) : null}
+                  {dependencySubView === 'storage' ? (
+                    <>
+                      <OutdatedNotice
+                        outdated={isOutdated(dependencyStorage.review, dependencyStorage.scannedAt)}
+                      />
+                      <DependencyStorageView
+                        scan={dependencyStorage}
+                        workspaces={app.scopePaths}
+                        busy={app.busyAction !== null}
+                      />
+                    </>
+                  ) : null}
+                  {dependencySubView === 'unused' ? (
+                    <UnusedDependenciesView root={app.root} busy={app.busyAction !== null} />
+                  ) : null}
+                </div>
+              ) : null}
 
-            {app.activeCategory === 'caches' ? (
-              <div className="security-shell">
-                <SubNavTabs
-                  label="Cleanup views"
-                  options={cleanupSubViews}
-                  value={cleanupSubView}
-                  onChange={setCleanupSubView}
-                />
-                {cleanupSubView === 'caches' ? (
-                  <DeveloperCacheView
-                    scan={caches}
-                    workspaces={app.scopePaths}
-                    busy={app.cleanupBlocked}
-                    list={cacheList}
-                    onRunningChange={app.setCleaning}
-                    onCleanupFinished={handleCleanupFinished}
+              {app.activeCategory === 'caches' ? (
+                <div className="security-shell">
+                  <SubNavTabs
+                    label="Cleanup views"
+                    options={cleanupSubViews}
+                    value={cleanupSubView}
+                    onChange={setCleanupSubView}
                   />
-                ) : null}
-                {cleanupSubView === 'related-files' ? (
-                  <RelatedFilesView
-                    scan={related}
-                    busy={app.cleanupBlocked}
-                    list={relatedList}
-                    onRunningChange={app.setCleaning}
-                    onCleanupFinished={handleCleanupFinished}
-                    onSearch={(name) => {
-                      explorer.setInitialSearch(name);
-                      app.setActiveCategory('explorer');
-                    }}
-                  />
-                ) : null}
-                {cleanupSubView === 'leftovers' ? (
-                  <LeftoversView
-                    scan={leftovers}
-                    busy={app.cleanupBlocked}
-                    list={leftoverList}
-                    onRunningChange={app.setCleaning}
-                    onCleanupFinished={handleCleanupFinished}
-                  />
-                ) : null}
-                {cleanupSubView === 'docker' ? (
-                  <DockerView scan={docker} busy={app.busyAction !== null} />
-                ) : null}
-                {cleanupSubView === 'models' ? (
-                  <>
-                    <OutdatedNotice outdated={isOutdated(toolStores.review, toolStores.scannedAt)} />
-                    <ToolStoresView scan={toolStores} busy={app.busyAction !== null} />
-                  </>
-                ) : null}
-                {cleanupSubView === 'old-files' ? (
-                  <>
-                    <OutdatedNotice outdated={isOutdated(oldFiles.review, oldFiles.scannedAt)} />
-                    <OldFilesView
-                      scan={oldFiles}
+                  {cleanupSubView === 'caches' ? (
+                    <DeveloperCacheView
+                      scan={caches}
                       workspaces={app.scopePaths}
-                      busy={app.busyAction !== null}
+                      busy={app.cleanupBlocked}
+                      list={cacheList}
+                      onRunningChange={app.setCleaning}
+                      onCleanupFinished={handleCleanupFinished}
                     />
-                  </>
-                ) : null}
-              </div>
-            ) : null}
+                  ) : null}
+                  {cleanupSubView === 'related-files' ? (
+                    <RelatedFilesView
+                      scan={related}
+                      busy={app.cleanupBlocked}
+                      list={relatedList}
+                      onRunningChange={app.setCleaning}
+                      onCleanupFinished={handleCleanupFinished}
+                      onSearch={(name) => {
+                        explorer.setInitialSearch(name);
+                        app.setActiveCategory('explorer');
+                      }}
+                    />
+                  ) : null}
+                  {cleanupSubView === 'leftovers' ? (
+                    <LeftoversView
+                      scan={leftovers}
+                      busy={app.cleanupBlocked}
+                      list={leftoverList}
+                      onRunningChange={app.setCleaning}
+                      onCleanupFinished={handleCleanupFinished}
+                    />
+                  ) : null}
+                  {cleanupSubView === 'docker' ? (
+                    <DockerView scan={docker} busy={app.busyAction !== null} />
+                  ) : null}
+                  {cleanupSubView === 'models' ? (
+                    <>
+                      <OutdatedNotice outdated={isOutdated(toolStores.review, toolStores.scannedAt)} />
+                      <ToolStoresView scan={toolStores} busy={app.busyAction !== null} />
+                    </>
+                  ) : null}
+                  {cleanupSubView === 'old-files' ? (
+                    <>
+                      <OutdatedNotice outdated={isOutdated(oldFiles.review, oldFiles.scannedAt)} />
+                      <OldFilesView
+                        scan={oldFiles}
+                        workspaces={app.scopePaths}
+                        busy={app.busyAction !== null}
+                      />
+                    </>
+                  ) : null}
+                </div>
+              ) : null}
 
-            {app.activeCategory === 'security' ? (
-              <div className="security-shell">
-                <SubNavTabs
-                  label="Security tools"
-                  options={securitySubViews}
-                  value={app.securitySubView}
-                  onChange={app.setSecuritySubView}
-                />
-                {app.securitySubView === 'supply-chain' ? (
-                  <SupplyChainView
-                    root={app.root}
-                    operation={app.securityOperation}
-                    canScan={app.canScanSecurity}
-                    onScan={app.handleSecurityScan}
-                    vulnerabilities={vulnerabilities}
-                    lookupOptions={{ root: app.root, ecosystems: ['Node', 'Rust'] }}
-                    onQueryVulnerabilities={(consent) =>
-                      vulnerabilities.scan({
-                        root: app.root,
-                        ecosystems: ['Node', 'Rust'],
-                        consent,
-                      })
-                    }
+              {app.activeCategory === 'security' ? (
+                <div className="security-shell">
+                  <SubNavTabs
+                    label="Security tools"
+                    options={securitySubViews}
+                    value={app.securitySubView}
+                    onChange={app.setSecuritySubView}
                   />
-                ) : null}
-                {app.securitySubView === 'github-actions' ? (
-                  <GithubActionsView
-                    root={app.root}
-                    operation={app.workflowOperation}
-                    canScan={app.canScanWorkflows}
-                    onScan={app.handleWorkflowSecurityScan}
-                  />
-                ) : null}
-                {app.securitySubView === 'executable-integrity' ? (
-                  <ExecutableIntegrityView integrity={executableIntegrity} />
-                ) : null}
-              </div>
-            ) : null}
+                  {app.securitySubView === 'supply-chain' ? (
+                    <SupplyChainView
+                      root={app.root}
+                      operation={app.securityOperation}
+                      canScan={app.canScanSecurity}
+                      onScan={app.handleSecurityScan}
+                      vulnerabilities={vulnerabilities}
+                      lookupOptions={{ root: app.root, ecosystems: ['Node', 'Rust'] }}
+                      onQueryVulnerabilities={(consent) =>
+                        vulnerabilities.scan({
+                          root: app.root,
+                          ecosystems: ['Node', 'Rust'],
+                          consent,
+                        })
+                      }
+                    />
+                  ) : null}
+                  {app.securitySubView === 'github-actions' ? (
+                    <GithubActionsView
+                      root={app.root}
+                      operation={app.workflowOperation}
+                      canScan={app.canScanWorkflows}
+                      onScan={app.handleWorkflowSecurityScan}
+                    />
+                  ) : null}
+                  {app.securitySubView === 'executable-integrity' ? (
+                    <ExecutableIntegrityView integrity={executableIntegrity} />
+                  ) : null}
+                </div>
+              ) : null}
 
-            {app.activeCategory === 'history' ? (
-              <div className="history-shell">
-                <SubNavTabs
-                  label="History views"
-                  options={historySubViews.map((tab) => ({
-                    ...tab,
-                    count: tab.id === 'activity' ? app.historyEntries.length : null,
-                  }))}
-                  value={app.historySubView}
-                  onChange={app.setHistorySubView}
-                />
-                {app.historySubView === 'activity' ? (
-                  <HistoryView
-                    entries={app.historyEntries}
-                    busy={app.busyAction !== null}
-                    error={app.historyError}
-                    damage={app.historyDamage}
-                    keptAs={app.historyKeptAs}
-                    onSetAside={app.handleSetAsideHistory}
-                    onClearHistory={app.handleClearHistory}
+              {app.activeCategory === 'history' ? (
+                <div className="history-shell">
+                  <SubNavTabs
+                    label="History views"
+                    options={historySubViews.map((tab) => ({
+                      ...tab,
+                      count: tab.id === 'activity' ? app.historyEntries.length : null,
+                    }))}
+                    value={app.historySubView}
+                    onChange={app.setHistorySubView}
                   />
-                ) : null}
-                {app.historySubView === 'artifact-history' ? (
-                  <ArtifactHistoryView
-                    root={app.root}
-                    history={app.artifactHistory}
-                    status={app.artifactHistoryStatus}
-                    error={app.artifactHistoryError}
-                    scanEntry={app.latestScanEntry}
-                    persistenceWarning={app.artifactHistoryPersistenceWarning}
-                  />
-                ) : null}
-              </div>
-            ) : null}
+                  {app.historySubView === 'activity' ? (
+                    <HistoryView
+                      entries={app.historyEntries}
+                      busy={app.busyAction !== null}
+                      error={app.historyError}
+                      damage={app.historyDamage}
+                      keptAs={app.historyKeptAs}
+                      onSetAside={app.handleSetAsideHistory}
+                      onClearHistory={app.handleClearHistory}
+                    />
+                  ) : null}
+                  {app.historySubView === 'artifact-history' ? (
+                    <ArtifactHistoryView
+                      root={app.root}
+                      history={app.artifactHistory}
+                      status={app.artifactHistoryStatus}
+                      error={app.artifactHistoryError}
+                      scanEntry={app.latestScanEntry}
+                      persistenceWarning={app.artifactHistoryPersistenceWarning}
+                    />
+                  ) : null}
+                </div>
+              ) : null}
+            </ErrorBoundary>
           </section>
 
           <footer className="app-statusbar">
@@ -520,6 +604,17 @@ export function AppShell() {
           </footer>
         </div>
 
+        {overlay === 'palette' ? (
+          <CommandPalette commands={commands()} onClose={() => setOverlay(null)} />
+        ) : null}
+        {overlay === 'settings' ? (
+          <SettingsDialog
+            preferences={app.preferences}
+            error={app.settingsError}
+            onChange={(change) => void app.handlePreferenceChange(change)}
+            onClose={() => setOverlay(null)}
+          />
+        ) : null}
         {app.cleanupRequest ? (
           <ReviewCleanupDialog
             request={app.cleanupRequest}

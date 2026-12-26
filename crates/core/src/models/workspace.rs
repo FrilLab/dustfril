@@ -140,4 +140,7 @@ pub struct Preferences {
     /// Scanned, but never cleaned.
     pub kept: Vec<PathBuf>,
     pub thresholds: Vec<VolumeThreshold>,
+    /// Older activity is forgotten. `None` keeps it up to the fixed limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub history_days: Option<u32>,
 }

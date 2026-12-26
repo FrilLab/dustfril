@@ -35,6 +35,7 @@ pub enum PreferenceChange {
     StopKeeping { path: PathBuf },
     SetThreshold(VolumeThreshold),
     ClearThreshold { volume: PathBuf },
+    KeepHistory { days: Option<u32> },
 }
 
 /// Loads the preferences. An unreadable file is an error rather than an empty
@@ -135,6 +136,14 @@ fn apply_to(preferences: &mut Preferences, change: PreferenceChange) -> DustResu
         PreferenceChange::ClearThreshold { volume } => preferences
             .thresholds
             .retain(|threshold| threshold.volume != volume),
+        PreferenceChange::KeepHistory { days } => {
+            if days == Some(0) {
+                return Err(DustError::Preferences(
+                    "Activity must be kept for at least one day".to_owned(),
+                ));
+            }
+            preferences.history_days = days;
+        }
     }
     Ok(())
 }
