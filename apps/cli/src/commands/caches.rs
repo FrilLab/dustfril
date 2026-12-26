@@ -8,24 +8,30 @@ use dustfril_core::{
 };
 
 use crate::{
-    cli::{CacheCleanArgs, CacheCommands},
+    cli::{CacheCleanArgs, CacheCommands, ExportArgs},
     commands::clean,
     format,
 };
 
 pub fn execute(command: CacheCommands) -> bool {
     match command {
-        CacheCommands::List => match review() {
-            Ok(review) => {
-                print_review(&review);
-                true
-            }
+        CacheCommands::List(export) => match list(&export) {
+            Ok(()) => true,
             Err(error) => {
                 eprintln!("{error}");
                 false
             }
         },
         CacheCommands::Clean(args) => clean_selected(&args),
+    }
+}
+
+fn list(export: &ExportArgs) -> DustResult<()> {
+    let review = review()?;
+    print_review(&review);
+    match &export.json {
+        Some(file) => api::export::write_json(file, &review, export.include_paths),
+        None => Ok(()),
     }
 }
 

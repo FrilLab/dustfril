@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
 import { ReviewList } from '../../../components/ReviewList/ReviewList';
 import { Badge } from '../../../components/ui/Badge';
+import { ScanError } from '../../../components/OperationNotice';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { useTranslate } from '../../../i18n/language';
@@ -161,11 +162,7 @@ export function RelatedFilesView(props: RelatedFilesViewProps) {
           {t('Drop the item to review its related files.')}
         </StatusBanner>
       ) : null}
-      {error ? (
-        <StatusBanner tone="danger" role="alert">
-          {translateMessage(t, error)}
-        </StatusBanner>
-      ) : null}
+      <ScanError error={error} />
       {scan.running ? (
         <StatusBanner tone="neutral" role="status">
           {t('Looking for related files…')}

@@ -3,7 +3,11 @@ import { ja, ko } from './dictionaries';
 
 export type Language = 'en' | 'ko' | 'ja';
 export type LanguagePreference = 'system' | Language;
-export type Translate = (text: string, values?: Record<string, string | number>) => string;
+export type Translate = {
+  (text: string, values?: Record<string, string | number>): string;
+  /** The language that dates and other values must match. */
+  language: Language;
+};
 
 const dictionaries: Record<Language, Record<string, string>> = { en: {}, ko, ja };
 
@@ -38,7 +42,14 @@ export function translate(
   return template.replace(/\{(\w+)\}/g, (match, name: string) => String(values[name] ?? match));
 }
 
-export const english: Translate = (text, values) => translate('en', text, values);
+export function translatorFor(language: Language): Translate {
+  return Object.assign(
+    (text: string, values?: Record<string, string | number>) => translate(language, text, values),
+    { language },
+  );
+}
+
+export const english = translatorFor('en');
 
 type LanguageContextValue = {
   preference: LanguagePreference;

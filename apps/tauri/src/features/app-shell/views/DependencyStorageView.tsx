@@ -3,6 +3,7 @@ import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStateP
 import { ExportReport } from '../../../components/ExportReport';
 import { PathActions } from '../../../components/PathActions';
 import { Badge } from '../../../components/ui/Badge';
+import { ScanError } from '../../../components/OperationNotice';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { useTranslate } from '../../../i18n/language';
@@ -36,7 +37,7 @@ export function DependencyStorageView({ scan, workspaces, busy }: DependencyStor
             {t(
               'Packages in your workspaces, crates Cargo downloaded, and global packages. This page only reports. To free space, use Workspace or Cleanup.',
             )}
-            {scan.scannedAt ? ` ${t('Scanned {date}.', { date: formatDate(scan.scannedAt) })}` : ''}
+            {scan.scannedAt ? ` ${t('Scanned {date}.', { date: formatDate(scan.scannedAt, t) })}` : ''}
           </p>
         </div>
         {scan.running ? (
@@ -55,11 +56,7 @@ export function DependencyStorageView({ scan, workspaces, busy }: DependencyStor
         )}
       </header>
 
-      {scan.error ? (
-        <StatusBanner tone="danger" role="alert">
-          {translateMessage(t, scan.error)}
-        </StatusBanner>
-      ) : null}
+      <ScanError error={scan.error} />
       {scan.running ? (
         <StatusBanner tone="neutral" role="status">
           {scan.progress?.total

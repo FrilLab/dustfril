@@ -29,7 +29,7 @@ fn main() -> ExitCode {
 
         Commands::Related(args) => commands::related::execute(&args),
 
-        Commands::Leftovers => commands::leftovers::execute(),
+        Commands::Leftovers(args) => commands::leftovers::execute(&args),
 
         Commands::Explore(args) => commands::explore::execute(&args),
 
@@ -53,6 +53,9 @@ fn main() -> ExitCode {
 
         Commands::Security(args) => match args.command {
             cli::SecurityCommands::Scan(args) => commands::security::scan(&args),
+            cli::SecurityCommands::Vulnerabilities(args) => {
+                commands::security::vulnerabilities(&args)
+            }
             cli::SecurityCommands::Workflows(args) => commands::security::workflows(&args),
         },
 

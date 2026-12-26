@@ -42,11 +42,13 @@ pub(crate) struct RunOptions {
 
 impl RunOptions {
     pub(crate) fn recommendation_policy(&self) -> Result<RecommendationPolicy, String> {
-        let cleanup_age_days = self.cleanup_age_days.unwrap_or(DEFAULT_CLEANUP_AGE_DAYS);
-
-        RecommendationPolicy::new(cleanup_age_days)
-            .ok_or_else(|| "Cleanup age must be greater than zero days.".to_owned())
+        recommendation_policy(self.cleanup_age_days.unwrap_or(DEFAULT_CLEANUP_AGE_DAYS))
     }
+}
+
+pub(crate) fn recommendation_policy(cleanup_age_days: u64) -> Result<RecommendationPolicy, String> {
+    RecommendationPolicy::new(cleanup_age_days)
+        .ok_or_else(|| "Cleanup age must be greater than zero days.".to_owned())
 }
 
 #[derive(Debug, Deserialize, PartialEq, Eq)]

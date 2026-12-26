@@ -128,7 +128,10 @@ impl Owners {
                     names.push(name.to_string_lossy().to_lowercase());
                 }
                 Application {
-                    identifier: bundle.map(|bundle| bundle.identifier.to_lowercase()),
+                    identifier: bundle
+                        .map(|bundle| bundle.identifier)
+                        .or_else(|| wrapped_identifier(&path))
+                        .map(|identifier| identifier.to_lowercase()),
                     names,
                     path,
                 }
@@ -178,13 +181,18 @@ impl Owners {
         }) || self.claims(item, &name)
     }
 
+    /// Whether an application of the same maker is installed.
+    pub(super) fn has_maker(&self, item: &Path, identifier: &str) -> bool {
+        let identifier = identifier.to_lowercase();
+        let maker = maker_of(&identifier);
+        self.identifiers(item).any(|known| maker_of(known) == maker)
+    }
+
     pub(super) fn state(&self, item: &Path, identifier: &str) -> OwnerState {
         if !self.complete {
             return OwnerState::Unknown;
         }
-        let identifier = identifier.to_lowercase();
-        let maker = maker_of(&identifier);
-        if self.identifiers(item).any(|known| maker_of(known) == maker) {
+        if self.has_maker(item, identifier) {
             OwnerState::MakerInstalled
         } else {
             OwnerState::NotFound
@@ -198,6 +206,19 @@ fn maker_of(identifier: &str) -> &str {
         .match_indices('.')
         .nth(1)
         .map_or(identifier, |(end, _)| &identifier[..end])
+}
+
+/// Applications for iPhone and iPad are wrapped, and keep their metadata one
+/// level deeper.
+fn wrapped_identifier(path: &Path) -> Option<String> {
+    let metadata = plist::Value::from_file(path.join("WrappedBundle/Info.plist")).ok()?;
+    Some(
+        metadata
+            .as_dictionary()?
+            .get("CFBundleIdentifier")?
+            .as_string()?
+            .to_owned(),
+    )
 }
 
 fn is_bundle(path: &Path) -> bool {

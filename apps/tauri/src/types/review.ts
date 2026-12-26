@@ -33,7 +33,8 @@ export type LeftoverKind =
   | 'cookies'
   | 'webData'
   | 'settings'
-  | 'support';
+  | 'support'
+  | 'container';
 
 export type Judgement = {
   kind: LeftoverKind;

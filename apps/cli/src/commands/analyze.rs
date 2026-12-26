@@ -1,7 +1,7 @@
 use dustfril_core::api;
 use dustfril_core::models::{AnalysisResult, CleanupRecommendation};
 
-use crate::cli::PathArgs;
+use crate::cli::AnalyzeArgs;
 use crate::shared::path::{resolve_path, validate_path};
 use crate::{format, history};
 
@@ -56,8 +56,8 @@ fn print_summary(analysis: &AnalysisResult) {
     println!("\n----------------------------------------\n");
 }
 
-pub fn execute(args: PathArgs) -> bool {
-    let path = match resolve_path(&args.path) {
+pub fn execute(args: AnalyzeArgs) -> bool {
+    let path = match resolve_path(&args.path_args.path) {
         Ok(path) => path,
         Err(error) => {
             eprintln!("Failed to resolve path: {error}");
@@ -69,7 +69,7 @@ pub fn execute(args: PathArgs) -> bool {
         return false;
     }
 
-    let ecosystems = args.ecosystems();
+    let ecosystems = args.path_args.ecosystems();
 
     let (scan_result, analysis_result) = match api::workspaces::scan_folder(&path, &ecosystems) {
         Ok(res) => res,
@@ -95,6 +95,14 @@ pub fn execute(args: PathArgs) -> bool {
         api::history::record_scan(&path, &scan_result, analysis_result.total_size_bytes)
     {
         eprintln!("Failed to record scan history: {error}");
+    }
+
+    if let Some(file) = &args.export.json
+        && let Err(error) =
+            api::export::write_json(file, &analysis_result, args.export.include_paths)
+    {
+        eprintln!("The report was not written: {error}");
+        return false;
     }
 
     format::print_scan_access_summary(&scan_result.access_summary);

@@ -20,6 +20,7 @@ use crate::{
         DependencyReport, DependencyReportStatus, DependencyScope, DuplicateDependency, Ecosystem,
         LockfileKind, PackageEcosystem,
     },
+    operation::CancellationToken,
     security::{is_trusted_cargo_registry, is_trusted_node_registry},
 };
 
@@ -79,13 +80,19 @@ struct ResolvedDependency {
 }
 
 /// Produces one report for every selected ecosystem.
-pub fn report(root: &Path, selected: &[Ecosystem]) -> DustResult<Vec<DependencyReport>> {
+/// Stopping it is an error.
+pub fn report(
+    root: &Path,
+    selected: &[Ecosystem],
+    cancellation: &CancellationToken,
+) -> DustResult<Vec<DependencyReport>> {
     validate_root(root)?;
 
     let ecosystems = effective_ecosystems(selected);
-    ecosystems
+    let reports = ecosystems
         .into_iter()
         .map(|ecosystem| match ecosystem {
+            _ if cancellation.is_cancelled() => Err(DustError::Cancelled),
             Ecosystem::Node => report_node(root),
             Ecosystem::Rust => report_rust(root),
             Ecosystem::Java => Ok(DependencyReport::unsupported(
@@ -99,7 +106,11 @@ pub fn report(root: &Path, selected: &[Ecosystem]) -> DustResult<Vec<DependencyR
                 "Dependency analysis is not supported for this ecosystem.",
             )),
         })
-        .collect()
+        .collect::<DustResult<Vec<_>>>()?;
+    if cancellation.is_cancelled() {
+        return Err(DustError::Cancelled);
+    }
+    Ok(reports)
 }
 
 fn effective_ecosystems(selected: &[Ecosystem]) -> Vec<Ecosystem> {
@@ -1776,9 +1787,13 @@ mod tests {
             }"#,
         );
 
-        let report = report(temp_dir.path(), &[Ecosystem::Node])
-            .unwrap()
-            .remove(0);
+        let report = report(
+            temp_dir.path(),
+            &[Ecosystem::Node],
+            &CancellationToken::default(),
+        )
+        .unwrap()
+        .remove(0);
 
         assert_eq!(report.status, DependencyReportStatus::Complete);
         assert_eq!(report.direct_dependency_counts["dependencies"], 2);
@@ -1836,9 +1851,13 @@ mod tests {
         )
         .unwrap();
 
-        let report = report(temp_dir.path(), &[Ecosystem::Node])
-            .unwrap()
-            .remove(0);
+        let report = report(
+            temp_dir.path(),
+            &[Ecosystem::Node],
+            &CancellationToken::default(),
+        )
+        .unwrap()
+        .remove(0);
 
         assert_eq!(report.resolved_dependency_count.value, Some(1));
         assert_eq!(report.transitive_dependency_count.value, Some(0));
@@ -1859,9 +1878,13 @@ mod tests {
         )
         .unwrap();
 
-        let report = report(temp_dir.path(), &[Ecosystem::Node])
-            .unwrap()
-            .remove(0);
+        let report = report(
+            temp_dir.path(),
+            &[Ecosystem::Node],
+            &CancellationToken::default(),
+        )
+        .unwrap()
+        .remove(0);
 
         assert_eq!(report.resolved_dependency_count.value, Some(2));
         assert_eq!(report.transitive_dependency_count.value, Some(1));
@@ -1887,9 +1910,13 @@ mod tests {
         )
         .unwrap();
 
-        let report = report(temp_dir.path(), &[Ecosystem::Node])
-            .unwrap()
-            .remove(0);
+        let report = report(
+            temp_dir.path(),
+            &[Ecosystem::Node],
+            &CancellationToken::default(),
+        )
+        .unwrap()
+        .remove(0);
 
         assert_eq!(report.resolved_dependency_count.value, Some(2));
         assert_eq!(report.transitive_dependency_count.value, Some(1));
@@ -1918,18 +1945,26 @@ mod tests {
             r#"{"lockfileVersion":3,"packages":{"node_modules/alpha":{"version":"1.0.0"},"":{"name":"demo","version":"1.0.0"},"node_modules/beta":{"version":"1.0.0"}}}"#,
         )
         .unwrap();
-        let first = report(temp_dir.path(), &[Ecosystem::Node])
-            .unwrap()
-            .remove(0);
+        let first = report(
+            temp_dir.path(),
+            &[Ecosystem::Node],
+            &CancellationToken::default(),
+        )
+        .unwrap()
+        .remove(0);
 
         fs::write(
             &lockfile,
             r#"{"packages":{"node_modules/beta":{"version":"1.0.0"},"node_modules/alpha":{"version":"1.0.0"},"":{"version":"1.0.0","name":"demo"}},"lockfileVersion":3}"#,
         )
         .unwrap();
-        let second = report(temp_dir.path(), &[Ecosystem::Node])
-            .unwrap()
-            .remove(0);
+        let second = report(
+            temp_dir.path(),
+            &[Ecosystem::Node],
+            &CancellationToken::default(),
+        )
+        .unwrap()
+        .remove(0);
 
         assert_eq!(
             first.direct_dependency_counts,
@@ -1960,9 +1995,13 @@ mod tests {
         )
         .unwrap();
 
-        let pnpm_report = report(pnpm_dir.path(), &[Ecosystem::Node])
-            .unwrap()
-            .remove(0);
+        let pnpm_report = report(
+            pnpm_dir.path(),
+            &[Ecosystem::Node],
+            &CancellationToken::default(),
+        )
+        .unwrap()
+        .remove(0);
         assert_eq!(pnpm_report.resolved_dependency_count.value, Some(2));
         assert_eq!(
             pnpm_report.transitive_dependency_count.status,
@@ -1985,9 +2024,13 @@ mod tests {
         )
         .unwrap();
 
-        let bun_report = report(bun_dir.path(), &[Ecosystem::Node])
-            .unwrap()
-            .remove(0);
+        let bun_report = report(
+            bun_dir.path(),
+            &[Ecosystem::Node],
+            &CancellationToken::default(),
+        )
+        .unwrap()
+        .remove(0);
         assert_eq!(bun_report.resolved_dependency_count.value, Some(1));
         assert_eq!(
             bun_report.transitive_dependency_count.status,
@@ -2005,9 +2048,13 @@ mod tests {
             r#"{"lockfileVersion":1,"workspaces":{"":{"dependencies":{"foo":["foo@1.0.0","",{},"sha512-test"]}}}}"#,
         )
         .unwrap();
-        let workspace_report = report(workspace_dir.path(), &[Ecosystem::Node])
-            .unwrap()
-            .remove(0);
+        let workspace_report = report(
+            workspace_dir.path(),
+            &[Ecosystem::Node],
+            &CancellationToken::default(),
+        )
+        .unwrap()
+        .remove(0);
         assert_eq!(workspace_report.resolved_dependency_count.value, Some(1));
     }
 
@@ -2062,9 +2109,13 @@ version = "1.0.0"
         )
         .unwrap();
 
-        let report = report(temp_dir.path(), &[Ecosystem::Rust])
-            .unwrap()
-            .remove(0);
+        let report = report(
+            temp_dir.path(),
+            &[Ecosystem::Rust],
+            &CancellationToken::default(),
+        )
+        .unwrap()
+        .remove(0);
 
         assert_eq!(report.direct_dependency_counts["dependencies"], 2);
         assert_eq!(report.direct_dependency_counts["dev-dependencies"], 1);
@@ -2108,9 +2159,13 @@ version = "0.1.0"
         )
         .unwrap();
 
-        let report = report(temp_dir.path(), &[Ecosystem::Rust])
-            .unwrap()
-            .remove(0);
+        let report = report(
+            temp_dir.path(),
+            &[Ecosystem::Rust],
+            &CancellationToken::default(),
+        )
+        .unwrap()
+        .remove(0);
 
         assert_eq!(report.status, DependencyReportStatus::Unsupported);
         assert!(report.direct_dependency_counts.is_empty());
@@ -2129,9 +2184,13 @@ version = "0.1.0"
             r#"{"name":"demo","dependencies":{"foo":"1.0.0"}}"#,
         )
         .unwrap();
-        let missing_report = report(missing.path(), &[Ecosystem::Node])
-            .unwrap()
-            .remove(0);
+        let missing_report = report(
+            missing.path(),
+            &[Ecosystem::Node],
+            &CancellationToken::default(),
+        )
+        .unwrap()
+        .remove(0);
         assert_eq!(
             missing_report.status,
             DependencyReportStatus::MissingLockfile
@@ -2148,9 +2207,13 @@ version = "0.1.0"
         )
         .unwrap();
         fs::write(unsupported.path().join("yarn.lock"), "__metadata:\n").unwrap();
-        let unsupported_report = report(unsupported.path(), &[Ecosystem::Node])
-            .unwrap()
-            .remove(0);
+        let unsupported_report = report(
+            unsupported.path(),
+            &[Ecosystem::Node],
+            &CancellationToken::default(),
+        )
+        .unwrap()
+        .remove(0);
         assert_eq!(
             unsupported_report.status,
             DependencyReportStatus::Unsupported
@@ -2166,9 +2229,13 @@ version = "0.1.0"
             r#"{"name":"demo","packageManager":"deno@2.0.0","dependencies":{}}"#,
         )
         .unwrap();
-        let unknown_report = report(unknown_manager.path(), &[Ecosystem::Node])
-            .unwrap()
-            .remove(0);
+        let unknown_report = report(
+            unknown_manager.path(),
+            &[Ecosystem::Node],
+            &CancellationToken::default(),
+        )
+        .unwrap()
+        .remove(0);
         assert_eq!(unknown_report.status, DependencyReportStatus::Unsupported);
         assert!(unknown_report.lockfile.is_none());
         assert!(unknown_report.warnings[0].contains("unsupported package manager"));
@@ -2179,14 +2246,14 @@ version = "0.1.0"
         let node = TempDir::new().unwrap();
         fs::write(node.path().join("package.json"), "{invalid").unwrap();
         assert!(matches!(
-            report(node.path(), &[Ecosystem::Node]),
+            report(node.path(), &[Ecosystem::Node], &CancellationToken::default()),
             Err(DustError::Manifest(message)) if message.contains("package.json")
         ));
 
         let rust = TempDir::new().unwrap();
         fs::write(rust.path().join("Cargo.toml"), "[package").unwrap();
         assert!(matches!(
-            report(rust.path(), &[Ecosystem::Rust]),
+            report(rust.path(), &[Ecosystem::Rust], &CancellationToken::default()),
             Err(DustError::Manifest(message)) if message.contains("Cargo.toml")
         ));
 
@@ -2202,7 +2269,7 @@ version = "0.1.0"
         )
         .unwrap();
         assert!(matches!(
-            report(lockfile.path(), &[Ecosystem::Node]),
+            report(lockfile.path(), &[Ecosystem::Node], &CancellationToken::default()),
             Err(DustError::Manifest(message)) if message.contains("package-lock.json")
         ));
     }
@@ -2210,9 +2277,13 @@ version = "0.1.0"
     #[test]
     fn java_is_explicitly_unsupported() {
         let temp_dir = TempDir::new().unwrap();
-        let report = report(temp_dir.path(), &[Ecosystem::Java])
-            .unwrap()
-            .remove(0);
+        let report = report(
+            temp_dir.path(),
+            &[Ecosystem::Java],
+            &CancellationToken::default(),
+        )
+        .unwrap()
+        .remove(0);
 
         assert_eq!(report.status, DependencyReportStatus::Unsupported);
         assert!(report.warnings[0].contains("Java"));

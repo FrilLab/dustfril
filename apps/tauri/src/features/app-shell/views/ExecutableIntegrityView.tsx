@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
+import { StoppedNotice } from '../../../components/OperationNotice';
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
@@ -183,6 +184,10 @@ function IntegrityScanContent({ integrity }: { integrity: ExecutableIntegritySta
     );
   }
 
+  if (!result && operation.status === 'stopped') {
+    return <StoppedNotice hasPrevious={false} />;
+  }
+
   if (!result && operation.status === 'error') {
     return (
       <AsyncStatePanel
@@ -211,11 +216,12 @@ function IntegrityScanContent({ integrity }: { integrity: ExecutableIntegritySta
           {t('Comparing a new scan with the previous result…')}
         </StatusBanner>
       ) : null}
+      {operation.status === 'stopped' ? <StoppedNotice hasPrevious /> : null}
       {operation.status === 'error' ? (
         <StatusBanner tone="danger" role="status">
           {t(
             'The latest scan failed: {error}. The result below is from the previous completed scan.',
-            { error: operation.error },
+            { error: translateMessage(t, operation.error) },
           )}
         </StatusBanner>
       ) : null}

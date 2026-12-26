@@ -1,7 +1,7 @@
 use dustfril_core::{
     api,
-    error::{DustError, DustResult},
-    models::{ActionPolicy, Confidence, DeleteMode, Review, ReviewCandidate, TargetKind},
+    error::DustResult,
+    models::{ActionPolicy, Confidence, Review, ReviewCandidate, TargetKind},
     operation::CancellationToken,
 };
 
@@ -21,35 +21,13 @@ fn run(args: &RelatedArgs) -> DustResult<bool> {
     let exclusions = api::workspaces::load()?.exclusions;
     let review =
         api::review::review_related(&args.target, &exclusions, &CancellationToken::default())?;
-    if args.clean.is_empty() {
+    if args.selection.clean.is_empty() {
         print_review(&review);
         return Ok(true);
     }
 
-    let selected = args
-        .clean
-        .iter()
-        .map(|number| {
-            number
-                .checked_sub(1)
-                .and_then(|index| review.candidates.get(index))
-                .map(|candidate| candidate.id.clone())
-                .ok_or_else(|| {
-                    DustError::InvalidCleanupSelection(format!("{number} is not in the list"))
-                })
-        })
-        .collect::<DustResult<Vec<_>>>()?;
-    let mode = if args.permanent {
-        DeleteMode::Permanent
-    } else {
-        DeleteMode::Trash
-    };
-    let plan = api::review::prepare(&review.id, &selected, mode)?;
-    Ok(if args.dry_run {
-        clean::preview(&plan)
-    } else {
-        clean::confirm_and_execute(&plan)
-    })
+    let candidates = review.candidates.iter().collect::<Vec<_>>();
+    clean::by_number(&review.id, &candidates, &args.selection)
 }
 
 fn print_review(review: &Review) {

@@ -11,6 +11,7 @@ import type {
 } from '../types/review';
 import type { BadgeTone } from '../components/ui/Badge';
 import { english, type Translate } from '../i18n/language';
+import { translateMessage } from '../i18n/messages';
 import { formatBytes } from '../lib/format';
 
 export function categoryLabel(category: CandidateCategory) {
@@ -53,6 +54,7 @@ const leftoverLabels: Record<LeftoverKind, string> = {
   webData: 'Web content data',
   settings: 'Settings',
   support: 'Application support',
+  container: 'Sandbox container',
 };
 
 /** Verdicts in the order they are shown, with what they mean. */
@@ -120,7 +122,11 @@ export const consequenceTexts: Record<Consequence, { label: string; detail: stri
 
 /** Name shown for an item. Names from the disk are not translated. */
 export function candidateTitle(candidate: ReviewCandidate, t: Translate) {
-  const name = candidate.provider.startsWith('application') ? t(candidate.name) : candidate.name;
+  // Core names the parts of applications and caches, such as "Package cache".
+  const name =
+    candidate.provider.startsWith('application') || candidate.provider === 'developerCaches'
+      ? translateMessage(t, candidate.name)
+      : candidate.name;
   return candidate.owner === candidate.name ? name : `${candidate.owner} · ${name}`;
 }
 
@@ -232,7 +238,7 @@ export function needsRescan(result: CleanupResultResponse) {
   );
 }
 
-export function observedChangeLabel(result: CleanupResultResponse) {
+export function observedChangeLabel(result: CleanupResultResponse, t: Translate) {
   const volumes = result.volumes ?? [];
   if (!volumes.length) {
     return null;
@@ -241,5 +247,10 @@ export function observedChangeLabel(result: CleanupResultResponse) {
     (total, volume) => total + volume.availableAfterBytes - volume.availableBeforeBytes,
     0,
   );
-  return `Free space ${change < 0 ? 'fell' : 'rose'} by ${formatBytes(Math.abs(change))} during the cleanup. Other activity on the disk also affects this.`;
+  return t(
+    change < 0
+      ? 'Free space fell by {size} during the cleanup. Other activity on the disk also affects this.'
+      : 'Free space rose by {size} during the cleanup. Other activity on the disk also affects this.',
+    { size: formatBytes(Math.abs(change)) },
+  );
 }

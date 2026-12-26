@@ -2,6 +2,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   analyzeWorkspace,
   cancelOperation,
+  changeCleanupAge,
   changePreferences,
   acceptDependencyBaseline,
   chooseWorkspaceFolder,
@@ -29,9 +30,12 @@ import {
 import { latestScanForWorkspace } from '../../../model/artifactHistory';
 import {
   idleAsyncOperation,
+  operationData,
   reduceAsyncOperation,
 } from '../../../model/async';
 import type { AsyncOperationStatus } from '../../../model/async';
+import { useTranslate } from '../../../i18n/language';
+import { useOperation, type Operation } from './useOperation';
 import type { SidebarEntry } from '../../../components/Sidebar/Sidebar';
 import type {
   ActivityRecord,
@@ -77,6 +81,7 @@ const CAPACITY_INTERVAL_MS = 60_000;
 export type EcosystemFilter = Ecosystem | 'All';
 
 export function useAppState() {
+  const t = useTranslate();
   const [root, setRoot] = useState('');
   const [home, setHome] = useState<string | null>(null);
   const [preferences, setPreferences] = useState<Preferences>(emptyPreferences);
@@ -96,12 +101,16 @@ export function useAppState() {
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [deleteMode, setDeleteMode] = useState<DeleteMode>('Trash');
   const [busyAction, setBusyAction] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  /** What the last analysis or cleanup of the workspace has to say. */
+  const [workspaceMessage, setWorkspaceMessage] = useState<string | null>(null);
+  /** Why saved folders and settings could not be read or changed. */
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+  /** Why the activity could not be read or cleared. */
+  const [historyError, setHistoryError] = useState<string | null>(null);
   const [analysisResult, setAnalysisResult] = useState<AnalysisResponse | null>(null);
   const [cleanupPlan, setCleanupPlan] = useState<CleanupPlanResponse | null>(null);
   const [storageSummary, setStorageSummary] = useState<StorageSummary | null>(null);
   const [volume, setVolume] = useState<VolumeStorage | null>(null);
-  const [dependencyResult, setDependencyResult] = useState<DependencyInventoryResponse | null>(null);
   const [historyEntries, setHistoryEntries] = useState<ActivityRecord[]>([]);
   /** Why the saved history cannot be understood. Nothing can be recorded then. */
   const [historyDamage, setHistoryDamage] = useState<string | null>(null);
@@ -120,24 +129,13 @@ export function useAppState() {
     reduceAsyncOperation<WorkspaceAnalysisResponse>,
     idleAsyncOperation<WorkspaceAnalysisResponse>(),
   );
-  const [securityOperation, dispatchSecurityOperation] = useReducer(
-    reduceAsyncOperation<SecurityScanResponse>,
-    idleAsyncOperation<SecurityScanResponse>(),
-  );
-  const securityRequestRef = useRef(0);
-  const [dependencyOperation, dispatchDependencyOperation] = useReducer(
-    reduceAsyncOperation<DependencyInventoryResponse>,
-    idleAsyncOperation<DependencyInventoryResponse>(),
-  );
-  const [workflowOperation, dispatchWorkflowOperation] = useReducer(
-    reduceAsyncOperation<WorkflowScanResponse>,
-    idleAsyncOperation<WorkflowScanResponse>(),
-  );
+  const security = useOperation<SecurityScanResponse>();
+  const workflow = useOperation<WorkflowScanResponse>();
+  const dependency = useOperation<DependencyInventoryResponse>();
   const workspaceRequestRef = useRef(0);
-  const dependencyRequestRef = useRef(0);
-  const workflowRequestRef = useRef(0);
   const actionRequestRef = useRef(0);
   const artifactHistoryRequestRef = useRef(0);
+  const historyRequestRef = useRef(0);
   const pathRequestRef = useRef(0);
   const busyRef = useRef(false);
   busyRef.current = busyAction !== null;
@@ -153,18 +151,9 @@ export function useAppState() {
         setRoot((current) => current || saved.workspaces[0]?.path || homeFolder || '');
         setAllWorkspaces(saved.workspaces.length > 1);
       })
-      .catch((invokeError) => setError(String(invokeError)));
+      .catch((invokeError) => setSettingsError(String(invokeError)));
 
-    loadActivityHistory()
-      .then(setHistoryEntries)
-      .catch(async (invokeError) => {
-        const damage = await damagedActivityHistory().catch(() => null);
-        setHistoryDamage(damage);
-        // Damage is explained on the history page, together with the way out.
-        if (!damage) {
-          setError(String(invokeError));
-        }
-      });
+    void refreshHistory();
   }, []);
 
   // Capacity comes from the filesystem alone, so it is available before, and
@@ -309,22 +298,43 @@ export function useAppState() {
   const canReviewCleanup =
     busyAction === null && cleanupPlan !== null && selectedCleanupPaths.length > 0;
 
-  async function runAction(action: string, runner: () => Promise<void>) {
+  async function runAction(
+    action: string,
+    setMessage: (message: string | null) => void,
+    runner: () => Promise<void>,
+  ) {
     const requestId = ++actionRequestRef.current;
     setBusyAction(action);
-    setError(null);
+    setMessage(null);
 
     try {
       await runner();
     } catch (invokeError) {
       if (requestId === actionRequestRef.current) {
-        setError(String(invokeError));
-
-        const refreshedHistory = await loadActivityHistory().catch(() => null);
-        if (requestId === actionRequestRef.current && refreshedHistory) {
-          setHistoryEntries(refreshedHistory);
-        }
+        setMessage(String(invokeError));
+        await refreshHistory();
       }
+    } finally {
+      if (requestId === actionRequestRef.current) {
+        setBusyAction(null);
+      }
+    }
+  }
+
+  /** Runs a check that keeps its own result, error, and Stop. */
+  async function runCheck<T>(
+    action: string,
+    operation: Operation<T>,
+    start: (operationId: string) => Promise<T>,
+    warnings?: (data: T) => string[],
+  ) {
+    if (busyAction !== null || !root) {
+      return 'outdated';
+    }
+    const requestId = ++actionRequestRef.current;
+    setBusyAction(action);
+    try {
+      return await operation.run(start, warnings);
     } finally {
       if (requestId === actionRequestRef.current) {
         setBusyAction(null);
@@ -367,7 +377,7 @@ export function useAppState() {
   }
 
   async function handleBrowse() {
-    const selected = await chooseWorkspaceFolder(root || undefined);
+    const selected = await chooseWorkspaceFolder(root || undefined, t('Choose Workspace'));
     if (selected) {
       await handleOpenPath(selected);
     }
@@ -389,25 +399,12 @@ export function useAppState() {
       type: 'invalidate',
       requestId: workspaceRequestRef.current,
     });
-    securityRequestRef.current += 1;
-    dispatchSecurityOperation({
-      type: 'invalidate',
-      requestId: securityRequestRef.current,
-    });
-    workflowRequestRef.current += 1;
-    dispatchWorkflowOperation({
-      type: 'invalidate',
-      requestId: workflowRequestRef.current,
-    });
+    security.invalidate();
+    workflow.invalidate();
+    dependency.invalidate();
     actionRequestRef.current += 1;
-    dependencyRequestRef.current += 1;
-    dispatchDependencyOperation({
-      type: 'invalidate',
-      requestId: dependencyRequestRef.current,
-    });
-    setDependencyResult(null);
     setRoot(nextRoot);
-    setError(null);
+    setWorkspaceMessage(null);
     setAnalysisResult(null);
     setCleanupPlan(null);
     setStorageSummary(null);
@@ -425,6 +422,7 @@ export function useAppState() {
   }
 
   async function handlePreferenceChange(change: PreferenceChange) {
+    setSettingsError(null);
     try {
       const saved = await changePreferences(change);
       setPreferences(saved);
@@ -433,7 +431,7 @@ export function useAppState() {
       }
       return saved;
     } catch (invokeError) {
-      setError(String(invokeError));
+      setSettingsError(String(invokeError));
       return null;
     }
   }
@@ -446,11 +444,13 @@ export function useAppState() {
     try {
       const selected = await chooseWorkspaceFolder(
         root || undefined,
-        type === 'addWorkspace'
-          ? 'Choose Workspace'
-          : type === 'keep'
-            ? 'Choose a Folder to Keep'
-            : 'Choose a Folder to Exclude',
+        t(
+          type === 'addWorkspace'
+            ? 'Choose Workspace'
+            : type === 'keep'
+              ? 'Choose a Folder to Keep'
+              : 'Choose a Folder to Exclude',
+        ),
       );
       if (!selected) {
         return;
@@ -463,7 +463,7 @@ export function useAppState() {
         handleRootChange(added);
       }
     } catch (invokeError) {
-      setError(String(invokeError));
+      setSettingsError(String(invokeError));
     }
   }
 
@@ -489,76 +489,25 @@ export function useAppState() {
   }
 
   async function handleSecurityScan() {
-    if (busyAction !== null || !root) {
-      return;
+    const outcome = await runCheck(
+      'security-scan',
+      security,
+      (operationId) => securityScan({ root, ecosystems: [...ecosystems] }, operationId),
+      ({ historyWarning }) => (historyWarning ? [historyWarning] : []),
+    );
+    // A finished or failed scan is recorded. A stopped one is not.
+    if (outcome === 'success' || outcome === 'error') {
+      await refreshHistory();
     }
-
-    await runAction('security-scan', async () => {
-      const requestId = ++securityRequestRef.current;
-      dispatchSecurityOperation({ type: 'start', requestId });
-
-      try {
-        const response = await securityScan({
-          root,
-          ecosystems: [...ecosystems],
-        });
-
-        dispatchSecurityOperation({
-          type: 'success',
-          requestId,
-          data: response,
-          warnings: response.historyWarning ? [response.historyWarning] : [],
-        });
-
-        if (requestId !== securityRequestRef.current) {
-          return;
-        }
-
-        const refreshedHistory = await loadActivityHistory();
-        if (requestId === securityRequestRef.current) {
-          setHistoryEntries(refreshedHistory);
-        }
-      } catch (invokeError) {
-        dispatchSecurityOperation({
-          type: 'error',
-          requestId,
-          error: String(invokeError),
-        });
-        throw invokeError;
-      }
-    });
   }
 
   async function handleWorkflowSecurityScan() {
-    if (busyAction !== null || !root) {
-      return;
-    }
-
-    await runAction('workflow-security-scan', async () => {
-      const requestId = ++workflowRequestRef.current;
-      dispatchWorkflowOperation({ type: 'start', requestId });
-
-      try {
-        const response = await workflowSecurityScan({
-          root,
-          ecosystems: [],
-        });
-
-        dispatchWorkflowOperation({
-          type: 'success',
-          requestId,
-          data: response,
-          warnings: response.notices.map((notice) => notice.reason),
-        });
-      } catch (invokeError) {
-        dispatchWorkflowOperation({
-          type: 'error',
-          requestId,
-          error: String(invokeError),
-        });
-        throw invokeError;
-      }
-    });
+    await runCheck(
+      'workflow-security-scan',
+      workflow,
+      (operationId) => workflowSecurityScan({ root, ecosystems: [] }, operationId),
+      ({ notices }) => notices.map((notice) => notice.reason),
+    );
   }
 
   function analysisScope() {
@@ -569,92 +518,104 @@ export function useAppState() {
     };
   }
 
+  /** Measures the workspace. The progress is shown and the scan can be stopped. */
+  async function runScan(
+    requestId: number,
+    options: Pick<
+      Parameters<typeof analyzeWorkspace>[0],
+      'cleanupAgeDays' | 'recordHistory' | 'recordArtifactSnapshot'
+    >,
+  ) {
+    const operationId = crypto.randomUUID();
+    scanOperationRef.current = operationId;
+    setScanStopping(false);
+    setScanProgress(null);
+    setLiveArtifacts([]);
+    try {
+      return await analyzeWorkspace({ ...analysisScope(), ...options }, operationId, (progress) => {
+        if (requestId !== workspaceRequestRef.current) {
+          return;
+        }
+        setScanProgress(progress);
+        if (progress.measured.length) {
+          setLiveArtifacts((current) => [...current, ...progress.measured]);
+        }
+      });
+    } finally {
+      if (scanOperationRef.current === operationId) {
+        scanOperationRef.current = null;
+        setScanStopping(false);
+        setScanProgress(null);
+        setLiveArtifacts([]);
+      }
+    }
+  }
+
+  function showAnalysis(response: WorkspaceAnalysisResponse) {
+    setAnalysisResult(response.analysis);
+    setCleanupPlan(response.cleanupPlan);
+    setStorageSummary(response.storageSummary);
+    setCoverage(response.coverage ?? null);
+  }
+
+  /** Selects what is recommended and keeps an open artifact that still exists. */
+  function selectRecommended({ analysis, cleanupPlan: plan }: WorkspaceAnalysisResponse) {
+    setSelectedCleanupPaths(
+      plan.candidates
+        .filter((candidate) => candidate.selectedByDefault)
+        .map((candidate) => candidate.path),
+    );
+    setSelectedItemId((current) =>
+      current && analysis.artifacts.some((artifact) => artifact.path === current) ? current : null,
+    );
+  }
+
   async function analyzeWorkspaceWithPolicy(
     policyAgeDays: number,
     recordHistory: boolean,
     recordArtifactSnapshot: boolean,
   ) {
-    await runAction('analyze-workspace', async () => {
+    await runAction('analyze-workspace', setWorkspaceMessage, async () => {
       const requestId = ++workspaceRequestRef.current;
       dispatchWorkspaceOperation({ type: 'start', requestId });
-      const operationId = crypto.randomUUID();
-      scanOperationRef.current = operationId;
-      setScanStopping(false);
-      setScanProgress(null);
-      setLiveArtifacts([]);
 
       try {
-        const response = await analyzeWorkspace(
-          {
-            ...analysisScope(),
-            cleanupAgeDays: policyAgeDays,
-            recordHistory,
-            recordArtifactSnapshot,
-          },
-          operationId,
-          (progress) => {
-            if (requestId !== workspaceRequestRef.current) {
-              return;
-            }
-            setScanProgress(progress);
-            if (progress.measured.length) {
-              setLiveArtifacts((current) => [...current, ...progress.measured]);
-            }
-          },
-        );
-
-        dispatchWorkspaceOperation({
-          type: 'success',
-          requestId,
-          data: response,
-          warnings: [response.analysis.historyWarning, response.artifactSnapshotWarning].filter(
-            (warning): warning is string => Boolean(warning),
-          ),
+        const response = await runScan(requestId, {
+          cleanupAgeDays: policyAgeDays,
+          recordHistory,
+          recordArtifactSnapshot,
         });
+        const warnings = [
+          response.analysis.historyWarning,
+          response.artifactSnapshotWarning,
+        ].filter((warning): warning is string => Boolean(warning));
+
+        dispatchWorkspaceOperation({ type: 'success', requestId, data: response, warnings });
 
         if (requestId !== workspaceRequestRef.current) {
           return;
         }
 
-        setAnalysisResult(response.analysis);
-        setCleanupPlan(response.cleanupPlan);
-        setStorageSummary(response.storageSummary);
-        setCoverage(response.coverage ?? null);
+        showAnalysis(response);
+        selectRecommended(response);
         if (recordArtifactSnapshot) {
-          setArtifactHistoryPersistenceWarning(
-            [response.analysis.historyWarning, response.artifactSnapshotWarning]
-              .filter((warning): warning is string => Boolean(warning))
-              .join(' ') || null,
-          );
+          setArtifactHistoryPersistenceWarning(warnings.join(' ') || null);
           setArtifactHistoryRefreshToken((current) => current + 1);
         }
-        setSelectedCleanupPaths(
-          response.cleanupPlan.candidates
-            .filter((candidate) => candidate.selectedByDefault)
-            .map((candidate) => candidate.path),
-        );
-        setSelectedItemId((current) =>
-          current && response.analysis.artifacts.some((artifact) => artifact.path === current)
-            ? current
-            : null,
-        );
         setCleanupAgeDays(policyAgeDays);
-        setError(
-          [response.analysis.historyWarning, response.artifactSnapshotWarning]
-            .filter((warning): warning is string => Boolean(warning))
-            .join(' ') || null,
-        );
+        setWorkspaceMessage(warnings.join(' ') || null);
         refreshVolumes();
-        const [refreshedHistory, saved] = await Promise.all([
-          loadActivityHistory(),
+        const [, saved] = await Promise.all([
+          refreshHistory(),
           // Holds the time and size of the scan that just finished.
-          loadPreferences(),
+          loadPreferences().catch((invokeError) => {
+            setSettingsError(String(invokeError));
+            return null;
+          }),
         ]);
-        if (requestId !== workspaceRequestRef.current) {
-          return;
+        if (saved && requestId === workspaceRequestRef.current) {
+          setPreferences(saved);
         }
-        setHistoryEntries(refreshedHistory);
-        setPreferences(saved);
       } catch (invokeError) {
         dispatchWorkspaceOperation({
           type: 'error',
@@ -662,13 +623,6 @@ export function useAppState() {
           error: String(invokeError),
         });
         throw invokeError;
-      } finally {
-        if (scanOperationRef.current === operationId) {
-          scanOperationRef.current = null;
-          setScanStopping(false);
-          setScanProgress(null);
-          setLiveArtifacts([]);
-        }
       }
     });
   }
@@ -682,73 +636,63 @@ export function useAppState() {
       return;
     }
 
-    if (!analysisResult) {
+    if (!analysisResult || !cleanupPlan) {
       setCleanupAgeDays(nextAgeDays);
       return;
     }
 
+    if (await recommendAgain(cleanupPlan.reviewId, nextAgeDays)) {
+      return;
+    }
+    // Only a new scan can say it when the last one is no longer available.
     await analyzeWorkspaceWithPolicy(nextAgeDays, false, false);
   }
 
-  async function runDependencyAction(
-    action: string,
-    operation: () => Promise<DependencyInventoryResponse>,
-  ) {
-    if (busyAction !== null || !root) {
-      return;
-    }
-
-    const requestId = ++dependencyRequestRef.current;
-    setBusyAction(action);
-    setError(null);
-    dispatchDependencyOperation({ type: 'start', requestId });
-
+  /** Uses the sizes and ages that are known. Nothing is read again. */
+  async function recommendAgain(reviewId: string, ageDays: number): Promise<boolean> {
+    const requestId = ++workspaceRequestRef.current;
+    setBusyAction('change-cleanup-age');
     try {
-      const response = await operation();
-      if (requestId !== dependencyRequestRef.current) {
-        return;
+      const response = await changeCleanupAge(reviewId, ageDays);
+      if (requestId === workspaceRequestRef.current) {
+        dispatchWorkspaceOperation({ type: 'success', requestId, data: response });
+        showAnalysis(response);
+        selectRecommended(response);
+        setCleanupAgeDays(ageDays);
       }
-
-      setDependencyResult(response);
-      dispatchDependencyOperation({ type: 'success', requestId, data: response });
-    } catch (invokeError) {
-      if (requestId === dependencyRequestRef.current) {
-        dispatchDependencyOperation({
-          type: 'error',
-          requestId,
-          error: String(invokeError),
-        });
-        setError(String(invokeError));
-      }
+      return true;
+    } catch {
+      return requestId !== workspaceRequestRef.current;
     } finally {
-      if (requestId === dependencyRequestRef.current) {
+      if (requestId === workspaceRequestRef.current) {
         setBusyAction(null);
       }
     }
   }
 
   async function handleLoadDependencyInventory() {
-    await runDependencyAction('dependency-load', () =>
-      loadDependencyInventory({ root, ecosystems: ['Node', 'Rust'] }),
+    await runCheck('dependency-load', dependency, (operationId) =>
+      loadDependencyInventory({ root, ecosystems: ['Node', 'Rust'] }, operationId),
     );
   }
 
   async function handleCompareDependencyBaseline() {
-    await runDependencyAction('dependency-compare', () =>
-      compareDependencyBaseline({ root, ecosystems: ['Node', 'Rust'] }),
+    await runCheck('dependency-compare', dependency, (operationId) =>
+      compareDependencyBaseline({ root, ecosystems: ['Node', 'Rust'] }, operationId),
     );
   }
 
   async function handleAcceptDependencyBaseline() {
-    if (!dependencyResult) {
+    const result = operationData(dependency.state);
+    if (!result) {
       return;
     }
 
-    await runDependencyAction('dependency-accept', () =>
+    await runCheck('dependency-accept', dependency, () =>
       acceptDependencyBaseline({
         root,
         ecosystems: ['Node', 'Rust'],
-        expectedInventoryFingerprint: dependencyResult.inventoryFingerprint,
+        expectedInventoryFingerprint: result.inventoryFingerprint,
       }),
     );
   }
@@ -760,16 +704,17 @@ export function useAppState() {
 
     const requestId = ++actionRequestRef.current;
     setBusyAction('history-clear');
-    setError(null);
+    setHistoryError(null);
 
     try {
       await clearActivityHistory();
       if (requestId === actionRequestRef.current) {
+        historyRequestRef.current += 1;
         setHistoryEntries([]);
       }
     } catch (invokeError) {
       if (requestId === actionRequestRef.current) {
-        setError(String(invokeError));
+        setHistoryError(String(invokeError));
       }
       throw invokeError;
     } finally {
@@ -779,18 +724,34 @@ export function useAppState() {
     }
   }
 
-  /** Shows what changed in the history, for example after an item was put back. */
-  function refreshHistory() {
-    loadActivityHistory()
-      .then(setHistoryEntries)
-      .catch(() => undefined);
+  /** Reads the activity again. A failure is only about the history page. */
+  async function refreshHistory() {
+    const requestId = ++historyRequestRef.current;
+    const isCurrent = () => requestId === historyRequestRef.current;
+    try {
+      const entries = await loadActivityHistory();
+      if (isCurrent()) {
+        setHistoryEntries(entries);
+        setHistoryDamage(null);
+        setHistoryError(null);
+      }
+    } catch (invokeError) {
+      const damage = await damagedActivityHistory().catch(() => null);
+      if (isCurrent()) {
+        setHistoryDamage(damage);
+        // Damage is explained on its own, together with the way out.
+        setHistoryError(damage ? null : String(invokeError));
+      }
+    }
   }
 
   // An item can be put back from the result of a cleanup on any page.
   useEffect(() => {
     if (activeCategory === 'history') {
-      refreshHistory();
+      void refreshHistory();
     }
+    // It belongs to the page where the change was tried.
+    setSettingsError(null);
   }, [activeCategory]);
 
   /** Keeps the damaged history under another name and starts a new one. */
@@ -798,10 +759,9 @@ export function useAppState() {
     if (busyAction !== null) {
       return;
     }
-    await runAction('history-recover', async () => {
+    await runAction('history-recover', setHistoryError, async () => {
       setHistoryKeptAs(await setAsideActivityHistory());
-      setHistoryDamage(null);
-      setHistoryEntries(await loadActivityHistory());
+      await refreshHistory();
     });
   }
 
@@ -856,15 +816,12 @@ export function useAppState() {
   /** Reloads capacity and history, which every kind of cleanup changes. */
   async function refreshAfterCleanup(): Promise<VolumeStorage | null> {
     refreshVolumes();
-    const [refreshedVolume, refreshedHistory] = await Promise.all([
+    const [refreshedVolume] = await Promise.all([
       root ? refreshStorageVolume(root).catch(() => null) : null,
-      loadActivityHistory().catch(() => null),
+      refreshHistory(),
     ]);
     if (refreshedVolume) {
       setVolume(refreshedVolume);
-    }
-    if (refreshedHistory) {
-      setHistoryEntries(refreshedHistory);
     }
     return refreshedVolume;
   }
@@ -881,29 +838,30 @@ export function useAppState() {
       return;
     }
     const requestId = ++workspaceRequestRef.current;
+    // The cleanup that led here clears this when it is over.
+    setBusyAction('measure-again');
     try {
-      const response = await analyzeWorkspace(
-        {
-          ...analysisScope(),
-          cleanupAgeDays,
-          recordHistory: false,
-          recordArtifactSnapshot: false,
-        },
-        crypto.randomUUID(),
-        () => undefined,
-      );
+      const response = await runScan(requestId, {
+        cleanupAgeDays,
+        recordHistory: false,
+        recordArtifactSnapshot: false,
+      });
       if (requestId !== workspaceRequestRef.current) {
         return;
       }
-      setAnalysisResult(response.analysis);
-      setCleanupPlan(response.cleanupPlan);
-      setStorageSummary(response.storageSummary);
-      setCoverage(response.coverage ?? null);
+      // A stopped scan knows only a part. The earlier list stays instead.
+      if (response.coverage?.cancelled) {
+        setWorkspaceMessage(
+          'Sizes were not measured again, so files that several folders share may be counted wrong. Analyze the workspace again for current sizes.',
+        );
+        return;
+      }
+      showAnalysis(response);
       const available = new Set(response.cleanupPlan.candidates.map(({ path }) => path));
       setSelectedCleanupPaths((current) => current.filter((path) => available.has(path)));
     } catch (invokeError) {
       if (requestId === workspaceRequestRef.current) {
-        setError(`Sizes could not be measured again: ${String(invokeError)}`);
+        setWorkspaceMessage(`Sizes could not be measured again: ${String(invokeError)}`);
       }
     }
   }
@@ -921,7 +879,7 @@ export function useAppState() {
       removedCandidates.filter((candidate) => candidate.selectedByDefault),
     );
 
-    setError(
+    setWorkspaceMessage(
       needsRescan(result)
         ? 'Some items changed while they were being reviewed. Analyze the workspace again for current sizes.'
         : null,
@@ -970,6 +928,14 @@ export function useAppState() {
     await refreshSharedTotals(removed);
   }
 
+  const stoppable: Record<string, Pick<Operation<unknown>, 'stop' | 'stopping'>> = {
+    'security-scan': security,
+    'workflow-security-scan': workflow,
+    'dependency-load': dependency,
+    'dependency-compare': dependency,
+  };
+  const runningCheck = busyAction ? (stoppable[busyAction] ?? null) : null;
+
   return {
     root,
     home,
@@ -981,7 +947,9 @@ export function useAppState() {
     selectedItemId,
     deleteMode,
     busyAction,
-    error,
+    workspaceMessage,
+    settingsError,
+    historyError,
     analysisResult,
     cleanupPlan: protectedPlan,
     storageSummary,
@@ -991,10 +959,9 @@ export function useAppState() {
     scopePaths,
     allWorkspaces,
     coverage,
-    scanning: busyAction === 'analyze-workspace',
+    scanning: busyAction === 'analyze-workspace' || busyAction === 'measure-again',
     scanProgress,
     scanStopping,
-    dependencyResult,
     selectedCleanupPaths,
     cleanupAgeDays,
     sidebarEntries,
@@ -1010,10 +977,12 @@ export function useAppState() {
     latestScanEntry: latestScanForWorkspace(historyEntries, root),
     cleanupRequest,
     workspaceOperation,
-    securityOperation,
+    securityOperation: security.state,
     canScanSecurity: busyAction === null && root.length > 0,
-    dependencyOperation,
-    workflowOperation,
+    dependencyOperation: dependency.state,
+    workflowOperation: workflow.state,
+    /** The running check that can be stopped from the header. */
+    runningCheck,
     canAnalyze,
     canScanWorkflows,
     canReviewCleanup,

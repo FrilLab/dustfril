@@ -12,7 +12,7 @@ import { SubNavTabs } from '../../../components/ui/SubNavTabs';
 import { countLabel, useTranslate } from '../../../i18n/language';
 import { translateMessage } from '../../../i18n/messages';
 import { DiskSize } from '../../../components/DiskSize';
-import { formatAge, formatBytes, formatCount, formatDate } from '../../../lib/format';
+import { formatAge, formatBytes, formatCount, formatDate, formatDay } from '../../../lib/format';
 import {
   artifactDetailLines,
   artifactLabel,
@@ -526,12 +526,12 @@ function WorkspaceResults(props: WorkspaceResultsProps) {
                 title={
                   artifact.lastModifiedMs === null
                     ? formatAge(artifact.ageDays, t)
-                    : formatDate(artifact.lastModifiedMs)
+                    : formatDate(artifact.lastModifiedMs, t)
                 }
               >
                 {artifact.lastModifiedMs === null
                   ? formatAge(artifact.ageDays, t)
-                  : formatShortDate(artifact.lastModifiedMs)}
+                  : formatDay(artifact.lastModifiedMs, t)}
               </span>
               <span role="cell" className="result-status-cell">
                 <Badge tone={recommendationTone(artifact.recommendation)}>
@@ -661,12 +661,4 @@ function recommendationGuidance(recommendation: ArtifactAnalysis['recommendation
   return recommendation === 'NeedsReview'
     ? 'This artifact is relatively recent. DustFril did not recommend cleaning it automatically.'
     : 'This artifact was recently modified. DustFril recommends keeping it.';
-}
-
-function formatShortDate(timestampMs: number) {
-  return new Intl.DateTimeFormat(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(new Date(timestampMs));
 }

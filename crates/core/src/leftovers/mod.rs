@@ -17,6 +17,7 @@ use std::{
     collections::HashSet,
     fs, io,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicUsize, Ordering},
     time::SystemTime,
 };
 
@@ -34,7 +35,9 @@ use crate::{
     error::{DustError, DustResult},
     fs::measure_directory_with,
     integrity,
-    models::{Judgement, LeftoverKind, LeftoverReview, StorageFootprint, Verdict},
+    models::{
+        CacheScanProgress, Judgement, LeftoverKind, LeftoverReview, StorageFootprint, Verdict,
+    },
     operation::CancellationToken,
     review::{self, Engine},
 };
@@ -207,7 +210,10 @@ struct Sources {
 }
 
 /// Looks for leftovers, judges them, and offers them for review.
-pub(crate) fn review(cancellation: &CancellationToken) -> DustResult<LeftoverReview> {
+pub(crate) fn review(
+    cancellation: &CancellationToken,
+    on_progress: &(dyn Fn(CacheScanProgress) + Sync),
+) -> DustResult<LeftoverReview> {
     let environment = Environment::current().ok_or_else(|| {
         DustError::Preferences("the home directory could not be determined".to_owned())
     })?;
@@ -235,6 +241,7 @@ pub(crate) fn review(cancellation: &CancellationToken) -> DustResult<LeftoverRev
             now: SystemTime::now(),
         },
         cancellation,
+        on_progress,
     )
 }
 
@@ -243,6 +250,7 @@ fn review_in(
     environment: &Environment,
     sources: Sources,
     cancellation: &CancellationToken,
+    on_progress: &(dyn Fn(CacheScanProgress) + Sync),
 ) -> DustResult<LeftoverReview> {
     if environment.system != System::MacOs {
         return Ok(LeftoverReview {
@@ -252,7 +260,7 @@ fn review_in(
         });
     }
     let installed = sources.installed.clone();
-    let report = find(environment, sources, cancellation)?;
+    let report = find(environment, sources, cancellation, on_progress)?;
     let drafts = report
         .items
         .into_iter()
@@ -269,6 +277,7 @@ fn find(
     environment: &Environment,
     sources: Sources,
     cancellation: &CancellationToken,
+    on_progress: &(dyn Fn(CacheScanProgress) + Sync),
 ) -> DustResult<Report> {
     let mut report = Report::default();
     let owners = sources.installed.owners();
@@ -308,6 +317,10 @@ fn find(
     for location in LOCATIONS {
         identified_items(&mut report, &library, location, &owners);
     }
+    script_folders(&mut report, &library.join("Application Scripts"), &owners);
+    for folder in ["Containers", "Group Containers"] {
+        containers(&mut report, &library.join(folder), &owners);
+    }
     // What this copy of DustFril saved is in use, wherever it was started from.
     if let Ok(own) = crate::persist::data_directory() {
         report.items.retain(|item| !own.starts_with(&item.path));
@@ -324,20 +337,21 @@ fn find(
         item.records = records.remove(&item.path).unwrap_or_default();
     }
     let maker = sources.maker;
+    let (total, done) = (report.items.len(), AtomicUsize::new(0));
+    let measured = |measured| {
+        on_progress(CacheScanProgress {
+            measured,
+            total,
+            tool: String::new(),
+        });
+    };
+    measured(0);
     report.items.par_iter_mut().for_each(|item| {
         if cancellation.is_cancelled() {
             return;
         }
-        if item.kind == LeftoverKind::Support {
-            item.program = program_in(&item.path);
-            item.maker = item
-                .program
-                .as_deref()
-                .and_then(|program| maker(program, cancellation));
-        }
-        let measurement = measure_directory_with(&item.path, cancellation, &HashSet::new());
-        item.footprint = measurement.footprint();
-        item.last_modified = measurement.latest_modified;
+        inspect(item, maker, cancellation);
+        measured(done.fetch_add(1, Ordering::Relaxed) + 1);
     });
     if cancellation.is_cancelled() {
         return Err(DustError::Cancelled);
@@ -362,6 +376,32 @@ fn find(
     report.unreadable.sort();
     report.unreadable.dedup();
     Ok(report)
+}
+
+/// Measures one item and looks for what else is known of it.
+fn inspect(
+    item: &mut Leftover,
+    maker: fn(&Path, &CancellationToken) -> Option<String>,
+    cancellation: &CancellationToken,
+) {
+    if item.kind == LeftoverKind::Container {
+        // Reading inside makes macOS ask for access to other applications.
+        item.footprint.partial = true;
+        item.last_modified = fs::symlink_metadata(&item.path)
+            .and_then(|metadata| metadata.modified())
+            .ok();
+        return;
+    }
+    if item.kind == LeftoverKind::Support {
+        item.program = program_in(&item.path);
+        item.maker = item
+            .program
+            .as_deref()
+            .and_then(|program| maker(program, cancellation));
+    }
+    let measurement = measure_directory_with(&item.path, cancellation, &HashSet::new());
+    item.footprint = measurement.footprint();
+    item.last_modified = measurement.latest_modified;
 }
 
 /// Entries of a folder with their names. A folder that is missing is empty; one
@@ -480,6 +520,62 @@ fn identified_items(report: &mut Report, library: &Path, location: &Location, ow
             ..leftover(path, name, kind, false)
         });
     }
+}
+
+/// Folders for scripts that a sandboxed application may run. macOS creates an
+/// empty one for each application, which says and frees nothing.
+fn script_folders(report: &mut Report, folder: &Path, owners: &Owners) {
+    for (path, name) in entries(report, folder) {
+        let Some(identifier) = container_identifier(&name) else {
+            continue;
+        };
+        if !is_directory(&path) || owners.has_maker(&path, identifier) {
+            continue;
+        }
+        if content_kind(report, &path, LeftoverKind::Support) == Some(LeftoverKind::Support) {
+            report.items.push(Leftover {
+                identifier: Some(identifier.to_owned()),
+                owner: owners.state(&path, identifier),
+                ..leftover(path, name, LeftoverKind::Support, false)
+            });
+        }
+    }
+}
+
+/// Folders in which macOS keeps everything of sandboxed applications. Those of
+/// a maker with another installed application are left out, because extensions
+/// and groups do not have to be named after the application that uses them.
+fn containers(report: &mut Report, folder: &Path, owners: &Owners) {
+    for (path, name) in entries(report, folder) {
+        let Some(identifier) = container_identifier(&name) else {
+            continue;
+        };
+        if is_directory(&path) && !owners.has_maker(&path, identifier) {
+            report.items.push(Leftover {
+                identifier: Some(identifier.to_owned()),
+                owner: owners.state(&path, identifier),
+                ..leftover(path, name, LeftoverKind::Container, false)
+            });
+        }
+    }
+}
+
+/// The identifier in the name of a container. Groups carry `group.` or the
+/// ten characters of a developer team in front of it.
+fn container_identifier(name: &str) -> Option<&str> {
+    let is_team = |part: &str| {
+        part.len() == 10
+            && part
+                .chars()
+                .all(|character| character.is_ascii_uppercase() || character.is_ascii_digit())
+    };
+    let identifier = match name.split_once('.') {
+        Some((first, rest)) if first == "group" || is_team(first) => {
+            rest.strip_prefix("group.").unwrap_or(rest)
+        }
+        _ => name,
+    };
+    (is_identifier(identifier) && !is_reserved(identifier)).then_some(identifier)
 }
 
 fn leftover(

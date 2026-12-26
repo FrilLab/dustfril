@@ -139,7 +139,7 @@ function AccessSummaryDetails({
   return (
     <>
       <dl className="kv-grid">
-        <Metric label="Scan time" value={formatDate(entry.timestampMs)} />
+        <Metric label="Scan time" value={formatDate(entry.timestampMs, t)} />
         <Metric label="Operation" value={entry.id} mono />
         <Metric label="Directories visited" value={formatCount(summary.directoriesVisited)} />
         <Metric label="Files inspected" value={formatCount(summary.filesInspected)} />
@@ -240,7 +240,7 @@ function SnapshotRow({
         <span className="disclosure-summary-main">
           <strong>{t(snapshotStatusLabel(entry.status))}</strong>
           <span className="disclosure-summary-sub">
-            {formatDate(new Date(entry.snapshot.timestamp).getTime())}
+            {formatDate(new Date(entry.snapshot.timestamp).getTime(), t)}
           </span>
         </span>
         <span className="disclosure-summary-meta">
@@ -304,7 +304,7 @@ function ChangeTable({ entry }: { entry: ArtifactSnapshotResult }) {
             {formatOptionalBytes(change.currentSizeBytes)}
           </span>
           <span role="cell" className="artifact-change-num">
-            {formatSignedBytes(change.deltaBytes)}
+            {formatSignedBytes(change.deltaBytes, t)}
           </span>
         </div>
       ))}

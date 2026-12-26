@@ -1,11 +1,12 @@
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
+import { StoppedNotice } from '../../../components/OperationNotice';
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { countLabel, useTranslate } from '../../../i18n/language';
 import { translateMessage } from '../../../i18n/messages';
 import { formatCount } from '../../../lib/format';
-import type { AsyncOperationStatus } from '../../../model/async';
+import { operationData, type AsyncOperationState } from '../../../model/async';
 import type {
   DependencyChange,
   DependencyDiff,
@@ -17,10 +18,8 @@ import type {
 
 type DependenciesViewProps = {
   root: string;
-  result: DependencyInventoryResponse | null;
-  operationStatus: AsyncOperationStatus;
+  operation: AsyncOperationState<DependencyInventoryResponse>;
   busy: boolean;
-  error: string | null;
   onLoad: () => void | Promise<void>;
   onCompare: () => void | Promise<void>;
   onAccept: () => void | Promise<void>;
@@ -28,9 +27,12 @@ type DependenciesViewProps = {
 
 export function DependenciesView(props: DependenciesViewProps) {
   const t = useTranslate();
+  const { status } = props.operation;
+  const result = operationData(props.operation);
+  const error = props.operation.status === 'error' ? props.operation.error : null;
   const completeReportAvailable = Boolean(
-    props.result?.inventoryFingerprint &&
-      props.result.reports.some((report) => report.status === 'complete'),
+    result?.inventoryFingerprint &&
+      result.reports.some((report) => report.status === 'complete'),
   );
 
   return (
@@ -70,32 +72,35 @@ export function DependenciesView(props: DependenciesViewProps) {
         </div>
       </header>
 
-      {props.error && props.operationStatus === 'error' ? (
+      {error && result ? (
         <StatusBanner tone="danger" role="alert">
-          {translateMessage(t, props.error)}
+          {translateMessage(t, error)}
         </StatusBanner>
       ) : null}
 
-      {props.operationStatus === 'loading' && !props.result ? (
+      {status === 'loading' && !result ? (
         <AsyncStatePanel
           status="loading"
           title="Loading dependency inventory"
           description="DustFril is reading supported manifests and lockfiles."
         />
-      ) : props.result ? (
+      ) : result ? (
         <>
-          {props.operationStatus === 'loading' ? (
+          {status === 'stopped' ? <StoppedNotice hasPrevious /> : null}
+          {status === 'loading' ? (
             <StatusBanner tone="info" role="status">{t('Refreshing the inventory…')}</StatusBanner>
           ) : null}
-          <InventorySection reports={props.result.reports} />
-          {props.result.diff ? <BaselineSection diff={props.result.diff} /> : null}
+          <InventorySection reports={result.reports} />
+          {result.diff ? <BaselineSection diff={result.diff} /> : null}
         </>
-      ) : props.operationStatus === 'error' ? (
+      ) : status === 'stopped' ? (
+        <StoppedNotice hasPrevious={false} />
+      ) : status === 'error' ? (
         <AsyncStatePanel
           status="error"
           title="Dependency inventory failed"
           description="The inventory could not be read. A parse failure is not treated as zero dependencies."
-          error={props.error ?? undefined}
+          error={error ?? undefined}
         />
       ) : (
         <AsyncStatePanel

@@ -5,6 +5,7 @@ import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { DiskSize } from '../../../components/DiskSize';
 import { useTranslate, type Translate } from '../../../i18n/language';
+import { translateMessage } from '../../../i18n/messages';
 import { formatBytes, formatCount, formatDate } from '../../../lib/format';
 import {
   cleanupBytes,
@@ -83,7 +84,7 @@ export function OverviewView(props: OverviewViewProps) {
 
   return (
     <div className="view-scroll overview-view">
-      <section className="summary-strip" aria-label="Workspace summary">
+      <section className="summary-strip" aria-label={t('Workspace summary')}>
         <SummaryCell
           label="Detected storage"
           value={props.analysisReady ? formatBytes(totalDetectedBytes) : null}
@@ -134,7 +135,7 @@ export function OverviewView(props: OverviewViewProps) {
 
       {props.error ? (
         <StatusBanner tone="warning" role="status">
-          {props.error}
+          {translateMessage(t, props.error)}
         </StatusBanner>
       ) : null}
 
@@ -158,7 +159,7 @@ export function OverviewView(props: OverviewViewProps) {
         {!props.analysisReady && !largestArtifacts.length ? (
           <EmptyState compact message={t('Analyze this workspace to load artifacts.')} />
         ) : largestArtifacts.length ? (
-          <div className="overview-artifact-table" role="table" aria-label="Largest artifacts">
+          <div className="overview-artifact-table" role="table" aria-label={t('Largest artifacts')}>
             <div className="overview-artifact-row overview-artifact-row-header" role="row">
               <span role="columnheader">{t('Project')}</span>
               <span role="columnheader">{t('Artifact')}</span>
@@ -173,7 +174,10 @@ export function OverviewView(props: OverviewViewProps) {
                 className="overview-artifact-row overview-artifact-row-button"
                 key={artifact.path}
                 onClick={() => props.onInspectArtifact(artifact.path)}
-                aria-label={`Inspect ${artifact.project.displayName} ${leafName(artifact.path)}`}
+                aria-label={t('Inspect {project} {artifact}', {
+                  project: artifact.project.displayName,
+                  artifact: leafName(artifact.path),
+                })}
               >
                 <span>{artifact.project.displayName}</span>
                 <span className="mono">{leafName(artifact.path)}</span>
@@ -280,13 +284,14 @@ function StorageSection({
 
       {summary?.status === 'unavailable' ? (
         <StatusBanner tone="neutral" role="status">
-          <strong>Storage unavailable:</strong> {summary.reason}
+          <strong>{t('Storage unavailable:')}</strong> {translateMessage(t, summary.reason)}
         </StatusBanner>
       ) : summary?.status === 'available' ? (
         <AvailableStorage summary={summary} />
       ) : (
         <StatusBanner tone="neutral" role="status">
-          <strong>Storage unavailable:</strong> No storage summary was returned for this analysis.
+          <strong>{t('Storage unavailable:')}</strong>{' '}
+          {t('No storage summary was returned for this analysis.')}
         </StatusBanner>
       )}
     </section>
@@ -309,7 +314,7 @@ function VolumeOnlyStorage({ volume }: { volume: VolumeStorage }) {
       <div
         className="storage-bar-track"
         role="progressbar"
-        aria-label="Used storage"
+        aria-label={t('Used storage')}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(usedPercent)}
@@ -350,7 +355,7 @@ function AvailableStorage({
       <div
         className="storage-bar-track"
         role="progressbar"
-        aria-label="Used storage"
+        aria-label={t('Used storage')}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(usedPercent)}
@@ -375,8 +380,8 @@ function AvailableStorage({
       </div>
       {summary.partial ? (
         <StatusBanner tone="warning" role="status">
-          {summary.warnings.join(' ') ||
-            'Partial analysis: some filesystem entries could not be measured.'}
+          {summary.warnings.map((warning) => translateMessage(t, warning)).join(' ') ||
+            t('Partial analysis: some filesystem entries could not be measured.')}
         </StatusBanner>
       ) : null}
     </div>
@@ -391,7 +396,7 @@ function LastCleanupSummary({ entry }: { entry: ActivityRecord }) {
 
   return (
     <div className="last-cleanup-row">
-      <strong>{formatDate(entry.timestampMs)}</strong>
+      <strong>{formatDate(entry.timestampMs, t)}</strong>
       <span>
         {artifactCount(itemCount, t)} · {formatBytes(cleanupBytes(details))}
       </span>

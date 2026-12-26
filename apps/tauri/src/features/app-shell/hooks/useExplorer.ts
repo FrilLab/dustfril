@@ -6,6 +6,7 @@ import {
   listExploredFolder,
   searchExplored,
 } from '../../../lib/tauri';
+import { useTranslate } from '../../../i18n/language';
 import type {
   Exploration,
   ExplorerEntry,
@@ -18,6 +19,7 @@ export type Explorer = ReturnType<typeof useExplorer>;
 
 /** One explored folder. The size tree itself stays in Core. */
 export function useExplorer() {
+  const t = useTranslate();
   const [exploration, setExploration] = useState<Exploration | null>(null);
   const [listing, setListing] = useState<ExplorerListing | null>(null);
   const [results, setResults] = useState<ExplorerEntry[] | null>(null);
@@ -65,7 +67,7 @@ export function useExplorer() {
 
   async function chooseAndExplore() {
     try {
-      const path = await chooseWorkspaceFolder(undefined, 'Choose a Folder to Explore');
+      const path = await chooseWorkspaceFolder(undefined, t('Choose a Folder to Explore'));
       if (path) {
         await explore(path);
       }

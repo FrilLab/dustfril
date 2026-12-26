@@ -2,7 +2,7 @@ import { messageTemplates } from './dictionaries';
 import type { Translate } from './language';
 
 /** Parts that are sentences themselves. Every other part is a name or a value. */
-const nested = new Set(['reason', 'source']);
+const nested = new Set(['reason', 'source', 'impact', 'noun']);
 
 const patterns = messageTemplates.map((template) => {
   const names: string[] = [];

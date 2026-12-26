@@ -43,11 +43,22 @@ pub fn security_scan_report_excluding(
     ecosystems: &[Ecosystem],
     exclusions: &[PathBuf],
 ) -> DustResult<SecurityReport> {
+    security_scan_report_cancellable(root, ecosystems, exclusions, &CancellationToken::default())
+}
+
+/// Like [`security_scan_report_excluding`]. Stopping it is an error, so a part
+/// never looks like a result without findings.
+pub fn security_scan_report_cancellable(
+    root: &Path,
+    ecosystems: &[Ecosystem],
+    exclusions: &[PathBuf],
+    cancellation: &CancellationToken,
+) -> DustResult<SecurityReport> {
     security::scan(&security::Scope {
         root,
         ecosystems: effective_security_ecosystems(ecosystems),
         exclusions,
-        cancellation: &CancellationToken::default(),
+        cancellation,
     })
 }
 

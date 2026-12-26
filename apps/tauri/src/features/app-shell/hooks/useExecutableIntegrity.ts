@@ -1,19 +1,18 @@
-import { useCallback, useReducer, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { acceptIntegrityChange, scanExecutableIntegrity } from '../../../lib/tauri';
-import {
-  idleAsyncOperation,
-  reduceAsyncOperation,
-  operationData,
-  type AsyncOperationState,
-} from '../../../model/async';
+import { operationData, type AsyncOperationState } from '../../../model/async';
 import type { ExecutableObservation, IntegrityScanResponse } from '../../../types/workflow';
+import { useOperation } from './useOperation';
 
 export const defaultIntegrityTools = ['node', 'bun', 'cargo', 'rustc', 'git', 'java', 'gradle'];
 
 export type ExecutableIntegrityState = {
   operation: AsyncOperationState<IntegrityScanResponse>;
   result: IntegrityScanResponse | undefined;
+  running: boolean;
+  stopping: boolean;
   busy: boolean;
+  stop: () => void;
   scan: (tools: string[]) => Promise<void>;
   /** Makes the state shown for a changed tool its new baseline. */
   accept: (observation: ExecutableObservation) => Promise<void>;
@@ -22,28 +21,19 @@ export type ExecutableIntegrityState = {
 };
 
 export function useExecutableIntegrity(): ExecutableIntegrityState {
-  const [operation, dispatch] = useReducer(
-    reduceAsyncOperation<IntegrityScanResponse>,
-    idleAsyncOperation<IntegrityScanResponse>(),
-  );
+  const operation = useOperation<IntegrityScanResponse>();
+  /** Counts scans, so that an answer about an older one is not shown. */
   const requestRef = useRef(0);
   const [accepting, setAccepting] = useState(false);
   const [acceptError, setAcceptError] = useState<string | null>(null);
 
-  const scan = useCallback(async (tools: string[]) => {
-    const requestId = ++requestRef.current;
+  async function scan(tools: string[]) {
+    requestRef.current += 1;
     setAcceptError(null);
-    dispatch({ type: 'start', requestId });
+    await operation.run((id) => scanExecutableIntegrity({ tools: [...tools] }, id));
+  }
 
-    try {
-      const response = await scanExecutableIntegrity({ tools: [...tools] });
-      dispatch({ type: 'success', requestId, data: response });
-    } catch (error) {
-      dispatch({ type: 'error', requestId, error: String(error) });
-    }
-  }, []);
-
-  const result = operationData(operation);
+  const result = operationData(operation.state);
 
   async function accept(observation: ExecutableObservation) {
     if (!result) {
@@ -64,7 +54,7 @@ export function useExecutableIntegrity(): ExecutableIntegrityState {
             ? { ...check, status: 'unchanged' as const, previousObservation: observation }
             : check,
         );
-        dispatch({ type: 'success', requestId, data: { ...result, checks } });
+        operation.replace({ ...result, checks });
       }
     } catch (error) {
       if (requestId === requestRef.current) {
@@ -76,9 +66,12 @@ export function useExecutableIntegrity(): ExecutableIntegrityState {
   }
 
   return {
-    operation,
+    operation: operation.state,
     result,
-    busy: operation.status === 'loading' || accepting,
+    running: operation.running,
+    stopping: operation.stopping,
+    busy: operation.running || accepting,
+    stop: operation.stop,
     scan,
     accept,
     accepting,

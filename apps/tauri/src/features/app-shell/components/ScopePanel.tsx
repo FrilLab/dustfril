@@ -70,7 +70,7 @@ export function ScopePanel(props: ScopePanelProps) {
                         {
                           size: formatBytes(lastScan.logicalBytes),
                           count: formatCount(lastScan.artifacts),
-                          date: formatDate(lastScan.finishedMs),
+                          date: formatDate(lastScan.finishedMs, t),
                         },
                       )
                     : t('Never scanned')}
@@ -79,7 +79,7 @@ export function ScopePanel(props: ScopePanelProps) {
                   variant="ghost"
                   size="xs"
                   disabled={busy}
-                  aria-label={`Remove ${path} from saved workspaces`}
+                  aria-label={t('Remove {path} from saved workspaces', { path })}
                   onClick={() => props.onChange({ type: 'removeWorkspace', path })}
                 >
                   {t('Remove')}
@@ -121,7 +121,7 @@ export function ScopePanel(props: ScopePanelProps) {
               {t('Refresh')}
             </Button>
           </div>
-          <ul className="scope-list" aria-label="Volumes">
+          <ul className="scope-list" aria-label={t('Volumes')}>
             {props.volumes.map((volume) => {
               const threshold = preferences.thresholds.find((item) => item.volume === volume.path);
               const warnBelow = threshold ? Math.round(threshold.minimumAvailableBytes / GB) : 0;
@@ -143,7 +143,7 @@ export function ScopePanel(props: ScopePanelProps) {
                   <label className="scope-meta">
                     {t('Warn below')}{' '}
                     <select
-                      aria-label={`Low space warning for ${volume.path}`}
+                      aria-label={t('Low space warning for {path}', { path: volume.path })}
                       value={warnBelow}
                       onChange={(event) => {
                         const gb = Number(event.currentTarget.value);
@@ -195,7 +195,7 @@ function PathList({
 }) {
   const t = useTranslate();
   return (
-    <section className="view-section" aria-label={heading}>
+    <section className="view-section" aria-label={t(heading)}>
       <div className="view-section-header">
         <h2>{t(heading)}</h2>
         <Button variant="ghost" size="xs" disabled={busy} onClick={onAdd}>
@@ -203,7 +203,7 @@ function PathList({
         </Button>
       </div>
       {paths.length ? (
-        <ul className="scope-list" aria-label={heading}>
+        <ul className="scope-list" aria-label={t(heading)}>
           {paths.map((path) => (
             <li key={path}>
               <span className="scope-open" title={path}>
@@ -214,7 +214,7 @@ function PathList({
                 variant="ghost"
                 size="xs"
                 disabled={busy}
-                aria-label={`Remove ${path} from ${heading.toLowerCase()}`}
+                aria-label={t('Remove {path} from {list}', { path, list: t(heading).toLowerCase() })}
                 onClick={() => onRemove(path)}
               >
                 {t('Remove')}

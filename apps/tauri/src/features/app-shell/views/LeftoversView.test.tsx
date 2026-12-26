@@ -197,6 +197,25 @@ describe('LeftoversView', () => {
     expect(screen.getByRole('checkbox', { name: /Veraport/ })).not.toBeChecked();
   });
 
+  it('shows how far it is, and that a stopped search found nothing out', async () => {
+    let reject: ((error: string) => void) | undefined;
+    vi.mocked(reviewLeftovers).mockImplementation((_request, _operation, onProgress) => {
+      onProgress({ measured: 2, total: 9 });
+      return new Promise((_resolve, rejectSearch) => (reject = rejectSearch));
+    });
+    render(<View />);
+    fireEvent.click(screen.getByRole('button', { name: 'Look for leftovers' }));
+    expect(await screen.findByText('Checked 2 of 9 items…')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    reject?.('Operation cancelled');
+    expect(
+      await screen.findByText('Stopped before it finished. No new result was produced.'),
+    ).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('No leftovers were found')).toBeNull();
+  });
+
   it('says so where leftovers cannot be looked for', async () => {
     vi.mocked(reviewLeftovers).mockResolvedValue({
       supported: false,
