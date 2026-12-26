@@ -73,6 +73,9 @@ pub enum Commands {
     /// Scan lifecycle scripts for suspicious commands
     Security(SecurityArgs),
 
+    /// Show storage, lockfiles, and supply-chain findings of one project
+    Project(ProjectArgs),
+
     /// Compare selected development-tool executables with local baselines
     Integrity(IntegrityArgs),
 }
@@ -256,6 +259,23 @@ pub enum SecurityCommands {
     /// Scan local GitHub Actions workflow files without executing them
     #[command(name = "workflows", visible_alias = "workflow")]
     Workflows(WorkflowPathArgs),
+    /// Check Git settings and hooks, PATH, and files for secrets, without a network
+    Environment(EnvironmentArgs),
+}
+
+#[derive(Args)]
+pub struct EnvironmentArgs {
+    /// Folders to check. Saved workspaces are used without one
+    pub paths: Vec<PathBuf>,
+    #[command(flatten)]
+    pub export: ExportArgs,
+}
+
+#[derive(Args)]
+pub struct ProjectArgs {
+    pub path: Option<PathBuf>,
+    #[command(flatten)]
+    pub export: ExportArgs,
 }
 
 #[derive(Args)]

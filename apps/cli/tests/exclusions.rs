@@ -96,3 +96,36 @@ fn find(directory: &Path, name: &str) -> Option<std::path::PathBuf> {
         find(&entry.path(), name)
     })
 }
+
+#[test]
+fn local_checks_leave_out_excluded_folders_and_never_print_a_secret() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path().join("home");
+    let work = temp.path().join("work");
+    fs::create_dir_all(&home).unwrap();
+    project(&work, "visible");
+    project(&work, "private");
+    let secret = "aB3dE5fG7hJ9kL2mN4pQ6rS8tU1vW0xYzZ99";
+    for name in ["visible", "private"] {
+        fs::write(
+            work.join(name).join("notes.txt"),
+            format!("\nghp_{secret}\n"),
+        )
+        .unwrap();
+    }
+    let private = work.join("private");
+    let (root, private) = (work.to_str().unwrap(), private.to_str().unwrap());
+    assert!(dfr(&home, &["workspaces", "exclude", private]).0);
+
+    let (succeeded, output) = dfr(&home, &["security", "environment", root]);
+    assert!(succeeded, "{output}");
+    assert!(output.contains("visible/notes.txt:2"), "{output}");
+    assert!(!output.contains("private/notes.txt"), "{output}");
+    assert!(!output.contains(&secret[..8]), "{output}");
+
+    let visible = work.join("visible");
+    let (succeeded, output) = dfr(&home, &["project", visible.to_str().unwrap()]);
+    assert!(succeeded, "{output}");
+    assert!(output.contains("no lockfile"), "{output}");
+    assert!(!dfr(&home, &["project", private]).0);
+}

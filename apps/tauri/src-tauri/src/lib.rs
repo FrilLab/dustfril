@@ -1,4 +1,5 @@
 mod applications;
+mod checks;
 mod cleanup;
 mod contract;
 mod dependency_storage;
@@ -459,6 +460,8 @@ pub fn run() {
             integrity_scan,
             accept_integrity_change,
             workflow_scan,
+            checks::check_environment,
+            checks::inspect_project,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
