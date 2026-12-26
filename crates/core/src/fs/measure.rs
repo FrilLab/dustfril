@@ -8,6 +8,7 @@ use std::{
 
 use walkdir::WalkDir;
 
+use super::walk::MAX_OPEN_DIRECTORIES;
 use crate::{models::StorageFootprint, operation::CancellationToken};
 
 /// Maximum number of representative access failures retained for one tree.
@@ -145,7 +146,10 @@ pub fn measure_directory_with(
         .and_then(|metadata| platform::file_id(&metadata))
         .map(|(device, _)| device);
 
-    let mut entries = WalkDir::new(root).follow_links(false).into_iter();
+    let mut entries = WalkDir::new(root)
+        .follow_links(false)
+        .max_open(MAX_OPEN_DIRECTORIES)
+        .into_iter();
     while let Some(entry) = entries.next() {
         if cancellation.is_cancelled() {
             measurement.cancelled = true;
@@ -165,8 +169,8 @@ pub fn measure_directory_with(
             continue;
         }
 
-        // `DirEntry::metadata` does not follow links with `follow_links(false)`.
-        let metadata = match entry.metadata() {
+        // walkdir's own metadata lacks the flags that mark cloud content.
+        let metadata = match fs::symlink_metadata(entry.path()) {
             Ok(metadata) => metadata,
             Err(_) => {
                 record_failure(&mut measurement, root, entry.path());

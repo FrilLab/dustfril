@@ -147,7 +147,7 @@ fn add_repository(directory: &Path, has_git_folder: bool, found: &mut BTreeMap<P
         return;
     };
     let names = repository.worktrees();
-    for name in names.iter().flatten().flatten().flatten() {
+    for name in names.iter().flatten().flatten() {
         let Ok(worktree) = repository.find_worktree(name) else {
             continue;
         };

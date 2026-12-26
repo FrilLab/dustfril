@@ -89,7 +89,11 @@ pub(crate) fn worktree_concerns(path: &Path) -> Vec<String> {
     let inspect = || -> Result<Vec<String>, git2::Error> {
         let repository = Repository::open(path)?;
         let mut options = git2::StatusOptions::new();
-        options.include_untracked(true).exclude_submodules(true);
+        options
+            .include_untracked(true)
+            .exclude_submodules(true)
+            // Looking at a repository must not write to it.
+            .update_index(false);
         let mut concerns = uncommitted(&repository, &mut options)?;
         if repository.head_detached()? {
             let mut commits = repository.revwalk()?;
@@ -162,9 +166,11 @@ fn inspect(repository: &mut Repository, path: &Path) -> Result<Vec<String>, git2
     options
         .include_untracked(true)
         .include_ignored(false)
-        .exclude_submodules(true);
+        .exclude_submodules(true)
+        // Looking at a repository must not write to it.
+        .update_index(false);
     if let Some(relative) = relative.filter(|_| !is_root) {
-        options.disable_pathspec_match(true).pathspec(relative);
+        options.disable_pathspec_match(true).pathspec(relative)?;
         if let Some(root) = &root {
             concerns.push(format!(
                 "The folder is part of the Git repository {}.",
@@ -268,6 +274,31 @@ mod tests {
             .unwrap();
         assert!(!has("no known remote branch"));
         assert!(has("Files that Git ignores"));
+    }
+
+    #[test]
+    fn looking_at_a_repository_does_not_write_to_it() {
+        let root = tempfile::tempdir().unwrap();
+        let notes = root.path().join("notes.txt");
+        fs::write(&notes, b"x").unwrap();
+        let repository = Repository::init(root.path()).unwrap();
+        let mut index = repository.index().unwrap();
+        index.add_path(Path::new("notes.txt")).unwrap();
+        index.write().unwrap();
+        // The same content with another time makes the index entry stale.
+        fs::File::options()
+            .write(true)
+            .open(&notes)
+            .unwrap()
+            .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000))
+            .unwrap();
+        let index = root.path().join(".git/index");
+        let before = fs::read(&index).unwrap();
+
+        concerns(root.path());
+        assert_eq!(fs::read(&index).unwrap(), before);
+        worktree_concerns(root.path());
+        assert_eq!(fs::read(&index).unwrap(), before);
     }
 
     #[test]
