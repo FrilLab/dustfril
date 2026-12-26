@@ -84,3 +84,41 @@ fn vulnerabilities_are_not_looked_up_without_the_option() {
     assert!(!succeeded && output.is_empty(), "{output}");
     assert!(errors.contains("Nothing was sent"), "{errors}");
 }
+
+#[test]
+fn the_packages_of_a_lookup_can_be_listed_without_sending_them() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("project");
+    std::fs::create_dir(&project).unwrap();
+    std::fs::write(project.join("package.json"), r#"{"name":"demo"}"#).unwrap();
+    std::fs::write(
+        project.join(".npmrc"),
+        "@corp:registry=https://npm.internal/\n",
+    )
+    .unwrap();
+    std::fs::write(
+        project.join("package-lock.json"),
+        r#"{"lockfileVersion":3,"packages":{
+            "node_modules/lodash": {"version":"4.17.15","resolved":"https://registry.npmjs.org/lodash/-/lodash-4.17.15.tgz"},
+            "node_modules/@corp/tool": {"version":"1.0.0"}
+        }}"#,
+    )
+    .unwrap();
+
+    let (succeeded, output, errors) = dfr(
+        temp.path(),
+        &[
+            "security",
+            "vulnerabilities",
+            project.to_str().unwrap(),
+            "--list",
+        ],
+    );
+
+    assert!(succeeded, "{errors}");
+    let (sent, kept) = output.split_once("would not be sent").unwrap();
+    assert!(sent.contains("npm lodash 4.17.15"), "{output}");
+    assert!(!sent.contains("@corp/tool"), "{output}");
+    assert!(kept.contains("@corp/tool 1.0.0"), "{output}");
+    assert!(output.contains("Nothing was sent."), "{output}");
+}

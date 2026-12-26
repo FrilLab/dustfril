@@ -13,6 +13,7 @@ fn scan_excluding(root: &Path, exclusions: &[PathBuf]) -> DustResult<SecurityRep
         ecosystems: effective_security_ecosystems(&[]),
         exclusions,
         cancellation: &CancellationToken::default(),
+        environment: Some(&Environment::isolated()),
     })
 }
 
@@ -248,6 +249,7 @@ fn a_cancelled_scan_stops() {
         ecosystems: vec![Ecosystem::Node],
         exclusions: &[],
         cancellation: &cancellation,
+        environment: None,
     };
     assert!(matches!(scan(&scope), Err(DustError::Cancelled)));
     assert!(matches!(

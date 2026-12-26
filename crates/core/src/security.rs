@@ -8,6 +8,7 @@
 #[path = "security/tests.rs"]
 mod project_tests;
 mod projects;
+mod registries;
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -20,19 +21,22 @@ use serde_yaml::Value as YamlValue;
 use url::Url;
 
 use crate::{
-    audit_tool, dependency,
+    audit_tool,
+    caches::Environment,
+    dependency,
     error::{DustError, DustResult},
     lockfile,
     models::{
         Ecosystem, ExecutionCondition, IncidentExposure, LockfileCheck, LockfileKind,
         LockfileStatus, PackageEcosystem, PackageIncident, RecommendedAction, ResolvedPackage,
         RiskLevel, SecurityFinding, SecurityFindingKind, SecurityGuidance, SecurityNotice,
-        SecurityNoticeKind, SecurityReport, ThreatImpact,
+        SecurityNoticeKind, SecurityReport, ThreatImpact, WithheldPackage, WithheldReason,
     },
 };
 
 use projects::ParentLockfiles;
 pub(crate) use projects::Scope;
+use registries::Registries;
 
 const NODE_DEPENDENCY_SECTIONS: &[&str] = &[
     "dependencies",
@@ -144,7 +148,7 @@ pub(crate) fn scan(scope: &Scope<'_>) -> DustResult<SecurityReport> {
     );
 
     let mut parents = ParentLockfiles::default();
-    let mut packages = PackageInventory::default();
+    let mut packages = PackageInventory::new(scope, &discovery.projects);
     for project in &discovery.projects {
         ensure_running(scope)?;
         let project_report = scan_project(scope, project, &mut parents, &mut packages)?;
@@ -165,8 +169,8 @@ pub(crate) fn scan(scope: &Scope<'_>) -> DustResult<SecurityReport> {
 /// from them.
 pub(crate) struct LockedInventory {
     pub packages: Vec<ResolvedPackage>,
-    /// Third-party packages that the public registries do not provide.
-    pub unlisted_packages: usize,
+    /// Third-party packages that are not known to be public.
+    pub withheld: Vec<WithheldPackage>,
     pub lockfiles: Vec<PathBuf>,
     pub notices: Vec<SecurityNotice>,
 }
@@ -179,7 +183,7 @@ pub(crate) fn locked_inventory(scope: &Scope<'_>) -> DustResult<LockedInventory>
     let mut notices = discovery.notices;
     let mut lockfiles = Vec::new();
     let mut parents = ParentLockfiles::default();
-    let mut packages = PackageInventory::default();
+    let mut packages = PackageInventory::new(scope, &discovery.projects);
 
     for project in &discovery.projects {
         for (ecosystem, manifest) in [
@@ -223,7 +227,7 @@ pub(crate) fn locked_inventory(scope: &Scope<'_>) -> DustResult<LockedInventory>
     }
 
     Ok(LockedInventory {
-        unlisted_packages: packages.unlisted.len(),
+        withheld: packages.withheld(),
         packages: packages.into_packages(),
         lockfiles,
         notices,
@@ -231,29 +235,74 @@ pub(crate) fn locked_inventory(scope: &Scope<'_>) -> DustResult<LockedInventory>
 }
 
 /// Public package versions without duplicates, and the lockfiles they are in.
-#[derive(Default)]
-struct PackageInventory {
+struct PackageInventory<'a> {
+    environment: Option<&'a Environment>,
+    own_scopes: BTreeSet<String>,
     public: BTreeMap<(PackageEcosystem, String, String), Vec<PathBuf>>,
-    unlisted: BTreeSet<(PackageEcosystem, String, String)>,
+    withheld: BTreeMap<(PackageEcosystem, String, String), WithheldReason>,
 }
 
-impl PackageInventory {
+impl<'a> PackageInventory<'a> {
+    fn new(scope: &Scope<'a>, projects: &[PathBuf]) -> Self {
+        Self {
+            environment: scope.environment,
+            own_scopes: registries::own_scopes(projects),
+            public: BTreeMap::new(),
+            withheld: BTreeMap::new(),
+        }
+    }
+
     fn add(&mut self, lockfile: &Path, kind: LockfileKind) -> DustResult<()> {
         let locked = dependency::locked_packages(lockfile, kind)?;
         let ecosystem = PackageEcosystem::from(kind);
-        for (name, version) in locked.public {
-            self.public
-                .entry((ecosystem, name, version))
-                .or_default()
-                .push(lockfile.to_path_buf());
+        let registries = (ecosystem == PackageEcosystem::Npm).then(|| {
+            Registries::of_project(lockfile.parent().unwrap_or(Path::new("")), self.environment)
+        });
+        for package in locked.public {
+            let is_stated = !locked.unstated.contains(&package);
+            let reason = registries.as_ref().and_then(|registries| {
+                let is_own = package
+                    .0
+                    .split_once('/')
+                    .is_some_and(|(scope, _)| self.own_scopes.contains(scope));
+                registries
+                    .withhold(&package.0, is_stated)
+                    .or(is_own.then_some(WithheldReason::OwnScope))
+            });
+            let key = (ecosystem, package.0, package.1);
+            match reason {
+                Some(reason) => {
+                    self.withheld.entry(key).or_insert(reason);
+                }
+                None => self
+                    .public
+                    .entry(key)
+                    .or_default()
+                    .push(lockfile.to_path_buf()),
+            }
         }
-        self.unlisted.extend(
-            locked
-                .elsewhere
-                .into_iter()
-                .map(|(name, version)| (ecosystem, name, version)),
-        );
+        for (name, version) in locked.elsewhere {
+            self.withheld
+                .entry((ecosystem, name, version))
+                .or_insert(WithheldReason::OtherSource);
+        }
+        // One project that gets a package from elsewhere is enough to doubt
+        // that the name is public.
+        self.public
+            .retain(|key, _| !self.withheld.contains_key(key));
         Ok(())
+    }
+
+    fn withheld(&self) -> Vec<WithheldPackage> {
+        self.withheld
+            .iter()
+            .map(|((ecosystem, name, version), reason)| WithheldPackage {
+                ecosystem: *ecosystem,
+                name: name.clone(),
+                version: version.clone(),
+                reason: *reason,
+            })
+            .collect()
     }
 
     fn into_packages(self) -> Vec<ResolvedPackage> {
@@ -273,7 +322,7 @@ fn scan_project(
     scope: &Scope<'_>,
     project: &Path,
     parents: &mut ParentLockfiles,
-    packages: &mut PackageInventory,
+    packages: &mut PackageInventory<'_>,
 ) -> DustResult<SecurityReport> {
     let strict = project == scope.root;
     let scan_node = scope.includes(Ecosystem::Node);
@@ -1561,6 +1610,7 @@ mod tests {
             ecosystems: effective_security_ecosystems(ecosystems),
             exclusions: &[],
             cancellation: &CancellationToken::default(),
+            environment: Some(&Environment::isolated()),
         })
     }
 

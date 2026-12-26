@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use crate::{
     audit_tool,
+    caches::Environment,
     error::DustResult,
     models::{
         Ecosystem, LifecycleScript, SecurityReport, SecurityWarning, effective_security_ecosystems,
@@ -59,6 +60,7 @@ pub fn security_scan_report_cancellable(
         ecosystems: effective_security_ecosystems(ecosystems),
         exclusions,
         cancellation,
+        environment: Environment::current().as_ref(),
     })
 }
 

@@ -442,6 +442,7 @@ pub fn run() {
             compare_dependency_baseline,
             accept_dependency_baseline,
             security_scan,
+            vulnerabilities::preview_vulnerability_lookup,
             vulnerabilities::scan_vulnerabilities,
             integrity_scan,
             accept_integrity_change,
