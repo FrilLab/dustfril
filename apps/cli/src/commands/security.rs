@@ -3,8 +3,8 @@ use std::io::IsTerminal;
 use dustfril_core::{
     api,
     models::{
-        VulnerabilityLookupConsent, VulnerabilityLookupPreview, VulnerabilityReport,
-        VulnerabilityScanPhase, WithheldReason,
+        LeftOutPackage, VulnerabilityLookupConsent, VulnerabilityLookupPreview,
+        VulnerabilityReport, VulnerabilityScanPhase, WithheldReason,
     },
     operation::CancellationToken,
 };
@@ -108,7 +108,14 @@ pub fn vulnerabilities(args: &VulnerabilityArgs) -> bool {
     let report = api::workspaces::load().and_then(|preferences| {
         let consent = VulnerabilityLookupConsent {
             fingerprint: preview(&preferences.exclusions)?.fingerprint,
-            leave_out: args.leave_out.clone(),
+            leave_out: args
+                .leave_out
+                .iter()
+                .map(|name| LeftOutPackage {
+                    ecosystem: None,
+                    name: name.clone(),
+                })
+                .collect(),
         };
         api::vulnerability::scan_agreed(
             &path,

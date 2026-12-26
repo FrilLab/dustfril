@@ -128,7 +128,7 @@ describe('SupplyChainView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Agree and send (1)' }));
     expect(onQueryVulnerabilities).toHaveBeenCalledExactlyOnceWith({
       fingerprint: 'list-1',
-      leaveOut: ['@types/node'],
+      leaveOut: [{ ecosystem: 'npm', name: '@types/node' }],
     });
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 
