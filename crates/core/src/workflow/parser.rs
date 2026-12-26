@@ -1,4 +1,8 @@
-use std::{collections::BTreeMap, fs, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::Path,
+};
 
 use serde::Deserialize;
 use serde_yaml::Value;
@@ -31,6 +35,8 @@ const SUPPORTED_PERMISSION_SCOPES: &[&str] = &[
 struct RawWorkflow {
     #[serde(default)]
     name: Option<String>,
+    #[serde(default)]
+    on: Option<Value>,
     #[serde(default)]
     permissions: Option<Value>,
     #[serde(default)]
@@ -129,6 +135,19 @@ pub fn discover_and_parse(root: &Path) -> DustResult<Vec<Workflow>> {
         .collect()
 }
 
+/// Events are written as one name, a list of names, or a mapping.
+fn trigger_names(value: &Value) -> BTreeSet<String> {
+    let names: Vec<&Value> = match value {
+        Value::Sequence(names) => names.iter().collect(),
+        Value::Mapping(events) => events.keys().collect(),
+        name => vec![name],
+    };
+    names
+        .into_iter()
+        .filter_map(|name| name.as_str().map(str::to_owned))
+        .collect()
+}
+
 fn is_workflow_file(path: &Path) -> bool {
     matches!(
         path.extension().and_then(|extension| extension.to_str()),
@@ -175,6 +194,7 @@ fn parse_workflow(path: &Path, content: &str) -> DustResult<Workflow> {
     Ok(Workflow {
         path: path.to_path_buf(),
         name: raw.name,
+        triggers: raw.on.as_ref().map(trigger_names).unwrap_or_default(),
         permissions,
         env: raw.env,
         jobs,

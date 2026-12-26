@@ -8,6 +8,7 @@ mod commands;
 mod parser;
 mod permissions;
 mod secrets;
+mod sources;
 
 use crate::{
     error::{DustError, DustResult},
@@ -39,6 +40,7 @@ pub fn scan(
         commands::analyze(workflow, &mut report.findings);
         permissions::analyze(workflow, &mut report.findings, &mut report.notices);
         secrets::analyze(workflow, &mut report.findings, &mut report.notices);
+        sources::analyze(workflow, &mut report.findings);
     }
 
     if cancellation.is_cancelled() {

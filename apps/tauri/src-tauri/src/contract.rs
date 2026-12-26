@@ -611,6 +611,8 @@ pub(crate) enum WorkflowFindingCategoryDto {
     SuspiciousCommand,
     TokenPermissions,
     SecretExposure,
+    UnpinnedAction,
+    UntrustedCode,
 }
 
 #[derive(Debug, Serialize, Clone, Copy, PartialEq, Eq)]
@@ -1163,7 +1165,9 @@ impl From<WorkflowFinding> for WorkflowFindingDto {
                 .exposure_sink
                 .map(|sink| format!("supported {sink} sink")),
             WorkflowFindingCategory::SuspiciousCommand
-            | WorkflowFindingCategory::TokenPermissions => finding.evidence,
+            | WorkflowFindingCategory::TokenPermissions
+            | WorkflowFindingCategory::UnpinnedAction
+            | WorkflowFindingCategory::UntrustedCode => finding.evidence,
         };
 
         Self {
@@ -1197,6 +1201,8 @@ impl From<WorkflowFindingCategory> for WorkflowFindingCategoryDto {
             WorkflowFindingCategory::SuspiciousCommand => Self::SuspiciousCommand,
             WorkflowFindingCategory::TokenPermissions => Self::TokenPermissions,
             WorkflowFindingCategory::SecretExposure => Self::SecretExposure,
+            WorkflowFindingCategory::UnpinnedAction => Self::UnpinnedAction,
+            WorkflowFindingCategory::UntrustedCode => Self::UntrustedCode,
         }
     }
 }

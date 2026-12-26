@@ -166,6 +166,7 @@ mod tests {
         Workflow {
             path: PathBuf::from(".github/workflows/test.yml"),
             name: None,
+            triggers: Default::default(),
             permissions,
             env: BTreeMap::new(),
             jobs: BTreeMap::from([(
