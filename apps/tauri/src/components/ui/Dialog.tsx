@@ -1,4 +1,5 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode, type SyntheticEvent } from 'react';
+import { createPortal } from 'react-dom';
 
 type DialogProps = {
   /** Id of the element that names the dialog. */
@@ -57,8 +58,10 @@ export function Dialog(props: DialogProps) {
     };
   }, []);
 
-  return (
-    <div className="dialog-backdrop">
+  // Outside of the page, because a row that is laid out on demand would hold the
+  // dialog inside itself. React still passes events on to that row.
+  return createPortal(
+    <div className="dialog-backdrop" onClick={stop} onKeyDown={stop} onPointerDown={stop}>
       <div
         ref={dialogRef}
         role={props.alert ? 'alertdialog' : 'dialog'}
@@ -71,8 +74,13 @@ export function Dialog(props: DialogProps) {
       >
         {props.children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
+}
+
+function stop(event: SyntheticEvent) {
+  event.stopPropagation();
 }
 
 function keepFocusInside(event: KeyboardEvent, dialog: HTMLElement) {

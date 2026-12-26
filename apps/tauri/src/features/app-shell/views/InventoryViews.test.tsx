@@ -197,7 +197,7 @@ describe('inventories', () => {
     expect(await screen.findByText('/downloads/old.dmg')).toBeInTheDocument();
     expect(vi.mocked(listOldFiles).mock.calls[0]?.[0]).toEqual(['/downloads']);
     expect(screen.getByText('Folder is gone')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Reveal /downloads/side' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Show in file manager /downloads/side' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Scan Workspaces' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Scan again' }));
     await waitFor(() => expect(listOldFiles).toHaveBeenCalledTimes(2));

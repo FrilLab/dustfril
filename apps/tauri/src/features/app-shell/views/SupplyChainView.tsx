@@ -2,6 +2,8 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
 import { StoppedNotice } from '../../../components/OperationNotice';
 import { SearchIcon } from '../../../components/icons';
+import { PathActions } from '../../../components/PathActions';
+import { WebSearchButton } from '../../../components/WebSearch/WebSearch';
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
@@ -398,6 +400,7 @@ function LifecycleSection({
               <input
                 value={text}
                 onChange={(event) => setText(event.currentTarget.value)}
+                data-view-search
                 placeholder={t('Filter lifecycle scripts')}
                 aria-label={t('Filter lifecycle scripts')}
                 spellCheck={false}
@@ -532,6 +535,24 @@ function FindingRow({ finding }: { finding: SecurityFinding }) {
             {finding.path}
           </Fact>
         </dl>
+        <PathActions path={finding.path}>
+          {finding.guidance?.incident && finding.package ? (
+            // The name is on the built-in list, so it is public.
+            <WebSearchButton
+              topic={{
+                name: packageLabel(finding.package, finding.version),
+                subject: { text: `npm ${packageLabel(finding.package, finding.version)}` },
+                intents: ['remediation', 'whatIsIt'],
+                pages: [
+                  {
+                    label: 'Package information',
+                    url: `https://www.npmjs.com/package/${finding.package}`,
+                  },
+                ],
+              }}
+            />
+          ) : null}
+        </PathActions>
       </div>
     </details>
   );

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from './AppShell';
 import {
@@ -49,6 +49,7 @@ vi.mock('../../lib/tauri', () => ({
   continueReview: vi.fn().mockResolvedValue(null),
   continueWorkspace: vi.fn().mockResolvedValue(null),
   openTrash: vi.fn(),
+  loadDiagnostics: vi.fn().mockResolvedValue({ version: '0.1.0' }),
   analyzeWorkspace: vi.fn(),
   changeCleanupAge: vi.fn(),
   damagedActivityHistory: vi.fn().mockResolvedValue(null),
@@ -523,6 +524,56 @@ describe('AppShell navigation and workflows', () => {
     expect(securityScan).not.toHaveBeenCalled();
   });
 
+  it('goes to a page with the keyboard and leaves text fields alone', async () => {
+    render(<AppShell />);
+    await waitFor(() => expect(loadPreferences).toHaveBeenCalled());
+    fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
+    const input = screen.getByRole('combobox', { name: 'Go to or run' });
+    expect(input).toHaveFocus();
+    fireEvent.change(input, { target: { value: 'docker' } });
+    const matches = () => within(screen.getByRole('listbox')).queryAllByRole('option');
+    expect(matches()).toHaveLength(1);
+    // The Enter key that ends a composition is not a command.
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Docker', selected: true })).toBeInTheDocument();
+
+    fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Go to or run' }), {
+      target: { value: 'delete' },
+    });
+    expect(matches()).toHaveLength(0);
+    fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps settings that other pages follow', async () => {
+    vi.mocked(changePreferences).mockResolvedValue({
+      workspaces: [],
+      exclusions: [],
+      kept: [],
+      thresholds: [],
+      historyDays: 90,
+    });
+    render(<AppShell />);
+    await screen.findByRole('button', { name: 'Add Workspace' });
+    fireEvent.keyDown(document.body, { key: ',', ctrlKey: true });
+    const history = screen.getByRole('combobox', { name: 'Keep activity for' });
+    expect(history).toHaveDisplayValue('No time limit');
+    fireEvent.change(history, { target: { value: '90' } });
+    expect(changePreferences).toHaveBeenCalledWith({ type: 'keepHistory', days: 90 });
+    await waitFor(() => expect(history).toHaveDisplayValue('90 days'));
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search engine' }), {
+      target: { value: 'bing' },
+    });
+    expect(localStorage.getItem('dustfril.searchEngine')).toBe('bing');
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('clears activity history only after confirmation and updates the sidebar count', async () => {
     vi.mocked(loadActivityHistory).mockResolvedValueOnce([historyEntry]);
 
@@ -533,12 +584,12 @@ describe('AppShell navigation and workflows', () => {
     fireEvent.click(screen.getByRole('button', { name: /^History/ }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear History' }));
-    fireEvent.click(screen.getByRole('dialog').querySelector('button') as HTMLButtonElement);
+    fireEvent.click(screen.getByRole('alertdialog').querySelector('button') as HTMLButtonElement);
     expect(clearActivityHistory).not.toHaveBeenCalled();
     expect(screen.getByRole('row', { name: /Inspect Scan activity/ })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear History' }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = screen.getByRole('alertdialog');
     fireEvent.click(dialog.querySelectorAll('button')[1] as HTMLButtonElement);
 
     await waitFor(() =>

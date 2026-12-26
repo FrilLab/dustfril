@@ -72,6 +72,7 @@ const commands = {
   refreshStorageVolume: 'refresh_storage_volume',
   loadPreferences: 'load_preferences',
   changePreferences: 'change_preferences',
+  diagnostics: 'diagnostics',
   loadVolumes: 'load_volumes',
   scanDependencyStorage: 'scan_dependency_storage',
   listAnalyzers: 'list_analyzers',
@@ -146,6 +147,11 @@ export function changeCleanupAge(reviewId: string, cleanupAgeDays: number) {
 
 export function loadPreferences() {
   return invoke<Preferences>(commands.loadPreferences);
+}
+
+/** Counts and versions only, without names or paths. */
+export function loadDiagnostics() {
+  return invoke<unknown>(commands.diagnostics);
 }
 
 export function changePreferences(change: PreferenceChange) {

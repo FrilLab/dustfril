@@ -1,3 +1,5 @@
+import { ExternalIcon } from '../../../components/icons';
+import { WebSearchButton, type WebSearchTopic } from '../../../components/WebSearch/WebSearch';
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
@@ -257,19 +259,48 @@ function VulnerabilityRow({
             ))}
           </div>
         </dl>
-        <div>
+        <div className="path-actions">
           <Button
             variant="secondary"
             size="xs"
             aria-label={`${t('Official advisory')}: ${vulnerability.id}`}
             onClick={() => void openWebPage(vulnerability.advisoryUrl).catch(() => undefined)}
           >
+            <ExternalIcon />
             {t('Official advisory')}
           </Button>
+          <WebSearchButton topic={vulnerabilityTopic(vulnerability)} />
         </div>
       </div>
     </details>
   );
+}
+
+/** OSV.dev already received this name, so it is known to be public. */
+function vulnerabilityTopic({
+  ecosystem,
+  package: name,
+  installedVersion,
+  aliases,
+  id,
+  advisoryUrl,
+}: Vulnerability): WebSearchTopic {
+  const cve = aliases.find((alias) => alias.startsWith('CVE-')) ?? id;
+  return {
+    name: `${name}@${installedVersion}`,
+    subject: { text: `${ecosystem === 'npm' ? 'npm' : 'Rust crate'} ${name} ${cve}` },
+    intents: ['remediation', 'whatIsIt'],
+    pages: [
+      { label: 'Official advisory', url: advisoryUrl },
+      {
+        label: 'Package information',
+        url:
+          ecosystem === 'npm'
+            ? `https://www.npmjs.com/package/${name}`
+            : `https://crates.io/crates/${name}`,
+      },
+    ],
+  };
 }
 
 function sortRank({ severity, threats }: Vulnerability) {

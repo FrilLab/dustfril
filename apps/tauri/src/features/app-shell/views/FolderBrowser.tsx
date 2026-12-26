@@ -122,6 +122,7 @@ export function FolderBrowser({ path, busy, onOpen, onReviewRelated }: FolderBro
             <input
               value={text}
               onChange={(event) => setText(event.currentTarget.value)}
+              data-view-search
               placeholder={t('Filter by name')}
               aria-label={t('Filter by name')}
               spellCheck={false}

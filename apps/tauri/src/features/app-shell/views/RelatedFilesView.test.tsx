@@ -547,10 +547,13 @@ describe('RelatedFilesView', () => {
   it('sends only fixed public words to a web page', async () => {
     render(<View />);
     await open(project);
-    fireEvent.click(screen.getByRole('button', { name: /Search online/ }));
+    fireEvent.click(screen.getAllByRole('button', { name: /Look it up on the web.*node_modules/ })[0]);
+    expect(openWebPage).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Search in the browser' }));
     expect(openWebPage).toHaveBeenCalledWith(
-      'https://duckduckgo.com/?q=node_modules%20delete%20and%20reinstall',
+      'https://duckduckgo.com/?q=What%20is%20node_modules&kl=us-en',
     );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'Search by name…' }));
     expect(onSearch).toHaveBeenCalledWith('app');
   });

@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ExportReport } from '../../../components/ExportReport';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
+import { Dialog } from '../../../components/ui/Dialog';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { useTranslate } from '../../../i18n/language';
 import { translateMessage } from '../../../i18n/messages';
@@ -201,6 +202,8 @@ function Analyzer({
   onRun: (plan: AnalyzerPlan) => void;
 }) {
   const t = useTranslate();
+  const titleId = useId();
+  const [asking, setAsking] = useState(false);
   const [trusted, setTrusted] = useState(false);
   const { plan } = option;
 
@@ -218,7 +221,33 @@ function Analyzer({
           <code>{option.manualCommand}</code>
         </p>
       ) : plan ? (
-        <>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={busy}
+          onClick={() => {
+            setTrusted(false);
+            setAsking(true);
+          }}
+        >
+          {t('Run {name}…', { name: option.name })}
+        </Button>
+      ) : (
+        <p className="muted-copy">
+          {t('DustFril does not install it. If you have it elsewhere, run this yourself:')}{' '}
+          <code>{option.manualCommand}</code>{' '}
+          <Button
+            variant="ghost"
+            size="xs"
+            onClick={() => void openWebPage(option.documentation)}
+          >
+            {t('Official documentation')}
+          </Button>
+        </p>
+      )}
+      {asking && plan?.restricted ? (
+        <Dialog labelledBy={titleId} alert onClose={() => setAsking(false)}>
+          <h2 id={titleId}>{t('Run {name}?', { name: option.name })}</h2>
           <dl className="kv-grid">
             <div className="kv-item">
               <dt>{t('Folder')}</dt>
@@ -247,28 +276,24 @@ function Analyzer({
               {plan.runsProjectCode ? ` ${t('Its configuration files can run code.')}` : ''}
             </span>
           </label>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={busy || !trusted}
-            onClick={() => onRun(plan)}
-          >
-            {t('Run {name}', { name: option.name })}
-          </Button>
-        </>
-      ) : (
-        <p className="muted-copy">
-          {t('DustFril does not install it. If you have it elsewhere, run this yourself:')}{' '}
-          <code>{option.manualCommand}</code>{' '}
-          <Button
-            variant="ghost"
-            size="xs"
-            onClick={() => void openWebPage(option.documentation)}
-          >
-            {t('Official documentation')}
-          </Button>
-        </p>
-      )}
+          <div className="dialog-actions">
+            <Button variant="secondary" size="sm" data-autofocus onClick={() => setAsking(false)}>
+              {t('Cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={busy || !trusted}
+              onClick={() => {
+                setAsking(false);
+                onRun(plan);
+              }}
+            >
+              {t('Run {name}', { name: option.name })}
+            </Button>
+          </div>
+        </Dialog>
+      ) : null}
     </section>
   );
 }

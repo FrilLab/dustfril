@@ -5,7 +5,16 @@ import { exportReport } from '../lib/tauri';
 import { Button } from './ui/Button';
 
 /** Saves a report as local JSON. Full paths are written only when asked for. */
-export function ExportReport({ fileName, report }: { fileName: string; report: unknown }) {
+export function ExportReport({
+  fileName,
+  report,
+  plain = false,
+}: {
+  fileName: string;
+  report: unknown;
+  /** The report has no paths, so there is nothing to ask. */
+  plain?: boolean;
+}) {
   const t = useTranslate();
   const [open, setOpen] = useState(false);
   const [includePaths, setIncludePaths] = useState(false);
@@ -15,7 +24,7 @@ export function ExportReport({ fileName, report }: { fileName: string; report: u
     try {
       const saved = await exportReport(fileName, report, includePaths);
       setStatus(saved ? t('Saved') : null);
-      setOpen(!saved);
+      setOpen(!saved && !plain);
     } catch (error) {
       setStatus(translateMessage(t, String(error)));
     }
@@ -26,8 +35,12 @@ export function ExportReport({ fileName, report }: { fileName: string; report: u
       <Button
         variant="ghost"
         size="sm"
-        aria-expanded={open}
+        aria-expanded={plain ? undefined : open}
         onClick={() => {
+          if (plain) {
+            void save();
+            return;
+          }
           setOpen(!open);
           setIncludePaths(false);
           setStatus(null);

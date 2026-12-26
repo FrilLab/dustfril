@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
 import { ExportReport } from '../../../components/ExportReport';
+import { WebSearchButton } from '../../../components/WebSearch/WebSearch';
 import { PathActions } from '../../../components/PathActions';
 import { Badge } from '../../../components/ui/Badge';
 import { ScanError } from '../../../components/OperationNotice';
@@ -9,7 +10,7 @@ import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { useTranslate, type Translate } from '../../../i18n/language';
 import { translateMessage } from '../../../i18n/messages';
 import { formatBytes, formatCount, formatDate } from '../../../lib/format';
-import { chooseWorkspaceFolder, openWebPage } from '../../../lib/tauri';
+import { chooseWorkspaceFolder } from '../../../lib/tauri';
 import type {
   DockerKind,
   DockerReport,
@@ -326,13 +327,13 @@ export function ToolStoresView({
           </div>
           <p className="section-caption">
             {translateMessage(t, store.impact)}{' '}
-            <Button
-              variant="ghost"
-              size="xs"
-              onClick={() => void openWebPage(store.documentation)}
-            >
-              {t('Official documentation')}
-            </Button>
+            <WebSearchButton
+              topic={{
+                name: store.tool,
+                subject: { text: store.tool, noun: 'cache' },
+                pages: [{ label: 'Official documentation', url: store.documentation }],
+              }}
+            />
           </p>
           {store.notes.map((note) => (
             <p className="muted-copy" key={note}>

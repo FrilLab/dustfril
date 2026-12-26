@@ -2261,28 +2261,161 @@
   margin: 0;
 }
 
-.web-lookup {
-  display: grid;
-  gap: 6px;
-  font-size: 12px;
+.icon-button {
+  color: var(--text-secondary);
 }
 
-.web-lookup-row {
+.icon-button:hover:not(:disabled) {
+  color: var(--text-primary);
+}
+
+.icon-button .ui-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.tooltip {
+  position: fixed;
+  z-index: 60;
+  max-width: min(280px, calc(100vw - 12px));
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--action-primary-bg);
+  color: var(--action-primary-fg);
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.cache-row-line {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 
-.web-lookup-row input {
+.cache-row-line .cache-row-head {
   flex: 1;
-  min-width: 200px;
+  min-width: 0;
+}
+
+.sidebar-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.web-search-pages,
+.web-search-intents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.web-search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  font-size: 12px;
+}
+
+.web-search-row label:nth-of-type(1) {
+  grid-area: 1 / 1;
+}
+
+.web-search-row label:nth-of-type(2) {
+  grid-area: 1 / 2;
+}
+
+.web-search-row input,
+.web-search-row select,
+.settings-list select,
+.command-palette input {
   height: 30px;
   padding: 0 9px;
   border: 1px solid var(--border-default);
   border-radius: 6px;
   background: var(--surface-base);
   color: var(--text-primary);
-  font-size: 12px;
+  font-size: 13px;
+}
+
+.web-search-row input {
+  grid-area: 2 / 1;
+}
+
+.web-search-row select {
+  grid-area: 2 / 2;
+}
+
+.web-search form > p {
+  margin: 8px 0 0;
+}
+
+.web-search-address {
+  color: var(--text-muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.settings-list {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 14px;
+  font-size: 13px;
+}
+
+.settings-list p {
+  grid-column: 2;
+  margin: 0 0 8px;
+}
+
+.command-palette {
+  align-self: flex-start;
+  margin-top: 10vh;
+}
+
+.command-palette input {
+  width: 100%;
+}
+
+.command-palette ul {
+  max-height: min(360px, 50vh);
+  margin: 8px 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.command-palette li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 9px;
+  border-radius: 4px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.command-palette li[aria-selected='true'] {
+  background: var(--surface-active);
+}
+
+.command-palette li small {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .review-list .selection-bar {

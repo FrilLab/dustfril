@@ -2,11 +2,10 @@ import { memo, useDeferredValue, useMemo, useState } from 'react';
 import { useTranslate, type Translate } from '../../i18n/language';
 import { translateMessage } from '../../i18n/messages';
 import { diskBytes, formatDate } from '../../lib/format';
-import { openWebPage } from '../../lib/tauri';
-import { documentationFor, searchUrl } from '../../model/documentation';
+import { cleanupModePreference } from '../../model/cleanupMode';
+import { topicOf } from '../../model/documentation';
 import {
   candidateTitle,
-  canLookUp,
   confidenceLabel,
   confidenceLabels,
   confidenceTones,
@@ -35,11 +34,10 @@ import {
   useRowSelection,
   type ToggleRow,
 } from '../Selection';
-import { WebLookup } from '../WebLookup/WebLookup';
+import { WebSearchButton } from '../WebSearch/WebSearch';
 import { DiskSize } from '../DiskSize';
 import { PathActions } from '../PathActions';
 import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
 import { StatusBanner } from '../ui/StatusBanner';
 import { useListState, type ListState, type ReviewSort } from './useListState';
 
@@ -75,7 +73,7 @@ export function ReviewList(props: ReviewListProps) {
   const { label, review, busy } = props;
   const own = useListState(review);
   const { selected, setSelected, search, setSearch, sort, setSort } = props.list ?? own;
-  const [mode, setMode] = useState<DeleteMode>('Trash');
+  const [mode, setMode] = useState<DeleteMode>(cleanupModePreference.get);
   const [request, setRequest] = useState<CleanupRequest | null>(null);
   const query = useDeferredValue(search);
 
@@ -294,42 +292,49 @@ const CandidateRow = memo(function CandidateRow({
 
   return (
     <article className="cache-row">
-      <label className="cache-row-head">
-        <SelectRow
-          path={candidate.path}
-          selected={selected}
-          disabled={disabled || !isSelectable(candidate)}
-          label={`${t('Select')} ${candidate.owner} ${candidate.name}`}
-          onToggle={onToggle}
-        />
-        <span className="cache-row-title">
-          <strong>{candidateTitle(candidate, t)}</strong>
-          <span className="candidate-badges">
-            <Badge tone="neutral">{t(kindLabel(candidate, target))}</Badge>
-            {candidate.judgement ? null : (
-              <Badge tone={candidate.shared ? 'warning' : confidenceTones[candidate.confidence]}>
-                {t(candidate.shared ? 'Shared by every project' : confidenceLabel(candidate))}
-              </Badge>
-            )}
-            {consequences.map((consequence) => (
-              <Badge key={consequence} tone="warning">
-                {t(consequenceTexts[consequence].label)}
-              </Badge>
-            ))}
-            {reviewOnly || candidate.blocked ? (
-              <Badge tone="warning">{t('Protected area')}</Badge>
-            ) : null}
-            {reviewOnly ? <small>{t('Review only')}</small> : null}
-            {candidate.individualOnly && isSelectable(candidate) ? (
-              <small>{t('Choose this one on its own')}</small>
-            ) : null}
+      <div className="cache-row-line">
+        <label className="cache-row-head">
+          <SelectRow
+            path={candidate.path}
+            selected={selected}
+            disabled={disabled || !isSelectable(candidate)}
+            label={`${t('Select')} ${candidate.owner} ${candidate.name}`}
+            onToggle={onToggle}
+          />
+          <span className="cache-row-title">
+            <strong>{candidateTitle(candidate, t)}</strong>
+            <span className="candidate-badges">
+              <Badge tone="neutral">{t(kindLabel(candidate, target))}</Badge>
+              {candidate.judgement ? null : (
+                <Badge tone={candidate.shared ? 'warning' : confidenceTones[candidate.confidence]}>
+                  {t(candidate.shared ? 'Shared by every project' : confidenceLabel(candidate))}
+                </Badge>
+              )}
+              {consequences.map((consequence) => (
+                <Badge key={consequence} tone="warning">
+                  {t(consequenceTexts[consequence].label)}
+                </Badge>
+              ))}
+              {reviewOnly || candidate.blocked ? (
+                <Badge tone="warning">{t('Protected area')}</Badge>
+              ) : null}
+              {reviewOnly ? <small>{t('Review only')}</small> : null}
+              {candidate.individualOnly && isSelectable(candidate) ? (
+                <small>{t('Choose this one on its own')}</small>
+              ) : null}
+            </span>
           </span>
-        </span>
-        <strong className="cache-row-size">
-          {sizeLabel(candidate, t)}
-          <DiskSize bytes={candidate.footprint.logicalBytes} footprint={candidate.footprint} />
-        </strong>
-      </label>
+          <strong className="cache-row-size">
+            {sizeLabel(candidate, t)}
+            <DiskSize bytes={candidate.footprint.logicalBytes} footprint={candidate.footprint} />
+          </strong>
+        </label>
+        {candidate.category === 'dustFrilState' ? null : (
+          <PathActions path={candidate.path}>
+            <WebSearchButton topic={webTopic(candidate, t)} />
+          </PathActions>
+        )}
+      </div>
 
       <details className="cache-row-details">
         <summary>{t('Details')}</summary>
@@ -349,10 +354,6 @@ const CandidateRow = memo(function CandidateRow({
           <Detail label={t('Expected to free')} value={reclaimLabel(candidate.reclaimableBytes, t)} />
           <Detail label={t('Last changed')} value={formatDate(candidate.lastModifiedMs, t)} />
         </dl>
-        {candidate.category === 'dustFrilState' || guidance ? null : (
-          <PathActions path={candidate.path} />
-        )}
-        <DocumentationLinks candidate={candidate} />
       </details>
       {candidate.judgement ? <p>{translateMessage(t, candidate.judgement.reason)}</p> : null}
       <p className="muted-copy">{translateMessage(t, candidate.impact)}</p>
@@ -362,9 +363,6 @@ const CandidateRow = memo(function CandidateRow({
       {candidate.judgement?.verdict === 'unknown' && !candidate.explanations?.length ? (
         <p className="muted-copy">{t('DustFril has no explanation for this item.')}</p>
       ) : null}
-      {canLookUp(candidate) ? (
-        <WebLookup name={candidate.name} words={candidate.judgement?.searchWords ?? ''} />
-      ) : null}
       {selected && consequences.length ? (
         <StatusBanner tone="warning">
           {consequences.map((consequence) => (
@@ -373,10 +371,7 @@ const CandidateRow = memo(function CandidateRow({
         </StatusBanner>
       ) : null}
       {guidance ? (
-        <>
-          <p className="muted-copy">{t(guidance)}</p>
-          <PathActions path={candidate.path} />
-        </>
+        <p className="muted-copy">{t(guidance)}</p>
       ) : candidate.manualAction ? (
         <p className="muted-copy">
           {t('DustFril does not remove this. Use:')}{' '}
@@ -392,35 +387,13 @@ const CandidateRow = memo(function CandidateRow({
   );
 });
 
-/** Links from a fixed list. Neither one contains anything about this item. */
-function DocumentationLinks({ candidate }: { candidate: ReviewCandidate }) {
-  const t = useTranslate();
-  const documentation = documentationFor(candidate);
-  if (!documentation) {
-    return null;
-  }
-  return (
-    <span className="path-actions">
-      <Button
-        variant="ghost"
-        size="xs"
-        title={documentation.url}
-        onClick={() => void openWebPage(documentation.url)}
-      >
-        {t('Official documentation')}
-      </Button>
-      <Button
-        variant="ghost"
-        size="xs"
-        title={t('Opens your browser and searches only for “{query}”', {
-          query: documentation.query,
-        })}
-        onClick={() => void openWebPage(searchUrl(documentation))}
-      >
-        {t('Search online for “{query}”', { query: documentation.query })}
-      </Button>
-    </span>
-  );
+function webTopic(candidate: ReviewCandidate, t: Translate) {
+  const { url, subject } = topicOf(candidate);
+  return {
+    name: candidateTitle(candidate, t),
+    subject,
+    pages: url ? [{ label: 'Official documentation', url }] : [],
+  };
 }
 
 function Detail({ label, value, mono }: { label: string; value: string; mono?: boolean }) {

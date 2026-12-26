@@ -9,9 +9,12 @@ import {
   OverviewIcon,
   SearchIcon,
   SecurityIcon,
+  SettingsIcon,
   SunIcon,
   WorkspaceIcon,
 } from '../icons';
+import { shortcutLabel } from '../../lib/platform';
+import { IconButton } from '../ui/IconButton';
 import type { CategoryConfig, SidebarCategory } from '../../model/categories';
 import { useLanguage, type LanguagePreference } from '../../i18n/language';
 import { useTheme, type ThemePreference } from '../../theme/theme';
@@ -24,6 +27,8 @@ type SidebarProps = {
   entries: SidebarEntry[];
   activeCategory: SidebarCategory;
   onCategoryChange: (category: SidebarCategory) => void;
+  onOpenPalette: () => void;
+  onOpenSettings: () => void;
 };
 
 const NAV_ICONS: Record<SidebarCategory, ReactNode> = {
@@ -86,6 +91,18 @@ export function Sidebar(props: SidebarProps) {
       </nav>
 
       <div className="sidebar-footer">
+        <div className="sidebar-tools">
+          <IconButton
+            label={`${t('Go to or run')} (${shortcutLabel('K')})`}
+            icon={<SearchIcon />}
+            onClick={props.onOpenPalette}
+          />
+          <IconButton
+            label={`${t('Settings')} (${shortcutLabel(',')})`}
+            icon={<SettingsIcon />}
+            onClick={props.onOpenSettings}
+          />
+        </div>
         <select
           className="language-select"
           aria-label={t('Language')}

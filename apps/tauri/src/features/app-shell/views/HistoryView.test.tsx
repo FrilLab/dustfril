@@ -34,7 +34,7 @@ describe('HistoryView', () => {
     expect(screen.getByRole('heading', { name: 'Clear Activity History?' })).toBeInTheDocument();
     expect(screen.getByText(/It does not delete project files/)).toBeInTheDocument();
 
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }));
 
     expect(onClearHistory).not.toHaveBeenCalled();
     expect(screen.getByText('dustfril')).toBeInTheDocument();
@@ -60,7 +60,7 @@ describe('HistoryView', () => {
 
     render(<Harness />);
     fireEvent.click(screen.getByRole('button', { name: 'Clear History' }));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Clear History' }));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Clear History' }));
 
     await waitFor(() => expect(screen.getByText('No activity yet')).toBeInTheDocument());
     expect(screen.getByText('Scans and cleanup operations will appear here.')).toBeInTheDocument();
@@ -90,11 +90,11 @@ describe('HistoryView', () => {
 
     render(<Harness />);
     fireEvent.click(screen.getByRole('button', { name: 'Clear History' }));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Clear History' }));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Clear History' }));
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('History is unavailable.'));
     expect(screen.getByText('dustfril')).toBeInTheDocument();
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
   });
 
   it('sets a damaged history aside only after a confirmation', () => {

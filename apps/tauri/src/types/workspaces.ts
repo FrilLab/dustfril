@@ -24,6 +24,8 @@ export type Preferences = {
   /** Scanned, but never cleaned. */
   kept: string[];
   thresholds: VolumeThreshold[];
+  /** Older activity is forgotten. */
+  historyDays?: number;
 };
 
 export type PreferenceChange =
@@ -38,7 +40,8 @@ export type PreferenceChange =
       path: string;
     }
   | ({ type: 'setThreshold' } & VolumeThreshold)
-  | { type: 'clearThreshold'; volume: string };
+  | { type: 'clearThreshold'; volume: string }
+  | { type: 'keepHistory'; days: number | null };
 
 export type MountedVolume = VolumeStorage & { path: string };
 

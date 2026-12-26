@@ -131,7 +131,7 @@ describe('LeftoversView', () => {
     }
     expect(screen.getByText(/macOS asks for an administrator/)).toBeVisible();
     expect(
-      screen.getByRole('button', { name: 'Reveal /Library/Application Support/maker' }),
+      screen.getByRole('button', { name: 'Show in file manager /Library/Application Support/maker' }),
     ).toBeVisible();
 
     fireEvent.click(screen.getByRole('button', { name: 'Review cleanup' }));

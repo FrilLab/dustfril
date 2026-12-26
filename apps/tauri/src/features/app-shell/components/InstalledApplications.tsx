@@ -34,6 +34,7 @@ export function InstalledApplications({ installed, busy, onChoose }: InstalledAp
               <input
                 value={search}
                 onChange={(event) => setSearch(event.currentTarget.value)}
+                data-view-search
                 placeholder={t('Search applications')}
                 aria-label={t('Search applications')}
                 spellCheck={false}

@@ -22,6 +22,7 @@ import {
   setAsideActivityHistory,
   workflowSecurityScan,
 } from '../../../lib/tauri';
+import { cleanupModePreference } from '../../../model/cleanupMode';
 import {
   categoryConfigs,
   type HistorySubView,
@@ -99,7 +100,7 @@ export function useAppState() {
   const [securitySubView, setSecuritySubView] = useState<SecuritySubView>('supply-chain');
   const [historySubView, setHistorySubView] = useState<HistorySubView>('activity');
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
-  const [deleteMode, setDeleteMode] = useState<DeleteMode>('Trash');
+  const [deleteMode, setDeleteMode] = useState<DeleteMode>(cleanupModePreference.get);
   const [action, setBusyAction] = useState<string | null>(null);
   /** Files are being removed right now. Reading sizes afterwards is not part of it. */
   const [cleaning, setCleaning] = useState(false);
@@ -448,6 +449,9 @@ export function useAppState() {
       setPreferences(saved);
       if (saved.workspaces.length < 2) {
         setAllWorkspaces(false);
+      }
+      if (change.type === 'keepHistory') {
+        void refreshHistory();
       }
       return saved;
     } catch (invokeError) {

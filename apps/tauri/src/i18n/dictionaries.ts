@@ -864,8 +864,6 @@ export const ko: Record<string, string> = {
   'Last changed': '마지막 변경',
   'DustFril does not remove this. Use:': 'DustFril은 이 항목을 제거하지 않습니다. 다음을 사용하세요:',
   'Official documentation': '공식 문서',
-  'Opens your browser and searches only for “{query}”': '브라우저를 열어 “{query}”만 검색합니다',
-  'Search online for “{query}”': '온라인에서 “{query}” 검색',
   'The application creates its cache again. It may start more slowly once.':
     '앱이 캐시를 다시 만듭니다. 처음 한 번은 느리게 시작할 수 있습니다.',
   "Resets the application's settings.": '앱 설정이 초기화됩니다.',
@@ -1272,8 +1270,6 @@ export const ko: Record<string, string> = {
   'Look it up on the web…': '웹에서 찾아보기…',
   'Search words': '검색어',
   'Search in the browser': '브라우저에서 검색',
-  'Your browser sends only these words to DuckDuckGo. Remove anything personal first. Results can be wrong, so check who wrote them.':
-    '브라우저가 이 검색어만 DuckDuckGo로 보냅니다. 개인 정보가 있으면 먼저 지우세요. 검색 결과가 틀릴 수 있으니 누가 쓴 글인지 확인하세요.',
   'The browser could not be opened.': '브라우저를 열지 못했습니다.',
 
   // Sentences Core composes, see `messageTemplates`
@@ -2009,6 +2005,49 @@ export const ko: Record<string, string> = {
     '이 시스템에서는 네트워크와 파일 접근을 막을 방법이 없어 DustFril이 실행하지 않습니다. 프로젝트를 신뢰한다면 직접 실행하세요:',
   'this system offers no way to keep the analyzer from the network and your files. Run the command yourself if you trust the project':
     '이 시스템에서는 분석 도구의 네트워크와 파일 접근을 막을 방법이 없습니다. 프로젝트를 신뢰한다면 명령을 직접 실행하세요',
+  'Show in Finder': 'Finder에서 보기',
+  'Show in File Explorer': '파일 탐색기에서 보기',
+  'Show in file manager': '파일 관리자에서 보기',
+  'What is this?': '이게 무엇인가요?',
+  'Is it safe to remove?': '삭제해도 안전한가요?',
+  'How to clean this?': '어떻게 정리하나요?',
+  'What happens after removing it?': '삭제하면 어떻게 되나요?',
+  'How to fix the vulnerability?': '취약점을 어떻게 해결하나요?',
+  'Look up {name}': '{name} 찾아보기',
+  'What to search for': '검색할 내용',
+  'DustFril cannot tell whether this name is public, so it filled in nothing. Type only what others may see.':
+    '이 이름이 공개된 이름인지 알 수 없어 검색어를 채우지 않았습니다. 다른 사람이 봐도 되는 내용만 입력하세요.',
+  'Search engine': '검색 엔진',
+  'This looks like a path, an address, or a key. Remove it before you search.':
+    '경로, 이메일 주소 또는 키처럼 보입니다. 검색하기 전에 지우세요.',
+  'Your browser sends exactly these words to {engine}, and nothing else about the item. Results can be wrong, so check who wrote them.':
+    '브라우저가 {engine}에 이 검색어만 그대로 보내고, 항목에 관한 다른 정보는 보내지 않습니다. 검색 결과는 틀릴 수 있으니 누가 쓴 글인지 확인하세요.',
+  'Package information': '패키지 정보',
+  'Go to or run': '이동 또는 실행',
+  'Go to a page or run an action': '페이지로 이동하거나 작업을 실행하세요',
+  'Nothing matches.': '일치하는 항목이 없습니다.',
+  'Cleanup mode at first': '기본 정리 방식',
+  'A page keeps this until you change it there. Every cleanup is still confirmed.':
+    '페이지에서 바꾸기 전까지 이 방식을 씁니다. 정리할 때마다 확인하는 것은 그대로입니다.',
+  'Used when you look something up. The words are always shown first.':
+    '무언가를 찾아볼 때 사용합니다. 검색어는 항상 먼저 보여 줍니다.',
+  'Done': '완료',
+  'Pages': '페이지',
+  'Actions': '작업',
+  'Open the Trash': '휴지통 열기',
+  'Keep activity for': '활동 기록 보관 기간',
+  'No time limit': '기간 제한 없음',
+  'The latest 500 activities are kept at most. DustFril can no longer put an item back after its activity is forgotten. The item itself stays in the Trash.':
+    '최근 활동을 최대 500개까지 보관합니다. 기록이 지워지면 DustFril에서 그 항목을 되돌릴 수 없지만, 항목은 휴지통에 그대로 있습니다.',
+  'Problem report': '문제 보고용 정보',
+  'Saves the version, the system, and counts to a file. It holds no names or paths, and nothing is sent.':
+    '버전, 시스템 종류, 개수 정보를 파일로 저장합니다. 이름이나 경로는 들어 있지 않고, 어디에도 보내지 않습니다.',
+  'Run {name}…': '{name} 실행…',
+  'Run {name}?': '{name}을(를) 실행할까요?',
+  'Activity must be kept for at least one day': '활동 기록은 하루 이상 보관해야 합니다',
+  'This page could not be shown. Nothing was changed by it, and the other pages still work.':
+    '이 페이지를 표시하지 못했습니다. 이 오류로 바뀐 것은 없으며 다른 페이지는 계속 쓸 수 있습니다.',
+  'Try again': '다시 시도',
   // Nouns inside sentences
   'repository': '저장소',
   'repositories': '저장소',
@@ -2874,8 +2913,6 @@ export const ja: Record<string, string> = {
   'Last changed': '最終変更日',
   'DustFril does not remove this. Use:': 'DustFrilはこの項目を削除しません。次を使ってください:',
   'Official documentation': '公式ドキュメント',
-  'Opens your browser and searches only for “{query}”': 'ブラウザを開き、「{query}」だけを検索します',
-  'Search online for “{query}”': '「{query}」をオンラインで検索',
   'The application creates its cache again. It may start more slowly once.':
     'アプリがキャッシュを作り直します。最初の起動だけ遅くなることがあります。',
   "Resets the application's settings.": 'アプリの設定がリセットされます。',
@@ -3284,8 +3321,6 @@ export const ja: Record<string, string> = {
   'Look it up on the web…': 'ウェブで調べる…',
   'Search words': '検索する言葉',
   'Search in the browser': 'ブラウザで検索',
-  'Your browser sends only these words to DuckDuckGo. Remove anything personal first. Results can be wrong, so check who wrote them.':
-    'ブラウザはこの言葉だけをDuckDuckGoに送信します。個人情報があれば先に消してください。検索結果は誤っていることがあるため、誰が書いたものか確認してください。',
   'The browser could not be opened.': 'ブラウザを開けませんでした。',
 
   // Sentences Core composes, see `messageTemplates`
@@ -4026,6 +4061,48 @@ export const ja: Record<string, string> = {
     'このシステムではネットワークやファイルへのアクセスを防ぐ手段がないため、DustFril は実行しません。プロジェクトを信頼できる場合は自分で実行してください:',
   'this system offers no way to keep the analyzer from the network and your files. Run the command yourself if you trust the project':
     'このシステムには分析ツールのネットワークやファイルへのアクセスを防ぐ手段がありません。プロジェクトを信頼できる場合はコマンドを自分で実行してください',
+  'Show in Finder': 'Finder で表示',
+  'Show in File Explorer': 'エクスプローラーで表示',
+  'Show in file manager': 'ファイルマネージャーで表示',
+  'What is this?': 'これは何ですか？',
+  'Is it safe to remove?': '削除しても安全ですか？',
+  'How to clean this?': 'どう整理しますか？',
+  'What happens after removing it?': '削除するとどうなりますか？',
+  'How to fix the vulnerability?': '脆弱性をどう修正しますか？',
+  'Look up {name}': '{name} を調べる',
+  'What to search for': '検索する内容',
+  'DustFril cannot tell whether this name is public, so it filled in nothing. Type only what others may see.':
+    'この名前が公開されているか判断できないため、検索語を入力していません。他の人に見られてもよい内容だけを入力してください。',
+  'Search engine': '検索エンジン',
+  'This looks like a path, an address, or a key. Remove it before you search.':
+    'パス、メールアドレス、またはキーのようです。検索する前に削除してください。',
+  'Your browser sends exactly these words to {engine}, and nothing else about the item. Results can be wrong, so check who wrote them.':
+    'ブラウザーは {engine} にこの検索語だけをそのまま送り、項目に関するほかの情報は送りません。検索結果は誤っている場合があるため、誰が書いたものか確認してください。',
+  'Package information': 'パッケージ情報',
+  'Go to or run': '移動または実行',
+  'Go to a page or run an action': 'ページへ移動するか操作を実行',
+  'Nothing matches.': '一致する項目がありません。',
+  'Cleanup mode at first': '最初の整理方法',
+  'A page keeps this until you change it there. Every cleanup is still confirmed.':
+    'ページで変更するまでこの方法を使います。整理のたびに確認する点は変わりません。',
+  'Used when you look something up. The words are always shown first.': '調べるときに使います。検索語は必ず先に表示します。',
+  'Done': '完了',
+  'Pages': 'ページ',
+  'Actions': '操作',
+  'Open the Trash': 'ゴミ箱を開く',
+  'Keep activity for': 'アクティビティの保存期間',
+  'No time limit': '期限なし',
+  'The latest 500 activities are kept at most. DustFril can no longer put an item back after its activity is forgotten. The item itself stays in the Trash.':
+    '最新のアクティビティを最大 500 件保存します。記録が消えると DustFril から項目を元に戻せなくなりますが、項目はゴミ箱に残ります。',
+  'Problem report': '問題報告用の情報',
+  'Saves the version, the system, and counts to a file. It holds no names or paths, and nothing is sent.':
+    'バージョン、システムの種類、件数をファイルに保存します。名前やパスは含まれず、どこにも送信されません。',
+  'Run {name}…': '{name} を実行…',
+  'Run {name}?': '{name} を実行しますか？',
+  'Activity must be kept for at least one day': 'アクティビティは 1 日以上保存する必要があります',
+  'This page could not be shown. Nothing was changed by it, and the other pages still work.':
+    'このページを表示できませんでした。このエラーで変更されたものはなく、ほかのページは引き続き使えます。',
+  'Try again': '再試行',
   // Nouns inside sentences
   'repository': 'リポジトリ',
   'repositories': 'リポジトリ',
@@ -4036,6 +4113,7 @@ export const ja: Record<string, string> = {
  * and translated with the entries above.
  */
 export const messageTemplates: string[] = [
+  'Activity must be kept for at least one day',
   'OSV.dev is not available at the moment (status {status})',
   'Its old folder {path} cannot be created here',
   '{reason} Lifecycle hook: {hook}.',
