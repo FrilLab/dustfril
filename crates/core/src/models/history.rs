@@ -388,8 +388,8 @@ impl ActivityRecord {
         }
     }
 
-    /// The details to show. Items say whether they can be put back, and the
-    /// unredacted paths needed for that are left out.
+    /// The details to show. Items say whether they can be put back. The
+    /// unredacted paths needed for that are left out or redacted.
     pub fn shown_details(&self) -> Value {
         let mut details = self.result.details.clone();
         for origin in self.origins() {
@@ -398,6 +398,17 @@ impl ActivityRecord {
                 .and_then(|items| items.get_mut(origin.item))
             {
                 entry["canPutBack"] = json!(true);
+            }
+        }
+        // The record keeps the exact place, because asking again must name it.
+        for entry in details
+            .get_mut("items")
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
+            if let Some(place) = entry["putBackAt"].as_str() {
+                entry["putBackAt"] = json!(sanitize_text(place));
             }
         }
         if let Some(details) = details.as_object_mut() {

@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-pub use crate::review::CleanupProgress;
+pub use crate::review::{ChangeMark, CleanupProgress};
 use crate::{
     caches,
     error::DustResult,
@@ -16,7 +16,28 @@ use crate::{
 
 /// Offers every artifact of an analysis for review.
 pub fn review_artifacts(root: &Path, analysis: &AnalysisResult) -> DustResult<Review> {
-    review::engine().register(root, review::providers::artifacts(analysis), Vec::new())
+    review_measured_artifacts(root, analysis, mark())
+}
+
+/// Where the cleanups and restores of this program stand. Take it before a
+/// measurement that [`review_measured_artifacts`] offers for review.
+pub fn mark() -> ChangeMark {
+    review::engine().mark()
+}
+
+/// Like [`review_artifacts`], for an analysis that was measured after `measured`.
+/// A cleanup that finished in between is not taken for one it already reflects.
+pub fn review_measured_artifacts(
+    root: &Path,
+    analysis: &AnalysisResult,
+    measured: ChangeMark,
+) -> DustResult<Review> {
+    review::engine().register_measured(
+        root,
+        review::providers::artifacts(analysis),
+        Vec::new(),
+        measured,
+    )
 }
 
 /// Locates and measures developer caches and offers them for review. Nothing

@@ -128,6 +128,11 @@ struct StoredPlan {
     created: Instant,
 }
 
+/// A point in the changes that this program made. What a caller measured before
+/// taking it cannot miss a later change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ChangeMark(usize);
+
 #[derive(Default)]
 struct Registry {
     reviews: VecDeque<StoredReview>,
@@ -218,6 +223,11 @@ impl Engine {
         Ok((self.policy)()?.refusal(path))
     }
 
+    /// Where the changes of this program stand now.
+    pub(crate) fn mark(&self) -> ChangeMark {
+        ChangeMark(self.lock().changes.len())
+    }
+
     /// Captures the identity of every draft and stores the review.
     pub(crate) fn register(
         &self,
@@ -225,9 +235,20 @@ impl Engine {
         drafts: Vec<CandidateDraft>,
         warnings: Vec<String>,
     ) -> DustResult<Review> {
-        let policy = (self.policy)()?;
         // Taken first: a change during the review is looked at again.
-        let seen = self.lock().changes.len();
+        self.register_measured(scope, drafts, warnings, self.mark())
+    }
+
+    /// Like [`Self::register`], for drafts that were measured after `measured`.
+    /// Every change since then is looked at again.
+    pub(crate) fn register_measured(
+        &self,
+        scope: &Path,
+        drafts: Vec<CandidateDraft>,
+        warnings: Vec<String>,
+        ChangeMark(seen): ChangeMark,
+    ) -> DustResult<Review> {
+        let policy = (self.policy)()?;
         let entries = drafts
             .into_iter()
             .map(|draft| Entry::review(draft, &policy))

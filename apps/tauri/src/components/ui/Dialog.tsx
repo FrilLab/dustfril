@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
 type DialogProps = {
   /** Id of the element that names the dialog. */
@@ -26,7 +26,8 @@ export function Dialog(props: DialogProps) {
   const latest = useRef(props);
   latest.current = props;
 
-  useEffect(() => {
+  // Before the page is shown, so that no key can still reach what is behind it.
+  useLayoutEffect(() => {
     if (!dialogRef.current) {
       return;
     }

@@ -1032,6 +1032,27 @@ fn several_cleanups_follow_each_other_without_a_new_scan() {
 }
 
 #[test]
+fn a_cleanup_during_a_measurement_is_not_taken_for_an_earlier_one() {
+    let fixture = Fixture::new();
+    let (first, second) = (fixture.directory("a"), fixture.directory("b"));
+    let review = fixture.review_paths(&[&first, &second]);
+    clean(&fixture, &review, &first);
+
+    // While `b` is measured again, another cleanup removes it.
+    let (changed, measured) = fixture.engine.changed_since(&review.id).unwrap();
+    assert_eq!(changed, [first]);
+    let drafts = vec![fixture.draft(&second)];
+    clean(&fixture, &review, &second);
+    let next = fixture
+        .engine
+        .register_measured(&fixture.home, drafts, Vec::new(), measured)
+        .unwrap();
+
+    let (changed, _) = fixture.engine.changed_since(&next.id).unwrap();
+    assert_eq!(changed, [second]);
+}
+
+#[test]
 fn an_older_review_never_removes_something_twice() {
     let fixture = Fixture::new();
     let (cache, other) = (fixture.directory("a"), fixture.directory("b"));
