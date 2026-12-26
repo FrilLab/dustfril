@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode, type SyntheticEvent } from 'react';
+import { useLayoutEffect, useRef, type ReactNode, type SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
 
 type DialogProps = {
@@ -27,7 +27,8 @@ export function Dialog(props: DialogProps) {
   const latest = useRef(props);
   latest.current = props;
 
-  useEffect(() => {
+  // Before the page is shown, so that no key can still reach what is behind it.
+  useLayoutEffect(() => {
     if (!dialogRef.current) {
       return;
     }

@@ -9,6 +9,7 @@ use dustfril_core::{
     api::{
         self,
         diagnostics::Diagnostics,
+        review::ChangeMark,
         workspaces::{KnownScan, PreferenceChange},
     },
     models::{
@@ -135,6 +136,7 @@ pub(crate) async fn analyze_workspace(
                 .map_err(|error| error.to_string())?
                 .exclusions,
         };
+        let measured = api::review::mark();
         let scan = api::workspaces::scan(&request, &operation.cancellation, &|progress| {
             // A closed window must not fail the scan.
             let _ = on_progress.send(progress.into());
@@ -155,7 +157,7 @@ pub(crate) async fn analyze_workspace(
         } else {
             record(&scan, &request, record_history, record_snapshot)
         };
-        response(scan, records)
+        response(scan, records, measured)
     })
     .await
     .map_err(|error| error.to_string())?
@@ -264,9 +266,17 @@ fn record(
     records
 }
 
-fn response(scan: WorkspaceScan, records: Records) -> Result<WorkspaceAnalysisResponse, String> {
-    let gone = Vec::new();
-    respond(KnownScan { scan, gone }, records, None)
+fn response(
+    scan: WorkspaceScan,
+    records: Records,
+    measured: ChangeMark,
+) -> Result<WorkspaceAnalysisResponse, String> {
+    let known = KnownScan {
+        scan,
+        gone: Vec::new(),
+        measured,
+    };
+    respond(known, records, None)
 }
 
 fn respond(
@@ -280,7 +290,7 @@ fn respond(
         .first()
         .map(|root| root.path.clone())
         .unwrap_or_default();
-    let cleanup_plan = crate::cleanup_plan_response(&scope, &scan.analysis)?;
+    let cleanup_plan = crate::cleanup_plan_response(&scope, &scan.analysis, known.measured)?;
     let partial = scan.is_partial();
     let mut last = LAST_SCAN.lock().unwrap_or_else(|error| error.into_inner());
     // A scan that finished in the meantime is newer than a continued result.

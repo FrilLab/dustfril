@@ -14,7 +14,8 @@ use crate::{
         ScanProgress, ScanResult, ScannedRoot, WorkspaceScan, WorkspaceScanRequest,
     },
     operation::CancellationToken,
-    review, workspace_scan, workspaces,
+    review::{self, ChangeMark},
+    workspace_scan, workspaces,
 };
 
 pub fn load() -> DustResult<Preferences> {
@@ -69,6 +70,8 @@ pub fn scan(
 pub struct KnownScan {
     pub scan: WorkspaceScan,
     pub gone: Vec<ArtifactAnalysis>,
+    /// Taken before the measurement. Later changes are not part of it.
+    pub measured: ChangeMark,
 }
 
 /// Brings a scan up to date with what cleanups and restores changed since its
@@ -80,7 +83,7 @@ pub fn bring_up_to_date(
     policy: RecommendationPolicy,
     cancellation: &CancellationToken,
 ) -> DustResult<Option<KnownScan>> {
-    let changed = review::engine().changed_since(review_id)?;
+    let (changed, measured) = review::engine().changed_since(review_id)?;
     let concerns = |artifact: &ArtifactAnalysis| {
         let path = &artifact.artifact.path;
         changed
@@ -105,5 +108,6 @@ pub fn bring_up_to_date(
             ..known.scan.clone()
         },
         gone,
+        measured,
     }))
 }

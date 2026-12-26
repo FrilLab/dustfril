@@ -55,11 +55,16 @@ export function LookupConsentDialog({
 
   function agree() {
     if (preview && count) {
-      const sentNames = new Set(sent.flatMap(([, packages]) => packages.map(({ name }) => name)));
-      const names = new Set(preview.packages.map(({ name }) => name));
+      // The same name can be on both registries, so each one is named with its own.
+      const kept = new Map(
+        groups
+          .filter(([group]) => leftOut.has(group))
+          .flatMap(([, packages]) => packages)
+          .map(({ ecosystem, name }) => [`${ecosystem} ${name}`, { ecosystem, name }]),
+      );
       onAgree({
         fingerprint: preview.fingerprint,
-        leaveOut: [...names].filter((name) => !sentNames.has(name)),
+        leaveOut: [...kept.values()],
       });
     }
   }

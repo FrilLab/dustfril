@@ -467,6 +467,35 @@ mod tests {
         assert!(matches!(outcome, PutBackOutcome::Restored(_)));
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn another_place_is_kept_exactly_but_shown_without_secrets() {
+        let temp = TempDir::new().unwrap();
+        let path = temp.path().join("history.json");
+        let place = temp.path().join("token=abc (restored)");
+        fs::write(temp.path().join("trash"), "x").unwrap();
+        let mut record = ActivityRecord::new(
+            ActivityKind::Cleanup,
+            ActivityResult::new(true, json!({"items": [{"path": "token=[REDACTED]"}]})),
+        );
+        record.remember_origins(&restore::origins(&[crate::models::CleanupItemOutcome {
+            path: temp.path().join("token=abc"),
+            status: crate::models::CleanupItemStatus::MovedToTrash,
+            planned_bytes: 1,
+            reason: None,
+            trash_path: Some(temp.path().join("trash")),
+            can_put_back: false,
+        }]));
+        record.mark_put_back(0, &place);
+        record_to(&path, record).unwrap();
+
+        let record = &load_unlocked(&path).unwrap()[0];
+        assert_eq!(record.was_put_back(0), Some(place));
+        let shown = record.shown_details();
+        assert!(shown["items"][0]["putBackAt"].is_string());
+        assert!(!shown.to_string().contains("abc"), "{shown}");
+    }
+
     #[test]
     fn records_from_before_items_could_be_put_back_are_read() {
         let temp = TempDir::new().unwrap();
