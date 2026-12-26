@@ -1531,6 +1531,21 @@ fn package_selector(selector: &str) -> Option<(String, String)> {
     None
 }
 
+/// The package installed at a path of a `package-lock.json`, such as
+/// `node_modules/a/node_modules/@scope/b`. Other paths are folders of the
+/// project.
+pub(crate) fn npm_package_at(path: &str) -> Option<&str> {
+    let (parent, name) = path.rsplit_once("node_modules/")?;
+    ((parent.is_empty() || parent.ends_with('/')) && !name.is_empty()).then_some(name)
+}
+
+/// Name and version of a pnpm key in any lockfile format.
+pub(crate) fn pnpm_package(selector: &str) -> Option<(String, String)> {
+    let (name, version) = package_selector(selector)?;
+    let (name, version) = pnpm_identity(&name, &version);
+    Some((name.to_owned(), version.to_owned()))
+}
+
 fn package_name_from_selector(selector: &str) -> Option<&str> {
     let selector = selector
         .rsplit("/node_modules/")

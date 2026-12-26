@@ -24,10 +24,10 @@ use crate::{
     error::{DustError, DustResult},
     lockfile,
     models::{
-        Ecosystem, ExecutionCondition, LockfileCheck, LockfileKind, LockfileStatus,
-        PackageEcosystem, PackageIncident, RecommendedAction, ResolvedPackage, RiskLevel,
-        SecurityFinding, SecurityFindingKind, SecurityGuidance, SecurityNotice, SecurityNoticeKind,
-        SecurityReport, ThreatImpact,
+        Ecosystem, ExecutionCondition, IncidentExposure, LockfileCheck, LockfileKind,
+        LockfileStatus, PackageEcosystem, PackageIncident, RecommendedAction, ResolvedPackage,
+        RiskLevel, SecurityFinding, SecurityFindingKind, SecurityGuidance, SecurityNotice,
+        SecurityNoticeKind, SecurityReport, ThreatImpact,
     },
 };
 
@@ -49,10 +49,12 @@ struct CompromisedPackage {
     summary: &'static str,
 }
 
-/// Historical npm compromise and protestware incidents, checked against the
-/// GitHub and OSV advisories. The package name is intentionally enough to
-/// produce a review finding because a lockfile may not expose an affected
-/// version in every supported format.
+/// When the list below was last checked against the GitHub and OSV advisories.
+/// Later incidents are only known to an online lookup.
+const KNOWN_INCIDENTS_AS_OF: &str = "2026-09-04";
+
+/// Historical npm compromise and protestware incidents. A name alone never
+/// proves that a project is affected; see [`exposure`].
 const KNOWN_COMPROMISED_PACKAGES: &[CompromisedPackage] = &[
     CompromisedPackage {
         name: "babelcli",
@@ -154,6 +156,7 @@ pub(crate) fn scan(scope: &Scope<'_>) -> DustResult<SecurityReport> {
             report.add_notice(notice);
         }
     }
+    drop_answered_incidents(&mut report.findings);
     report.packages = packages.into_packages();
     Ok(report)
 }
@@ -407,7 +410,17 @@ fn inspect_node_dependency(
     specification: Option<&str>,
     report: &mut SecurityReport,
 ) {
-    report_known_package(path, name, None, report);
+    // An alias such as `npm:rc@1.2.9` installs another package than it is
+    // called. Only an exact version is known without a lockfile.
+    let (package, range) = specification
+        .and_then(|specification| specification.strip_prefix("npm:"))
+        .map(|target| match target.rfind('@') {
+            Some(at) if at > 0 => (&target[..at], Some(&target[at + 1..])),
+            _ => (target, None),
+        })
+        .unwrap_or((name, specification));
+    let exact = range.filter(|range| semver::Version::parse(range).is_ok());
+    report_known_package(path, package, exact, report);
 
     let Some(specification) = specification else {
         return;
@@ -465,7 +478,6 @@ fn inspect_cargo_dependency(
         .get("package")
         .and_then(toml::Value::as_str)
         .unwrap_or(name);
-    report_known_package(path, package_name, None, report);
 
     let Some((source, detail)) = untrusted_cargo_source(specification) else {
         return;
@@ -483,6 +495,8 @@ fn inspect_cargo_dependency(
     );
 }
 
+/// Compares a package with the documented incidents. Only a version that was
+/// part of one is reported as malicious.
 fn report_known_package(
     path: &Path,
     name: &str,
@@ -495,43 +509,121 @@ fn report_known_package(
 
     // Lockfiles mention one package in several places, not always with its
     // version. Only different versions are separate findings.
-    let reported = report.findings.iter_mut().find(|finding| {
-        finding.kind == SecurityFindingKind::KnownMaliciousPackage
+    let same_package = |finding: &SecurityFinding| {
+        is_incident(finding.kind)
             && finding.path == path
             && finding.package.as_deref() == Some(name)
-            && (version.is_none()
-                || finding.version.is_none()
-                || finding.version.as_deref() == version)
-    });
-    if let Some(finding) = reported {
-        if finding.version.is_none() {
-            finding.version = version.map(str::to_owned);
-        }
+    };
+    if report.findings.iter().any(|finding| {
+        same_package(finding) && (version.is_none() || finding.version.as_deref() == version)
+    }) {
         return;
     }
+    report
+        .findings
+        .retain(|finding| !(same_package(finding) && finding.version.is_none()));
 
+    let exposure = exposure(known, version);
+    let (kind, risk_level, reason) = match exposure {
+        IncidentExposure::Affected => (
+            SecurityFindingKind::KnownMaliciousPackage,
+            RiskLevel::Critical,
+            "This version was part of a documented supply-chain attack. Replace it and check what it could have accessed.",
+        ),
+        IncidentExposure::VersionUnknown => (
+            SecurityFindingKind::PackageIncident,
+            RiskLevel::Medium,
+            "Other versions of this package were part of a documented attack. The exact version is not known here, so it is not known whether this project is affected.",
+        ),
+        IncidentExposure::NotAffected => (
+            SecurityFindingKind::PackageIncident,
+            RiskLevel::Low,
+            "Other versions of this package were part of a documented attack. The recorded version is not one of them.",
+        ),
+    };
+    let mut guidance = guidance(kind);
+    if exposure == IncidentExposure::NotAffected {
+        guidance.actions = vec![RecommendedAction::ReviewLockfileDiff];
+    }
+    guidance.incident = Some(PackageIncident {
+        affected_versions: known
+            .affected_versions
+            .iter()
+            .map(|version| (*version).to_owned())
+            .collect(),
+        summary: known.summary.to_owned(),
+        exposure,
+        checked_until: Some(KNOWN_INCIDENTS_AS_OF.to_owned()),
+    });
     report.findings.push(
         SecurityFinding::new(
             path.to_path_buf(),
-            SecurityFindingKind::KnownMaliciousPackage,
+            kind,
             Some(name.to_owned()),
-            RiskLevel::Critical,
+            risk_level,
             None,
-            "Package name matches DustFril's built-in list of historically compromised packages; verify the exact version and replace it if affected.",
+            reason,
         )
         .with_version(version.map(str::to_owned))
-        .with_guidance(SecurityGuidance {
-            incident: Some(PackageIncident {
-                affected_versions: known
-                    .affected_versions
-                    .iter()
-                    .map(|version| (*version).to_owned())
-                    .collect(),
-                summary: known.summary.to_owned(),
-            }),
-            ..guidance(SecurityFindingKind::KnownMaliciousPackage)
-        }),
+        .with_guidance(guidance),
     );
+}
+
+fn is_incident(kind: SecurityFindingKind) -> bool {
+    matches!(
+        kind,
+        SecurityFindingKind::KnownMaliciousPackage | SecurityFindingKind::PackageIncident
+    )
+}
+
+fn exposure(known: &CompromisedPackage, version: Option<&str>) -> IncidentExposure {
+    // npm replaces a removed malicious package with an empty placeholder.
+    if version.is_some_and(|version| version.ends_with("-security")) {
+        return IncidentExposure::NotAffected;
+    }
+    if known.affected_versions.is_empty() {
+        return IncidentExposure::Affected;
+    }
+    let Some(version) = version else {
+        return IncidentExposure::VersionUnknown;
+    };
+    let is_affected =
+        known
+            .affected_versions
+            .iter()
+            .any(|affected| match affected.strip_suffix('x') {
+                Some(prefix) => version.starts_with(prefix),
+                None => version == *affected,
+            });
+    if is_affected {
+        IncidentExposure::Affected
+    } else {
+        IncidentExposure::NotAffected
+    }
+}
+
+/// A manifest often gives only a range. Where the lockfile of the project or of
+/// its workspace records the version, that finding replaces the one of the
+/// manifest.
+fn drop_answered_incidents(findings: &mut Vec<SecurityFinding>) {
+    let answered: Vec<_> = findings
+        .iter()
+        .filter(|finding| is_incident(finding.kind) && finding.version.is_some())
+        .filter(|finding| !finding.path.ends_with("package.json"))
+        .filter_map(|finding| {
+            Some((
+                finding.path.parent()?.to_path_buf(),
+                finding.package.clone(),
+            ))
+        })
+        .collect();
+    findings.retain(|finding| {
+        !is_incident(finding.kind)
+            || finding.version.is_some()
+            || !answered.iter().any(|(directory, package)| {
+                *package == finding.package && finding.path.starts_with(directory)
+            })
+    });
 }
 
 /// Explains findings that do not come from a lifecycle hook.
@@ -543,6 +635,11 @@ fn guidance(kind: SecurityFindingKind) -> SecurityGuidance {
             ThreatImpact::SupplyChainCompromise,
             ExecutionCondition::PackageUse,
             &[VerifySafeVersion, ReviewLockfileDiff, RotateCredentials],
+        ),
+        SecurityFindingKind::PackageIncident => (
+            ThreatImpact::SupplyChainCompromise,
+            ExecutionCondition::PackageUse,
+            &[VerifySafeVersion, ReviewLockfileDiff],
         ),
         SecurityFindingKind::SuspiciousScript => (
             ThreatImpact::RemoteCodeExecution,
@@ -665,14 +762,19 @@ fn scan_package_lock(path: &Path, report: &mut SecurityReport) -> DustResult<()>
                     format!("package-lock.json package entry {key:?} must be an object"),
                 )
             })?;
-            if key.is_empty() {
+            // Folders of the workspace itself, and links to them, are not
+            // third-party packages.
+            let Some(installed_as) = dependency::npm_package_at(key) else {
+                continue;
+            };
+            if package.get("link").and_then(Value::as_bool) == Some(true) {
                 continue;
             }
+            // An alias states the real name.
             let name = package
                 .get("name")
                 .and_then(Value::as_str)
-                .or_else(|| package_name_from_selector(key));
-            let Some(name) = name else { continue };
+                .unwrap_or(installed_as);
 
             let source = match string_field(package, "resolved", path)? {
                 Some(source) => Some(source),
@@ -808,50 +910,44 @@ fn inspect_pnpm_entry(
     package: &YamlValue,
     report: &mut SecurityReport,
 ) -> DustResult<()> {
-    let name = package_name_from_selector(selector);
-    if let Some(name) = name {
-        report_known_package(path, name, selector_version(selector, name), report);
-    }
-    let source_selector = selector
-        .trim()
-        .trim_matches(['\'', '"'])
-        .trim_start_matches('/');
-    if let Some(source) = untrusted_node_source(source_selector) {
-        report.finding(
-            path,
-            SecurityFindingKind::UntrustedDependency,
-            name.map(str::to_owned),
-            RiskLevel::Medium,
-            Some(selector.to_owned()),
-            format!(
-                "pnpm lock entry uses a non-registry source ({source}); review the resolved package."
-            ),
-        );
-    }
-
     let package_object = package.as_mapping().ok_or_else(|| {
         manifest_error(
             path,
             format!("pnpm-lock.yaml entry {selector:?} must be a mapping"),
         )
     })?;
+    let selected = dependency::pnpm_package(selector);
+    // Packages from elsewhere have a key without a name, and state it inside.
+    let name = yaml_string_field(package_object, "name", path)?
+        .or(selected.as_ref().map(|(name, _)| name.as_str()));
     let Some(name) = name else {
         return Ok(());
     };
-    let Some(resolution) = yaml_value_field(package_object, "resolution") else {
-        return Ok(());
-    };
-    let resolution = resolution.as_mapping().ok_or_else(|| {
-        manifest_error(
-            path,
-            format!("pnpm-lock.yaml resolution for {selector:?} must be a mapping"),
-        )
-    })?;
+    let reference = selected.as_ref().map(|(_, version)| version.as_str());
+    let version = yaml_string_field(package_object, "version", path)?
+        .or(reference)
+        .filter(|version| looks_like_version(version));
+    report_known_package(path, name, version, report);
 
+    let resolution = match yaml_value_field(package_object, "resolution") {
+        Some(resolution) => Some(resolution.as_mapping().ok_or_else(|| {
+            manifest_error(
+                path,
+                format!("pnpm-lock.yaml resolution for {selector:?} must be a mapping"),
+            )
+        })?),
+        None => None,
+    };
+    let mut has_source = false;
     for key in ["tarball", "repo", "url"] {
-        let Some(source) = yaml_string_field(resolution, key, path)? else {
+        let Some(source) = resolution
+            .map(|resolution| yaml_string_field(resolution, key, path))
+            .transpose()?
+            .flatten()
+        else {
             continue;
         };
+        has_source = true;
         if is_trusted_node_registry(source) {
             continue;
         }
@@ -862,6 +958,26 @@ fn inspect_pnpm_entry(
             RiskLevel::Medium,
             Some(source.to_owned()),
             "pnpm lock entry downloads from outside the supported public npm registries; review the artifact source.",
+        );
+    }
+    // `snapshots` repeats the keys without saying where a package comes from.
+    if resolution.is_some()
+        && !has_source
+        && let Some(source) = [Some(selector.trim_start_matches('/')), reference]
+            .into_iter()
+            .flatten()
+            .filter(|reference| !looks_like_version(reference))
+            .find_map(explicit_node_source)
+    {
+        report.finding(
+            path,
+            SecurityFindingKind::UntrustedDependency,
+            Some(name.to_owned()),
+            RiskLevel::Medium,
+            Some(selector.to_owned()),
+            format!(
+                "pnpm lock entry uses a non-registry source ({source}); review the resolved package."
+            ),
         );
     }
 
@@ -899,40 +1015,72 @@ fn scan_bun_lock(path: &Path, report: &mut SecurityReport) -> DustResult<()> {
         }
     }
     if let Some(workspaces) = lockfile_object.get("workspaces") {
-        if !workspaces.is_object() {
-            return Err(manifest_error(
-                path,
-                "bun.lock workspaces must be an object".to_owned(),
-            ));
+        let workspaces = workspaces.as_object().ok_or_else(|| {
+            manifest_error(path, "bun.lock workspaces must be an object".to_owned())
+        })?;
+        for workspace in workspaces.values() {
+            inspect_bun_workspace(path, workspace, report);
         }
-        inspect_bun_value(path, workspaces, None, report);
     }
 
     Ok(())
 }
 
+/// The text format records `"key": ["name@version", registry or metadata, …]`.
+/// The key is a path of names, so only the first entry names the package.
 fn inspect_bun_package(
     path: &Path,
     selector: &str,
     package: &Value,
     report: &mut SecurityReport,
 ) -> DustResult<()> {
-    let name = package_name_from_selector(selector).ok_or_else(|| {
-        manifest_error(
-            path,
-            format!("bun.lock package key {selector:?} is not a package selector"),
-        )
-    })?;
-    let version = package
-        .get(0)
-        .and_then(Value::as_str)
-        .and_then(|resolved| selector_version(resolved, name));
-    report_known_package(path, name, version, report);
-
     match package {
-        Value::Array(entries) => inspect_bun_package_array(path, name, entries, report),
-        Value::Object(_) => {
-            inspect_bun_value(path, package, Some(name), report);
+        Value::Array(entries) => {
+            let Some((name, reference)) = entries
+                .first()
+                .and_then(Value::as_str)
+                .and_then(split_node_reference)
+            else {
+                return Err(manifest_error(
+                    path,
+                    format!("bun.lock package entry {selector:?} is missing a version"),
+                ));
+            };
+            let version = Some(reference).filter(|reference| looks_like_version(reference));
+            // Members of the workspace are the project itself.
+            if reference.starts_with("workspace:") {
+                return Ok(());
+            }
+            if let Some(source) = untrusted_node_source(reference) {
+                report.finding(
+                    path,
+                    SecurityFindingKind::UntrustedDependency,
+                    Some(name.to_owned()),
+                    RiskLevel::Medium,
+                    Some(format!("{name}@{reference}")),
+                    format!(
+                        "Bun lock entry uses a non-registry source ({source}); review the resolved package."
+                    ),
+                );
+            }
+            // A registry other than the default one, or metadata that names it.
+            let source = entries
+                .get(1)
+                .and_then(Value::as_str)
+                .filter(|source| !source.is_empty() && version.is_some())
+                .or_else(|| entries.iter().find_map(bun_metadata_source));
+            inspect_node_lock_dependency(path, name, version, source, report);
+            Ok(())
+        }
+        Value::Object(object) => {
+            let name = object
+                .get("name")
+                .and_then(Value::as_str)
+                .or_else(|| dependency::npm_package_at(selector))
+                .unwrap_or(selector);
+            let version = object.get("version").and_then(Value::as_str);
+            let source = bun_metadata_source(package);
+            inspect_node_lock_dependency(path, name, version, source, report);
             Ok(())
         }
         _ => Err(manifest_error(
@@ -942,39 +1090,17 @@ fn inspect_bun_package(
     }
 }
 
-fn inspect_bun_package_array(
-    path: &Path,
-    name: &str,
-    entries: &[Value],
-    report: &mut SecurityReport,
-) -> DustResult<()> {
-    if let Some(version_selector) = entries.first().and_then(Value::as_str)
-        && let Some(source) = untrusted_node_source(version_selector)
-    {
-        report.finding(
-            path,
-            SecurityFindingKind::UntrustedDependency,
-            Some(name.to_owned()),
-            RiskLevel::Medium,
-            Some(version_selector.to_owned()),
-            format!(
-                "Bun lock entry uses a non-registry source ({source}); review the resolved package."
-            ),
-        );
-    }
+fn bun_metadata_source(metadata: &Value) -> Option<&str> {
+    ["resolved", "tarball", "url"]
+        .iter()
+        .find_map(|key| metadata.get(*key).and_then(Value::as_str))
+}
 
-    for (index, entry) in entries.iter().enumerate().skip(1) {
-        if index == 1
-            && let Some(source) = entry.as_str().filter(|source| !source.is_empty())
-        {
-            inspect_node_lock_dependency(path, name, None, Some(source), report);
-            continue;
-        }
-
-        inspect_bun_value(path, entry, Some(name), report);
-    }
-
-    Ok(())
+/// Splits `name@reference`, where the name can start with a scope.
+fn split_node_reference(selector: &str) -> Option<(&str, &str)> {
+    let at = selector.get(1..)?.find('@')? + 1;
+    let (name, reference) = (&selector[..at], &selector[at + 1..]);
+    (!reference.is_empty()).then_some((name, reference))
 }
 
 fn parse_jsonc(content: &str) -> Result<Value, String> {
@@ -1100,66 +1226,13 @@ fn remove_jsonc_trailing_commas(content: &str) -> String {
     result
 }
 
-fn inspect_bun_value(path: &Path, value: &Value, hint: Option<&str>, report: &mut SecurityReport) {
-    match value {
-        Value::Object(object) => {
-            let package_name = object
-                .get("name")
-                .and_then(Value::as_str)
-                .or(hint)
-                .filter(|name| !is_lock_metadata_key(name));
-
-            if let Some(name) = package_name {
-                report_known_package(path, name, None, report);
-                for key in ["resolved", "tarball", "url"] {
-                    if let Some(source) = object.get(key).and_then(Value::as_str)
-                        && !is_trusted_node_registry(source)
-                    {
-                        report.finding(
-                            path,
-                            SecurityFindingKind::UntrustedDependency,
-                            Some(name.to_owned()),
-                            RiskLevel::Medium,
-                            Some(source.to_owned()),
-                            "Bun lock entry resolves outside the supported public npm registries; review the artifact source.",
-                        );
-                    }
-                }
-            }
-
-            for (key, child) in object {
-                let child_hint = package_name_from_selector(key).or(package_name);
-                inspect_bun_value(path, child, child_hint, report);
-            }
+/// Workspaces declare ranges, like a manifest.
+fn inspect_bun_workspace(path: &Path, workspace: &Value, report: &mut SecurityReport) {
+    for section in NODE_DEPENDENCY_SECTIONS {
+        let dependencies = workspace.get(*section).and_then(Value::as_object);
+        for (name, specification) in dependencies.into_iter().flatten() {
+            inspect_node_dependency(path, name, specification.as_str(), report);
         }
-        Value::Array(array) => {
-            for child in array {
-                if let Some(selector) = child.as_str()
-                    && let Some(name) = package_name_from_selector(selector)
-                {
-                    report_known_package(path, name, None, report);
-                    if let Some(source) = untrusted_node_source(selector) {
-                        report.finding(
-                            path,
-                            SecurityFindingKind::UntrustedDependency,
-                            Some(name.to_owned()),
-                            RiskLevel::Medium,
-                            Some(selector.to_owned()),
-                            format!(
-                                "Bun lock entry uses a non-registry source ({source}); review the resolved package."
-                            ),
-                        );
-                    }
-                }
-                inspect_bun_value(path, child, hint, report);
-            }
-        }
-        Value::String(selector) => {
-            if let Some(name) = package_name_from_selector(selector) {
-                report_known_package(path, name, None, report);
-            }
-        }
-        _ => {}
     }
 }
 
@@ -1198,9 +1271,6 @@ fn scan_cargo_lock(path: &Path, report: &mut SecurityReport) -> DustResult<()> {
             .get("name")
             .and_then(toml::Value::as_str)
             .ok_or_else(|| manifest_error(path, "Cargo.lock package is missing name".to_owned()))?;
-        let version = package.get("version").and_then(toml::Value::as_str);
-        report_known_package(path, name, version, report);
-
         let Some(source) = package.get("source") else {
             continue;
         };
@@ -1290,11 +1360,27 @@ fn is_cargo_dependency_section(key: &str) -> bool {
 }
 
 fn untrusted_node_source(specification: &str) -> Option<&'static str> {
+    explicit_node_source(specification).or_else(|| {
+        let value = specification.trim();
+        (!value.starts_with('@')
+            && !value.starts_with("npm:")
+            && !value.starts_with("workspace:")
+            && value.split('/').count() == 2
+            && !value.chars().any(char::is_whitespace))
+        .then_some("repository shorthand")
+    })
+}
+
+/// A source that names its protocol or location. Members of the same workspace
+/// are part of the project.
+fn explicit_node_source(specification: &str) -> Option<&'static str> {
     let value = specification.trim().to_ascii_lowercase();
     if value.starts_with("git+")
         || value.starts_with("git:")
         || value.starts_with("git@")
         || value.starts_with("github:")
+        || value.starts_with("gitlab:")
+        || value.starts_with("bitbucket:")
     {
         return Some("Git or GitHub source");
     }
@@ -1306,18 +1392,12 @@ fn untrusted_node_source(specification: &str) -> Option<&'static str> {
     }
     if value.starts_with("file:")
         || value.starts_with("link:")
-        || value.starts_with("workspace:")
+        || value.starts_with("portal:")
         || value.starts_with('/')
         || value.starts_with("./")
         || value.starts_with("../")
     {
-        return Some("local or workspace source");
-    }
-    if !value.starts_with('@')
-        && value.split('/').count() == 2
-        && !value.chars().any(char::is_whitespace)
-    {
-        return Some("repository shorthand");
+        return Some("local source");
     }
 
     None
@@ -1402,84 +1482,11 @@ pub(crate) fn is_trusted_cargo_registry(source: &str) -> bool {
     }
 }
 
-fn package_name_from_selector(selector: &str) -> Option<&str> {
-    let selector = selector
-        .trim()
-        .trim_matches(['\'', '"'])
-        .trim_start_matches("node_modules/")
-        .trim_start_matches('/');
-    let selector = selector.split('(').next().unwrap_or(selector).trim();
-    if selector.is_empty()
-        || is_lock_metadata_key(selector)
-        || selector.contains("://")
-        || selector.starts_with("file:")
-        || selector.starts_with("link:")
-        || selector.starts_with("workspace:")
-    {
-        return None;
-    }
-
-    let name = if let Some(stripped) = selector.strip_prefix('@') {
-        if let Some(index) = stripped.find('@') {
-            &selector[..index + 1]
-        } else {
-            let mut parts = selector.split('/');
-            match (parts.next(), parts.next(), parts.next()) {
-                (Some(scope), Some(package), Some(_version)) => {
-                    &selector[..scope.len() + 1 + package.len()]
-                }
-                _ => selector,
-            }
-        }
-    } else if let Some(index) = selector.find('@') {
-        &selector[..index]
-    } else {
-        let mut parts = selector.split('/');
-        match (parts.next(), parts.next()) {
-            (Some(name), Some(version)) if looks_like_version(version) => name,
-            _ => selector,
-        }
-    };
-    let name = name.trim_end_matches(':');
-    (!name.is_empty()
-        && name
-            .chars()
-            .any(|character| character.is_ascii_alphabetic()))
-    .then_some(name)
-}
-
-/// Reads the version of `name` from a selector such as `/name@1.2.3(peer)`.
-fn selector_version<'a>(selector: &'a str, name: &str) -> Option<&'a str> {
-    let rest = selector
-        .trim()
-        .trim_matches(['\'', '"'])
-        .trim_start_matches('/')
-        .strip_prefix(name)?
-        .strip_prefix(['@', '/'])?;
-    let version = rest.split(['(', '_']).next()?;
-    looks_like_version(version).then_some(version)
-}
-
 fn looks_like_version(value: &str) -> bool {
     value
         .chars()
         .next()
         .is_some_and(|character| character.is_ascii_digit() || character == 'v')
-}
-
-fn is_lock_metadata_key(value: &str) -> bool {
-    matches!(
-        value,
-        "" | "dependencies"
-            | "devDependencies"
-            | "optionalDependencies"
-            | "peerDependencies"
-            | "resolutions"
-            | "packages"
-            | "workspaces"
-            | "version"
-            | "name"
-    )
 }
 
 fn string_field<'a>(
@@ -1831,18 +1838,31 @@ mod tests {
         let known: Vec<_> = report
             .findings
             .iter()
-            .filter(|finding| finding.kind == SecurityFindingKind::KnownMaliciousPackage)
+            .filter(|finding| is_incident(finding.kind))
             .collect();
 
-        // One for the manifest, which has only a range, and one per version.
-        let versions: Vec<_> = known
-            .iter()
-            .map(|finding| finding.version.as_deref())
-            .collect();
-        assert_eq!(versions, [None, Some("1.2.9"), Some("1.2.8")]);
-        for finding in known {
+        // The lockfile gives the versions, so the range of the manifest adds
+        // nothing. Only the affected version is a confirmed incident.
+        assert_eq!(known.len(), 2);
+        for (finding, version, kind, exposure) in [
+            (
+                known[0],
+                "1.2.9",
+                SecurityFindingKind::KnownMaliciousPackage,
+                IncidentExposure::Affected,
+            ),
+            (
+                known[1],
+                "1.2.8",
+                SecurityFindingKind::PackageIncident,
+                IncidentExposure::NotAffected,
+            ),
+        ] {
+            assert_eq!(finding.version.as_deref(), Some(version));
+            assert_eq!(finding.kind, kind);
             let guidance = finding.guidance.as_ref().unwrap();
             let incident = guidance.incident.as_ref().unwrap();
+            assert_eq!(incident.exposure, exposure);
             assert_eq!(guidance.impact, ThreatImpact::SupplyChainCompromise);
             assert_eq!(guidance.condition, ExecutionCondition::PackageUse);
             assert_eq!(incident.affected_versions, ["1.2.9", "1.3.9", "2.3.9"]);
@@ -1876,37 +1896,220 @@ mod tests {
     }
 
     #[test]
-    fn selector_versions_belong_to_the_named_package() {
-        for (selector, name, expected) in [
-            ("rc@1.2.9", "rc", Some("1.2.9")),
-            ("/rc/1.2.9", "rc", Some("1.2.9")),
-            ("/@scope/rc@2.0.0(react@18.0.0)", "@scope/rc", Some("2.0.0")),
-            ("rc@workspace:packages/rc", "rc", None),
-            ("rc", "rc", None),
-            ("rc-tree@1.0.0", "rc", None),
+    fn package_names_come_from_the_innermost_folder_and_every_pnpm_format() {
+        for (path, expected) in [
+            ("node_modules/rc", Some("rc")),
+            ("node_modules/@scope/rc", Some("@scope/rc")),
+            ("node_modules/a/node_modules/rc", Some("rc")),
+            ("node_modules/@a/b/node_modules/@c/d", Some("@c/d")),
+            ("packages/app/node_modules/rc", Some("rc")),
+            ("packages/rc", None),
+            ("my_node_modules/rc", None),
+            ("", None),
         ] {
-            assert_eq!(selector_version(selector, name), expected, "{selector}");
+            assert_eq!(dependency::npm_package_at(path), expected, "{path}");
+        }
+        for (selector, name, version) in [
+            ("rc@1.2.9", "rc", "1.2.9"),
+            ("/rc/1.2.9", "rc", "1.2.9"),
+            ("/event-stream@3.3.6", "event-stream", "3.3.6"),
+            ("/event-stream/3.3.6", "event-stream", "3.3.6"),
+            ("@scope/package@1.0.0", "@scope/package", "1.0.0"),
+            ("/@scope/package/1.0.0", "@scope/package", "1.0.0"),
+            ("/@scope/rc@2.0.0(react@18.0.0)", "@scope/rc", "2.0.0"),
+            ("/rc/1.2.9_react@17.0.0", "rc", "1.2.9"),
+        ] {
+            assert_eq!(
+                dependency::pnpm_package(selector),
+                Some((name.to_owned(), version.to_owned())),
+                "{selector}"
+            );
+        }
+        assert_eq!(dependency::pnpm_package("rc"), None);
+    }
+
+    fn incidents(report: &SecurityReport) -> Vec<(&str, Option<&str>, RiskLevel)> {
+        report
+            .findings
+            .iter()
+            .filter(|finding| is_incident(finding.kind))
+            .map(|finding| {
+                (
+                    finding.package.as_deref().unwrap(),
+                    finding.version.as_deref(),
+                    finding.risk_level,
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn nested_npm_packages_are_named_and_workspace_links_are_not_findings() {
+        let temp_dir = TempDir::new().unwrap();
+        fs::write(temp_dir.path().join("package.json"), r#"{"name":"demo"}"#).unwrap();
+        fs::write(
+            temp_dir.path().join("package-lock.json"),
+            r#"{"lockfileVersion": 3, "packages": {
+                "": {"name": "demo", "workspaces": ["packages/*"]},
+                "packages/rc": {"name": "rc", "version": "1.2.9"},
+                "node_modules/rc": {"resolved": "packages/rc", "link": true},
+                "node_modules/a": {"version": "1.0.0"},
+                "node_modules/a/node_modules/event-stream": {"version": "3.3.6"},
+                "node_modules/a/node_modules/@scope/b": {
+                    "version": "1.0.0", "resolved": "https://packages.example.test/b.tgz"
+                },
+                "node_modules/alias": {"name": "coa", "version": "2.0.3"}
+            }}"#,
+        )
+        .unwrap();
+
+        let report = scan(temp_dir.path(), &[Ecosystem::Node]).unwrap();
+
+        assert_eq!(
+            incidents(&report),
+            [
+                ("event-stream", Some("3.3.6"), RiskLevel::Critical),
+                ("coa", Some("2.0.3"), RiskLevel::Critical),
+            ]
+        );
+        let untrusted: Vec<_> = report
+            .findings
+            .iter()
+            .filter(|finding| finding.kind == SecurityFindingKind::UntrustedDependency)
+            .map(|finding| finding.package.as_deref())
+            .collect();
+        assert_eq!(untrusted, [Some("@scope/b")]);
+    }
+
+    #[test]
+    fn a_name_alone_is_never_a_confirmed_incident() {
+        let temp_dir = TempDir::new().unwrap();
+        fs::write(
+            temp_dir.path().join("package.json"),
+            r#"{"name":"demo","dependencies":{
+                "rc":"^1.2.8", "coa":"2.0.3", "crossenv":"^7.0.0", "x":"npm:event-stream@3.3.6"
+            }}"#,
+        )
+        .unwrap();
+
+        let report = scan(temp_dir.path(), &[Ecosystem::Node]).unwrap();
+
+        assert_eq!(
+            incidents(&report),
+            [
+                ("coa", Some("2.0.3"), RiskLevel::Critical),
+                // Every version of this package was malicious.
+                ("crossenv", None, RiskLevel::Critical),
+                ("rc", None, RiskLevel::Medium),
+                ("event-stream", Some("3.3.6"), RiskLevel::Critical),
+            ]
+        );
+    }
+
+    #[test]
+    fn version_ranges_and_placeholders_of_incidents_are_told_apart() {
+        for (name, version, expected) in [
+            ("node-ipc", "11.1.0", IncidentExposure::Affected),
+            ("node-ipc", "1.1.0", IncidentExposure::NotAffected),
+            ("node-ipc", "12.0.0", IncidentExposure::NotAffected),
+            ("crossenv", "7.0.0", IncidentExposure::Affected),
+            ("crossenv", "0.0.1-security", IncidentExposure::NotAffected),
+        ] {
+            let known = known_compromised_package(name).unwrap();
+            assert_eq!(exposure(known, Some(version)), expected, "{name} {version}");
         }
     }
 
     #[test]
-    fn package_selector_supports_scoped_and_unscoped_names() {
+    fn the_lockfile_of_a_workspace_answers_for_the_ranges_of_its_members() {
+        let temp_dir = TempDir::new().unwrap();
+        let member = temp_dir.path().join("packages/app");
+        fs::create_dir_all(&member).unwrap();
+        fs::write(
+            temp_dir.path().join("package.json"),
+            r#"{"name":"demo","workspaces":["packages/*"]}"#,
+        )
+        .unwrap();
+        fs::write(
+            member.join("package.json"),
+            r#"{"name":"app","dependencies":{"rc":"^1.2.8"}}"#,
+        )
+        .unwrap();
+        fs::write(
+            temp_dir.path().join("package-lock.json"),
+            r#"{"lockfileVersion": 3, "packages": {
+                "": {"name": "demo"}, "packages/app": {"version": "1.0.0"},
+                "node_modules/rc": {"version": "1.2.8"}
+            }}"#,
+        )
+        .unwrap();
+
+        let report = scan(temp_dir.path(), &[Ecosystem::Node]).unwrap();
+
+        assert_eq!(incidents(&report), [("rc", Some("1.2.8"), RiskLevel::Low)]);
+    }
+
+    #[test]
+    fn npm_incidents_do_not_apply_to_crates_of_the_same_name() {
+        let temp_dir = TempDir::new().unwrap();
+        fs::write(
+            temp_dir.path().join("Cargo.toml"),
+            "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n[dependencies]\nrc = \"1.2.9\"\n",
+        )
+        .unwrap();
+        fs::write(
+            temp_dir.path().join("Cargo.lock"),
+            "version = 4\n[[package]]\nname = \"rc\"\nversion = \"1.2.9\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n",
+        )
+        .unwrap();
+
+        let report = scan(temp_dir.path(), &[Ecosystem::Rust]).unwrap();
+        assert_eq!(incidents(&report), []);
+    }
+
+    #[test]
+    fn bun_and_old_pnpm_entries_are_read_without_false_sources() {
+        let temp_dir = TempDir::new().unwrap();
+        fs::write(temp_dir.path().join("package.json"), r#"{"name":"demo"}"#).unwrap();
+        fs::write(
+            temp_dir.path().join("bun.lock"),
+            r#"{
+                "lockfileVersion": 1,
+                "workspaces": {
+                    "": {"name": "demo", "dependencies": {"app": "workspace:*", "rc": "^1.2.8"}},
+                },
+                "packages": {
+                    "app": ["app@workspace:packages/app"],
+                    "rc": ["rc@1.2.8", "", {"dependencies": {"ini": "~1.3.0"}}, "sha512-a/b=="],
+                    "x/event-stream": ["event-stream@3.3.6", "", {}, "sha512-a/b=="],
+                    "@s/tool": ["@s/tool@github:owner/tool#abc", {}, "owner-tool-abc"],
+                },
+            }"#,
+        )
+        .unwrap();
+        fs::write(
+            temp_dir.path().join("pnpm-lock.yaml"),
+            "lockfileVersion: 5.4\npackages:\n  /left-pad/1.3.0:\n    resolution: {integrity: sha512-a}\n  github.com/owner/tool/abc:\n    resolution: {tarball: https://codeload.github.com/owner/tool/tar.gz/abc}\n    name: tool\n    version: 1.0.0\n",
+        )
+        .unwrap();
+
+        let report = scan(temp_dir.path(), &[Ecosystem::Node]).unwrap();
+
         assert_eq!(
-            package_name_from_selector("@scope/package@1.0.0"),
-            Some("@scope/package")
+            incidents(&report),
+            [
+                ("rc", Some("1.2.8"), RiskLevel::Low),
+                ("event-stream", Some("3.3.6"), RiskLevel::Critical),
+            ]
         );
-        assert_eq!(
-            package_name_from_selector("/event-stream@3.3.6"),
-            Some("event-stream")
-        );
-        assert_eq!(
-            package_name_from_selector("/@scope/package/1.0.0"),
-            Some("@scope/package")
-        );
-        assert_eq!(
-            package_name_from_selector("/event-stream/3.3.6"),
-            Some("event-stream")
-        );
+        let mut untrusted: Vec<_> = report
+            .findings
+            .iter()
+            .filter(|finding| finding.kind == SecurityFindingKind::UntrustedDependency)
+            .map(|finding| finding.package.as_deref().unwrap())
+            .collect();
+        untrusted.sort_unstable();
+        assert_eq!(untrusted, ["@s/tool", "tool"]);
     }
 
     #[test]
