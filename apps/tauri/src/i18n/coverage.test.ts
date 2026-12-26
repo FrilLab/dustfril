@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import ts from 'typescript';
+import { type ESTree, parseSync, Visitor } from 'vite';
 import { describe, expect, it } from 'vitest';
 import { ja, ko } from './dictionaries';
 import { translatorFor } from './language';
@@ -22,7 +22,9 @@ const visible = /^(aria-label|title|placeholder|label|description|empty|action|d
 
 /** Text in the user interface that no dictionary has. */
 function untranslated(path: string, code: string): string[] {
-  const file = ts.createSourceFile(path, code, ts.ScriptTarget.Latest, true);
+  const { program, errors } = parseSync(path, code);
+  // Without this a file that cannot be parsed would look translated.
+  expect(errors, path).toEqual([]);
   const missing: string[] = [];
   const check = (found: string) => {
     const key = found.replace(/\s+/g, ' ').trim();
@@ -31,36 +33,43 @@ function untranslated(path: string, code: string): string[] {
       missing.push(`${path}: ${key}`);
     }
   };
-  const literals = (node: ts.Node) => {
-    if (ts.isStringLiteralLike(node)) {
-      check(node.text);
-    } else if (ts.isTemplateExpression(node)) {
-      check(node.head.text);
-      node.templateSpans.forEach((span) => check(span.literal.text));
-    } else if (ts.isConditionalExpression(node)) {
-      literals(node.whenTrue);
-      literals(node.whenFalse);
-    } else if (ts.isParenthesizedExpression(node) || ts.isJsxExpression(node)) {
-      ts.forEachChild(node, literals);
+  const literals = (node: ESTree.Node) => {
+    if (node.type === 'Literal' && typeof node.value === 'string') {
+      check(node.value);
+    } else if (node.type === 'TemplateLiteral') {
+      node.quasis.forEach((quasi) => check(quasi.value.cooked ?? ''));
+    } else if (node.type === 'ConditionalExpression') {
+      literals(node.consequent);
+      literals(node.alternate);
+    } else if (node.type === 'ParenthesizedExpression' || node.type === 'JSXExpressionContainer') {
+      literals(node.expression);
     }
   };
-  const visit = (node: ts.Node) => {
-    if (ts.isJsxText(node)) {
-      check(node.text);
-    } else if (ts.isJsxExpression(node) && !ts.isJsxAttribute(node.parent)) {
-      literals(node);
-    } else if (ts.isJsxAttribute(node) && visible.test(node.name.getText()) && node.initializer) {
-      literals(node.initializer);
-    } else if (ts.isPropertyAssignment(node) && visible.test(node.name.getText())) {
-      literals(node.initializer);
-    } else if (ts.isCallExpression(node) && node.expression.getText() === 't') {
-      node.arguments.slice(0, 1).forEach(literals);
-    } else if (ts.isCallExpression(node) && node.expression.getText() === 'countLabel') {
-      node.arguments.slice(2).forEach(literals);
+  const children = (node: ESTree.JSXElement | ESTree.JSXFragment) => {
+    for (const child of node.children) {
+      if (child.type === 'JSXText') check(child.value);
+      else literals(child);
     }
-    ts.forEachChild(node, visit);
   };
-  visit(file);
+  new Visitor({
+    JSXElement: children,
+    JSXFragment: children,
+    JSXAttribute(node) {
+      if (node.name.type === 'JSXIdentifier' && visible.test(node.name.name) && node.value) {
+        literals(node.value);
+      }
+    },
+    Property(node) {
+      if (!node.computed && node.key.type === 'Identifier' && visible.test(node.key.name)) {
+        literals(node.value);
+      }
+    },
+    CallExpression(node) {
+      if (node.callee.type !== 'Identifier') return;
+      if (node.callee.name === 't') node.arguments.slice(0, 1).forEach(literals);
+      if (node.callee.name === 'countLabel') node.arguments.slice(2).forEach(literals);
+    },
+  }).visit(program);
   return missing;
 }
 
@@ -91,7 +100,7 @@ describe('translations', () => {
     expect(Object.keys(core).length).toBeGreaterThan(50);
     const missing = Object.entries(core).flatMap(([path, file]) => {
       const code = file.split('#[cfg(test)]\nmod tests')[0].replace(/^\s*\/\/.*$/gm, '');
-      return [...code.matchAll(/"((?:[^"\\\n]|\\.|\\\n\s*)*)"/g)]
+      return [...code.matchAll(/"((?:[^"\\\n]|\\.|\\\n)*)"/g)]
         .map(([, literal]) => literal.replace(/\\\n\s*/g, '').replace(/\\"/g, '"'))
         .filter((sentence) => /^[A-Z][^{}]* .*[a-z)]\.$/.test(sentence))
         .map((sentence) => sentence.replace(/\{[^}]*\}/g, '7'))
