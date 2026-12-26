@@ -27,6 +27,7 @@ pub fn execute(command: WorkspaceCommands) -> bool {
         WorkspaceCommands::Include { path } => change(PreferenceChange::RemoveExclusion { path }),
         WorkspaceCommands::Keep { path } => change(PreferenceChange::Keep { path }),
         WorkspaceCommands::Unkeep { path } => change(PreferenceChange::StopKeeping { path }),
+        WorkspaceCommands::KeepHistory { days } => change(PreferenceChange::KeepHistory { days }),
         WorkspaceCommands::Scan(args) => scan(args),
     };
     result.unwrap_or_else(|error| {
@@ -139,6 +140,9 @@ fn print_preferences(preferences: &Preferences) {
     }
     print_paths("Kept (never cleaned)", &preferences.kept);
     print_paths("Excluded (never scanned)", &preferences.exclusions);
+    if let Some(days) = preferences.history_days {
+        println!("Activity is kept for {days} day(s)");
+    }
 }
 
 fn print_paths(title: &str, paths: &[PathBuf]) {

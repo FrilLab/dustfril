@@ -3,6 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -14,6 +15,7 @@ use crate::{
     },
     persist,
     review::restore,
+    workspaces,
 };
 
 const HISTORY_VERSION: u32 = 1;
@@ -30,8 +32,9 @@ struct ActivityHistoryFile {
 /// Appends a unified activity record to the local history.
 pub fn record(activity: ActivityRecord) -> DustResult<()> {
     let path = history_path()?;
+    let oldest = oldest_kept();
 
-    persist::with_lock(&path, || append_record(&path, activity))
+    persist::with_lock(&path, || append_record(&path, activity, oldest))
 }
 
 /// Records a scan operation in the unified activity history.
@@ -92,8 +95,9 @@ pub fn record_security_failure(
 /// Loads all activity records, migrating a legacy cleanup history when needed.
 pub fn load_all() -> DustResult<Vec<ActivityRecord>> {
     let path = history_path()?;
+    let oldest = oldest_kept();
 
-    persist::with_lock(&path, || load_unlocked(&path))
+    persist::with_lock(&path, || load_kept(&path, oldest))
 }
 
 /// Clears only the unified activity history.
@@ -126,6 +130,23 @@ pub fn history_path() -> io::Result<PathBuf> {
     persist::state_path("history.json")
 }
 
+/// Read before the history is locked, because one lock covers both files.
+/// Nothing is forgotten when the preferences cannot be read.
+fn oldest_kept() -> Option<DateTime<Utc>> {
+    let days = workspaces::load().ok()?.history_days?;
+    Utc::now().checked_sub_signed(TimeDelta::days(days.into()))
+}
+
+fn load_kept(path: &Path, oldest: Option<DateTime<Utc>>) -> DustResult<Vec<ActivityRecord>> {
+    let mut records = load_unlocked(path)?;
+    let known = records.len();
+    forget_before(&mut records, oldest);
+    if records.len() < known {
+        save(path, &records)?;
+    }
+    Ok(records)
+}
+
 fn load_unlocked(path: &Path) -> DustResult<Vec<ActivityRecord>> {
     if !path.exists() {
         return Ok(Vec::new());
@@ -145,11 +166,22 @@ fn load_unlocked(path: &Path) -> DustResult<Vec<ActivityRecord>> {
     Ok(records)
 }
 
-fn append_record(path: &Path, activity: ActivityRecord) -> DustResult<()> {
+fn append_record(
+    path: &Path,
+    activity: ActivityRecord,
+    oldest: Option<DateTime<Utc>>,
+) -> DustResult<()> {
     let mut records = load_unlocked(path)?;
+    forget_before(&mut records, oldest);
     records.push(activity);
     retain_latest(&mut records);
     save(path, &records)
+}
+
+fn forget_before(records: &mut Vec<ActivityRecord>, oldest: Option<DateTime<Utc>>) {
+    if let Some(oldest) = oldest {
+        records.retain(|record| record.timestamp >= oldest);
+    }
 }
 
 fn retain_latest(records: &mut Vec<ActivityRecord>) {
@@ -256,7 +288,6 @@ fn json_error(error: serde_json::Error) -> DustError {
 
 #[cfg(test)]
 mod tests {
-    use chrono::{DateTime, Utc};
     use fs2::FileExt;
     use serde_json::json;
     use tempfile::TempDir;
@@ -303,6 +334,37 @@ mod tests {
         let file: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
         assert_eq!(file["version"], 1);
         assert_eq!(file["records"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn activity_older_than_the_chosen_age_is_forgotten() {
+        let temp = TempDir::new().unwrap();
+        let path = temp.path().join("history.json");
+        let aged = |id: &str, days| ActivityRecord {
+            timestamp: Utc::now() - TimeDelta::days(days),
+            ..activity(id)
+        };
+        let oldest = |days| Some(Utc::now() - TimeDelta::days(days));
+        let ids = |records: Vec<ActivityRecord>| {
+            records
+                .into_iter()
+                .map(|record| record.id)
+                .collect::<Vec<_>>()
+        };
+        for record in [aged("old", 100), aged("recent", 40), aged("new", 1)] {
+            append_record(&path, record, None).unwrap();
+        }
+
+        assert_eq!(
+            ids(load_kept(&path, None).unwrap()),
+            ["old", "recent", "new"]
+        );
+        assert_eq!(
+            ids(load_kept(&path, oldest(90)).unwrap()),
+            ["recent", "new"]
+        );
+        append_record(&path, activity("last"), oldest(30)).unwrap();
+        assert_eq!(ids(load_unlocked(&path).unwrap()), ["new", "last"]);
     }
 
     #[test]
@@ -865,7 +927,10 @@ mod tests {
         let path = PathBuf::from(path);
 
         fs::write(ready_path, "ready").unwrap();
-        persist::with_lock(&path, || append_record(&path, activity("after-clear"))).unwrap();
+        persist::with_lock(&path, || {
+            append_record(&path, activity("after-clear"), None)
+        })
+        .unwrap();
         fs::write(done_path, "done").unwrap();
     }
 
@@ -904,6 +969,6 @@ mod tests {
     }
 
     fn record_to(path: &Path, activity: ActivityRecord) -> DustResult<()> {
-        persist::with_lock(path, || append_record(path, activity))
+        persist::with_lock(path, || append_record(path, activity, None))
     }
 }
