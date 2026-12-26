@@ -5,6 +5,8 @@ export type TabOption<T extends string> = {
   id: T;
   label: string;
   count?: number | null;
+  /** Draws a line before the tab, where another kind of page starts. */
+  startsGroup?: boolean;
 };
 
 type SubNavTabsProps<T extends string> = {
@@ -34,7 +36,7 @@ export function SubNavTabs<T extends string>({
               type="button"
               role="tab"
               aria-selected={selected}
-              className={`subnav-tab${selected ? ' subnav-tab-active' : ''}`}
+              className={`subnav-tab${selected ? ' subnav-tab-active' : ''}${option.startsGroup ? ' subnav-tab-group' : ''}`}
               onClick={() => onChange(option.id)}
             >
               <span>{t(option.label)}</span>

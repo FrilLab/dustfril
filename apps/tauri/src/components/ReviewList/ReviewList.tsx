@@ -172,6 +172,12 @@ export function ReviewList(props: ReviewListProps) {
                     key={`${candidate.provider}:${candidate.path}`}
                     candidate={candidate}
                     target={review.target?.kind}
+                    showKind={
+                      review.target
+                        ? kindLabel(candidate, review.target.kind) !== group.title
+                        : Boolean(candidate.judgement) ||
+                          new Set(group.candidates.map((item) => kindLabel(item))).size > 1
+                    }
                     selected={selected.has(candidate.path)}
                     disabled={busy}
                     onToggle={rows.toggle}
@@ -274,12 +280,15 @@ function groupByCategory(candidates: ReviewCandidate[], targetId: string) {
 const CandidateRow = memo(function CandidateRow({
   candidate,
   target,
+  showKind,
   selected,
   disabled,
   onToggle,
 }: {
   candidate: ReviewCandidate;
   target?: RelatedTarget['kind'];
+  /** The kind says something that the group does not. */
+  showKind: boolean;
   selected: boolean;
   disabled: boolean;
   onToggle: ToggleRow;
@@ -304,8 +313,10 @@ const CandidateRow = memo(function CandidateRow({
           <span className="cache-row-title">
             <strong>{candidateTitle(candidate, t)}</strong>
             <span className="candidate-badges">
-              <Badge tone="neutral">{t(kindLabel(candidate, target))}</Badge>
-              {candidate.judgement ? null : (
+              {showKind ? <Badge tone="neutral">{t(kindLabel(candidate, target))}</Badge> : null}
+              {/* In a list without a target every item is found by its known place. */}
+              {candidate.judgement ||
+              (!target && !candidate.shared && candidate.confidence === 'high') ? null : (
                 <Badge tone={candidate.shared ? 'warning' : confidenceTones[candidate.confidence]}>
                   {t(candidate.shared ? 'Shared by every project' : confidenceLabel(candidate))}
                 </Badge>
@@ -336,8 +347,12 @@ const CandidateRow = memo(function CandidateRow({
         )}
       </div>
 
+      {candidate.judgement ? <p>{translateMessage(t, candidate.judgement.reason)}</p> : null}
       <details className="cache-row-details">
-        <summary>{t('Details')}</summary>
+        <summary>
+          <span className="muted-copy">{translateMessage(t, candidate.impact)}</span>{' '}
+          <span className="cache-row-more">{t('Details')}</span>
+        </summary>
         <dl className="kv-grid">
           <Detail label={t('Path')} value={candidate.path} mono />
           <div className="kv-item">
@@ -355,8 +370,6 @@ const CandidateRow = memo(function CandidateRow({
           <Detail label={t('Last changed')} value={formatDate(candidate.lastModifiedMs, t)} />
         </dl>
       </details>
-      {candidate.judgement ? <p>{translateMessage(t, candidate.judgement.reason)}</p> : null}
-      <p className="muted-copy">{translateMessage(t, candidate.impact)}</p>
       {candidate.explanations?.map((explanation) => (
         <ItemExplanation key={explanation.name} explanation={explanation} />
       ))}

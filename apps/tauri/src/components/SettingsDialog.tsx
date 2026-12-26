@@ -1,9 +1,10 @@
 import { useEffect, useId, useState } from 'react';
-import { useTranslate } from '../i18n/language';
+import { useLanguage, type LanguagePreference } from '../i18n/language';
 import { translateMessage } from '../i18n/messages';
 import { loadDiagnostics } from '../lib/tauri';
 import { cleanupModePreference } from '../model/cleanupMode';
 import { searchEnginePreference, searchEngines, type SearchEngine } from '../model/webSearch';
+import { useTheme, type ThemePreference } from '../theme/theme';
 import type { DeleteMode } from '../types/workflow';
 import type { PreferenceChange, Preferences } from '../types/workspaces';
 import { ExportReport } from './ExportReport';
@@ -16,7 +17,7 @@ function historyDays(chosen?: number) {
   return [...new Set([30, 90, 365, ...(chosen ? [chosen] : [])])].sort((a, b) => a - b);
 }
 
-/** Choices that every page follows. Language and theme are in the sidebar. */
+/** Choices that every page follows. */
 export function SettingsDialog({
   preferences,
   error,
@@ -28,7 +29,8 @@ export function SettingsDialog({
   onChange: (change: PreferenceChange) => void;
   onClose: () => void;
 }) {
-  const t = useTranslate();
+  const { t, preference: language, setPreference: setLanguage } = useLanguage();
+  const { theme, setTheme } = useTheme();
   const id = useId();
   const engine = searchEnginePreference.use();
   const mode = cleanupModePreference.use();
@@ -49,10 +51,31 @@ export function SettingsDialog({
         <h2 id={`${id}-title`}>{t('Settings')}</h2>
       </div>
       <div className="settings-list">
+        <label htmlFor={`${id}-language`}>{t('Language')}</label>
+        <select
+          id={`${id}-language`}
+          data-autofocus
+          value={language}
+          onChange={(event) => setLanguage(event.currentTarget.value as LanguagePreference)}
+        >
+          <option value="system">{t('System language')}</option>
+          <option value="en">English</option>
+          <option value="ko">한국어</option>
+          <option value="ja">日本語</option>
+        </select>
+        <label htmlFor={`${id}-theme`}>{t('Color theme')}</label>
+        <select
+          id={`${id}-theme`}
+          value={theme}
+          onChange={(event) => setTheme(event.currentTarget.value as ThemePreference)}
+        >
+          <option value="system">{t('Auto')}</option>
+          <option value="light">{t('Light')}</option>
+          <option value="dark">{t('Dark')}</option>
+        </select>
         <label htmlFor={`${id}-mode`}>{t('Cleanup mode at first')}</label>
         <select
           id={`${id}-mode`}
-          data-autofocus
           value={mode}
           onChange={(event) => cleanupModePreference.set(event.currentTarget.value as DeleteMode)}
         >

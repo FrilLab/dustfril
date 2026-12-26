@@ -40,4 +40,39 @@ describe('ReviewList', () => {
 
     expect(onScreen).toEqual([true, false]);
   });
+
+  it('marks only what sets an item apart, and keeps every warning', () => {
+    const candidate = (name: string, changes: Partial<Parameters<typeof reviewCandidate>[0]>) =>
+      reviewCandidate({ id: name, owner: 'Tool', name, path: `/fake/${name}`, ...changes });
+    render(
+      <ReviewList
+        label="Caches"
+        review={{
+          ...review('r', {}),
+          candidates: [
+            candidate('sure', { confidence: 'high', shared: false }),
+            candidate('guess', { confidence: 'low', shared: false }),
+            candidate('shared', { confidence: 'high', shared: true }),
+            candidate('account', { confidence: 'high', consequences: ['signsOut'] }),
+          ],
+        }}
+        busy={false}
+        onRunningChange={vi.fn()}
+        onFinished={vi.fn()}
+      />,
+    );
+    const badges = (name: string) =>
+      [
+        ...screen
+          .getByRole('checkbox', { name: `Select Tool ${name}` })
+          .closest('article')!
+          .querySelectorAll('.ui-badge'),
+      ].map((badge) => badge.textContent);
+    expect(badges('sure')).toEqual([]);
+    expect(badges('guess')).toHaveLength(1);
+    expect(badges('shared')).toEqual(['Shared by every project']);
+    expect(badges('account')).toContain('May sign you out');
+    // The confidence of the others is one click away.
+    expect(screen.getAllByText(/^Evidence/)).toHaveLength(4);
+  });
 });

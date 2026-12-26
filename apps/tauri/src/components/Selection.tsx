@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslate } from '../i18n/language';
 import { formatBytes, formatCount } from '../lib/format';
 import {
@@ -159,6 +159,8 @@ type SelectionBarProps = {
   mode: DeleteMode;
   onModeChange: (mode: DeleteMode) => void;
   busy: boolean;
+  /** Another way to select items, beside the others. */
+  goal?: ReactNode;
   /** Receives the selected paths that are shown, and no others. */
   onReview: (paths: string[]) => void;
 };
@@ -176,32 +178,7 @@ export function SelectionBar(props: SelectionBarProps) {
 
   return (
     <div className="workspace-controls selection-bar">
-      <div className="cleanup-mode-control">
-        <span className="control-label">{t('Mode')}</span>
-        <div className="mode-toggle" role="group" aria-label={t('Cleanup mode')}>
-          {(['Trash', 'Permanent'] as const).map((mode) => {
-            const active = props.mode === mode;
-            return (
-              <button
-                key={mode}
-                type="button"
-                className={
-                  active
-                    ? `mode-active${mode === 'Permanent' ? ' mode-active-danger' : ''}`
-                    : undefined
-                }
-                aria-pressed={active}
-                disabled={props.busy}
-                onClick={() => props.onModeChange(mode)}
-              >
-                {t(mode === 'Trash' ? 'Move to Trash' : 'Delete permanently')}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="cleanup-selection-summary">
+      <div className="selection-tools">
         <Button
           variant="ghost"
           size="sm"
@@ -229,6 +206,10 @@ export function SelectionBar(props: SelectionBarProps) {
         >
           {t('Clear selection')}
         </Button>
+        {props.goal}
+      </div>
+
+      <div className="cleanup-selection-summary">
         <span className="selection-totals" aria-live="polite">
           <span>
             {t('{count} selected', { count: formatCount(totals.count) })} · {formatBytes(totals.bytes)}
@@ -258,6 +239,27 @@ export function SelectionBar(props: SelectionBarProps) {
             </small>
           ) : null}
         </span>
+        <div className="mode-toggle" role="group" aria-label={t('Cleanup mode')}>
+          {(['Trash', 'Permanent'] as const).map((mode) => {
+            const active = props.mode === mode;
+            return (
+              <button
+                key={mode}
+                type="button"
+                className={
+                  active
+                    ? `mode-active${mode === 'Permanent' ? ' mode-active-danger' : ''}`
+                    : undefined
+                }
+                aria-pressed={active}
+                disabled={props.busy}
+                onClick={() => props.onModeChange(mode)}
+              >
+                {t(mode === 'Trash' ? 'Move to Trash' : 'Delete permanently')}
+              </button>
+            );
+          })}
+        </div>
         <Button
           variant={props.mode === 'Permanent' ? 'danger' : 'primary'}
           size="sm"

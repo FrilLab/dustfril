@@ -302,11 +302,9 @@ export function useAppState() {
         count:
           config.key === 'workspace' && analysisResult !== null
             ? workspaceArtifacts.length
-            : config.key === 'history'
-              ? historyEntries.length
-              : null,
+            : null,
       })),
-    [analysisResult, historyEntries.length, workspaceArtifacts.length],
+    [analysisResult, workspaceArtifacts.length],
   );
 
   const canAnalyze = busyAction === null && root.length > 0;

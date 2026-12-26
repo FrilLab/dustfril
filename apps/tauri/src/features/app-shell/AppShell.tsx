@@ -32,8 +32,10 @@ import {
   securitySubViews,
   type CleanupSubView,
   type DependencySubView,
+  type SecuritySubView,
   type SidebarCategory,
 } from '../../model/categories';
+import { Button } from '../../components/ui/Button';
 import { StatusBanner } from '../../components/ui/StatusBanner';
 import {
   cacheCheck,
@@ -50,9 +52,10 @@ import type { CleanupResultResponse } from '../../types/workflow';
 import { AppHeader } from './components/AppHeader';
 import { CleanupOverview } from './components/CleanupOverview';
 import { ProjectFacts, type ProjectPage } from './components/ProjectFacts';
-import { ScopePanel } from './components/ScopePanel';
+import { LowSpaceWarnings, ScopePanel } from './components/ScopePanel';
 import { useCleanupOverview } from './hooks/useCleanupOverview';
-import { useExecutableIntegrity } from './hooks/useExecutableIntegrity';
+import { defaultIntegrityTools, useExecutableIntegrity } from './hooks/useExecutableIntegrity';
+import { useSequence } from './hooks/useSequence';
 import { useAppState } from './hooks/useAppState';
 import { useExplorer } from './hooks/useExplorer';
 import { useCleanableScan, useReviewScan } from './hooks/useReviewScan';
@@ -134,6 +137,23 @@ export function AppShell() {
     ],
     [app.cleanupPlan],
   );
+
+  const securityChecks = useSequence([
+    { run: app.handleSecurityScan, stop: () => app.runningCheck?.stop() },
+    { run: app.handleWorkflowSecurityScan, stop: () => app.runningCheck?.stop() },
+    { run: () => environment.scan(app.scopePaths), stop: environment.stop },
+    { run: () => executableIntegrity.scan(defaultIntegrityTools), stop: executableIntegrity.stop },
+  ]);
+  /** Findings per page. Null until its check has a result. */
+  const securityCounts: Record<SecuritySubView, number | null> = {
+    'supply-chain': operationData(app.securityOperation)?.findings.length ?? null,
+    'github-actions': operationData(app.workflowOperation)?.findings.length ?? null,
+    'developer-environment': environment.review?.findings.length ?? null,
+    'executable-integrity':
+      executableIntegrity.result?.checks.filter(({ status }) =>
+        ['contentChanged', 'resolvedPathChanged'].includes(status),
+      ).length ?? null,
+  };
 
   /** Opens the page where the items of a check can be reviewed and removed. */
   function openCheck(check: CleanupCheckId) {
@@ -300,6 +320,7 @@ export function AppShell() {
             busyLabel={busyLabel && t(busyLabel)}
             check={executableIntegrity.running ? executableIntegrity : app.runningCheck}
             showAnalyzeAction={showAnalyzeAction}
+            analyzeIsSecondary={app.activeCategory === 'overview'}
             canAnalyze={app.canAnalyze}
             workspaces={app.preferences.workspaces.map(({ path }) => path)}
             allWorkspaces={app.allWorkspaces}
@@ -341,12 +362,12 @@ export function AppShell() {
                   storageSummary={app.storageSummary}
                   volume={app.volume}
                   artifacts={app.workspaceArtifacts}
-                  candidates={app.cleanupPlan?.candidates ?? []}
                   reclaimableBytes={app.cleanupPlan?.reclaimableSizeBytes ?? 0}
                   historyEntries={app.historyEntries}
                   error={app.workspaceMessage}
                   onInspectArtifact={app.openWorkspaceArtifact}
                   onOpenHistory={app.openActivityHistory}
+                  notice={<LowSpaceWarnings volumes={app.volumes} preferences={app.preferences} />}
                   cleanup={
                     <CleanupOverview
                       overview={cleanupOverview}
@@ -552,9 +573,29 @@ export function AppShell() {
                 <div className="security-shell">
                   <SubNavTabs
                     label="Security tools"
-                    options={securitySubViews}
+                    options={securitySubViews.map((tab) => ({ ...tab, count: securityCounts[tab.id] }))}
                     value={app.securitySubView}
                     onChange={app.setSecuritySubView}
+                    trailing={
+                      securityChecks.running ? (
+                        <Button
+                          variant="secondary"
+                          onClick={securityChecks.stop}
+                          disabled={securityChecks.stopping}
+                        >
+                          {t(securityChecks.stopping ? 'Stopping…' : 'Stop all')}
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="secondary"
+                          title={t('Runs the four local checks one after another. Nothing is sent.')}
+                          disabled={!app.canScanSecurity || environment.running || executableIntegrity.busy}
+                          onClick={securityChecks.start}
+                        >
+                          {t('Run all checks')}
+                        </Button>
+                      )
+                    }
                   />
                   {app.securitySubView === 'supply-chain' ? (
                     <SupplyChainView
@@ -599,10 +640,7 @@ export function AppShell() {
                 <div className="history-shell">
                   <SubNavTabs
                     label="History views"
-                    options={historySubViews.map((tab) => ({
-                      ...tab,
-                      count: tab.id === 'activity' ? app.historyEntries.length : null,
-                    }))}
+                    options={historySubViews}
                     value={app.historySubView}
                     onChange={app.setHistorySubView}
                   />

@@ -6,6 +6,7 @@ import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { countLabel, useTranslate } from '../../../i18n/language';
 import { translateMessage } from '../../../i18n/messages';
+import { formatBytes, formatDate } from '../../../lib/format';
 import type {
   IntegrityCheck,
   IntegrityStatus,
@@ -346,8 +347,8 @@ function IntegrityCheckRow({
           {previous ? (
             <Evidence label="Previous resolved path" value={previous.resolvedPath} mono />
           ) : null}
-          {current ? <Evidence label="Observed at" value={current.observedAt} /> : null}
-          {current ? <Evidence label="Size" value={t('{count} bytes', { count: current.sizeBytes })} /> : null}
+          {current ? <Evidence label="Observed at" value={formatDate(Date.parse(current.observedAt), t)} /> : null}
+          {current ? <Evidence label="Size" value={formatBytes(current.sizeBytes)} /> : null}
         </dl>
 
         {current ? (

@@ -29,6 +29,23 @@ export function CleanupOverview({ overview, busy, onOpen }: CleanupOverviewProps
     !overview.stopped &&
     checks.every(({ state }) => state === 'done' || state === 'unsupported');
 
+  const checkList = (
+    <ul className="scope-list" aria-label={t('Checks')}>
+      {checks.map((check) => (
+        <li key={check.id} className="cleanup-check">
+          <span className="cleanup-check-name">{t(checkLabels[check.id])}</span>
+          <span
+            className="muted-copy"
+            role={check.state === 'running' ? 'status' : undefined}
+          >
+            {t(checkStateLabels[check.state])}
+            {check.detail ? ` · ${check.detail}` : ''}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
     <section className="view-section" aria-labelledby="cleanup-overview-heading">
       <div className="view-section-header">
@@ -53,11 +70,13 @@ export function CleanupOverview({ overview, busy, onOpen }: CleanupOverviewProps
           </Button>
         )}
       </div>
-      <p className="muted-copy">
-        {t(
-          'Looks through the open folder, the developer caches, and what removed applications left behind. Nothing is changed or sent anywhere.',
-        )}
-      </p>
+      {started ? null : (
+        <p className="muted-copy">
+          {t(
+            'Looks through the open folder, the developer caches, and what removed applications left behind. Nothing is changed or sent anywhere.',
+          )}
+        </p>
+      )}
 
       {overview.error ? (
         <StatusBanner tone="danger" role="alert">
@@ -74,22 +93,7 @@ export function CleanupOverview({ overview, busy, onOpen }: CleanupOverviewProps
         </StatusBanner>
       ) : null}
 
-      {started ? (
-        <ul className="scope-list" aria-label={t('Checks')}>
-          {checks.map((check) => (
-            <li key={check.id} className="cleanup-check">
-              <span className="cleanup-check-name">{t(checkLabels[check.id])}</span>
-              <span
-                className="muted-copy"
-                role={check.state === 'running' ? 'status' : undefined}
-              >
-                {t(checkStateLabels[check.state])}
-                {check.detail ? ` · ${check.detail}` : ''}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {started && !complete ? checkList : null}
 
       {summary
         ? verdicts.map(({ verdict, title }) => {
@@ -106,6 +110,12 @@ export function CleanupOverview({ overview, busy, onOpen }: CleanupOverviewProps
             ) : null;
           })
         : null}
+      {complete ? (
+        <details className="quiet-details">
+          <summary>{t('What was checked')}</summary>
+          {checkList}
+        </details>
+      ) : null}
     </section>
   );
 }

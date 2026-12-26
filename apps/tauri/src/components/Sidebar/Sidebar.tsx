@@ -4,20 +4,16 @@ import {
   CachesIcon,
   DependenciesIcon,
   HistoryIcon,
-  MonitorIcon,
-  MoonIcon,
   OverviewIcon,
   SearchIcon,
   SecurityIcon,
   SettingsIcon,
-  SunIcon,
   WorkspaceIcon,
 } from '../icons';
 import { shortcutLabel } from '../../lib/platform';
 import { IconButton } from '../ui/IconButton';
 import type { CategoryConfig, SidebarCategory } from '../../model/categories';
-import { useLanguage, type LanguagePreference } from '../../i18n/language';
-import { useTheme, type ThemePreference } from '../../theme/theme';
+import { useTranslate } from '../../i18n/language';
 
 export type SidebarEntry = CategoryConfig & {
   count: number | null;
@@ -41,19 +37,8 @@ const NAV_ICONS: Record<SidebarCategory, ReactNode> = {
   history: <HistoryIcon />,
 };
 
-const THEME_OPTIONS: ReadonlyArray<{
-  value: ThemePreference;
-  label: string;
-  icon: ReactNode;
-}> = [
-  { value: 'light', label: 'Light', icon: <SunIcon /> },
-  { value: 'dark', label: 'Dark', icon: <MoonIcon /> },
-  { value: 'system', label: 'Auto', icon: <MonitorIcon /> },
-];
-
 export function Sidebar(props: SidebarProps) {
-  const { theme, setTheme } = useTheme();
-  const { t, preference, setPreference } = useLanguage();
+  const t = useTranslate();
 
   return (
     <aside className="app-sidebar">
@@ -102,36 +87,6 @@ export function Sidebar(props: SidebarProps) {
             icon={<SettingsIcon />}
             onClick={props.onOpenSettings}
           />
-        </div>
-        <select
-          className="language-select"
-          aria-label={t('Language')}
-          value={preference}
-          onChange={(event) => setPreference(event.currentTarget.value as LanguagePreference)}
-        >
-          <option value="system">{t('System language')}</option>
-          <option value="en">English</option>
-          <option value="ko">한국어</option>
-          <option value="ja">日本語</option>
-        </select>
-        <div className="theme-switcher" role="group" aria-label={t('Color theme')}>
-          {THEME_OPTIONS.map((option) => {
-            const active = theme === option.value;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                className={`theme-option${active ? ' theme-option-active' : ''}`}
-                aria-pressed={active}
-                aria-label={t(`${option.label} theme`)}
-                title={t(`${option.label} theme`)}
-                onClick={() => setTheme(option.value)}
-              >
-                {option.icon}
-                <span className="theme-option-label">{t(option.label)}</span>
-              </button>
-            );
-          })}
         </div>
       </div>
     </aside>

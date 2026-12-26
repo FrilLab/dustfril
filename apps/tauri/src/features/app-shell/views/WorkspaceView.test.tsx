@@ -86,7 +86,7 @@ describe('WorkspaceView information hierarchy', () => {
   it('keeps policy, contextual filters, and cleanup controls without permanent recommendation copy', () => {
     renderWorkspace();
 
-    expect(document.querySelector('.workspace-summary-strip')).toHaveTextContent(
+    expect(document.querySelector('.workspace-totals')).toHaveTextContent(
       '1 artifact · 1.0 KB total',
     );
     expect(screen.getByLabelText('AGE')).toHaveValue('30');

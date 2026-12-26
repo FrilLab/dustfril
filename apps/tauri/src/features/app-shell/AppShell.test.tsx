@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from './AppShell';
 import {
   analyzeWorkspace,
@@ -26,6 +26,7 @@ import {
   resolveWorkspacePath,
   previewVulnerabilityLookup,
   scanVulnerabilities,
+  checkEnvironment,
   securityScan,
   suggestDirectories,
   summarizeCleanup,
@@ -228,7 +229,7 @@ describe('AppShell navigation and workflows', () => {
     render(<AppShell />);
 
     expect(await screen.findByText('88 GB used of 100 GB')).toBeInTheDocument();
-    expect(screen.getByText('Contents not scanned')).toBeInTheDocument();
+    expect(screen.getByText('Available 12 GB')).toBeInTheDocument();
     expect(refreshStorageVolume).toHaveBeenCalledWith('/workspace');
     expect(analyzeWorkspace).not.toHaveBeenCalled();
   });
@@ -576,13 +577,11 @@ describe('AppShell navigation and workflows', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('clears activity history only after confirmation and updates the sidebar count', async () => {
+  it('clears activity history only after confirmation', async () => {
     vi.mocked(loadActivityHistory).mockResolvedValueOnce([historyEntry]);
 
     render(<AppShell />);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /^History/ })).toHaveTextContent('1'),
-    );
+    await waitFor(() => expect(loadActivityHistory).toHaveBeenCalled());
     fireEvent.click(screen.getByRole('button', { name: /^History/ }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear History' }));
@@ -594,11 +593,58 @@ describe('AppShell navigation and workflows', () => {
     const dialog = screen.getByRole('alertdialog');
     fireEvent.click(dialog.querySelectorAll('button')[1] as HTMLButtonElement);
 
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /^History/ })).toHaveTextContent('0'),
-    );
+    expect(await screen.findByText('No activity yet')).toBeInTheDocument();
     expect(clearActivityHistory).toHaveBeenCalledOnce();
-    expect(screen.getByText('No activity yet')).toBeInTheDocument();
+  });
+
+  describe('running all security checks', () => {
+    const start = async () => {
+      render(<AppShell />);
+      await screen.findByRole('button', { name: 'Add Workspace' });
+      fireEvent.click(screen.getByRole('button', { name: 'Security' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Run all checks' }));
+      await waitFor(() => expect(securityScan).toHaveBeenCalledOnce());
+    };
+
+    beforeEach(() => {
+      vi.mocked(workflowSecurityScan).mockResolvedValue({
+        workflows: [],
+        findings: [],
+        notices: [],
+      });
+      vi.mocked(checkEnvironment).mockResolvedValue({
+        findings: [],
+        omitted: 0,
+        repositories: 1,
+        files: 3,
+        searchPath: [],
+        notices: [],
+      });
+      vi.mocked(scanExecutableIntegrity).mockResolvedValue({ checks: [] });
+    });
+
+    it('runs the local ones one after another, also after a failure, and never a lookup', async () => {
+      vi.mocked(securityScan).mockRejectedValue('Broken manifest');
+      await start();
+      await waitFor(() => expect(scanExecutableIntegrity).toHaveBeenCalledOnce());
+      expect(workflowSecurityScan).toHaveBeenCalledOnce();
+      expect(checkEnvironment).toHaveBeenCalledOnce();
+      expect(scanVulnerabilities).not.toHaveBeenCalled();
+      expect(await screen.findByText('Broken manifest')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Run all checks' })).toBeEnabled();
+    });
+
+    it('leaves out the rest when it is stopped', async () => {
+      let fail: (reason: string) => void = () => undefined;
+      vi.mocked(securityScan).mockReturnValue(new Promise((_, reject) => (fail = reject)));
+      await start();
+      fireEvent.click(screen.getByRole('button', { name: 'Stop all' }));
+      expect(cancelOperation).toHaveBeenCalledWith(vi.mocked(securityScan).mock.calls[0][1]);
+      fail('Operation cancelled');
+      await screen.findByRole('button', { name: 'Run all checks' });
+      expect(workflowSecurityScan).not.toHaveBeenCalled();
+      expect(checkEnvironment).not.toHaveBeenCalled();
+    });
   });
 
   it('confirms and executes only the filtered ecosystem artifacts', async () => {

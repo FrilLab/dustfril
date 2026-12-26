@@ -1,19 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { summarizeCleanup } from '../../../lib/tauri';
 import type { CleanupCheck } from '../../../model/cleanupOverview';
 import type { CleanupSummary } from '../../../types/review';
+import { useSequence, type Sequence, type SequenceStep } from './useSequence';
 
-export type CleanupOverviewState = {
+export type CleanupOverviewState = Sequence & {
   checks: CleanupCheck[];
   summary: CleanupSummary | null;
   /** Why the results could not be brought together. */
   error: string | null;
-  running: boolean;
-  stopping: boolean;
-  /** The last run was stopped, so not every check is up to date. */
-  stopped: boolean;
-  start: () => void;
-  stop: () => void;
 };
 
 /**
@@ -22,18 +17,12 @@ export type CleanupOverviewState = {
  */
 export function useCleanupOverview(
   checks: CleanupCheck[],
-  steps: Array<{ run: () => Promise<unknown>; stop: () => void }>,
+  steps: SequenceStep[],
   changes: unknown[],
 ): CleanupOverviewState {
   const [summary, setSummary] = useState<CleanupSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [running, setRunning] = useState(false);
-  const [stopping, setStopping] = useState(false);
-  const [stopped, setStopped] = useState(false);
-  const stopRef = useRef(false);
-  // The functions of the latest render know what is running now.
-  const stepsRef = useRef(steps);
-  stepsRef.current = steps;
+  const sequence = useSequence(steps);
 
   const reviewIds = checks.flatMap(({ reviewId }) => reviewId ?? []);
 
@@ -62,28 +51,6 @@ export function useCleanupOverview(
     };
   }, [reviewIds.join('\n'), ...changes]);
 
-  async function run() {
-    stopRef.current = false;
-    setRunning(true);
-    setStopping(false);
-    setStopped(false);
-    try {
-      for (let index = 0; index < stepsRef.current.length && !stopRef.current; index += 1) {
-        // A failed check says so itself. The others still run.
-        await stepsRef.current[index].run().catch(() => undefined);
-      }
-    } finally {
-      setStopped(stopRef.current);
-      setRunning(false);
-    }
-  }
-
-  function stop() {
-    stopRef.current = true;
-    setStopping(true);
-    stepsRef.current.forEach((step) => step.stop());
-  }
-
   return {
     checks: checks.map((check) =>
       check.reviewId && summary?.expired?.includes(check.reviewId)
@@ -92,10 +59,6 @@ export function useCleanupOverview(
     ),
     summary,
     error,
-    running,
-    stopping,
-    stopped,
-    start: () => void run(),
-    stop,
+    ...sequence,
   };
 }
