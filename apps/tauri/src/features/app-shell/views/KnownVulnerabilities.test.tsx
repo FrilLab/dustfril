@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { LanguageContext, translate, type Language } from '../../../i18n/language';
+import { LanguageContext, translatorFor, type Language } from '../../../i18n/language';
 import { openWebPage } from '../../../lib/tauri';
 import type { Vulnerability, VulnerabilityReport } from '../../../types/vulnerability';
 import { KnownVulnerabilities, type VulnerabilityLookup } from './KnownVulnerabilities';
@@ -59,7 +59,7 @@ function show(
         preference: language,
         language,
         setPreference: () => {},
-        t: (text, values) => translate(language, text, values),
+        t: translatorFor(language),
       }}
     >
       <KnownVulnerabilities root={root} lookup={lookup} />

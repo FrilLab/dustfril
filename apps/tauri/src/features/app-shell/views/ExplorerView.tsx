@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
 import { PathActions } from '../../../components/PathActions';
 import { Badge } from '../../../components/ui/Badge';
+import { ScanError } from '../../../components/OperationNotice';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { useTranslate } from '../../../i18n/language';
-import { translateMessage } from '../../../i18n/messages';
 import { formatBytes, formatCount, formatDate } from '../../../lib/format';
 import { explorerLabels, gapNotice, trail } from '../../../model/explorer';
 import { leafName } from '../../../model/presentation';
@@ -119,11 +119,7 @@ export function ExplorerView({ explorer, folders, busy, onReviewRelated }: Explo
         </div>
       </header>
 
-      {explorer.error ? (
-        <StatusBanner tone="danger" role="alert">
-          {translateMessage(t, explorer.error)}
-        </StatusBanner>
-      ) : null}
+      <ScanError error={explorer.error} />
       {explorer.running ? (
         <StatusBanner tone="neutral" role="status">
           {explorer.progress

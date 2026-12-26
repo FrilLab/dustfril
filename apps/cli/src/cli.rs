@@ -1,6 +1,9 @@
 use std::path::PathBuf;
 
-use clap::{Args, Parser, Subcommand};
+use clap::{
+    Args, Parser, Subcommand,
+    builder::{PossibleValuesParser, TypedValueParser},
+};
 use dustfril_core::models::Ecosystem;
 
 /// DustFril CLI
@@ -22,7 +25,7 @@ pub enum Commands {
     Scan(PathArgs),
 
     /// Analyze artifact disk usage
-    Analyze(PathArgs),
+    Analyze(AnalyzeArgs),
 
     /// Create an explicit generated-artifact size snapshot
     Snapshot(PathArgs),
@@ -34,7 +37,7 @@ pub enum Commands {
     Related(RelatedArgs),
 
     /// List what removed applications left behind on macOS, and whether it can go
-    Leftovers,
+    Leftovers(LeftoverArgs),
 
     /// Show the largest folders and files of a folder without changing it
     Explore(ExploreArgs),
@@ -112,6 +115,22 @@ pub struct ExportArgs {
 pub struct RelatedArgs {
     pub target: PathBuf,
 
+    #[command(flatten)]
+    pub selection: SelectionArgs,
+}
+
+#[derive(Args)]
+pub struct LeftoverArgs {
+    #[command(flatten)]
+    pub selection: SelectionArgs,
+
+    #[command(flatten)]
+    pub export: ExportArgs,
+}
+
+/// Picks items by the numbers that a list shows.
+#[derive(Args)]
+pub struct SelectionArgs {
     /// Clean the items with these numbers from the list
     #[arg(long, value_name = "NUMBER", value_delimiter = ',')]
     pub clean: Vec<usize>,
@@ -163,7 +182,7 @@ pub struct CachesArgs {
 #[derive(Subcommand)]
 pub enum CacheCommands {
     /// Measure known caches and the caches of projects in saved workspaces
-    List,
+    List(ExportArgs),
     /// Clean listed caches after a preview and confirmation
     Clean(CacheCleanArgs),
 }
@@ -224,9 +243,22 @@ pub struct SecurityArgs {
 pub enum SecurityCommands {
     /// Scan Node lifecycle scripts for suspicious commands
     Scan(PathArgs),
+    /// Look up known vulnerabilities of locked packages at OSV.dev
+    Vulnerabilities(VulnerabilityArgs),
     /// Scan local GitHub Actions workflow files without executing them
     #[command(name = "workflows", visible_alias = "workflow")]
     Workflows(WorkflowPathArgs),
+}
+
+#[derive(Args)]
+pub struct VulnerabilityArgs {
+    #[command(flatten)]
+    pub path_args: PathArgs,
+
+    /// Send the ecosystem, name, and exact version of locked public packages
+    /// to OSV.dev. Nothing is sent without this option.
+    #[arg(long)]
+    pub online: bool,
 }
 
 #[derive(Args)]
@@ -258,8 +290,17 @@ pub struct IntegrityAcceptArgs {
 #[derive(Args)]
 pub struct HistoryArgs {
     /// Set a damaged history file aside and start a new one
-    #[arg(long)]
+    #[arg(long, conflicts_with_all = ["json", "table"])]
     pub recover: bool,
+
+    /// Print the records as JSON. This is the default when the output does not
+    /// go to a terminal
+    #[arg(long, conflicts_with = "table")]
+    pub json: bool,
+
+    /// Print a table. This is the default in a terminal
+    #[arg(long)]
+    pub table: bool,
 }
 
 #[derive(Args)]
@@ -291,6 +332,48 @@ pub struct PathArgs {
 
     #[arg(long)]
     pub java: bool,
+
+    /// Only this ecosystem; repeat it or separate several with commas
+    #[arg(long = "ecosystem", value_name = "NAME", value_delimiter = ',', value_parser = ecosystem_names())]
+    pub ecosystem: Vec<Ecosystem>,
+}
+
+/// Names for `--ecosystem`.
+const ECOSYSTEMS: [(&str, Ecosystem); 15] = [
+    ("rust", Ecosystem::Rust),
+    ("node", Ecosystem::Node),
+    ("java", Ecosystem::Java),
+    ("cmake", Ecosystem::CMake),
+    ("dotnet", Ecosystem::DotNet),
+    ("python", Ecosystem::Python),
+    ("swift", Ecosystem::Swift),
+    ("dart", Ecosystem::Dart),
+    ("flutter", Ecosystem::Flutter),
+    ("kotlin", Ecosystem::Kotlin),
+    ("php", Ecosystem::Php),
+    ("elixir", Ecosystem::Elixir),
+    ("zig", Ecosystem::Zig),
+    ("go", Ecosystem::Go),
+    ("ruby", Ecosystem::Ruby),
+];
+
+fn ecosystem_names() -> impl TypedValueParser<Value = Ecosystem> {
+    PossibleValuesParser::new(ECOSYSTEMS.map(|(name, _)| name)).map(|chosen| {
+        ECOSYSTEMS
+            .into_iter()
+            .find(|(name, _)| *name == chosen)
+            .map(|(_, ecosystem)| ecosystem)
+            .expect("the parser accepts only these names")
+    })
+}
+
+#[derive(Args)]
+pub struct AnalyzeArgs {
+    #[command(flatten)]
+    pub path_args: PathArgs,
+
+    #[command(flatten)]
+    pub export: ExportArgs,
 }
 
 #[derive(Args)]
@@ -335,7 +418,8 @@ impl DependencyArgs {
 }
 
 impl PathArgs {
-    /// Returns the selected ecosystem filters in CLI flag order.
+    /// Returns the selected ecosystem filters in CLI flag order, then those of
+    /// `--ecosystem`.
     ///
     /// An empty result means all ecosystems should be scanned.
     pub fn ecosystems(&self) -> Vec<Ecosystem> {
@@ -351,6 +435,12 @@ impl PathArgs {
 
         if self.java {
             ecosystems.push(Ecosystem::Java);
+        }
+
+        for ecosystem in &self.ecosystem {
+            if !ecosystems.contains(ecosystem) {
+                ecosystems.push(*ecosystem);
+            }
         }
 
         ecosystems
@@ -415,6 +505,7 @@ mod tests {
             rust: false,
             node: false,
             java: false,
+            ecosystem: Vec::new(),
         };
 
         assert!(args.ecosystems().is_empty());
@@ -427,6 +518,7 @@ mod tests {
             rust: true,
             node: true,
             java: true,
+            ecosystem: Vec::new(),
         };
 
         assert_eq!(
@@ -444,6 +536,7 @@ mod tests {
                 rust: false,
                 node: true,
                 java: true,
+                ecosystem: Vec::new(),
             },
             dry_run: true,
             permanent: false,
@@ -608,5 +701,34 @@ mod tests {
         let args = IntegrityScanArgs { tools: Vec::new() };
 
         assert_eq!(args.tools(), dustfril_core::api::integrity::default_tools());
+    }
+
+    #[test]
+    fn every_ecosystem_can_be_selected_once() {
+        let ecosystems = |arguments: &[&str]| {
+            let cli = Cli::try_parse_from([&["dfr", "scan"], arguments].concat()).ok()?;
+            let Commands::Scan(args) = cli.command else {
+                return None;
+            };
+            Some(args.ecosystems())
+        };
+
+        for (name, ecosystem) in ECOSYSTEMS {
+            assert_eq!(ecosystems(&["--ecosystem", name]), Some(vec![ecosystem]));
+        }
+        assert_eq!(
+            ecosystems(&["--rust", "--ecosystem", "python,rust", "--ecosystem", "zig"]),
+            Some(vec![Ecosystem::Rust, Ecosystem::Python, Ecosystem::Zig])
+        );
+        assert_eq!(ecosystems(&["--ecosystem", "cobol"]), None);
+    }
+
+    #[test]
+    fn leftovers_are_cleaned_only_by_number() {
+        assert!(Cli::try_parse_from(["dfr", "leftovers"]).is_ok());
+        assert!(Cli::try_parse_from(["dfr", "leftovers", "--clean", "1,3", "--dry-run"]).is_ok());
+        for alone in ["--dry-run", "--permanent"] {
+            assert!(Cli::try_parse_from(["dfr", "leftovers", alone]).is_err());
+        }
     }
 }

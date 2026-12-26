@@ -2,7 +2,7 @@ use std::io::{self, Write};
 
 use dustfril_core::{
     api,
-    error::DustError,
+    error::{DustError, DustResult},
     models::{
         CleanupItemStatus, CleanupResult, Consequence, DeleteMode, ReviewCandidate, ReviewPlan,
         UseState,
@@ -11,7 +11,7 @@ use dustfril_core::{
 };
 
 use crate::{
-    cli::CleanArgs,
+    cli::{CleanArgs, SelectionArgs},
     format, history,
     shared::path::{resolve_path, validate_path},
 };
@@ -48,6 +48,38 @@ pub fn execute(args: &CleanArgs) -> bool {
     };
 
     confirm_and_execute(&plan)
+}
+
+/// Cleans the items with the chosen numbers of a list that starts at one.
+pub fn by_number(
+    review_id: &str,
+    listed: &[&ReviewCandidate],
+    selection: &SelectionArgs,
+) -> DustResult<bool> {
+    let selected = selection
+        .clean
+        .iter()
+        .map(|number| {
+            number
+                .checked_sub(1)
+                .and_then(|index| listed.get(index))
+                .map(|candidate| candidate.id.clone())
+                .ok_or_else(|| {
+                    DustError::InvalidCleanupSelection(format!("{number} is not in the list"))
+                })
+        })
+        .collect::<DustResult<Vec<_>>>()?;
+    let mode = if selection.permanent {
+        DeleteMode::Permanent
+    } else {
+        DeleteMode::Trash
+    };
+    let plan = api::review::prepare(review_id, &selected, mode)?;
+    Ok(if selection.dry_run {
+        preview(&plan)
+    } else {
+        confirm_and_execute(&plan)
+    })
 }
 
 /// Shows a plan without executing it.

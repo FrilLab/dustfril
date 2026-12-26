@@ -3,7 +3,7 @@ name: Publish macOS release
 on:
   push:
     tags:
-      - 'v0.1.0'
+      - 'v[0-9]+.[0-9]+.[0-9]+'
 
 permissions:
   contents: write
@@ -16,7 +16,7 @@ jobs:
   release:
     name: Build and publish DustFril macOS release
     if: github.repository == 'FrilLab/dustfril'
-    runs-on: macos-14
+    runs-on: macos-15
     env:
       RELEASE_TAG: ${{ github.ref_name }}
 
@@ -31,7 +31,7 @@ jobs:
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
 
       - name: Install Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
 
@@ -52,11 +52,12 @@ jobs:
           const packageLock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
           const metadata = JSON.parse(fs.readFileSync(metadataPath, 'utf8'));
           const tauriPackage = metadata.packages.find(({ name }) => name === 'dustfril-tauri');
-          const expectedVersion = '0.1.0';
+          const expectedVersion = /^v(\d+\.\d+\.\d+)$/.exec(expectedTag)?.[1];
           const errors = [];
 
-          if (expectedTag !== `v${expectedVersion}`) {
-            errors.push(`release tag must be v${expectedVersion}, got ${expectedTag}`);
+          if (!expectedVersion) {
+            console.error(`release tag must look like v1.2.3, got ${expectedTag}`);
+            process.exit(1);
           }
           if (config.productName !== 'DustFril') {
             errors.push(`Tauri productName must be DustFril, got ${config.productName}`);

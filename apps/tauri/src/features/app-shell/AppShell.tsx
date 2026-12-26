@@ -5,6 +5,7 @@ import { ScanProgressBar } from '../../components/ScanProgressBar/ScanProgressBa
 import { Sidebar } from '../../components/Sidebar/Sidebar';
 import { SubNavTabs } from '../../components/ui/SubNavTabs';
 import { useTranslate } from '../../i18n/language';
+import { translateMessage } from '../../i18n/messages';
 import { formatBytes, formatCount } from '../../lib/format';
 import {
   inspectDocker,
@@ -80,7 +81,10 @@ export function AppShell() {
     [
       workspaceCheck({
         running: app.scanning,
-        error: app.workspaceOperation.status === 'error' ? app.workspaceOperation.error : null,
+        error:
+          app.workspaceOperation.status === 'error'
+            ? translateMessage(t, app.workspaceOperation.error)
+            : null,
         reviewId: app.cleanupPlan?.reviewId ?? null,
         notice: coverageNotice(app.coverage, t),
       }),
@@ -114,7 +118,7 @@ export function AppShell() {
 
   const showAnalyzeAction =
     app.activeCategory === 'overview' || app.activeCategory === 'workspace';
-  const busyLabel = busyActionLabel(app.busyAction, executableIntegrity.busy);
+  const busyLabel = busyActionLabel(app.busyAction, executableIntegrity.running);
   const scanNotice = coverageNotice(app.coverage, t);
   // The Overview says it beside the check that it belongs to.
   const notice = app.activeCategory === 'workspace' ? scanNotice : null;
@@ -135,7 +139,9 @@ export function AppShell() {
           root={app.root}
           home={app.home}
           busy={app.busyAction !== null}
+          analyzing={app.scanning}
           busyLabel={busyLabel && t(busyLabel)}
+          check={executableIntegrity.running ? executableIntegrity : app.runningCheck}
           showAnalyzeAction={showAnalyzeAction}
           canAnalyze={app.canAnalyze}
           workspaces={app.preferences.workspaces.map(({ path }) => path)}
@@ -156,6 +162,13 @@ export function AppShell() {
               onStop={cleanupOverview.running ? cleanupOverview.stop : app.stopScan}
             />
           ) : null}
+          {app.settingsError ? (
+            <div className="workspace-banner-wrap">
+              <StatusBanner tone="danger" role="alert">
+                {translateMessage(t, app.settingsError)}
+              </StatusBanner>
+            </div>
+          ) : null}
           {notice ? (
             <div className="workspace-banner-wrap">
               <StatusBanner tone="warning" role="status">
@@ -173,7 +186,7 @@ export function AppShell() {
               candidates={app.cleanupPlan?.candidates ?? []}
               reclaimableBytes={app.cleanupPlan?.reclaimableSizeBytes ?? 0}
               historyEntries={app.historyEntries}
-              error={app.error}
+              error={app.workspaceMessage}
               onInspectArtifact={app.openWorkspaceArtifact}
               onOpenHistory={app.openActivityHistory}
               cleanup={
@@ -215,7 +228,7 @@ export function AppShell() {
               busy={app.busyAction !== null}
               analysisReady={app.analysisResult !== null || app.workspaceArtifacts.length > 0}
               onKeep={(path) => void app.handlePreferenceChange({ type: 'keep', path })}
-              error={app.error}
+              error={app.workspaceMessage}
               scope={app.allWorkspaces ? '' : app.root}
               folders={
                 app.allWorkspaces || app.root ? (
@@ -267,10 +280,8 @@ export function AppShell() {
               {dependencySubView === 'inventory' ? (
                 <DependenciesView
                   root={app.root}
-                  result={app.dependencyResult}
-                  operationStatus={app.dependencyOperation.status}
+                  operation={app.dependencyOperation}
                   busy={app.busyAction !== null}
-                  error={app.error}
                   onLoad={app.handleLoadDependencyInventory}
                   onCompare={app.handleCompareDependencyBaseline}
                   onAccept={app.handleAcceptDependencyBaseline}
@@ -391,7 +402,7 @@ export function AppShell() {
                 <HistoryView
                   entries={app.historyEntries}
                   busy={app.busyAction !== null}
-                  error={app.error}
+                  error={app.historyError}
                   damage={app.historyDamage}
                   keptAs={app.historyKeptAs}
                   onSetAside={app.handleSetAsideHistory}
@@ -444,13 +455,15 @@ export function AppShell() {
   );
 }
 
-function busyActionLabel(action: string | null, integrityBusy: boolean): string | null {
-  if (integrityBusy) {
+function busyActionLabel(action: string | null, integrityRunning: boolean): string | null {
+  if (integrityRunning) {
     return 'Inspecting executable integrity…';
   }
   switch (action) {
     case 'analyze-workspace':
       return 'Analyzing workspace…';
+    case 'measure-again':
+      return 'Measuring sizes again…';
     case 'cleanup-execute':
       return 'Cleaning selected items…';
     case 'security-scan':

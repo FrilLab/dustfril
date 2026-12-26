@@ -22,6 +22,8 @@ pub enum LeftoverKind {
     WebData,
     Settings,
     Support,
+    /// Everything of a sandboxed application together. It is never read.
+    Container,
 }
 
 /// Whether an item can be removed, as far as this Mac can tell. Later ones ask

@@ -1,10 +1,11 @@
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
 import { ReviewList } from '../../../components/ReviewList/ReviewList';
+import { ScanError } from '../../../components/OperationNotice';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { useTranslate } from '../../../i18n/language';
 import { translateMessage } from '../../../i18n/messages';
-import { formatDate } from '../../../lib/format';
+import { formatCount, formatDate } from '../../../lib/format';
 import type { LeftoverReview } from '../../../types/review';
 import type { ReviewScan } from '../hooks/useReviewScan';
 
@@ -52,14 +53,15 @@ export function LeftoversView(props: LeftoversViewProps) {
         )}
       </header>
 
-      {scan.error ? (
-        <StatusBanner tone="danger" role="alert">
-          {translateMessage(t, scan.error)}
-        </StatusBanner>
-      ) : null}
+      <ScanError error={scan.error} />
       {scan.running ? (
         <StatusBanner tone="neutral" role="status">
-          {t('Looking for leftovers…')}
+          {scan.progress?.total
+            ? t('Checked {checked} of {total} items…', {
+                checked: formatCount(scan.progress.measured),
+                total: formatCount(scan.progress.total),
+              })
+            : t('Looking for leftovers…')}
         </StatusBanner>
       ) : null}
       {result?.review.warnings.map((warning) => (

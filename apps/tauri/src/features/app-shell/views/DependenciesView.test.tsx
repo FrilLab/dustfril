@@ -162,14 +162,16 @@ const result: DependencyInventoryResponse = {
   diff: null,
 };
 
+function loaded(data: DependencyInventoryResponse) {
+  return { status: 'success' as const, requestId: 1, data };
+}
+
 function renderView(overrides: Partial<ComponentProps<typeof DependenciesView>> = {}) {
   return render(
     <DependenciesView
       root="/workspace"
-      result={result}
-      operationStatus="success"
+      operation={loaded(result)}
       busy={false}
-      error={null}
       onLoad={vi.fn()}
       onCompare={vi.fn()}
       onAccept={vi.fn()}
@@ -196,7 +198,7 @@ describe('DependenciesView', () => {
   });
 
   it('renders all factual baseline change groups and keeps comparison context visible', () => {
-    renderView({ result: { ...result, diff } });
+    renderView({ operation: loaded({ ...result, diff }) });
 
     expect(screen.getByText('Baseline comparison')).toBeInTheDocument();
     expect(screen.getByText('v1:/workspace')).toBeInTheDocument();
@@ -233,9 +235,7 @@ describe('DependenciesView', () => {
 
   it('does not turn malformed input into a clean empty inventory', () => {
     renderView({
-      result: null,
-      operationStatus: 'error',
-      error: 'malformed package-lock.json',
+      operation: { status: 'error', requestId: 1, error: 'malformed package-lock.json' },
     });
 
     expect(screen.getByRole('heading', { name: 'Dependency inventory failed' })).toBeInTheDocument();
@@ -244,8 +244,18 @@ describe('DependenciesView', () => {
     expect(screen.queryByText('0 dependencies')).not.toBeInTheDocument();
   });
 
+  it('never shows a stopped check as an empty inventory', () => {
+    const stopped = renderView({ operation: { status: 'stopped', requestId: 2 } });
+    expect(screen.getByRole('heading', { name: 'The check was stopped' })).toBeInTheDocument();
+    stopped.unmount();
+
+    renderView({ operation: { status: 'stopped', requestId: 2, previous: result } });
+    expect(screen.getByText(/The latest check was stopped/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Current inventory' })).toBeInTheDocument();
+  });
+
   it('renders unsupported reports separately from missing lockfiles', () => {
-    renderView({ result: { ...result, reports: [unsupportedReport] } });
+    renderView({ operation: loaded({ ...result, reports: [unsupportedReport] }) });
 
     expect(screen.getByRole('heading', { name: 'Rust' })).toBeInTheDocument();
     expect(screen.getAllByText('Unsupported').length).toBeGreaterThan(0);
@@ -255,7 +265,7 @@ describe('DependenciesView', () => {
 
   it('keeps first-observation and unavailable baseline states explicit', () => {
     const firstObservation = renderView({
-      result: {
+      operation: loaded({
         ...result,
         diff: {
           ...diff,
@@ -265,7 +275,7 @@ describe('DependenciesView', () => {
           versionChanges: [],
           sourceChanges: [],
         },
-      },
+      }),
     });
 
     expect(screen.getByText(/first complete observation established the baseline/)).toBeInTheDocument();
@@ -273,7 +283,7 @@ describe('DependenciesView', () => {
     firstObservation.unmount();
 
     renderView({
-      result: {
+      operation: loaded({
         ...result,
         reports: [incompleteRustReport],
         diff: {
@@ -284,7 +294,7 @@ describe('DependenciesView', () => {
           versionChanges: [],
           sourceChanges: [],
         },
-      },
+      }),
     });
 
     expect(screen.getByText(/Comparison is unavailable/)).toBeInTheDocument();

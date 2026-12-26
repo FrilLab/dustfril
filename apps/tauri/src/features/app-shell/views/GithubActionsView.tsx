@@ -1,10 +1,11 @@
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
+import { StoppedNotice } from '../../../components/OperationNotice';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { countLabel, useTranslate, type Translate } from '../../../i18n/language';
 import { translateMessage } from '../../../i18n/messages';
-import type { AsyncOperationState } from '../../../model/async';
+import { operationData, type AsyncOperationState } from '../../../model/async';
 import { highestRiskLevel, riskBadgeTone, riskRank, sortByRisk } from '../../../model/security';
 import type {
   WorkflowFinding,
@@ -21,7 +22,7 @@ type GithubActionsViewProps = {
 
 export function GithubActionsView(props: GithubActionsViewProps) {
   const t = useTranslate();
-  const report = reportFromOperation(props.operation);
+  const report = operationData(props.operation);
   const error = props.operation.status === 'error' ? props.operation.error : null;
 
   return (
@@ -61,6 +62,10 @@ export function GithubActionsView(props: GithubActionsViewProps) {
           title="Inspecting workflows"
           description="DustFril is parsing local workflow structure and applying supported static rules."
         />
+      ) : null}
+
+      {props.operation.status === 'stopped' ? (
+        <StoppedNotice hasPrevious={report !== undefined} />
       ) : null}
 
       {props.operation.status === 'error' && !report ? (
@@ -354,22 +359,10 @@ function ScanErrorNotice({ error }: { error: string }) {
     <StatusBanner tone="danger" role="status">
       {t(
         'The latest scan failed: {error}. Showing the previous result until another scan completes.',
-        { error },
+        { error: translateMessage(t, error) },
       )}
     </StatusBanner>
   );
-}
-
-function reportFromOperation(
-  operation: AsyncOperationState<WorkflowScanResponse>,
-): WorkflowScanResponse | undefined {
-  if ('data' in operation) {
-    return operation.data;
-  }
-
-  return operation.status === 'loading' || operation.status === 'error'
-    ? operation.previous
-    : undefined;
 }
 
 function groupFindings(findings: WorkflowFinding[]) {

@@ -31,12 +31,9 @@ export function differentDiskSize(contentBytes: number, footprint?: StorageFootp
   return difference >= 1000 ** 2 && difference >= contentBytes / 10 ? formatBytes(onDisk) : null;
 }
 
-export function formatSignedBytes(bytes: number) {
-  if (bytes === 0) {
-    return '0 bytes';
-  }
-
-  return `${bytes > 0 ? '+' : '-'}${numberFormatter.format(Math.abs(bytes))} bytes`;
+export function formatSignedBytes(bytes: number, t: Translate = english) {
+  const sign = bytes > 0 ? '+' : bytes < 0 ? '-' : '';
+  return t('{count} bytes', { count: `${sign}${numberFormatter.format(Math.abs(bytes))}` });
 }
 
 export function formatAge(days: number | null, t: Translate = english) {
@@ -47,12 +44,33 @@ export function formatAge(days: number | null, t: Translate = english) {
   return t('{days} day(s)', { days: numberFormatter.format(days) });
 }
 
-export function formatDate(timestamp: number | null, t: Translate = english) {
-  if (timestamp === null) {
-    return t('Unknown');
-  }
+/** The system locale for the shown language, so that a region keeps its format. */
+function localeFor({ language }: Translate) {
+  return navigator.languages.find((tag) => tag.toLowerCase().split('-')[0] === language) ?? language;
+}
 
-  return new Date(timestamp).toLocaleString();
+function format(timestamp: number | null, t: Translate, options?: Intl.DateTimeFormatOptions) {
+  return timestamp === null
+    ? t('Unknown')
+    : new Date(timestamp).toLocaleString(localeFor(t), options);
+}
+
+/** Date and time in the language of the window. */
+export function formatDate(timestamp: number | null, t: Translate) {
+  return format(timestamp, t);
+}
+
+export function formatDay(timestamp: number | null, t: Translate) {
+  return format(timestamp, t, { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+export function formatDayAndTime(timestamp: number | null, t: Translate) {
+  return format(timestamp, t, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 }
 
 export function formatCount(value: number) {

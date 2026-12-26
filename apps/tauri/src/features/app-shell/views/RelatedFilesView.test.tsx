@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { LanguageContext, translate, type Language } from '../../../i18n/language';
+import { LanguageContext, translatorFor, type Language } from '../../../i18n/language';
 import {
   cancelOperation,
   chooseFile,
@@ -202,7 +202,7 @@ function renderIn(language: Language) {
         preference: language,
         language,
         setPreference: () => undefined,
-        t: (text, values) => translate(language, text, values),
+        t: translatorFor(language),
       }}
     >
       <View />

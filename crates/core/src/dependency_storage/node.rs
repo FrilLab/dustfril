@@ -382,9 +382,10 @@ impl Lock {
             .ancestors()
             .filter(|path| projects.iter().any(|project| project.root == *path))
         {
-            let report = dependency::report(project, &[Ecosystem::Node])
-                .map_err(|error| error.to_string())
-                .and_then(|reports| reports.into_iter().next().ok_or_else(String::new));
+            let report =
+                dependency::report(project, &[Ecosystem::Node], &CancellationToken::default())
+                    .map_err(|error| error.to_string())
+                    .and_then(|reports| reports.into_iter().next().ok_or_else(String::new));
             match report {
                 Ok(report) if report.status == DependencyReportStatus::Complete => {
                     return Self::from_report(report);

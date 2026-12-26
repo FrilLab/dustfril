@@ -4,11 +4,14 @@ import { AppShell } from './AppShell';
 import {
   analyzeWorkspace,
   cancelOperation,
+  changeCleanupAge,
   changePreferences,
   defaultRoot,
   loadPreferences,
   chooseWorkspaceFolder,
   clearActivityHistory,
+  damagedActivityHistory,
+  loadDependencyInventory,
   executeCleanup,
   prepareCleanup,
   exploreFolder,
@@ -39,6 +42,9 @@ import { reviewCandidate, reviewPlan } from '../../test/review';
 
 vi.mock('../../lib/tauri', () => ({
   analyzeWorkspace: vi.fn(),
+  changeCleanupAge: vi.fn(),
+  damagedActivityHistory: vi.fn().mockResolvedValue(null),
+  loadDependencyInventory: vi.fn(),
   chooseWorkspaceFolder: vi.fn(),
   defaultRoot: vi.fn().mockResolvedValue('/workspace'),
   resolveWorkspacePath: vi.fn((path: string) => Promise.resolve(path)),
@@ -171,7 +177,10 @@ describe('AppShell navigation and workflows', () => {
     await waitFor(() =>
       expect(screen.getByRole('heading', { name: 'No workflow files found' })).toBeInTheDocument(),
     );
-    expect(workflowSecurityScan).toHaveBeenCalledWith({ root: '/workspace', ecosystems: [] });
+    expect(workflowSecurityScan).toHaveBeenCalledWith(
+      { root: '/workspace', ecosystems: [] },
+      expect.any(String),
+    );
     expect(loadActivityHistory).toHaveBeenCalledOnce();
   });
 
@@ -435,26 +444,29 @@ describe('AppShell navigation and workflows', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Scan Supply Chain' }));
     await waitFor(() => expect(securityScan).toHaveBeenCalledOnce());
-    expect(securityScan).toHaveBeenCalledWith({
-      root: '/workspace',
-      ecosystems: [
-        'Rust',
-        'Node',
-        'Java',
-        'CMake',
-        'DotNet',
-        'Python',
-        'Swift',
-        'Dart',
-        'Flutter',
-        'Kotlin',
-        'Php',
-        'Elixir',
-        'Zig',
-        'Go',
-        'Ruby',
-      ],
-    });
+    expect(securityScan).toHaveBeenCalledWith(
+      {
+        root: '/workspace',
+        ecosystems: [
+          'Rust',
+          'Node',
+          'Java',
+          'CMake',
+          'DotNet',
+          'Python',
+          'Swift',
+          'Dart',
+          'Flutter',
+          'Kotlin',
+          'Php',
+          'Elixir',
+          'Zig',
+          'Go',
+          'Ruby',
+        ],
+      },
+      expect.any(String),
+    );
     expect(
       screen.getByRole('heading', { name: 'Scan completed with zero findings' }),
     ).toBeInTheDocument();
@@ -778,6 +790,141 @@ describe('AppShell navigation and workflows', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Overview' }));
     // The file is still there, in the artifact that was kept.
     expect(await screen.findByText('Workspace artifacts (1.0 GB)')).toBeInTheDocument();
+  });
+
+  it('stops a check from the header and says that it did not finish', async () => {
+    let reject: ((error: string) => void) | undefined;
+    vi.mocked(securityScan).mockImplementation(
+      () => new Promise((_resolve, rejectScan) => (reject = rejectScan)),
+    );
+    render(<AppShell />);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
+    );
+    vi.mocked(loadActivityHistory).mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Security' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Scan Supply Chain' }));
+    // The check goes on, and can be stopped, on every page.
+    fireEvent.click(screen.getByRole('button', { name: 'Overview' }));
+    expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+
+    expect(cancelOperation).toHaveBeenCalledWith(vi.mocked(securityScan).mock.calls[0][1]);
+    expect(screen.getByRole('button', { name: 'Stopping…' })).toBeDisabled();
+    await act(async () => reject?.('Operation cancelled'));
+
+    expect(screen.queryByRole('button', { name: 'Stopping…' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Security' }));
+    expect(screen.getByRole('heading', { name: 'The check was stopped' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Scan completed with zero findings' }),
+    ).not.toBeInTheDocument();
+    expect(loadActivityHistory).not.toHaveBeenCalled();
+  });
+
+  it('shows the error of a check only on the page of that check', async () => {
+    vi.mocked(loadDependencyInventory).mockRejectedValue('malformed package-lock.json');
+    render(<AppShell />);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Dependencies/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Load Inventory' }));
+    expect(await screen.findByText('malformed package-lock.json')).toBeInTheDocument();
+
+    for (const page of [/^Overview/, /^Workspace/, /^History/]) {
+      fireEvent.click(screen.getByRole('button', { name: page }));
+      expect(screen.queryByText('malformed package-lock.json')).not.toBeInTheDocument();
+    }
+
+    // Other work does not remove it.
+    vi.mocked(analyzeWorkspace).mockResolvedValue(emptyAnalysis);
+    fireEvent.click(screen.getByRole('button', { name: /^Overview/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze Workspace' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Dependencies/ }));
+    expect(screen.getByText('malformed package-lock.json')).toBeInTheDocument();
+  });
+
+  it('shows a history that cannot be read only on the history page', async () => {
+    vi.mocked(loadActivityHistory)
+      .mockRejectedValueOnce('history is locked')
+      .mockRejectedValueOnce('history is locked');
+    render(<AppShell />);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
+    );
+    expect(screen.queryByText('history is locked')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^History/ }));
+    expect(await screen.findByText('history is locked')).toBeInTheDocument();
+    expect(damagedActivityHistory).toHaveBeenCalled();
+  });
+
+  it('shows a refused settings change where it was tried', async () => {
+    vi.mocked(changePreferences).mockRejectedValue('settings are read-only');
+    render(<AppShell />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add Workspace' }));
+    expect(await screen.findByText('settings are read-only')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Security' }));
+    expect(screen.queryByText('settings are read-only')).not.toBeInTheDocument();
+  });
+
+  describe('changing the inactive age', () => {
+    const analyzed = (recommendation: 'Keep' | 'SafeToClean', reviewId: string) => ({
+      ...emptyAnalysis,
+      analysis: {
+        artifacts: [{ ...analyzedArtifact, recommendation }],
+        totalSizeBytes: analyzedArtifact.sizeBytes,
+      },
+      cleanupPlan: {
+        reviewId,
+        candidates: [
+          {
+            ...analyzedArtifact,
+            id: 'item-0',
+            recommendation,
+            selectedByDefault: recommendation === 'SafeToClean',
+          },
+        ],
+        reclaimableSizeBytes: 0,
+      },
+    });
+
+    async function changeAge() {
+      vi.mocked(analyzeWorkspace).mockResolvedValue(analyzed('Keep', 'first'));
+      render(<AppShell />);
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
+      );
+      fireEvent.click(screen.getByRole('button', { name: /^Workspace/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Analyze Workspace' }));
+      const checkbox = await screen.findByRole('checkbox');
+      expect(checkbox).not.toBeChecked();
+      fireEvent.change(screen.getByRole('combobox', { name: 'AGE' }), {
+        target: { value: '7' },
+      });
+    }
+
+    it('recommends again from the last scan without scanning', async () => {
+      vi.mocked(changeCleanupAge).mockResolvedValue(analyzed('SafeToClean', 'second'));
+      await changeAge();
+      await waitFor(() => expect(screen.getByRole('checkbox')).toBeChecked());
+      expect(changeCleanupAge).toHaveBeenCalledWith('first', 7);
+      expect(analyzeWorkspace).toHaveBeenCalledOnce();
+      expect(screen.getByRole('combobox', { name: 'AGE' })).toHaveValue('7');
+    });
+
+    it('scans again when the last scan is no longer available', async () => {
+      vi.mocked(changeCleanupAge).mockRejectedValue('This result is no longer available.');
+      await changeAge();
+      await waitFor(() => expect(analyzeWorkspace).toHaveBeenCalledTimes(2));
+      expect(vi.mocked(analyzeWorkspace).mock.calls[1][0]).toMatchObject({
+        cleanupAgeDays: 7,
+        recordHistory: false,
+      });
+    });
   });
 
   it('ignores a stale artifact history response after the workspace changes', async () => {

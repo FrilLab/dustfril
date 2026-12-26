@@ -3,6 +3,7 @@ use std::path::Path;
 use crate::{
     error::DustResult,
     models::{Workflow, WorkflowScanReport},
+    operation::CancellationToken,
     workflow,
 };
 
@@ -15,7 +16,15 @@ pub fn parse_workflows(root: &Path) -> DustResult<Vec<Workflow>> {
 
 /// Runs the local, read-only GitHub Actions workflow security analyzer.
 pub fn workflow_security_scan(root: &Path) -> DustResult<WorkflowScanReport> {
-    workflow::scan(root)
+    workflow_security_scan_cancellable(root, &CancellationToken::default())
+}
+
+/// Like [`workflow_security_scan`]. Stopping it is an error.
+pub fn workflow_security_scan_cancellable(
+    root: &Path,
+    cancellation: &CancellationToken,
+) -> DustResult<WorkflowScanReport> {
+    workflow::scan(root, cancellation)
 }
 
 #[cfg(test)]
@@ -44,6 +53,18 @@ mod tests {
             workflows[0].jobs["test"].steps[0].run.as_deref(),
             Some("cargo test")
         );
+    }
+
+    #[test]
+    fn a_stopped_scan_is_an_error_and_not_a_clean_result() {
+        let root = TempDir::new().unwrap();
+        let cancellation = CancellationToken::default();
+        cancellation.cancel();
+
+        assert!(matches!(
+            workflow_security_scan_cancellable(root.path(), &cancellation),
+            Err(crate::error::DustError::Cancelled)
+        ));
     }
 
     #[test]

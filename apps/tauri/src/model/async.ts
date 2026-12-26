@@ -1,3 +1,6 @@
+/** What Core reports for an operation the user stopped. */
+export const OPERATION_CANCELLED = 'Operation cancelled';
+
 export type AsyncOperationStatus =
   | 'idle'
   | 'loading'
@@ -5,6 +8,7 @@ export type AsyncOperationStatus =
   | 'partial'
   | 'unsupported'
   | 'empty'
+  | 'stopped'
   | 'error';
 
 export type AsyncOperationState<T> =
@@ -14,6 +18,7 @@ export type AsyncOperationState<T> =
   | { status: 'partial'; requestId: number; data: T; warnings: string[] }
   | { status: 'unsupported'; requestId: number; reason: string }
   | { status: 'empty'; requestId: number }
+  | { status: 'stopped'; requestId: number; previous?: T }
   | { status: 'error'; requestId: number; error: string; previous?: T };
 
 export type AsyncOperationAction<T> =
@@ -21,6 +26,7 @@ export type AsyncOperationAction<T> =
   | { type: 'success'; requestId: number; data: T; warnings?: string[] }
   | { type: 'unsupported'; requestId: number; reason: string }
   | { type: 'empty'; requestId: number }
+  | { type: 'stopped'; requestId: number }
   | { type: 'error'; requestId: number; error: string }
   | { type: 'invalidate'; requestId: number };
 
@@ -56,6 +62,12 @@ export function reduceAsyncOperation<T>(
       return { status: 'unsupported', requestId: action.requestId, reason: action.reason };
     case 'empty':
       return { status: 'empty', requestId: action.requestId };
+    case 'stopped':
+      return {
+        status: 'stopped',
+        requestId: action.requestId,
+        previous: operationData(state),
+      };
     case 'error':
       return {
         status: 'error',
@@ -73,5 +85,5 @@ export function operationData<T>(state: AsyncOperationState<T>): T | undefined {
     return state.data;
   }
 
-  return state.status === 'error' || state.status === 'loading' ? state.previous : undefined;
+  return 'previous' in state ? state.previous : undefined;
 }

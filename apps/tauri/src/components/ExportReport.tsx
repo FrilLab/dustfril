@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslate } from '../i18n/language';
+import { translateMessage } from '../i18n/messages';
 import { exportReport } from '../lib/tauri';
 import { Button } from './ui/Button';
 
@@ -16,7 +17,7 @@ export function ExportReport({ fileName, report }: { fileName: string; report: u
       setStatus(saved ? t('Saved') : null);
       setOpen(!saved);
     } catch (error) {
-      setStatus(String(error));
+      setStatus(translateMessage(t, String(error)));
     }
   }
 

@@ -1,4 +1,5 @@
 import { useTranslate } from '../../i18n/language';
+import { translateMessage } from '../../i18n/messages';
 import type { AsyncOperationStatus } from '../../model/async';
 import { Badge, type BadgeTone } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -21,6 +22,7 @@ const statusLabels: Record<AsyncOperationStatus, string> = {
   partial: 'Partial',
   unsupported: 'Planned',
   empty: 'No results',
+  stopped: 'Stopped',
   error: 'Error',
 };
 
@@ -31,12 +33,13 @@ const statusTones: Record<AsyncOperationStatus, BadgeTone> = {
   partial: 'warning',
   unsupported: 'neutral',
   empty: 'neutral',
+  stopped: 'neutral',
   error: 'danger',
 };
 
 export function AsyncStatePanel(props: AsyncStatePanelProps) {
   const t = useTranslate();
-  const message = props.error ?? t(props.description);
+  const message = props.error ? translateMessage(t, props.error) : t(props.description);
 
   return (
     <section className={`async-state-panel async-state-${props.status}`} role="status">

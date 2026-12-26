@@ -9,7 +9,11 @@ mod parser;
 mod permissions;
 mod secrets;
 
-use crate::{error::DustResult, models::WorkflowScanReport};
+use crate::{
+    error::{DustError, DustResult},
+    models::WorkflowScanReport,
+    operation::CancellationToken,
+};
 
 /// Discovers and parses only .github/workflows/*.yml and *.yaml files.
 pub fn parse(root: &std::path::Path) -> DustResult<Vec<crate::models::Workflow>> {
@@ -17,7 +21,11 @@ pub fn parse(root: &std::path::Path) -> DustResult<Vec<crate::models::Workflow>>
 }
 
 /// Runs all workflow checks supported by this offline analyzer.
-pub fn scan(root: &std::path::Path) -> DustResult<WorkflowScanReport> {
+/// Stopping it is an error, so a part never looks like the whole result.
+pub fn scan(
+    root: &std::path::Path,
+    cancellation: &CancellationToken,
+) -> DustResult<WorkflowScanReport> {
     let workflows = parse(root)?;
     let mut report = WorkflowScanReport {
         workflows,
@@ -25,10 +33,16 @@ pub fn scan(root: &std::path::Path) -> DustResult<WorkflowScanReport> {
     };
 
     for workflow in &report.workflows {
+        if cancellation.is_cancelled() {
+            return Err(DustError::Cancelled);
+        }
         commands::analyze(workflow, &mut report.findings);
         permissions::analyze(workflow, &mut report.findings, &mut report.notices);
         secrets::analyze(workflow, &mut report.findings, &mut report.notices);
     }
 
+    if cancellation.is_cancelled() {
+        return Err(DustError::Cancelled);
+    }
     Ok(report)
 }

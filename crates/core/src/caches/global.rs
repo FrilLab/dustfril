@@ -8,8 +8,8 @@ use std::{
 use super::{
     Action, Cache, Findings,
     environment::{
-        Environment, System, ini_setting, json_setting, settings, toml_setting, yaml_setting,
-        yarnrc_setting,
+        Environment, System, ini_setting, json_setting, settings, toml_setting, yaml_paths,
+        yaml_setting, yarnrc_setting,
     },
 };
 use crate::models::{CacheProviderState, CandidateCategory, Evidence, EvidenceKind};
@@ -36,6 +36,8 @@ const PROVIDERS: &[Provider] = &[
     ("NuGet", nuget),
     ("Composer", composer),
     ("Deno", deno),
+    ("conda", conda),
+    ("Android", android),
 ];
 
 pub(super) fn find(environment: &Environment, findings: &mut Findings) {
@@ -989,4 +991,143 @@ fn deno(environment: &Environment, findings: &mut Findings) {
         tools: &["deno"],
         ..Cache::shared("Deno")
     });
+}
+
+/// Environments can link to the packages, so only conda knows what is unused.
+fn conda(environment: &Environment, findings: &mut Findings) {
+    let settings = environment.home.join(".condarc");
+    let (configured, detail) = match environment.variable("CONDA_PKGS_DIRS") {
+        Some(list) => (
+            list.to_string_lossy()
+                .split(',')
+                .map(str::to_owned)
+                .collect(),
+            "Set by CONDA_PKGS_DIRS".to_owned(),
+        ),
+        None => (
+            yaml_paths(&settings, "pkgs_dirs"),
+            format!("Set in {}", settings.display()),
+        ),
+    };
+    let mut folders = Vec::new();
+    for value in &configured {
+        match environment.expand(value.trim()) {
+            Some(path) => folders.push(path),
+            None => findings.unresolved(format!(
+                "conda uses the location {value}, which DustFril cannot resolve"
+            )),
+        }
+    }
+    let evidence = if configured.is_empty() {
+        // An installation keeps its packages beside its programs.
+        let installed = environment
+            .search_path()
+            .into_iter()
+            .filter_map(|folder| fs::canonicalize(folder.join("conda")).ok())
+            .filter_map(|program| Some(program.parent()?.parent()?.to_path_buf()));
+        let usual = [
+            "miniconda3",
+            "miniforge3",
+            "anaconda3",
+            "miniconda",
+            ".conda",
+        ]
+        .map(|name| environment.home.join(name));
+        folders.extend(installed.chain(usual).map(|root| root.join("pkgs")));
+        Evidence::new(EvidenceKind::DefaultLocation, "Beside an installed conda")
+    } else {
+        Evidence::new(EvidenceKind::ConfiguredLocation, detail)
+    };
+    for path in folders {
+        findings.add(Cache {
+            name: "conda packages".to_owned(),
+            path,
+            evidence: evidence.clone(),
+            impact: "conda downloads packages again when you create an environment. Environments can link to these files."
+                .to_owned(),
+            action: Action::Native("conda clean --packages --tarballs".to_owned()),
+            // conda recognizes its own package folders by this file.
+            is_expected: |path| path.join("urls.txt").is_file(),
+            ..Cache::shared("conda")
+        });
+    }
+}
+
+fn android(environment: &Environment, findings: &mut Findings) {
+    let user = environment.variable("ANDROID_USER_HOME");
+    let devices = environment.resolve(
+        &["ANDROID_AVD_HOME"],
+        Vec::new(),
+        user.unwrap_or_else(|| environment.home.join(".android"))
+            .join("avd"),
+    );
+    if let Some((path, evidence)) = findings.resolved(devices) {
+        findings.add(Cache {
+            name: "Virtual devices".to_owned(),
+            path,
+            evidence,
+            impact: "Virtual devices hold the apps and data you installed in them.".to_owned(),
+            action: Action::Native("Android Studio > Device Manager".to_owned()),
+            category: CandidateCategory::DeveloperState,
+            is_expected: |path| {
+                has_folder(path, |device| {
+                    device
+                        .extension()
+                        .is_some_and(|extension| extension == "avd")
+                })
+            },
+            ..Cache::shared("Android")
+        });
+    }
+
+    let sdk = environment.resolve(
+        &["ANDROID_HOME"],
+        Vec::new(),
+        environment.home.join(match environment.system {
+            System::MacOs => "Library/Android/sdk",
+            _ => "Android/Sdk",
+        }),
+    );
+    if let Some((path, evidence)) = findings.resolved(sdk) {
+        findings.add(Cache {
+            name: "System images of virtual devices".to_owned(),
+            path: path.join("system-images"),
+            evidence,
+            impact: "A virtual device does not start without its system image.".to_owned(),
+            action: Action::Native("sdkmanager --uninstall".to_owned()),
+            category: CandidateCategory::DeveloperState,
+            is_expected: |path| {
+                has_folder(path, |version| {
+                    version
+                        .file_name()
+                        .is_some_and(|name| name.to_string_lossy().starts_with("android-"))
+                })
+            },
+            ..Cache::shared("Android")
+        });
+    }
+
+    if environment.system != System::MacOs {
+        return;
+    }
+    let mut versions = fs::read_dir(environment.caches().join("Google"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| Some((entry.path(), entry.file_name().into_string().ok()?)))
+        .filter(|(_, name)| name.starts_with("AndroidStudio"))
+        .collect::<Vec<_>>();
+    versions.sort();
+    for (path, name) in versions {
+        findings.add(Cache {
+            name,
+            path,
+            evidence: Evidence::new(EvidenceKind::DefaultLocation, "Documented default location"),
+            impact: "Android Studio indexes projects again. The folder also holds Local History, which can bring back changes that are not in Git."
+                .to_owned(),
+            action: Action::Native("Android Studio > File > Invalidate Caches".to_owned()),
+            is_expected: |path| ["caches", "index"].iter().any(|name| path.join(name).is_dir()),
+            ..Cache::shared("Android")
+        });
+    }
 }

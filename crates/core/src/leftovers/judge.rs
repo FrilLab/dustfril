@@ -68,7 +68,7 @@ impl Evidence<'_> {
                 format!("A background item uses it: {}.", user.path.display()),
             );
         }
-        if item.footprint.partial {
+        if item.footprint.partial && item.kind != LeftoverKind::Container {
             return because(
                 Verdict::Unknown,
                 "A part of it could not be read, so what it holds is not known.",
@@ -124,6 +124,12 @@ impl Evidence<'_> {
                 return because(
                     Verdict::CheckFirst,
                     "No application has its identifier, but a command-line tool may still use it.",
+                );
+            }
+            LeftoverKind::Container => {
+                return because(
+                    Verdict::CheckFirst,
+                    "No installed application of its maker was found. DustFril does not look inside, and it can hold documents.",
                 );
             }
             _ if item.program.is_some() => {
