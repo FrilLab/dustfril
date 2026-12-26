@@ -26,6 +26,7 @@ describe('desktop module navigation', () => {
     expect(securitySubViews.map((tab) => tab.label)).toEqual([
       'Supply Chain',
       'GitHub Actions',
+      'Developer Environment',
       'Executable Integrity',
     ]);
     expect(historySubViews.map((tab) => tab.label)).toEqual([

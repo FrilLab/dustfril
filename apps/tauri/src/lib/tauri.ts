@@ -32,6 +32,7 @@ import type {
 import type { ApplicationSize, InstalledApplications } from '../types/applications';
 import type { FolderListing, FolderMeasurement, FolderTotal } from '../types/folder';
 import type { DockerReport, OldFiles, ToolStores } from '../types/inventory';
+import type { EnvironmentReport, ProjectReport } from '../types/checks';
 import type {
   Exploration,
   ExplorerEntry,
@@ -64,6 +65,8 @@ const commands = {
   integrityScan: 'integrity_scan',
   acceptIntegrityChange: 'accept_integrity_change',
   workflowScan: 'workflow_scan',
+  checkEnvironment: 'check_environment',
+  inspectProject: 'inspect_project',
   suggestForGoal: 'suggest_for_goal',
   prepareCleanup: 'prepare_cleanup',
   executeCleanup: 'execute_cleanup',
@@ -228,6 +231,14 @@ export function scanDependencyStorage(
 /** Asks a local Docker context, or the current one, for its disk usage. */
 export function inspectDocker(context: string | null, operationId: string) {
   return invoke<DockerReport>(commands.inspectDocker, { context, operationId });
+}
+
+export function checkEnvironment(folders: string[], operationId: string) {
+  return invoke<EnvironmentReport>(commands.checkEnvironment, { folders, operationId });
+}
+
+export function inspectProject(path: string, operationId: string) {
+  return invoke<ProjectReport>(commands.inspectProject, { path, operationId });
 }
 
 export function listToolStores(_request: undefined, operationId: string) {

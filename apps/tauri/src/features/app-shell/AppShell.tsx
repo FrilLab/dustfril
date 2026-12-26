@@ -11,7 +11,9 @@ import { useTranslate } from '../../i18n/language';
 import { translateMessage } from '../../i18n/messages';
 import { formatBytes, formatCount } from '../../lib/format';
 import {
+  checkEnvironment,
   inspectDocker,
+  inspectProject,
   listOldFiles,
   listToolStores,
   reviewDeveloperCaches,
@@ -40,12 +42,14 @@ import {
   type CleanupCheckId,
 } from '../../model/cleanupOverview';
 import { coverageNotice } from '../../model/workspaces';
+import { operationData } from '../../model/async';
 import { pathBreadcrumb } from '../../model/presentation';
 import { isInside, mentionsPath } from '../../model/selection';
 import type { LeftoverReview, Review } from '../../types/review';
 import type { CleanupResultResponse } from '../../types/workflow';
 import { AppHeader } from './components/AppHeader';
 import { CleanupOverview } from './components/CleanupOverview';
+import { ProjectFacts, type ProjectPage } from './components/ProjectFacts';
 import { ScopePanel } from './components/ScopePanel';
 import { useCleanupOverview } from './hooks/useCleanupOverview';
 import { useExecutableIntegrity } from './hooks/useExecutableIntegrity';
@@ -56,6 +60,7 @@ import { ArtifactHistoryView } from './views/ArtifactHistoryView';
 import { DependenciesView } from './views/DependenciesView';
 import { DependencyStorageView } from './views/DependencyStorageView';
 import { DeveloperCacheView } from './views/DeveloperCacheView';
+import { DeveloperEnvironmentView } from './views/DeveloperEnvironmentView';
 import { ExecutableIntegrityView } from './views/ExecutableIntegrityView';
 import { ExplorerView } from './views/ExplorerView';
 import { FolderBrowser } from './views/FolderBrowser';
@@ -98,6 +103,10 @@ export function AppShell() {
   const docker = useReviewScan(inspectDocker);
   const toolStores = useReviewScan(listToolStores);
   const oldFiles = useReviewScan(listOldFiles);
+  const environment = useReviewScan(checkEnvironment);
+  const project = useReviewScan(inspectProject);
+  /** The project whose unused dependencies were asked for. */
+  const [unusedProject, setUnusedProject] = useState<string | null>(null);
   const vulnerabilities = useReviewScan(scanVulnerabilities);
   // A lookup belongs to one folder.
   useEffect(() => vulnerabilities.clear(), [app.root]);
@@ -132,6 +141,20 @@ export function AppShell() {
       setCleanupSubView(check);
     }
     app.setActiveCategory(check === 'workspace' ? 'workspace' : 'caches');
+  }
+
+  function openProjectPage(page: ProjectPage, root: string) {
+    if (page === 'unused') {
+      setUnusedProject(root);
+      setDependencySubView('unused');
+      app.setActiveCategory('dependencies');
+    } else if (page === 'artifact-history') {
+      app.setHistorySubView('artifact-history');
+      app.setActiveCategory('history');
+    } else {
+      app.setSecuritySubView('supply-chain');
+      app.setActiveCategory('security');
+    }
   }
 
   /** Any page that lists files can hand one over to the review. */
@@ -380,6 +403,17 @@ export function AppShell() {
                     ) : null
                   }
                   onReviewRelated={reviewRelatedFiles}
+                  projectFacts={(root) => (
+                    <ProjectFacts
+                      root={root}
+                      artifacts={app.workspaceArtifacts}
+                      snapshot={operationData(app.workspaceOperation)?.artifactSnapshot}
+                      vulnerabilities={vulnerabilities.review}
+                      scan={project}
+                      busy={app.busyAction !== null}
+                      onOpen={(page) => openProjectPage(page, root)}
+                    />
+                  )}
                   onSelectItem={app.setSelectedItemId}
                   onCloseInspector={() => app.setSelectedItemId(null)}
                   onSelectPaths={app.setSelectedCleanupPaths}
@@ -442,7 +476,12 @@ export function AppShell() {
                     </>
                   ) : null}
                   {dependencySubView === 'unused' ? (
-                    <UnusedDependenciesView root={app.root} busy={app.busyAction !== null} />
+                    <UnusedDependenciesView
+                      key={unusedProject}
+                      root={app.root}
+                      initialProject={unusedProject}
+                      busy={app.busyAction !== null}
+                    />
                   ) : null}
                 </div>
               ) : null}
@@ -540,6 +579,14 @@ export function AppShell() {
                       operation={app.workflowOperation}
                       canScan={app.canScanWorkflows}
                       onScan={app.handleWorkflowSecurityScan}
+                    />
+                  ) : null}
+                  {app.securitySubView === 'developer-environment' ? (
+                    <DeveloperEnvironmentView
+                      scan={environment}
+                      folders={app.scopePaths}
+                      home={app.home}
+                      busy={app.busyAction !== null}
                     />
                   ) : null}
                   {app.securitySubView === 'executable-integrity' ? (

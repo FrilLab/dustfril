@@ -82,6 +82,8 @@ type WorkspaceViewProps = {
   onRequestCleanup: (paths: string[]) => void;
   /** Selects items for a wanted amount of space. */
   goal?: ReactNode;
+  /** Facts about the project of the artifact in the inspector. */
+  projectFacts?: (root: string) => ReactNode;
   /** Contents of the open folder, shown until there are artifacts to show. */
   folders?: ReactNode;
   /** Identifies what is open. Another scope starts with its own default view. */
@@ -341,6 +343,7 @@ export function WorkspaceView(props: WorkspaceViewProps) {
             onClose={props.onCloseInspector}
             onKeep={props.busy ? undefined : props.onKeep}
             onReviewRelated={props.busy ? undefined : props.onReviewRelated}
+            facts={props.projectFacts?.(selectedArtifact.project.root)}
           />
         ) : null}
       </div>
@@ -590,6 +593,7 @@ function Inspector({
   onClose,
   onKeep,
   onReviewRelated,
+  facts,
 }: {
   artifact: ArtifactAnalysis | null;
   candidate: CleanupCandidate | undefined;
@@ -597,6 +601,7 @@ function Inspector({
   onClose: () => void;
   onKeep?: (path: string) => void;
   onReviewRelated?: (path: string) => void;
+  facts?: ReactNode;
 }) {
   const t = useTranslate();
   if (!artifact) {
@@ -663,6 +668,7 @@ function Inspector({
             {t('Keep this project')}
           </Button>
         ) : null}
+        {facts}
       </div>
     </aside>
   );

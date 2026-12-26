@@ -21,14 +21,19 @@ import type {
 
 export function UnusedDependenciesView({
   root: workspace,
+  initialProject,
   busy,
 }: {
   root: string;
+  /** The project another page asked about. */
+  initialProject?: string | null;
   busy: boolean;
 }) {
   const t = useTranslate();
   // A workspace often only holds projects, and an analyzer needs one of them.
-  const [project, setProject] = useState<{ workspace: string; path: string } | null>(null);
+  const [project, setProject] = useState<{ workspace: string; path: string } | null>(
+    initialProject ? { workspace, path: initialProject } : null,
+  );
   const root = project?.workspace === workspace ? project.path : workspace;
   const [options, setOptions] = useState<AnalyzerOption[] | null>(null);
   const [reports, setReports] = useState<AnalyzerReport[]>([]);
