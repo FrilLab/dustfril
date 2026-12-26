@@ -54,9 +54,11 @@ jobs:
         run: cargo test --workspace
 
   # The Trash, active-use checks, and code signatures only compile on macOS.
+  # Runners can take longer to arrive than the tests take, so this runs after a
+  # merge and does not hold up pull requests. Run the tests on a Mac before merging.
   macos:
     name: 🍎 Rust CI (macOS)
-    if: github.repository == 'FrilLab/dustfril'
+    if: github.repository == 'FrilLab/dustfril' && github.event_name == 'push'
     runs-on: macos-15
 
     steps:
