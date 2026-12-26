@@ -11,6 +11,7 @@ pub mod history;
 pub mod integrity;
 pub mod inventory;
 pub mod leftovers;
+pub mod links;
 pub mod lockfile;
 pub mod review;
 pub mod scan;

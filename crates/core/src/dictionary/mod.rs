@@ -26,6 +26,13 @@ static ENTRIES: LazyLock<Vec<Entry>> = LazyLock::new(|| {
     serde_json::from_str(include_str!("entries.json")).expect("the dictionary is checked by tests")
 });
 
+/// The pages that confirm the entries.
+pub(crate) fn sources() -> impl Iterator<Item = url::Url> {
+    ENTRIES
+        .iter()
+        .filter_map(|entry| url::Url::parse(&entry.explanation.source).ok())
+}
+
 /// Entries that fit an item. `identifiers` are known to belong to it, and
 /// `inside` are the names directly in it. Upper and lower case are the same.
 pub(crate) fn explain(path: &Path, identifiers: &[String], inside: &[String]) -> Vec<Explanation> {

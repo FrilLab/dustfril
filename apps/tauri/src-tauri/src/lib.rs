@@ -168,6 +168,15 @@ async fn put_back_from_trash(
     .map_err(|error| error.to_string())?
 }
 
+/// Opens a page in the browser. The page asks for it, so Core decides whether
+/// the site is one that DustFril links to.
+#[tauri::command]
+fn open_web_page(url: String) -> Result<(), String> {
+    let url = api::links::known_page(&url)
+        .ok_or("DustFril does not open this address, because it is not on its list of sites.")?;
+    tauri_plugin_opener::open_url(url, None::<&str>).map_err(|error| error.to_string())
+}
+
 /// Shows the Trash in Finder. DustFril never empties it.
 #[tauri::command]
 async fn open_trash() -> Result<(), String> {
@@ -436,6 +445,7 @@ pub fn run() {
             damaged_activity_history,
             set_aside_activity_history,
             put_back_from_trash,
+            open_web_page,
             open_trash,
             load_artifact_snapshot_history,
             load_dependency_inventory,
@@ -490,5 +500,17 @@ mod tests {
                 .unwrap_err(),
             "Dependency inventory changed since it was reviewed. Compare again before accepting the baseline."
         );
+    }
+
+    #[test]
+    fn every_page_the_interface_links_to_can_be_opened() {
+        let pages: Vec<_> = include_str!("../../src/model/documentation.ts")
+            .split(['\'', '`', '"'])
+            .filter(|text| text.starts_with("https://"))
+            .collect();
+        assert!(pages.len() > 10);
+        for page in pages {
+            assert!(api::links::known_page(page).is_some(), "{page}");
+        }
     }
 }

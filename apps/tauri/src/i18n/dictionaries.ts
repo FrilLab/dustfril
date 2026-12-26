@@ -1599,8 +1599,6 @@ export const ko: Record<string, string> = {
   'Exact command': '실행할 명령',
   'macOS stops this command from using the network and from changing files.':
     'macOS가 이 명령의 네트워크 사용과 파일 변경을 막습니다.',
-  'This system does not stop the command from using the network or changing files.':
-    '이 시스템은 명령의 네트워크 사용이나 파일 변경을 막지 않습니다.',
   'It ends after {seconds} seconds at the latest.': '늦어도 {seconds}초 뒤에는 종료됩니다.',
   'I trust this project.': '이 프로젝트를 신뢰합니다.',
   'Its configuration files can run code.': '설정 파일이 코드를 실행할 수 있습니다.',
@@ -2005,6 +2003,12 @@ export const ko: Record<string, string> = {
   'OSV.dev is not available at the moment (status {status})': 'OSV.dev를 지금 사용할 수 없습니다(상태 {status})',
   'The packages changed after the list was shown. Nothing was sent. Review the list again':
     '목록을 보여 준 뒤 패키지가 바뀌었습니다. 아무것도 보내지 않았습니다. 목록을 다시 확인하세요',
+  'DustFril does not open this address, because it is not on its list of sites.':
+    'DustFril의 사이트 목록에 없는 주소라 열지 않습니다.',
+  'DustFril does not run it on this system, because nothing would keep it from the network and your files. If you trust the project, run this yourself:':
+    '이 시스템에서는 네트워크와 파일 접근을 막을 방법이 없어 DustFril이 실행하지 않습니다. 프로젝트를 신뢰한다면 직접 실행하세요:',
+  'this system offers no way to keep the analyzer from the network and your files. Run the command yourself if you trust the project':
+    '이 시스템에서는 분석 도구의 네트워크와 파일 접근을 막을 방법이 없습니다. 프로젝트를 신뢰한다면 명령을 직접 실행하세요',
   // Nouns inside sentences
   'repository': '저장소',
   'repositories': '저장소',
@@ -3610,8 +3614,6 @@ export const ja: Record<string, string> = {
   'Exact command': '実行するコマンド',
   'macOS stops this command from using the network and from changing files.':
     'macOS がこのコマンドによるネットワークの使用とファイルの変更を防ぎます。',
-  'This system does not stop the command from using the network or changing files.':
-    'このシステムは、コマンドによるネットワークの使用やファイルの変更を防ぎません。',
   'It ends after {seconds} seconds at the latest.': '遅くとも {seconds} 秒後に終了します。',
   'I trust this project.': 'このプロジェクトを信頼します。',
   'Its configuration files can run code.': '設定ファイルがコードを実行する場合があります。',
@@ -4018,6 +4020,12 @@ export const ja: Record<string, string> = {
   'OSV.dev is not available at the moment (status {status})': 'OSV.dev は現在利用できません（ステータス {status}）',
   'The packages changed after the list was shown. Nothing was sent. Review the list again':
     '一覧の表示後にパッケージが変わりました。何も送信していません。一覧をもう一度確認してください',
+  'DustFril does not open this address, because it is not on its list of sites.':
+    'DustFril のサイト一覧にないアドレスのため開きません。',
+  'DustFril does not run it on this system, because nothing would keep it from the network and your files. If you trust the project, run this yourself:':
+    'このシステムではネットワークやファイルへのアクセスを防ぐ手段がないため、DustFril は実行しません。プロジェクトを信頼できる場合は自分で実行してください:',
+  'this system offers no way to keep the analyzer from the network and your files. Run the command yourself if you trust the project':
+    'このシステムには分析ツールのネットワークやファイルへのアクセスを防ぐ手段がありません。プロジェクトを信頼できる場合はコマンドを自分で実行してください',
   // Nouns inside sentences
   'repository': 'リポジトリ',
   'repositories': 'リポジトリ',

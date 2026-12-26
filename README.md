@@ -184,7 +184,7 @@ Commands:
 - `dependencies [path] [--compare] [--accept-baseline] [--storage] [--json <file>]`
 - `unused [path] [--run knip|cargo-machete]`
 - `audit [path] [--node]`, `security scan [path]`, `security workflows [path]`
-- `security vulnerabilities [path] --online`
+- `security vulnerabilities [path] --list | --online [--leave-out <name>]...`
 - `integrity scan [--tool <name>]...`, `integrity accept <name>...`
 - `history [--json|--table] [--recover]`
 
@@ -205,8 +205,10 @@ says where it is, and starts a new history. The damaged file is never deleted.
 `security scan` is a read-only, offline check of `package.json`, `Cargo.toml`,
 `package-lock.json`, `pnpm-lock.yaml`, `bun.lock`, and `Cargo.lock`. It reports
 suspicious lifecycle scripts, dependencies sourced outside public registries,
-package names on a built-in list of historically compromised packages, and
-missing or changed lockfiles. Every project below the folder is inspected.
+npm packages on a built-in list of documented attacks, and missing or changed
+lockfiles. Only an affected version is a critical finding. Another version of
+such a package is listed with low risk, and an unknown version says so.
+The versions come from the lockfile, not from what is installed. Every project below the folder is inspected.
 `node_modules`, `target`, `build`, `dist`, hidden folders except `.github`, and
 folders you excluded hold no projects. A malformed or unreadable file directly
 in the folder fails the scan; in a project below it, the file is listed as not
@@ -216,14 +218,23 @@ invokes a package manager, contacts the network, or modifies project files.
 
 DustFril can also look up known vulnerabilities (CVE, GHSA, RustSec). Only
 **Query Vulnerability DB (OSV)** in the desktop app and
-`security vulnerabilities --online` do this. They send the
-ecosystem, name, and exact version of locked packages to
+`security vulnerabilities --online` do this. The app first shows the exact list,
+where scopes can be left out; `--list` prints it without using the network. A
+lookup sends the ecosystem, name, and exact version of the listed packages to
 [OSV.dev](https://osv.dev), never code, paths, or environment variables.
-Packages that a lockfile resolves from Git, a URL, or another registry are not
-sent and are counted as unchecked. pnpm lockfiles do not record a registry set
-in `.npmrc`, so names of packages from such a registry can be sent. Failed
-requests and unsupported or missing lockfiles are shown as unchecked, never as
-clean.
+
+Only packages that are known to be public are sent. Kept back are packages
+- that a lockfile takes from Git, a URL, or another registry,
+- whose registry or scope points elsewhere in `.npmrc`, `bunfig.toml`,
+  `.yarnrc.yml`, `pnpm-workspace.yaml`, or the environment, or in settings that
+  cannot be understood,
+- with the same scope as the project, unless the project sets
+  `publishConfig.access` to `public`.
+
+An app started from Finder does not see variables that only your shell sets, and
+private packages at npmjs.com look like public ones, so read the list first.
+Kept back packages, failed requests, and unsupported or missing lockfiles are
+shown as unchecked, never as clean.
 
 `security workflows` inspects only direct `.github/workflows/*.yml`
 and `*.yaml` files. It parses workflow, job, and step structure,

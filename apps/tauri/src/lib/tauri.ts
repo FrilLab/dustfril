@@ -1,7 +1,7 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { getCurrentWebview, type DragDropEvent } from '@tauri-apps/api/webview';
 import { open } from '@tauri-apps/plugin-dialog';
-import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener';
+import { revealItemInDir } from '@tauri-apps/plugin-opener';
 import type {
   ArtifactSnapshotHistory,
   ActivityRecord,
@@ -94,6 +94,7 @@ const commands = {
   setAsideActivityHistory: 'set_aside_activity_history',
   putBackFromTrash: 'put_back_from_trash',
   openTrash: 'open_trash',
+  openWebPage: 'open_web_page',
   continueReview: 'continue_review',
   continueWorkspace: 'continue_workspace',
   summarizeCleanup: 'summarize_cleanup',
@@ -200,7 +201,7 @@ export function onFileDrag(handler: (event: DragDropEvent) => void) {
 
 /** Opens a public page in the default browser. */
 export function openWebPage(url: string) {
-  return openUrl(url);
+  return invoke<void>(commands.openWebPage, { url });
 }
 
 /** Measures dependencies on disk. No package manager is started. */
