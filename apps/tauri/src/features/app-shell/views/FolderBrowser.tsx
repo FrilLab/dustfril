@@ -277,7 +277,7 @@ function FolderRow({
         {entrySizeLabel(entry, sizes, measuring, t)}
       </span>
       <span className="result-modified" role="cell">
-        {entry.modifiedMs === null ? t('Unknown') : formatDate(entry.modifiedMs)}
+        {formatDate(entry.modifiedMs, t)}
       </span>
       <span role="cell">
         <PathActions path={entry.path} onReviewRelated={onReviewRelated} disabled={busy} />

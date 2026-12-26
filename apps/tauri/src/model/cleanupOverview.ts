@@ -1,5 +1,6 @@
 import type { Translate } from '../i18n/language';
 import { translateMessage } from '../i18n/messages';
+import { OPERATION_CANCELLED } from './async';
 import type { LeftoverReview, Review, Verdict } from '../types/review';
 
 /** One of the checks the overview brings together, and the page that shows it. */
@@ -98,6 +99,9 @@ function unfinished(id: CleanupCheckId, scan: Scan<unknown>, t: Translate): Clea
     return { id, state: 'running' };
   }
   // An older result may still be on its own page. It does not count here.
+  if (scan.error === OPERATION_CANCELLED) {
+    return { id, state: 'incomplete', detail: t('Stopped before it finished. No new result was produced.') };
+  }
   if (scan.error !== null) {
     return { id, state: 'failed', detail: translateMessage(t, scan.error) };
   }

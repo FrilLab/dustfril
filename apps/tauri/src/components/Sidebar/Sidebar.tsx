@@ -60,7 +60,7 @@ export function Sidebar(props: SidebarProps) {
         </span>
       </div>
 
-      <nav className="sidebar-nav" aria-label="Primary navigation">
+      <nav className="sidebar-nav" aria-label={t('Primary navigation')}>
         {props.entries.map((entry) => {
           const active = entry.key === props.activeCategory;
           return (
@@ -71,7 +71,7 @@ export function Sidebar(props: SidebarProps) {
               onClick={() => props.onCategoryChange(entry.key)}
               className={`sidebar-item${active ? ' sidebar-item-active' : ''}`}
               aria-current={active ? 'page' : undefined}
-              title={entry.description}
+              title={t(entry.description)}
             >
               {NAV_ICONS[entry.key]}
               <span className="sidebar-item-label">{t(entry.title)}</span>
@@ -97,7 +97,7 @@ export function Sidebar(props: SidebarProps) {
           <option value="ko">한국어</option>
           <option value="ja">日本語</option>
         </select>
-        <div className="theme-switcher" role="group" aria-label="Color theme">
+        <div className="theme-switcher" role="group" aria-label={t('Color theme')}>
           {THEME_OPTIONS.map((option) => {
             const active = theme === option.value;
             return (
@@ -106,8 +106,8 @@ export function Sidebar(props: SidebarProps) {
                 type="button"
                 className={`theme-option${active ? ' theme-option-active' : ''}`}
                 aria-pressed={active}
-                aria-label={`${option.label} theme`}
-                title={`${option.label} theme`}
+                aria-label={t(`${option.label} theme`)}
+                title={t(`${option.label} theme`)}
                 onClick={() => setTheme(option.value)}
               >
                 {option.icon}

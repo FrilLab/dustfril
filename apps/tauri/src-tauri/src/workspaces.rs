@@ -1,6 +1,9 @@
 //! Saved workspaces, volume capacity, and explicit scans.
 
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    sync::Mutex,
+};
 
 use dustfril_core::{
     api::{self, workspaces::PreferenceChange},
@@ -14,8 +17,8 @@ use tauri::ipc::Channel;
 
 use crate::{
     contract::{
-        artifact_analysis_to_dto, storage_summary_to_dto, AnalysisResponse, ArtifactAnalysisDto,
-        RunOptions, StorageSummaryDto, WorkspaceAnalysisResponse,
+        artifact_analysis_to_dto, recommendation_policy, storage_summary_to_dto, AnalysisResponse,
+        ArtifactAnalysisDto, RunOptions, StorageSummaryDto, WorkspaceAnalysisResponse,
     },
     format_history_warning, history,
     operations::Operation,
@@ -145,6 +148,37 @@ pub(crate) async fn analyze_workspace(
     .map_err(|error| error.to_string())?
 }
 
+/// The last scan with the review that was made from it.
+struct LastScan {
+    review_id: String,
+    scan: WorkspaceScan,
+}
+
+static LAST_SCAN: Mutex<Option<LastScan>> = Mutex::new(None);
+
+/// Recommends for another age from what the last scan measured. No project is
+/// read again.
+#[tauri::command]
+pub(crate) async fn change_cleanup_age(
+    review_id: String,
+    cleanup_age_days: u64,
+) -> Result<WorkspaceAnalysisResponse, String> {
+    let policy = recommendation_policy(cleanup_age_days)?;
+    tokio::task::spawn_blocking(move || {
+        let mut scan = LAST_SCAN
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .as_ref()
+            .filter(|last| last.review_id == review_id)
+            .map(|last| last.scan.clone())
+            .ok_or("This result is no longer available. Analyze the workspace again.")?;
+        scan.analysis = api::apply_policy(&scan.analysis, policy);
+        response(scan, Records::default())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 #[derive(Default)]
 struct Records {
     history_warning: Option<String>,
@@ -191,6 +225,10 @@ fn response(scan: WorkspaceScan, records: Records) -> Result<WorkspaceAnalysisRe
         .unwrap_or_default();
     let cleanup_plan = crate::cleanup_plan_response(&scope, &scan.analysis)?;
     let partial = scan.is_partial();
+    *LAST_SCAN.lock().unwrap_or_else(|error| error.into_inner()) = Some(LastScan {
+        review_id: cleanup_plan.review_id.clone(),
+        scan: scan.clone(),
+    });
 
     Ok(WorkspaceAnalysisResponse {
         storage_summary: storage_summary(&scope, &scan),

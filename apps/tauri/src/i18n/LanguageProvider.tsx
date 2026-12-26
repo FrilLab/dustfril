@@ -3,7 +3,7 @@ import {
   LanguageContext,
   parseLanguagePreference,
   resolveLanguage,
-  translate,
+  translatorFor,
   type LanguagePreference,
 } from './language';
 
@@ -35,8 +35,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
           // The choice still applies until the window closes.
         }
       },
-      t: (text: string, values?: Record<string, string | number>) =>
-        translate(language, text, values),
+      t: translatorFor(language),
     }),
     [language, preference],
   );

@@ -13,7 +13,7 @@ import type {
 } from '../../types/workflow';
 import { useTranslate } from '../../i18n/language';
 import { translateMessage } from '../../i18n/messages';
-import { formatBytes, formatDate, formatSignedBytes } from '../../lib/format';
+import { formatBytes, formatDate, formatDayAndTime, formatSignedBytes } from '../../lib/format';
 import {
   cleanupBytes,
   cleanupItems,
@@ -178,7 +178,7 @@ function HistoryRow({
       aria-label={t('Inspect {kind} activity for {target}', { kind: t(entry.kind), target })}
     >
       <span className="history-time" role="cell">
-        {formatHistoryDate(entry.timestampMs)}
+        {formatDayAndTime(entry.timestampMs, t)}
       </span>
       <span role="cell">{t(entry.kind)}</span>
       <span role="cell" title={target}>
@@ -223,7 +223,7 @@ function HistoryDetailsDrawer({
           <h2 className="inspector-title" style={{ margin: 0 }}>
             {title}
           </h2>
-          <span className="inspector-subtitle">{formatDate(entry.timestampMs)}</span>
+          <span className="inspector-subtitle">{formatDate(entry.timestampMs, t)}</span>
           <Badge tone={historyStatusTone(status)}>{t(status)}</Badge>
         </div>
 
@@ -298,7 +298,7 @@ function CleanupDetails({ entry, onPutBack }: { entry: ActivityRecord; onPutBack
           value={formatBytes(cleanupBytes(details))}
         />
         {volumeChange !== null ? (
-          <Detail label="Observed free space change" value={formatSignedBytes(volumeChange)} />
+          <Detail label="Observed free space change" value={formatSignedBytes(volumeChange, t)} />
         ) : null}
         <Detail
           label="Result"
@@ -458,13 +458,4 @@ function securityEcosystemLabel(ecosystems: string[] | undefined) {
   }
 
   return ecosystems.length ? ecosystems.join(', ') : 'None';
-}
-
-function formatHistoryDate(timestampMs: number) {
-  return new Intl.DateTimeFormat(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(new Date(timestampMs));
 }

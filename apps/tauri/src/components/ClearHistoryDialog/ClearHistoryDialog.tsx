@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useTranslate } from '../../i18n/language';
+import { translateMessage } from '../../i18n/messages';
 import { Button } from '../ui/Button';
 
 type ClearHistoryDialogProps = {
@@ -46,7 +47,7 @@ export function ClearHistoryDialog(props: ClearHistoryDialogProps) {
         </p>
         {props.error ? (
           <p className="dialog-error" role="alert">
-            {props.error}
+            {translateMessage(t, props.error)}
           </p>
         ) : null}
 

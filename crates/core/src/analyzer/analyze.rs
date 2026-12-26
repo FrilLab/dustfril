@@ -50,6 +50,25 @@ impl Analyzer {
         Ok(Self::combine(analyzed_artifacts))
     }
 
+    /// Replaces the recommendations, which follow from the known ages.
+    pub(crate) fn apply_policy(
+        analysis: &AnalysisResult,
+        policy: RecommendationPolicy,
+    ) -> AnalysisResult {
+        let mut analysis = analysis.clone();
+        let mut gone = 0_u64;
+        analysis.artifacts.retain_mut(|artifact| {
+            artifact.recommendation = policy.recommendation(artifact.age_days);
+            let exists = std::fs::symlink_metadata(&artifact.artifact.path).is_ok();
+            if !exists {
+                gone = gone.saturating_add(artifact.size_bytes);
+            }
+            exists
+        });
+        analysis.total_size_bytes = analysis.total_size_bytes.saturating_sub(gone);
+        analysis
+    }
+
     /// Totals disjoint artifacts, counting shared files once.
     pub(crate) fn combine(
         analyzed_artifacts: Vec<(ArtifactAnalysis, DirectoryMeasurement)>,
@@ -137,6 +156,38 @@ mod tests {
         );
         assert_eq!(
             policy.recommendation(Some(30)),
+            CleanupRecommendation::SafeToClean
+        );
+    }
+
+    #[test]
+    fn another_policy_uses_the_known_measurements() {
+        let root = TempDir::new().unwrap();
+        let artifact = |name: &str| {
+            let path = root.path().join(name);
+            std::fs::create_dir(&path).unwrap();
+            std::fs::write(path.join("file"), "12345").unwrap();
+            crate::models::Artifact::new(path, crate::models::Ecosystem::Rust)
+        };
+        let mut analysis = Analyzer::analyze(crate::models::ScanResult {
+            artifacts: vec![artifact("kept"), artifact("removed")],
+            ..crate::models::ScanResult::default()
+        })
+        .unwrap();
+        for artifact in &mut analysis.artifacts {
+            artifact.age_days = Some(10);
+        }
+        std::fs::remove_dir_all(root.path().join("removed")).unwrap();
+        // A new measurement would find this.
+        std::fs::write(root.path().join("kept/other"), "12345").unwrap();
+
+        let changed = Analyzer::apply_policy(&analysis, RecommendationPolicy::new(7).unwrap());
+
+        assert_eq!(changed.artifacts.len(), 1);
+        assert_eq!(changed.artifacts[0].size_bytes, 5);
+        assert_eq!(changed.total_size_bytes, 5);
+        assert_eq!(
+            changed.artifacts[0].recommendation,
             CleanupRecommendation::SafeToClean
         );
     }

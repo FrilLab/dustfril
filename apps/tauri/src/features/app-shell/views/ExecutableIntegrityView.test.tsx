@@ -90,7 +90,10 @@ describe('ExecutableIntegrityView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Run integrity scan' }));
 
     await waitFor(() => expect(screen.getByRole('heading', { name: 'git' })).toBeInTheDocument());
-    expect(scanExecutableIntegrity).toHaveBeenCalledWith({ tools: defaultIntegrityTools });
+    expect(scanExecutableIntegrity).toHaveBeenCalledWith(
+      { tools: defaultIntegrityTools },
+      expect.any(String),
+    );
     expect(screen.getByText('6 tools checked')).toBeInTheDocument();
     expect(screen.getByText('Content changed')).toBeInTheDocument();
     expect(screen.getByText('Resolved path changed')).toBeInTheDocument();
@@ -117,9 +120,10 @@ describe('ExecutableIntegrityView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Run integrity scan' }));
 
     await waitFor(() => expect(scanExecutableIntegrity).toHaveBeenCalled());
-    expect(scanExecutableIntegrity).toHaveBeenCalledWith({
-      tools: [...defaultIntegrityTools.filter((tool) => tool !== 'git'), '/tmp/tools/my tool'],
-    });
+    expect(scanExecutableIntegrity).toHaveBeenCalledWith(
+      { tools: [...defaultIntegrityTools.filter((tool) => tool !== 'git'), '/tmp/tools/my tool'] },
+      expect.any(String),
+    );
   });
 
   it('accepts one reported change and keeps the others', async () => {

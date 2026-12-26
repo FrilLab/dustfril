@@ -234,6 +234,30 @@ const GLOBAL: &[(&str, &str, &str, bool)] = &[
         "Library/Caches/deno/npm",
         true,
     ),
+    (
+        "conda",
+        "miniconda3/pkgs/urls.txt",
+        "miniconda3/pkgs",
+        false,
+    ),
+    (
+        "Android",
+        ".android/avd/Pixel_9.avd/config.ini",
+        ".android/avd",
+        false,
+    ),
+    (
+        "Android",
+        "Library/Android/sdk/system-images/android-36/a",
+        "Library/Android/sdk/system-images",
+        false,
+    ),
+    (
+        "Android",
+        "Library/Caches/Google/AndroidStudio2026.1/caches/a",
+        "Library/Caches/Google/AndroidStudio2026.1",
+        false,
+    ),
 ];
 
 #[test]
@@ -289,6 +313,10 @@ fn a_folder_without_the_tools_layout_is_not_offered() {
         ("Composer", "Library/Caches/composer/files/notes.txt"),
         ("Deno", "Library/Caches/deno/remote/notes.txt"),
         ("Deno", "Library/Caches/deno/npm/mine/a"),
+        ("conda", "miniconda3/pkgs/notes.txt"),
+        ("Android", ".android/avd/notes/a.txt"),
+        ("Android", "Library/Android/sdk/system-images/mine/a"),
+        ("Android", "Library/Caches/Google/AndroidStudioNotes/a"),
     ] {
         let fixture = Fixture::new();
         fixture.file(file, "mine");
@@ -309,7 +337,7 @@ fn a_missing_tool_is_reported_as_not_found_rather_than_empty() {
     let review = Fixture::new().review();
 
     assert!(review.candidates.is_empty());
-    assert_eq!(review.providers.len(), 19);
+    assert_eq!(review.providers.len(), 21);
     assert!(
         review
             .providers
@@ -399,6 +427,40 @@ fn go_uses_its_own_settings_and_the_first_gopath() {
     assert_eq!(review.candidates.len(), 2);
     assert!(at(&review, &cache).is_some());
     assert!(at(&review, &fixture.path("first/pkg/mod")).is_some());
+}
+
+#[test]
+fn conda_uses_every_configured_folder_or_the_one_beside_its_program() {
+    let mut fixture = Fixture::new();
+    for folder in ["miniconda3/pkgs", "first", "second", "third", "opt/pkgs"] {
+        fixture.file(&format!("{folder}/urls.txt"), "x");
+    }
+    let found = |fixture: &Fixture| {
+        let mut paths = fixture
+            .review()
+            .candidates
+            .into_iter()
+            .filter(|candidate| candidate.owner == "conda")
+            .map(|candidate| candidate.path)
+            .collect::<Vec<_>>();
+        paths.sort();
+        paths
+    };
+
+    fixture.file("opt/bin/conda", "");
+    fixture.set("PATH", fixture.path("opt/bin"));
+    let beside = [fixture.path("miniconda3/pkgs"), fixture.path("opt/pkgs")];
+    assert_eq!(found(&fixture), beside);
+
+    fixture.file(
+        ".condarc",
+        "pkgs_dirs:\n  - ~/first\n  - path: ~/second\n    read_only: true\n",
+    );
+    let configured = [fixture.path("first"), fixture.path("second")];
+    assert_eq!(found(&fixture), configured);
+
+    fixture.set("CONDA_PKGS_DIRS", fixture.path("third"));
+    assert_eq!(found(&fixture), [fixture.path("third")]);
 }
 
 #[test]

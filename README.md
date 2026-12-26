@@ -173,19 +173,20 @@ dfr dependencies ~/projects/web --storage
 
 Commands:
 
-- `scan [path]`, `analyze [path]`, `snapshot [path]`, each with `--rust`, `--node`, `--java`
-- `clean [path] [--dry-run] [--permanent] [--free <size>] [--rust] [--node] [--java]`
+- `scan [path]`, `analyze [path] [--json <file>]`, `snapshot [path]`, each with `--rust`, `--node`, `--java`, or `--ecosystem <name>`
+- `clean [path] [--dry-run] [--permanent] [--free <size>] [--ecosystem <name>]`
 - `workspaces list|add|remove|exclude|include|keep|unkeep|scan`
-- `caches list|clean`
+- `caches list [--json <file>]`, `caches clean <path>... [--dry-run] [--permanent]`
 - `related <target> [--clean <number>] [--dry-run] [--permanent]`
-- `leftovers` (macOS)
+- `leftovers [--json <file>] [--clean <number>] [--dry-run] [--permanent]` (macOS)
 - `explore [path] [--top <n>] [--installers] [--artifacts] [--search <text>] [--min-mb <n>] [--older-than-days <n>]`
 - `inventory docker|models|files [--json <file>] [--include-paths]`
 - `dependencies [path] [--compare] [--accept-baseline] [--storage] [--json <file>]`
 - `unused [path] [--run knip|cargo-machete]`
 - `audit [path] [--node]`, `security scan [path]`, `security workflows [path]`
+- `security vulnerabilities [path] --online`
 - `integrity scan [--tool <name>]...`, `integrity accept <name>...`
-- `history [--recover]`
+- `history [--json|--table] [--recover]`
 
 Sizes use the same units as Finder: 1 GB is 1,000,000,000 bytes, also in
 `--free` and `--min-mb`. `--free` accepts `GiB` for binary units.
@@ -193,6 +194,10 @@ Sizes use the same units as Finder: 1 GB is 1,000,000,000 bytes, also in
 `scan`, `analyze`, `clean`, and `snapshot` skip the folders you excluded with
 `workspaces exclude`. When the saved settings cannot be read, they stop instead
 of scanning everything.
+
+`history` prints a table in a terminal and JSON when the output goes to a file or
+another program. Reports written with `--json` contain no full paths unless you
+add `--include-paths`.
 
 `history --recover` helps when the history file is damaged. It renames the file,
 says where it is, and starts a new history. The damaged file is never deleted.
@@ -209,8 +214,9 @@ inspected and the result is partial. Members of a workspace are covered by its
 lockfile. The scan never runs detected commands,
 invokes a package manager, contacts the network, or modifies project files.
 
-The desktop app can also look up known vulnerabilities (CVE, GHSA, RustSec).
-**Query Vulnerability DB (OSV)** is the only action that does this. It sends the
+DustFril can also look up known vulnerabilities (CVE, GHSA, RustSec). Only
+**Query Vulnerability DB (OSV)** in the desktop app and
+`security vulnerabilities --online` do this. They send the
 ecosystem, name, and exact version of locked packages to
 [OSV.dev](https://osv.dev), never code, paths, or environment variables.
 Packages that a lockfile resolves from Git, a URL, or another registry are not
@@ -292,10 +298,13 @@ comparison as unavailable instead of presenting a misleading new baseline.
 | Security | Supply chain, GitHub Actions, and executable integrity |
 | History | Past scans and cleanups, putting items back from the Trash, and artifact sizes over time |
 
-Navigation, actions, and everything that confirms a cleanup are available in
-English, Korean, and Japanese. So are the Workspace,
-Explorer, Dependencies, Security, and History pages. Some explanations on other
-pages are in English.
+Every page, explanation, and date is available in English, Korean, and Japanese.
+Reports of other tools, such as Docker or an analyzer, and the details of a
+malformed file stay as they are.
+
+Every check runs only when you ask, shows that it runs, and can be stopped. A
+stopped check says that it did not finish and never looks like a clean result.
+Changing the inactive age uses the sizes that are known, without a new scan.
 
 Cleanup results are project-aware: each artifact carries the project identity
 returned by discovery, including its root directory, structured technology,

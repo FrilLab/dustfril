@@ -7,6 +7,7 @@ use crate::{
     error::DustResult,
     integrity,
     models::{ExecutableObservation, IntegrityFailure, IntegrityReport, SignatureReport, ToolSpec},
+    operation::CancellationToken,
 };
 
 pub use crate::integrity::{BaselineStore, ResolvedExecutable, ToolResolver};
@@ -25,6 +26,15 @@ pub fn state_path() -> std::io::Result<PathBuf> {
 /// tool stays changed until `accept` is called for it.
 pub fn scan(tools: &[ToolSpec], baseline_path: &Path) -> DustResult<IntegrityReport> {
     integrity::scan(tools, baseline_path)
+}
+
+/// Like [`scan`]. Stopping it is an error and saves nothing.
+pub fn scan_cancellable(
+    tools: &[ToolSpec],
+    baseline_path: &Path,
+    cancellation: &CancellationToken,
+) -> DustResult<IntegrityReport> {
+    integrity::scan_cancellable(tools, baseline_path, cancellation)
 }
 
 /// Resolves and compares selected tools with deterministic caller-provided PATH entries.

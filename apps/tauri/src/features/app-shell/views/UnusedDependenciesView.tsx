@@ -4,6 +4,7 @@ import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { useTranslate } from '../../../i18n/language';
+import { translateMessage } from '../../../i18n/messages';
 import {
   cancelOperation,
   chooseWorkspaceFolder,
@@ -57,7 +58,7 @@ export function UnusedDependenciesView({
 
   async function chooseProject() {
     try {
-      const path = await chooseWorkspaceFolder(workspace || undefined, 'Choose a Project');
+      const path = await chooseWorkspaceFolder(workspace || undefined, t('Choose a Project'));
       if (path) {
         setProject({ workspace, path });
       }
@@ -101,10 +102,11 @@ export function UnusedDependenciesView({
     <section className="view-scroll" aria-labelledby="unused-title">
       <header className="view-header">
         <div className="view-header-copy">
-          <h1 id="unused-title">Possibly unused</h1>
+          <h1 id="unused-title">{t('Possibly unused')}</h1>
           <p className="view-subtitle">
-            Dependencies this project declares but may not use, as reported by an analyzer you
-            installed. DustFril never changes your manifest or lockfile.
+            {t(
+              'Dependencies this project declares but may not use, as reported by an analyzer you installed. DustFril never changes your manifest or lockfile.',
+            )}
           </p>
         </div>
         {running ? (
@@ -117,7 +119,7 @@ export function UnusedDependenciesView({
               }
             }}
           >
-            Stop
+            {t('Stop')}
           </Button>
         ) : (
           <Button
@@ -134,19 +136,20 @@ export function UnusedDependenciesView({
 
       {error ? (
         <StatusBanner tone="danger" role="alert">
-          {error}
+          {translateMessage(t, error)}
         </StatusBanner>
       ) : null}
       {running ? (
         <StatusBanner tone="neutral" role="status">
-          Running {running}…
+          {t('Running {name}…', { name: running })}
         </StatusBanner>
       ) : null}
-      {!root ? <p className="muted-copy">Choose a workspace first.</p> : null}
+      {!root ? <p className="muted-copy">{t('Choose a workspace first.')}</p> : null}
       {options?.length === 0 ? (
         <p className="muted-copy">
-          No analyzer supports this folder. Choose a project that has a package.json or a
-          Cargo.toml.
+          {t(
+            'No analyzer supports this folder. Choose a project that has a package.json or a Cargo.toml.',
+          )}
         </p>
       ) : null}
 
@@ -165,20 +168,22 @@ export function UnusedDependenciesView({
 
       <section className="view-section" aria-labelledby="unused-meanings">
         <div className="view-section-header">
-          <h2 id="unused-meanings">Unused can mean three things</h2>
+          <h2 id="unused-meanings">{t('Unused can mean three things')}</h2>
         </div>
         <ul className="warning-list">
           <li>
-            <strong>Generated folders of old projects</strong> can be created again. Clean them on
-            the Workspace page.
+            <strong>{t('Generated folders of old projects')}</strong>:{' '}
+            {t('They can be created again. Clean them on the Workspace page.')}
           </li>
           <li>
-            <strong>Shared downloads that no known lockfile records</strong> may still be needed
-            elsewhere. See Installed size.
+            <strong>{t('Shared downloads that no known lockfile records')}</strong>:{' '}
+            {t('They may still be needed elsewhere. See Installed Size.')}
           </li>
           <li>
-            <strong>Declared dependencies your code may not use</strong> are listed here. They are
-            advice for a code review, not a way to free space.
+            <strong>{t('Declared dependencies your code may not use')}</strong>:{' '}
+            {t(
+              'They are listed here as advice for a code review, not as a way to free space.',
+            )}
           </li>
         </ul>
       </section>
@@ -195,6 +200,7 @@ function Analyzer({
   busy: boolean;
   onRun: (plan: AnalyzerPlan) => void;
 }) {
+  const t = useTranslate();
   const [trusted, setTrusted] = useState(false);
   const { plan } = option;
 
@@ -202,25 +208,29 @@ function Analyzer({
     <section className="view-section" aria-label={option.name}>
       <div className="view-section-header">
         <h2>{option.name}</h2>
-        <Badge tone="neutral">{plan ? 'Installed' : 'Not installed'}</Badge>
+        <Badge tone="neutral">{t(plan ? 'Installed' : 'Not installed')}</Badge>
       </div>
       {plan ? (
         <>
           <dl className="kv-grid">
             <div className="kv-item">
-              <dt>Folder</dt>
+              <dt>{t('Folder')}</dt>
               <dd className="mono">{plan.directory}</dd>
             </div>
             <div className="kv-item">
-              <dt>Exact command</dt>
+              <dt>{t('Exact command')}</dt>
               <dd className="mono command-line">{plan.command.join(' ')}</dd>
             </div>
           </dl>
           <p className="muted-copy">
-            {plan.restricted
-              ? 'macOS stops this command from using the network and from changing files.'
-              : 'This system does not stop the command from using the network or changing files.'}{' '}
-            It ends after {plan.timeoutSeconds} seconds at the latest.
+            {t(
+              plan.restricted
+                ? 'macOS stops this command from using the network and from changing files.'
+                : 'This system does not stop the command from using the network or changing files.',
+            )}{' '}
+            {t('It ends after {seconds} seconds at the latest.', {
+              seconds: plan.timeoutSeconds,
+            })}
           </p>
           <label className="dialog-acknowledge">
             <input
@@ -230,8 +240,8 @@ function Analyzer({
               onChange={(event) => setTrusted(event.currentTarget.checked)}
             />
             <span>
-              I trust this project.
-              {plan.runsProjectCode ? ' Its configuration files can run code.' : ''}
+              {t('I trust this project.')}
+              {plan.runsProjectCode ? ` ${t('Its configuration files can run code.')}` : ''}
             </span>
           </label>
           <Button
@@ -240,19 +250,19 @@ function Analyzer({
             disabled={busy || !trusted}
             onClick={() => onRun(plan)}
           >
-            Run {option.name}
+            {t('Run {name}', { name: option.name })}
           </Button>
         </>
       ) : (
         <p className="muted-copy">
-          DustFril does not install it. If you have it elsewhere, run{' '}
-          <code>{option.manualCommand}</code> yourself.{' '}
+          {t('DustFril does not install it. If you have it elsewhere, run this yourself:')}{' '}
+          <code>{option.manualCommand}</code>{' '}
           <Button
             variant="ghost"
             size="xs"
             onClick={() => void openWebPage(option.documentation)}
           >
-            Official documentation
+            {t('Official documentation')}
           </Button>
         </p>
       )}
@@ -261,20 +271,23 @@ function Analyzer({
 }
 
 function Findings({ report }: { report: AnalyzerReport }) {
+  const t = useTranslate();
   return (
-    <section className="view-section" aria-label="Possibly unused dependencies">
+    <section className="view-section" aria-label={t('Possibly unused dependencies')}>
       <div className="view-section-header">
-        <h2>{report.findings.length ? 'Check before you remove' : 'Nothing was reported'}</h2>
-        <span className="view-section-meta">{report.findings.length} possible</span>
+        <h2>{t(report.findings.length ? 'Check before you remove' : 'Nothing was reported')}</h2>
+        <span className="view-section-meta">
+          {t('{count} possible', { count: report.findings.length })}
+        </span>
       </div>
       <p className="section-caption">
-        Analyzers miss dynamic imports, plugins named in configuration, programs called from
-        scripts, macros, features, and other platforms. Remove a dependency with your package
-        manager, then build and test.
+        {t(
+          'Analyzers miss dynamic imports, plugins named in configuration, programs called from scripts, macros, features, and other platforms. Remove a dependency with your package manager, then build and test.',
+        )}
       </p>
       {report.warnings.map((warning) => (
         <StatusBanner tone="warning" key={warning}>
-          {warning}
+          {translateMessage(t, warning)}
         </StatusBanner>
       ))}
       <div className="dependency-change-list">

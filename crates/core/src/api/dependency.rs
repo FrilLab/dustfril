@@ -6,6 +6,7 @@ use crate::{
     dependency, dependency_baseline,
     error::{DustError, DustResult},
     models::{DependencyDiff, DependencyReport, Ecosystem},
+    operation::CancellationToken,
 };
 
 pub use crate::dependency_baseline::DependencyBaselineStore;
@@ -16,7 +17,16 @@ pub fn dependency_report(
     root: &Path,
     ecosystems: &[Ecosystem],
 ) -> DustResult<Vec<DependencyReport>> {
-    dependency::report(root, ecosystems)
+    dependency_report_cancellable(root, ecosystems, &CancellationToken::default())
+}
+
+/// Like [`dependency_report`]. Stopping it is an error.
+pub fn dependency_report_cancellable(
+    root: &Path,
+    ecosystems: &[Ecosystem],
+    cancellation: &CancellationToken,
+) -> DustResult<Vec<DependencyReport>> {
+    dependency::report(root, ecosystems, cancellation)
 }
 
 /// Returns a stable identifier for the structured inventory observed by a
@@ -70,6 +80,18 @@ pub fn dependency_changes(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_stopped_report_is_an_error_and_not_an_empty_result() {
+        let root = tempfile::tempdir().unwrap();
+        let cancellation = super::CancellationToken::default();
+        cancellation.cancel();
+
+        assert!(matches!(
+            super::dependency_report_cancellable(root.path(), &[], &cancellation),
+            Err(super::DustError::Cancelled)
+        ));
+    }
+
     use std::fs;
 
     use tempfile::TempDir;

@@ -20,6 +20,7 @@ use crate::{
 };
 
 const ADMINISTRATOR: &str = "Show it in Finder and move it to the Trash there. macOS asks for an administrator. If its maker offers an uninstaller, use that instead.";
+const CONTAINER: &str = "Show it in Finder and look inside first. Then move it to the Trash there.";
 const LINK: &str = "Show its folder in Finder and move it to the Trash there.";
 
 pub(super) fn draft(item: Leftover, installed: &Installed, home: &Path) -> CandidateDraft {
@@ -31,7 +32,11 @@ pub(super) fn draft(item: Leftover, installed: &Installed, home: &Path) -> Candi
         Some(ADMINISTRATOR)
     } else {
         // The engine removes no links, because what they point to may matter.
-        (item.kind == LeftoverKind::BrokenLink).then_some(LINK)
+        match item.kind {
+            LeftoverKind::BrokenLink => Some(LINK),
+            LeftoverKind::Container => Some(CONTAINER),
+            _ => None,
+        }
     };
     let action = if verdict == Verdict::Keep || manual_action.is_some() {
         ActionPolicy::ReviewOnly
@@ -88,7 +93,11 @@ fn explain(item: &Leftover) -> Vec<Explanation> {
         .map(|record| record.package.clone())
         .chain(item.identifier.clone())
         .collect::<Vec<_>>();
-    let inside = fs::read_dir(&item.path)
+    // What is inside a container is not read.
+    let readable = item.kind != LeftoverKind::Container;
+    let inside = readable
+        .then(|| fs::read_dir(&item.path).ok())
+        .flatten()
         .into_iter()
         .flatten()
         .flatten()
@@ -135,6 +144,10 @@ fn describe(kind: LeftoverKind) -> (CandidateCategory, &'static str) {
             CandidateCategory::ApplicationSupport,
             "May contain content you created in the application.",
         ),
+        LeftoverKind::Container => (
+            CandidateCategory::UserData,
+            "Holds the application's documents, settings, and caches together.",
+        ),
     }
 }
 
@@ -146,6 +159,7 @@ fn consequences(item: &Leftover) -> Vec<Consequence> {
         LeftoverKind::Support if holds_cookies(&item.path) => {
             vec![Consequence::SignsOut, Consequence::LosesContent]
         }
+        LeftoverKind::Container => vec![Consequence::SignsOut, Consequence::LosesContent],
         LeftoverKind::Support => vec![Consequence::LosesContent],
         LeftoverKind::Cache | LeftoverKind::Log | LeftoverKind::SavedState
             if holds_cookies(&item.path) =>
