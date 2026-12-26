@@ -53,6 +53,16 @@ impl Environment {
         })
     }
 
+    /// Nothing of the computer that runs the tests.
+    #[cfg(test)]
+    pub(crate) fn isolated() -> Self {
+        Self {
+            home: PathBuf::from("/dustfril-test-without-home"),
+            system: System::Other,
+            variables: HashMap::new(),
+        }
+    }
+
     pub(crate) fn variable(&self, name: &str) -> Option<PathBuf> {
         self.variables
             .get(name)

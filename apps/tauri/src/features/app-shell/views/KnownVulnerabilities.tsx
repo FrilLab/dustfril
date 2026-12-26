@@ -7,10 +7,11 @@ import { formatCount } from '../../../lib/format';
 import { openWebPage } from '../../../lib/tauri';
 import { OPERATION_CANCELLED } from '../../../model/async';
 import { relativePath } from '../../../model/presentation';
-import type { RunOptions, SecurityNotice } from '../../../types/workflow';
+import type { SecurityNotice } from '../../../types/workflow';
 import type {
   ThreatType,
   Vulnerability,
+  VulnerabilityLookupRequest,
   VulnerabilityReport,
   VulnerabilityScanProgress,
   VulnerabilitySeverity,
@@ -18,7 +19,7 @@ import type {
 import type { ReviewScan } from '../hooks/useReviewScan';
 
 export type VulnerabilityLookup = ReviewScan<
-  RunOptions,
+  VulnerabilityLookupRequest,
   VulnerabilityReport,
   VulnerabilityScanProgress
 >;
@@ -163,7 +164,7 @@ function Coverage({ root, report }: { root: string; report: VulnerabilityReport 
         ) : null}
         {report.unsentPackages > 0 ? (
           <li>
-            {t('Packages from Git, URLs, or other registries, never sent: {count}', {
+            {t('Packages that were not sent: {count}', {
               count: formatCount(report.unsentPackages),
             })}
           </li>
@@ -177,7 +178,7 @@ function Coverage({ root, report }: { root: string; report: VulnerabilityReport 
           </li>
         ))}
         {report.errors.map((error) => (
-          <li key={error}>{error}</li>
+          <li key={error}>{translateMessage(t, error)}</li>
         ))}
       </ul>
     </StatusBanner>
@@ -232,7 +233,7 @@ function VulnerabilityRow({
         )}
         <dl className="kv-grid">
           <div className="kv-item">
-            <dt>{t('Installed version')}</dt>
+            <dt>{t('Version in the lockfile')}</dt>
             <dd className="mono">{vulnerability.installedVersion}</dd>
           </div>
           <div className="kv-item">

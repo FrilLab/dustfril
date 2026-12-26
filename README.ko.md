@@ -141,7 +141,7 @@ dfr dependencies ~/projects/web --storage
 - `dependencies [path] [--compare] [--accept-baseline] [--storage] [--json <file>]`
 - `unused [path] [--run knip|cargo-machete]`
 - `audit [path] [--node]`, `security scan [path]`, `security workflows [path]`
-- `security vulnerabilities [path] --online`
+- `security vulnerabilities [path] --list | --online [--leave-out <name>]...`
 - `integrity scan [--tool <name>]...`, `integrity accept <name>...`
 - `history [--json|--table] [--recover]`
 
@@ -161,7 +161,9 @@ dfr dependencies ~/projects/web --storage
 `security scan`은 `package.json`, `Cargo.toml`, `package-lock.json`,
 `pnpm-lock.yaml`, `bun.lock`, `Cargo.lock`을 읽기 전용으로 오프라인 점검합니다.
 의심스러운 라이프사이클 스크립트, 공개 레지스트리 외부에서 가져오는 의존성,
-내장된 과거 손상 패키지 목록, 누락되거나 변경된 lockfile을 경고합니다. 폴더 아래의
+공개적으로 기록된 공격에 쓰인 npm 패키지, 누락되거나 변경된 lockfile을 경고합니다.
+영향받은 버전일 때만 심각으로 표시하고, 다른 버전은 낮은 위험으로, 버전을 모르면 모른다고
+표시합니다. 버전은 설치된 파일이 아니라 lockfile 기준입니다. 폴더 아래의
 모든 프로젝트를 검사하며 `node_modules`, `target`, `build`, `dist`, `.github`을 제외한
 숨김 폴더, 사용자가 제외한 폴더는 프로젝트로 보지 않습니다. 폴더 바로 아래의 파일이
 잘못되었으면 스캔이 실패하고, 하위 프로젝트의 파일이 잘못되었으면 미검사 항목으로
@@ -171,12 +173,21 @@ dfr dependencies ~/projects/web --storage
 
 데스크톱 앱에서는 **취약점 DB 조회 (OSV)** 버튼을 눌렀을 때만, 명령에서는
 `security vulnerabilities`에 `--online`을 붙였을 때만 알려진 취약점(CVE,
-GHSA, RustSec)을 조회합니다. lockfile에 있는 패키지의 생태계·이름·정확한 버전만
-[OSV.dev](https://osv.dev)로 보내며 코드, 경로, 환경변수는 보내지 않습니다. lockfile이
-Git, URL, 다른 레지스트리에서 받았다고 기록한 패키지는 보내지 않고 미검사로 셉니다.
-pnpm lockfile은 `.npmrc`에 설정한 레지스트리를 기록하지 않으므로 그런 패키지의 이름은
-전송될 수 있습니다. 실패한 요청과 지원되지 않거나 없는 lockfile은 안전이 아니라
-미검사로 표시합니다.
+GHSA, RustSec)을 조회합니다. 앱은 보낼 목록을 먼저 보여 주고 범위(scope)별로 뺄 수
+있으며, `--list`는 네트워크 없이 목록만 출력합니다. 목록에 있는 패키지의
+생태계·이름·정확한 버전만 [OSV.dev](https://osv.dev)로 보내며 코드, 경로, 환경변수는
+보내지 않습니다.
+
+공개 패키지로 확인된 것만 보냅니다. 다음 패키지는 보내지 않습니다.
+- lockfile이 Git, URL, 다른 레지스트리에서 받았다고 기록한 패키지
+- `.npmrc`, `bunfig.toml`, `.yarnrc.yml`, `pnpm-workspace.yaml`, 환경변수에서 레지스트리나
+  범위가 다른 곳을 가리키거나, 그 설정을 해석할 수 없는 패키지
+- 프로젝트와 범위가 같은 패키지. 프로젝트가 `publishConfig.access`를 `public`으로 정한
+  경우는 제외합니다.
+
+Finder에서 실행한 앱은 셸에서만 설정한 환경변수를 볼 수 없고, npmjs.com의 비공개
+패키지는 공개 패키지와 구분되지 않으므로 보내기 전에 목록을 확인하세요. 보내지 않은
+패키지, 실패한 요청, 지원되지 않거나 없는 lockfile은 안전이 아니라 미검사로 표시합니다.
 
 `dependencies`는 매니페스트와 lockfile만 읽어 카테고리별 직접 의존성 수,
 해결된 lockfile 노드 수, 형식이 보존하는 경우의 전이 의존성 수, 여러 버전으로

@@ -113,6 +113,23 @@ pub struct PackageIncident {
     /// Affected versions. Empty means every version.
     pub affected_versions: Vec<String>,
     pub summary: String,
+    /// Whether the inspected project uses an affected version.
+    #[serde(default)]
+    pub exposure: IncidentExposure,
+    /// Date of the built-in incident list. Later incidents are not in it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checked_until: Option<String>,
+}
+
+/// What a file says about the use of an affected version.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum IncidentExposure {
+    Affected,
+    NotAffected,
+    /// The file gives no exact version.
+    #[default]
+    VersionUnknown,
 }
 
 /// Offline explanation of a finding: what it means and what to do about it.
@@ -141,7 +158,10 @@ pub struct SecurityWarning {
 pub enum SecurityFindingKind {
     SuspiciousScript,
     UntrustedDependency,
+    /// An affected version of a documented attack.
     KnownMaliciousPackage,
+    /// A package with a documented attack, but not a known affected version.
+    PackageIncident,
     MissingLockfile,
     ModifiedLockfile,
     UntrackedLockfile,
@@ -153,6 +173,7 @@ impl fmt::Display for SecurityFindingKind {
             Self::SuspiciousScript => "Suspicious script",
             Self::UntrustedDependency => "Untrusted dependency",
             Self::KnownMaliciousPackage => "Known malicious package",
+            Self::PackageIncident => "Package with a past incident",
             Self::MissingLockfile => "Missing lockfile",
             Self::ModifiedLockfile => "Modified lockfile",
             Self::UntrackedLockfile => "Untracked lockfile",
@@ -169,6 +190,7 @@ impl SecurityFindingKind {
             Self::SuspiciousScript => "suspicious-script",
             Self::UntrustedDependency => "untrusted-dependency",
             Self::KnownMaliciousPackage => "known-malicious-package",
+            Self::PackageIncident => "package-incident",
             Self::MissingLockfile => "missing-lockfile",
             Self::ModifiedLockfile => "modified-lockfile",
             Self::UntrackedLockfile => "untracked-lockfile",

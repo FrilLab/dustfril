@@ -1474,7 +1474,8 @@ impl From<DependencyChangeKind> for DependencyChangeKindDto {
 #[cfg(test)]
 mod tests {
     use dustfril_core::models::{
-        AnalysisResult, ExecutionCondition, PackageIncident, RecommendedAction, ThreatImpact,
+        AnalysisResult, ExecutionCondition, IncidentExposure, PackageIncident, RecommendedAction,
+        ThreatImpact,
     };
     use serde_json::json;
     use tempfile::TempDir;
@@ -2155,6 +2156,8 @@ mod tests {
             incident: Some(PackageIncident {
                 affected_versions: vec!["1.2.9".to_owned()],
                 summary: "Hijacked.".to_owned(),
+                exposure: IncidentExposure::Affected,
+                checked_until: None,
             }),
         });
 
@@ -2167,7 +2170,11 @@ mod tests {
                 "impact": "supplyChainCompromise",
                 "condition": "packageUse",
                 "actions": ["verifySafeVersion"],
-                "incident": {"affectedVersions": ["1.2.9"], "summary": "Hijacked."}
+                "incident": {
+                    "affectedVersions": ["1.2.9"],
+                    "summary": "Hijacked.",
+                    "exposure": "affected"
+                }
             })
         );
     }

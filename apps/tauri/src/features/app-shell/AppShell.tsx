@@ -441,8 +441,13 @@ export function AppShell() {
                     canScan={app.canScanSecurity}
                     onScan={app.handleSecurityScan}
                     vulnerabilities={vulnerabilities}
-                    onQueryVulnerabilities={() =>
-                      vulnerabilities.scan({ root: app.root, ecosystems: ['Node', 'Rust'] })
+                    lookupOptions={{ root: app.root, ecosystems: ['Node', 'Rust'] }}
+                    onQueryVulnerabilities={(consent) =>
+                      vulnerabilities.scan({
+                        root: app.root,
+                        ecosystems: ['Node', 'Rust'],
+                        consent,
+                      })
                     }
                   />
                 ) : null}

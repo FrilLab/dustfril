@@ -1,7 +1,7 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { getCurrentWebview, type DragDropEvent } from '@tauri-apps/api/webview';
 import { open } from '@tauri-apps/plugin-dialog';
-import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener';
+import { revealItemInDir } from '@tauri-apps/plugin-opener';
 import type {
   ArtifactSnapshotHistory,
   ActivityRecord,
@@ -39,7 +39,9 @@ import type {
   ExplorerProgress,
   ExplorerQuery,
 } from '../types/explorer';
-import type { VulnerabilityReport, VulnerabilityScanProgress } from '../types/vulnerability';
+import type { VulnerabilityLookupPreview,
+  VulnerabilityLookupRequest,
+  VulnerabilityReport, VulnerabilityScanProgress } from '../types/vulnerability';
 import type {
   CleanupSummary,
   CacheScanRequest,
@@ -57,6 +59,7 @@ const commands = {
   suggestDirectories: 'suggest_directories',
   analyzeWorkspace: 'analyze_workspace',
   securityScan: 'security_scan',
+  previewVulnerabilityLookup: 'preview_vulnerability_lookup',
   scanVulnerabilities: 'scan_vulnerabilities',
   integrityScan: 'integrity_scan',
   acceptIntegrityChange: 'accept_integrity_change',
@@ -91,6 +94,7 @@ const commands = {
   setAsideActivityHistory: 'set_aside_activity_history',
   putBackFromTrash: 'put_back_from_trash',
   openTrash: 'open_trash',
+  openWebPage: 'open_web_page',
   continueReview: 'continue_review',
   continueWorkspace: 'continue_workspace',
   summarizeCleanup: 'summarize_cleanup',
@@ -197,7 +201,7 @@ export function onFileDrag(handler: (event: DragDropEvent) => void) {
 
 /** Opens a public page in the default browser. */
 export function openWebPage(url: string) {
-  return openUrl(url);
+  return invoke<void>(commands.openWebPage, { url });
 }
 
 /** Measures dependencies on disk. No package manager is started. */
@@ -260,9 +264,17 @@ export function securityScan(options: RunOptions, operationId: string) {
   return invoke<SecurityScanResponse>(commands.securityScan, { options, operationId });
 }
 
-/** Sends package names and versions to OSV.dev. Call it only on request. */
+/** Lists what a lookup would send. It uses no network. */
+export function previewVulnerabilityLookup(options: RunOptions, operationId: string) {
+  return invoke<VulnerabilityLookupPreview>(commands.previewVulnerabilityLookup, {
+    options,
+    operationId,
+  });
+}
+
+/** Sends the agreed package names and versions to OSV.dev. */
 export function scanVulnerabilities(
-  options: RunOptions,
+  { consent, ...options }: VulnerabilityLookupRequest,
   operationId: string,
   onProgress: (progress: VulnerabilityScanProgress) => void,
 ) {
@@ -270,6 +282,7 @@ export function scanVulnerabilities(
   channel.onmessage = onProgress;
   return invoke<VulnerabilityReport>(commands.scanVulnerabilities, {
     options,
+    consent,
     operationId,
     onProgress: channel,
   });

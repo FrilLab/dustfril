@@ -289,7 +289,13 @@ export type SecurityGuidance = {
   condition: ExecutionCondition;
   actions: RecommendedAction[];
   /** No affected versions means that every version is affected. */
-  incident?: { affectedVersions: string[]; summary: string };
+  incident?: {
+    affectedVersions: string[];
+    summary: string;
+    exposure?: 'affected' | 'notAffected' | 'versionUnknown';
+    /** Date of Core's offline list. */
+    checkedUntil?: string;
+  };
 };
 
 export type SecurityFinding = {

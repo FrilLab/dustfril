@@ -33,6 +33,9 @@ pub fn print_security_scan_report(report: &SecurityReport) {
         println!("Path:         {}", finding.path.display());
         if let Some(package) = &finding.package {
             println!("Package:      {package}");
+            if let Some(version) = &finding.version {
+                println!("Version:      {version}");
+            }
         }
         if let Some(evidence) = &finding.evidence {
             println!("Evidence:     {evidence}");

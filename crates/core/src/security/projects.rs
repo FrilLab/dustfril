@@ -8,6 +8,7 @@ use std::{
 };
 
 use crate::{
+    caches::Environment,
     dependency,
     error::DustResult,
     fs::{WalkOptions, visit_dirs},
@@ -30,6 +31,9 @@ pub(crate) struct Scope<'a> {
     pub ecosystems: Vec<Ecosystem>,
     pub exclusions: &'a [PathBuf],
     pub cancellation: &'a CancellationToken,
+    /// Where the settings of the package managers are. Without it no registry
+    /// is known.
+    pub environment: Option<&'a Environment>,
 }
 
 impl Scope<'_> {

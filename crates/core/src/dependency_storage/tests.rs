@@ -526,6 +526,7 @@ mod analyzer {
         assert!(!option.manual_command.contains("npx"));
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn findings_are_read_from_the_reports() {
         let fixture = fixture();
@@ -575,6 +576,7 @@ mod analyzer {
         assert!(report.findings.is_empty());
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn a_command_runs_once_and_only_as_it_was_shown() {
         let fixture = fixture();
@@ -591,6 +593,7 @@ mod analyzer {
         assert!(matches!(run(&shown), Err(DustError::StaleReview(_))));
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn failures_and_unknown_reports_are_errors() {
         let fixture = fixture();
@@ -608,6 +611,7 @@ mod analyzer {
         }
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn the_program_gets_no_secrets_and_leaves_nothing_behind() {
         let fixture = fixture();
@@ -626,6 +630,36 @@ mod analyzer {
                 .starts_with("dustfril-")
         );
         assert!(!home.exists());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_program_cannot_read_keys_or_tokens() {
+        let fixture = fixture();
+        fixture.file(".ssh/id_test", "private");
+        fixture.file(".npmrc", "//registry/:_authToken=private");
+        fixture.file("app/notes", "public");
+        let home = fixture.environment.home.display().to_string();
+        install(
+            &fixture,
+            "cargo-machete",
+            &format!(
+                "for file in .ssh/id_test .npmrc app/notes; do read=\"$read$(/bin/cat '{home}'/$file 2>/dev/null)\"; done\nprintf '{{\"crates\":[{{\"manifest_path\":\"x\",\"unused\":[\"%s\"]}}]}}' \"$read\""
+            ),
+        );
+        let report = run(&option(&fixture, Analyzer::CargoMachete)).unwrap();
+        assert_eq!(report.findings[0].package, "public");
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn nothing_runs_where_the_system_cannot_restrict_it() {
+        let fixture = fixture();
+        install(&fixture, "cargo-machete", "echo x > ran; echo '{}'");
+        let shown = option(&fixture, Analyzer::CargoMachete);
+        assert!(!shown.plan.as_ref().unwrap().restricted);
+        assert!(matches!(run(&shown), Err(DustError::Analyzer(_))));
+        assert!(!fixture.path("app/ran").exists());
     }
 
     #[cfg(target_os = "macos")]

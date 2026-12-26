@@ -259,6 +259,15 @@ pub struct VulnerabilityArgs {
     /// to OSV.dev. Nothing is sent without this option.
     #[arg(long)]
     pub online: bool,
+
+    /// List the packages that would be sent and those that would not, without
+    /// using the network
+    #[arg(long, conflicts_with = "online")]
+    pub list: bool,
+
+    /// Do not send this package. Can be repeated
+    #[arg(long, value_name = "NAME")]
+    pub leave_out: Vec<String>,
 }
 
 #[derive(Args)]

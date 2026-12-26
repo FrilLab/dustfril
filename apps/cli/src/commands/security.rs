@@ -2,7 +2,10 @@ use std::io::IsTerminal;
 
 use dustfril_core::{
     api,
-    models::{VulnerabilityReport, VulnerabilityScanPhase},
+    models::{
+        LeftOutPackage, VulnerabilityLookupConsent, VulnerabilityLookupPreview,
+        VulnerabilityReport, VulnerabilityScanPhase, WithheldReason,
+    },
     operation::CancellationToken,
 };
 
@@ -70,20 +73,55 @@ pub fn vulnerabilities(args: &VulnerabilityArgs) -> bool {
     if !validate_path(&path) {
         return false;
     }
+    let ecosystems = args.path_args.ecosystems();
+    let preview = |exclusions: &[std::path::PathBuf]| {
+        api::vulnerability::preview(
+            &path,
+            &ecosystems,
+            exclusions,
+            &CancellationToken::default(),
+        )
+    };
+    if args.list {
+        return match api::workspaces::load()
+            .and_then(|preferences| preview(&preferences.exclusions))
+        {
+            Ok(preview) => {
+                print_lookup_preview(&preview, &args.leave_out);
+                true
+            }
+            Err(error) => {
+                eprintln!("{error}");
+                false
+            }
+        };
+    }
     if !args.online {
         eprintln!(
             "This lookup sends the ecosystem, name, and exact version of locked packages from the public npm and crates.io registries to OSV.dev. It never sends code, paths, or environment variables."
         );
-        eprintln!("Nothing was sent. Add --online to look them up.");
+        eprintln!("Nothing was sent. Add --list to see the packages, or --online to look them up.");
         return false;
     }
 
     let terminal = std::io::stderr().is_terminal();
     let report = api::workspaces::load().and_then(|preferences| {
-        api::vulnerability::scan(
+        let consent = VulnerabilityLookupConsent {
+            fingerprint: preview(&preferences.exclusions)?.fingerprint,
+            leave_out: args
+                .leave_out
+                .iter()
+                .map(|name| LeftOutPackage {
+                    ecosystem: None,
+                    name: name.clone(),
+                })
+                .collect(),
+        };
+        api::vulnerability::scan_agreed(
             &path,
-            &args.path_args.ecosystems(),
+            &ecosystems,
             &preferences.exclusions,
+            &consent,
             &CancellationToken::default(),
             &|step| {
                 if terminal {
@@ -115,6 +153,40 @@ pub fn vulnerabilities(args: &VulnerabilityArgs) -> bool {
     }
 }
 
+fn print_lookup_preview(preview: &VulnerabilityLookupPreview, leave_out: &[String]) {
+    let (left_out, sent): (Vec<_>, Vec<_>) = preview
+        .packages
+        .iter()
+        .partition(|package| leave_out.contains(&package.name));
+    println!("{} packages would be sent to OSV.dev:", sent.len());
+    for package in sent {
+        println!(
+            "  {} {} {}",
+            package.ecosystem, package.name, package.version
+        );
+    }
+    println!(
+        "\n{} packages would not be sent:",
+        preview.withheld.len() + left_out.len()
+    );
+    for package in left_out {
+        println!("  {} {}  left out", package.name, package.version);
+    }
+    for package in &preview.withheld {
+        let reason = match package.reason {
+            WithheldReason::OtherSource => "from Git, a URL, or another registry",
+            WithheldReason::PrivateRegistry => "your settings name another registry",
+            WithheldReason::UnknownRegistry => "the registry in your settings is not known",
+            WithheldReason::OwnScope => "same scope as the project, so possibly private",
+        };
+        println!("  {} {}  {reason}", package.name, package.version);
+    }
+    for notice in &preview.unchecked {
+        println!("  {}: {}", notice.path.display(), notice.reason);
+    }
+    println!("\nNothing was sent.");
+}
+
 fn print_vulnerabilities(report: &VulnerabilityReport) {
     println!(
         "Checked {} of {} packages. {} known vulnerabilities.",
@@ -124,7 +196,7 @@ fn print_vulnerabilities(report: &VulnerabilityReport) {
     );
     if report.unsent_packages > 0 {
         println!(
-            "{} packages from Git, URLs, or other registries were not sent and are not checked.",
+            "{} packages were not sent and are not checked. Use --list to see them.",
             report.unsent_packages
         );
     }

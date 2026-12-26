@@ -204,7 +204,8 @@ fn analyze(root: &Path, run: Option<&str>) -> DustResult<bool> {
                 println!("  Command: {:?}", plan.command);
                 if !plan.restricted {
                     println!(
-                        "  This system does not stop it from changing files or using the network."
+                        "  DustFril does not run it here, because this system cannot keep it from the network and your files. Run it yourself: {}",
+                        option.manual_command
                     );
                 }
             }
@@ -225,6 +226,11 @@ fn analyze(root: &Path, run: Option<&str>) -> DustResult<bool> {
         eprintln!("{name} is not available for this folder.");
         return Ok(false);
     };
+
+    if !plan.restricted {
+        eprintln!("{name} is not run on this system.");
+        return Ok(false);
+    }
 
     println!("\n{name} may run code from this project. Continue only if you trust it.");
     print!("Run the command above? (y/N): ");

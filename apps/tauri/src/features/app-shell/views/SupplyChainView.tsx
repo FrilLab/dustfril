@@ -23,10 +23,13 @@ import {
 import type {
   LifecycleScript,
   LockfileCheck,
+  RunOptions,
   SecurityFinding,
   SecurityGuidance,
   SecurityScanResponse,
 } from '../../../types/workflow';
+import type { VulnerabilityLookupConsent } from '../../../types/vulnerability';
+import { LookupConsentDialog } from './LookupConsentDialog';
 import { KnownVulnerabilities, type VulnerabilityLookup } from './KnownVulnerabilities';
 
 type SupplyChainViewProps = {
@@ -35,12 +38,15 @@ type SupplyChainViewProps = {
   canScan: boolean;
   onScan: () => void | Promise<void>;
   vulnerabilities: VulnerabilityLookup;
-  /** Uses the network, so only the button may call it. */
-  onQueryVulnerabilities: () => void | Promise<void>;
+  /** What a lookup covers. */
+  lookupOptions: RunOptions;
+  /** Uses the network, so only an agreed list may call it. */
+  onQueryVulnerabilities: (consent: VulnerabilityLookupConsent) => void | Promise<void>;
 };
 
 export function SupplyChainView(props: SupplyChainViewProps) {
   const t = useTranslate();
+  const [reviewing, setReviewing] = useState(false);
   const lookup = props.vulnerabilities;
   const report = operationData(props.operation);
   const error = props.operation.status === 'error' ? props.operation.error : null;
@@ -69,10 +75,10 @@ export function SupplyChainView(props: SupplyChainViewProps) {
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => void props.onQueryVulnerabilities()}
+              onClick={() => setReviewing(true)}
               disabled={!props.canScan}
             >
-              {t('Query Vulnerability DB (OSV)')}
+              {t('Query Vulnerability DB (OSV)')}…
             </Button>
           )}
           <Button
@@ -85,6 +91,17 @@ export function SupplyChainView(props: SupplyChainViewProps) {
           </Button>
         </div>
       </header>
+
+      {reviewing ? (
+        <LookupConsentDialog
+          options={props.lookupOptions}
+          onClose={() => setReviewing(false)}
+          onAgree={(consent) => {
+            setReviewing(false);
+            void props.onQueryVulnerabilities(consent);
+          }}
+        />
+      ) : null}
 
       <KnownVulnerabilities root={props.root} lookup={lookup} />
 
@@ -520,6 +537,12 @@ function FindingRow({ finding }: { finding: SecurityFinding }) {
   );
 }
 
+const exposureLabels = {
+  affected: 'Confirmed affected version',
+  notAffected: 'Not an affected version',
+  versionUnknown: 'Unknown, because the exact version is not recorded',
+};
+
 function Guidance({ guidance }: { guidance: SecurityGuidance }) {
   const t = useTranslate();
   const { incident } = guidance;
@@ -535,6 +558,12 @@ function Guidance({ guidance }: { guidance: SecurityGuidance }) {
               {incident.affectedVersions.join(', ') || t('All versions')}
             </Fact>
             <Fact label={t('Known incident')}>{t(incident.summary)}</Fact>
+            {incident.exposure ? (
+              <Fact label={t('This project')}>{t(exposureLabels[incident.exposure])}</Fact>
+            ) : null}
+            {incident.checkedUntil ? (
+              <Fact label={t('Incident list as of')}>{incident.checkedUntil}</Fact>
+            ) : null}
           </>
         ) : null}
       </dl>

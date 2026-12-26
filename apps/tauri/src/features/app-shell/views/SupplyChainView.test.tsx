@@ -72,11 +72,27 @@ const noLookup = {
     stop: vi.fn(),
     clear: vi.fn(),
   },
+  lookupOptions: { root: '/workspace', ecosystems: [] },
   onQueryVulnerabilities: vi.fn(),
 };
 
+vi.mock('../../../lib/tauri', async (original) => ({
+  ...(await original<typeof import('../../../lib/tauri')>()),
+  cancelOperation: vi.fn(async () => true),
+  previewVulnerabilityLookup: vi.fn(async () => ({
+    packages: [
+      { ecosystem: 'npm', name: 'lodash', version: '4.17.15', lockfiles: [] },
+      { ecosystem: 'npm', name: '@types/node', version: '22.0.0', lockfiles: [] },
+    ],
+    withheld: [{ ecosystem: 'npm', name: '@acme/ui', version: '2.0.0', reason: 'ownScope' }],
+    lockfiles: [],
+    unchecked: [],
+    fingerprint: 'list-1',
+  })),
+}));
+
 describe('SupplyChainView', () => {
-  it('queries OSV only from its own button and lets the user stop', () => {
+  it('queries OSV only from its own button and lets the user stop', async () => {
     const onScan = vi.fn();
     const onQueryVulnerabilities = vi.fn();
     const stop = vi.fn();
@@ -87,6 +103,7 @@ describe('SupplyChainView', () => {
         canScan
         onScan={onScan}
         vulnerabilities={{ ...noLookup.vulnerabilities, running, stop }}
+        lookupOptions={noLookup.lookupOptions}
         onQueryVulnerabilities={onQueryVulnerabilities}
       />
     );
@@ -97,8 +114,23 @@ describe('SupplyChainView', () => {
     expect(onScan).toHaveBeenCalledOnce();
     expect(onQueryVulnerabilities).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Query Vulnerability DB (OSV)' }));
-    expect(onQueryVulnerabilities).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: /^Query Vulnerability DB/ }));
+    // The list comes first, and closing it sends nothing.
+    expect(await screen.findByRole('checkbox', { name: 'npm' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onQueryVulnerabilities).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Query Vulnerability DB/ }));
+    fireEvent.click(await screen.findByRole('checkbox', { name: '@types/…' }));
+    fireEvent.click(screen.getByText('Never sent: 1'));
+    expect(screen.getByText('@acme/ui@2.0.0')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Agree and send (1)' }));
+    expect(onQueryVulnerabilities).toHaveBeenCalledExactlyOnceWith({
+      fingerprint: 'list-1',
+      leaveOut: [{ ecosystem: 'npm', name: '@types/node' }],
+    });
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 
     rerender(view(true));
     fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
