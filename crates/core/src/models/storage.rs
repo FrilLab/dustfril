@@ -47,6 +47,15 @@ impl StorageFootprint {
         }
     }
 
+    /// The sum of no trees at all, to which others can be added.
+    pub(crate) fn none() -> Self {
+        Self {
+            allocated_bytes: Some(0),
+            exclusive_bytes: Some(0),
+            ..Self::default()
+        }
+    }
+
     pub(crate) fn plus(&self, other: &Self) -> Self {
         let sum = |left: Option<u64>, right: Option<u64>| Some(left?.saturating_add(right?));
         Self {
@@ -63,6 +72,27 @@ impl StorageFootprint {
             mounts_skipped: self.mounts_skipped.saturating_add(other.mounts_skipped),
             partial: self.partial || other.partial,
             fingerprint: self.fingerprint.wrapping_add(other.fingerprint),
+        }
+    }
+
+    /// Takes out a part that shares no files with the rest. Whether something
+    /// is missing stays as it was.
+    pub(crate) fn minus(&self, part: &Self) -> Self {
+        let less = |left: Option<u64>, right: Option<u64>| Some(left?.saturating_sub(right?));
+        Self {
+            logical_bytes: self.logical_bytes.saturating_sub(part.logical_bytes),
+            allocated_bytes: less(self.allocated_bytes, part.allocated_bytes),
+            exclusive_bytes: less(self.exclusive_bytes, part.exclusive_bytes),
+            externally_linked_bytes: self
+                .externally_linked_bytes
+                .saturating_sub(part.externally_linked_bytes),
+            files: self.files.saturating_sub(part.files),
+            cloud_placeholders: self
+                .cloud_placeholders
+                .saturating_sub(part.cloud_placeholders),
+            mounts_skipped: self.mounts_skipped.saturating_sub(part.mounts_skipped),
+            partial: self.partial,
+            fingerprint: self.fingerprint.wrapping_sub(part.fingerprint),
         }
     }
 }

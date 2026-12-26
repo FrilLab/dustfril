@@ -5,6 +5,7 @@
 //! A caller can only turn those into a plan, and only the plan's one-time
 //! token can be executed. Paths never travel back in.
 
+mod continuation;
 pub(crate) mod git;
 mod identity;
 mod policy;
@@ -107,11 +108,17 @@ struct Entry {
     tools: &'static [&'static str],
     used_by: Option<PathBuf>,
     record: Option<StateRecord>,
+    /// What the provider said, to review the item again when it changed.
+    draft: Arc<CandidateDraft>,
 }
 
 struct StoredReview {
     review: Review,
     entries: Vec<Entry>,
+    /// Items that are gone. One that is put back is offered again.
+    gone: Vec<Entry>,
+    /// How many of the registry's changes the entries already reflect.
+    seen: usize,
     created: Instant,
 }
 
@@ -121,10 +128,17 @@ struct StoredPlan {
     created: Instant,
 }
 
+/// A point in the changes that this program made. What a caller measured before
+/// taking it cannot miss a later change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ChangeMark(usize);
+
 #[derive(Default)]
 struct Registry {
     reviews: VecDeque<StoredReview>,
     plans: HashMap<String, StoredPlan>,
+    /// What cleanups and restores touched since the program started.
+    changes: Vec<continuation::Change>,
 }
 
 /// Progress reported between items, where cancellation is safe.
@@ -209,6 +223,11 @@ impl Engine {
         Ok((self.policy)()?.refusal(path))
     }
 
+    /// Where the changes of this program stand now.
+    pub(crate) fn mark(&self) -> ChangeMark {
+        ChangeMark(self.lock().changes.len())
+    }
+
     /// Captures the identity of every draft and stores the review.
     pub(crate) fn register(
         &self,
@@ -216,12 +235,47 @@ impl Engine {
         drafts: Vec<CandidateDraft>,
         warnings: Vec<String>,
     ) -> DustResult<Review> {
+        // Taken first: a change during the review is looked at again.
+        self.register_measured(scope, drafts, warnings, self.mark())
+    }
+
+    /// Like [`Self::register`], for drafts that were measured after `measured`.
+    /// Every change since then is looked at again.
+    pub(crate) fn register_measured(
+        &self,
+        scope: &Path,
+        drafts: Vec<CandidateDraft>,
+        warnings: Vec<String>,
+        ChangeMark(seen): ChangeMark,
+    ) -> DustResult<Review> {
         let policy = (self.policy)()?;
-        let mut entries = drafts
+        let entries = drafts
             .into_iter()
-            .enumerate()
-            .map(|(index, draft)| Entry::review(index, draft, &policy))
+            .map(|draft| Entry::review(draft, &policy))
             .collect::<Vec<_>>();
+        let review = Review {
+            id: String::new(),
+            scope: std::fs::canonicalize(scope).unwrap_or_else(|_| scope.to_path_buf()),
+            candidates: Vec::new(),
+            warnings,
+            providers: Vec::new(),
+            target: None,
+            continues: None,
+        };
+        Ok(self.store(review, entries, Vec::new(), seen))
+    }
+
+    /// Gives a review and its entries new identities and keeps them.
+    fn store(
+        &self,
+        review: Review,
+        mut entries: Vec<Entry>,
+        gone: Vec<Entry>,
+        seen: usize,
+    ) -> Review {
+        for (index, entry) in entries.iter_mut().enumerate() {
+            entry.candidate.id = format!("item-{index}");
+        }
         let ids = entries
             .iter()
             .map(|entry| (entry.path().to_path_buf(), entry.candidate.id.clone()))
@@ -237,14 +291,11 @@ impl Engine {
 
         let review = Review {
             id: random_token(),
-            scope: std::fs::canonicalize(scope).unwrap_or_else(|_| scope.to_path_buf()),
             candidates: entries
                 .iter()
                 .map(|entry| entry.candidate.clone())
                 .collect(),
-            warnings,
-            providers: Vec::new(),
-            target: None,
+            ..review
         };
         let mut registry = self.lock();
         registry
@@ -256,12 +307,25 @@ impl Engine {
         registry.reviews.push_back(StoredReview {
             review: review.clone(),
             entries,
+            gone,
+            seen,
             created: Instant::now(),
         });
-        Ok(review)
+        review
     }
 
-    /// Turns reviewed identities into an exact plan with a one-time token.
+    /// Keeps what a provider added to its review after registering it.
+    pub(crate) fn describe(&self, review: &Review) {
+        if let Some(stored) = self
+            .lock()
+            .reviews
+            .iter_mut()
+            .find(|stored| stored.review.id == review.id)
+        {
+            stored.review = review.clone();
+        }
+    }
+
     /// Suggests the fewest items that free `goal_bytes`. Only recommended
     /// generated items with strong evidence, one owner, a known estimate, and
     /// no sign of use are suggested, also when they are not enough.
@@ -314,6 +378,7 @@ impl Engine {
         Ok(selection)
     }
 
+    /// Turns reviewed identities into an exact plan with a one-time token.
     pub(crate) fn prepare(
         &self,
         review_id: &str,
@@ -468,6 +533,7 @@ impl Engine {
         progress: &dyn Fn(CleanupProgress),
     ) -> DustResult<ReviewExecution> {
         let (plan, mut execution) = self.run(token, acknowledged, cancellation, progress)?;
+        self.note_cleanup(&plan, &execution.result);
         let mut activity =
             ActivityRecord::reviewed_cleanup(&plan, &execution.result, execution.cancelled);
         let origins = restore::origins(&execution.result.items);
@@ -652,10 +718,12 @@ fn location_refusal(policy: &Policy, provider: &str, path: &Path) -> Option<Stri
 
 impl Entry {
     /// Captures what the item is now and why it may not be removable.
-    fn review(index: usize, draft: CandidateDraft, policy: &Policy) -> Self {
+    fn review(draft: CandidateDraft, policy: &Policy) -> Self {
+        let original = Arc::new(draft.clone());
         let identity = PathIdentity::capture(&draft.path);
         let mut evidence = draft.evidence;
         let mut recommended = draft.recommended;
+        let mut may_hold_work = false;
         let mut blocked = match &identity {
             _ if draft.record.is_some() => None,
             Ok(identity) => location_refusal(policy, draft.provider, &identity.path),
@@ -676,6 +744,7 @@ impl Entry {
                 }
                 git::GitView::Untracked => {
                     recommended = false;
+                    may_hold_work = true;
                     evidence.push(Evidence::new(
                         EvidenceKind::GitStatus,
                         "Git does not ignore this location, so it may hold work you created",
@@ -703,8 +772,9 @@ impl Entry {
         } else {
             draft.explanations
         };
-        let candidate = ReviewCandidate {
-            id: format!("item-{index}"),
+        let mut candidate = ReviewCandidate {
+            // Numbered when the review is stored.
+            id: String::new(),
             provider: draft.provider.to_owned(),
             name: draft.name,
             path: draft.path,
@@ -733,7 +803,9 @@ impl Entry {
             blocked,
             judgement: draft.judgement,
             explanations,
+            individual_only: false,
         };
+        candidate.individual_only = may_hold_work || candidate.needs_own_decision();
         Self {
             candidate,
             identity,
@@ -747,6 +819,7 @@ impl Entry {
                 .used_by
                 .map(|path| std::fs::canonicalize(&path).unwrap_or(path)),
             record: draft.record,
+            draft: original,
         }
     }
 

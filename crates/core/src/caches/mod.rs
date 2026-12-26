@@ -239,6 +239,7 @@ fn review_in(
 
     let mut review = engine.register(&environment.home, drafts, findings.warnings)?;
     review.providers = findings.providers;
+    engine.describe(&review);
     Ok(review)
 }
 

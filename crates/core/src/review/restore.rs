@@ -1,10 +1,17 @@
 //! Puts items back from the Trash. Nothing is ever replaced.
 
-use std::{fs, io, path::Path, time::UNIX_EPOCH};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+    time::UNIX_EPOCH,
+};
 
 use serde::{Deserialize, Serialize};
 
-use crate::models::{CleanupItemOutcome, CleanupItemStatus};
+use crate::models::{CleanupItemOutcome, CleanupItemStatus, PutBackChoice, PutBackOutcome};
+
+/// Names tried beside an occupied place before giving up.
+const MAX_NAMES: usize = 100;
 
 /// Where an item came from and how to recognize it in the Trash. The texts
 /// shown in the history are shortened and redacted, so they do not serve here.
@@ -16,6 +23,12 @@ pub(crate) struct Origin {
     path: String,
     trash_path: String,
     mark: Mark,
+}
+
+impl Origin {
+    pub(crate) fn is_from(&self, path: &Path) -> bool {
+        Path::new(&self.path) == path
+    }
 }
 
 /// Stays the same when an item moves within its disk, and also after a
@@ -62,7 +75,8 @@ pub(crate) fn origins(items: &[CleanupItemOutcome]) -> Vec<Origin> {
 }
 
 /// Moves an item from the Trash to its old place, or says why it stays there.
-pub(crate) fn put_back(origin: &Origin) -> Result<(), String> {
+/// Anything but the exact old place needs the user's `choice`.
+pub(crate) fn put_back(origin: &Origin, choice: PutBackChoice) -> Result<PutBackOutcome, String> {
     let path = Path::new(&origin.path);
     let trashed = Path::new(&origin.trash_path);
     match Mark::of(trashed) {
@@ -70,7 +84,7 @@ pub(crate) fn put_back(origin: &Origin) -> Result<(), String> {
         Ok(_) => return Err("The Trash holds another item under this name now".to_owned()),
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             return if Mark::of(path).is_ok_and(|mark| mark == origin.mark) {
-                Ok(())
+                Ok(PutBackOutcome::Restored(path.to_path_buf()))
             } else {
                 Err("It is no longer in the Trash. The Trash was probably emptied".to_owned())
             };
@@ -79,25 +93,70 @@ pub(crate) fn put_back(origin: &Origin) -> Result<(), String> {
     }
 
     let parent = path.parent().ok_or("Its old place is not known")?;
-    // A link in place of the old folder would lead somewhere else.
-    if !parent.is_dir() || fs::canonicalize(parent).ok().as_deref() != Some(parent) {
-        return Err(format!(
-            "Its old folder {} does not exist anymore",
-            parent.display()
-        ));
-    }
-    move_without_replacing(trashed, path).map_err(|error| match error.kind() {
-        io::ErrorKind::AlreadyExists => {
-            "Something else is at its old place now. Nothing was replaced".to_owned()
+    if !is_real_folder(parent) {
+        if choice != PutBackChoice::CreateFolder {
+            return Ok(PutBackOutcome::FolderMissing(parent.to_path_buf()));
         }
-        _ => unavailable(&error),
-    })?;
-    if Mark::of(path).is_ok_and(|mark| mark == origin.mark) {
-        return Ok(());
+        create_folder(parent)?;
+    }
+    let destination = match move_without_replacing(trashed, path) {
+        Ok(()) => path.to_path_buf(),
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+            if choice != PutBackChoice::KeepBoth {
+                return Ok(PutBackOutcome::Occupied(path.to_path_buf()));
+            }
+            move_beside(trashed, path)?
+        }
+        Err(error) => return Err(unavailable(&error)),
+    };
+    if Mark::of(&destination).is_ok_and(|mark| mark == origin.mark) {
+        return Ok(PutBackOutcome::Restored(destination));
     }
     // The item was exchanged between the check and the move.
-    let _ = move_without_replacing(path, trashed);
+    let _ = move_without_replacing(&destination, trashed);
     Err("The item in the Trash changed. Nothing was put back".to_owned())
+}
+
+/// A link in place of the old folder would lead somewhere else.
+fn is_real_folder(path: &Path) -> bool {
+    path.is_dir() && fs::canonicalize(path).ok().as_deref() == Some(path)
+}
+
+/// Creates the missing folders below the closest one that still exists. A link
+/// or a file on the way stops it.
+fn create_folder(folder: &Path) -> Result<(), String> {
+    let missing = || format!("Its old folder {} cannot be created here", folder.display());
+    let existing = folder
+        .ancestors()
+        .find(|path| fs::symlink_metadata(path).is_ok())
+        .ok_or_else(missing)?;
+    if !is_real_folder(existing) {
+        return Err(missing());
+    }
+    fs::create_dir_all(folder).map_err(|error| unavailable(&error))?;
+    is_real_folder(folder).then_some(()).ok_or_else(missing)
+}
+
+/// Uses the first free name such as `target (restored)` or `notes (restored 2).txt`.
+fn move_beside(trashed: &Path, path: &Path) -> Result<PathBuf, String> {
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    let extension = path
+        .extension()
+        .map(|extension| format!(".{}", extension.to_string_lossy()))
+        .unwrap_or_default();
+    for number in 1..=MAX_NAMES {
+        let suffix = match number {
+            1 => "restored".to_owned(),
+            _ => format!("restored {number}"),
+        };
+        let free = path.with_file_name(format!("{stem} ({suffix}){extension}"));
+        match move_without_replacing(trashed, &free) {
+            Ok(()) => return Ok(free),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(unavailable(&error)),
+        }
+    }
+    Err("No free name was found beside its old place. Nothing was replaced".to_owned())
 }
 
 fn unavailable(error: &io::Error) -> String {
@@ -122,6 +181,10 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
+
+    fn put_back(origin: &Origin) -> Result<PutBackOutcome, String> {
+        super::put_back(origin, PutBackChoice::OldPlace)
+    }
 
     struct Fixture {
         root: TempDir,
@@ -191,11 +254,26 @@ mod tests {
         // An empty folder, which a plain rename would replace.
         fs::create_dir(fixture.path()).unwrap();
 
-        let error = put_back(&fixture.origin).unwrap_err();
-
-        assert!(error.contains("Nothing was replaced"), "{error}");
+        for choice in [PutBackChoice::OldPlace, PutBackChoice::CreateFolder] {
+            assert_eq!(
+                super::put_back(&fixture.origin, choice),
+                Ok(PutBackOutcome::Occupied(fixture.path().to_path_buf()))
+            );
+        }
         assert_eq!(fs::read_dir(fixture.path()).unwrap().count(), 0);
         assert!(fixture.trashed().join("file").exists());
+
+        // The user can keep both, also when that name is taken as well.
+        let taken = fixture.path().with_file_name("target (restored)");
+        fs::create_dir(&taken).unwrap();
+        let beside = fixture.path().with_file_name("target (restored 2)");
+        assert_eq!(
+            super::put_back(&fixture.origin, PutBackChoice::KeepBoth),
+            Ok(PutBackOutcome::Restored(beside.clone()))
+        );
+        assert!(beside.join("file").exists());
+        assert_eq!(fs::read_dir(fixture.path()).unwrap().count(), 0);
+        assert_eq!(fs::read_dir(taken).unwrap().count(), 0);
     }
 
     #[test]
@@ -227,17 +305,31 @@ mod tests {
         let fixture = Fixture::new();
         let parent = fixture.path().parent().unwrap();
         fs::remove_dir(parent).unwrap();
-        let missing = put_back(&fixture.origin).unwrap_err();
+        let folder_missing = Ok(PutBackOutcome::FolderMissing(parent.to_path_buf()));
+        assert_eq!(put_back(&fixture.origin), folder_missing);
 
         let other = fixture.root.path().join("other");
         fs::create_dir(&other).unwrap();
         std::os::unix::fs::symlink(&other, parent).unwrap();
-        let linked = put_back(&fixture.origin).unwrap_err();
-
-        for error in [missing, linked] {
-            assert!(error.contains("does not exist anymore"), "{error}");
-        }
+        assert_eq!(put_back(&fixture.origin), folder_missing);
+        // Creating the folder never goes through the link either.
+        let error = super::put_back(&fixture.origin, PutBackChoice::CreateFolder).unwrap_err();
+        assert!(error.contains("cannot be created"), "{error}");
         assert!(fixture.trashed().join("file").exists());
         assert_eq!(fs::read_dir(other).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn a_missing_old_folder_is_created_when_the_user_wants_it() {
+        let fixture = Fixture::new();
+        fs::remove_dir(fixture.path().parent().unwrap()).unwrap();
+
+        let outcome = super::put_back(&fixture.origin, PutBackChoice::CreateFolder);
+
+        assert_eq!(
+            outcome,
+            Ok(PutBackOutcome::Restored(fixture.path().to_path_buf()))
+        );
+        assert!(fixture.path().join("file").exists());
     }
 }

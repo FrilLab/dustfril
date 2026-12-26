@@ -56,6 +56,31 @@ pub struct CleanupItemOutcome {
     pub can_put_back: bool,
 }
 
+/// What to do when an item cannot simply return to its old place.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum PutBackChoice {
+    /// Only the exact old place, in a folder that still exists.
+    #[default]
+    OldPlace,
+    /// Use another name beside whatever is at the old place now.
+    KeepBoth,
+    /// Create the old folder again.
+    CreateFolder,
+}
+
+/// How an attempt to put an item back ended. Nothing is ever replaced.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "status", content = "path", rename_all = "camelCase")]
+pub enum PutBackOutcome {
+    /// Where the item is now.
+    Restored(PathBuf),
+    /// Something else is at the old place. The item stayed in the Trash.
+    Occupied(PathBuf),
+    /// The old folder is gone. The item stayed in the Trash.
+    FolderMissing(PathBuf),
+}
+
 /// Summary of an attempted cleanup operation.
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct CleanupResult {

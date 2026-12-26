@@ -91,6 +91,8 @@ export type ReviewCandidate = {
   judgement?: Judgement;
   /** What the item is, when DustFril knows it. */
   explanations?: Explanation[];
+  /** Selecting many items at once leaves it out. The user decides about it alone. */
+  individualOnly?: boolean;
 };
 
 export type Review = {
@@ -102,6 +104,8 @@ export type Review = {
   providers?: CacheProvider[];
   /** The inspected item, for a review of related files. */
   target?: RelatedTarget;
+  /** The review this one brings up to date. Nothing in it is a new recommendation. */
+  continues?: string;
 };
 
 export type LeftoverReview = {

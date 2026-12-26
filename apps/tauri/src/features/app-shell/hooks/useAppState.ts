@@ -4,6 +4,7 @@ import {
   cancelOperation,
   changeCleanupAge,
   changePreferences,
+  continueWorkspace,
   acceptDependencyBaseline,
   chooseWorkspaceFolder,
   compareDependencyBaseline,
@@ -61,12 +62,11 @@ import {
   type ScanCoverage,
   type ScanProgress,
 } from '../../../types/workspaces';
-import { needsRescan } from '../../../model/review';
+import { withoutPaths } from '../../../model/selection';
 import { ALL_WORKSPACES, keptBy } from '../../../model/workspaces';
 import {
   cleanupAgeOptions,
   defaultCleanupAgeDays,
-  deleteModes,
   ecosystems,
 } from '../../../types/workflow';
 import {
@@ -100,7 +100,16 @@ export function useAppState() {
   const [historySubView, setHistorySubView] = useState<HistorySubView>('activity');
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [deleteMode, setDeleteMode] = useState<DeleteMode>('Trash');
-  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [action, setBusyAction] = useState<string | null>(null);
+  /** Files are being removed right now. Reading sizes afterwards is not part of it. */
+  const [cleaning, setCleaning] = useState(false);
+  const busyAction = cleaning ? 'cleanup-execute' : action;
+  const [workspaceUpdating, setWorkspaceUpdating] = useState(false);
+  /** Why the analysis could not be brought up to date after a cleanup. */
+  const [workspaceUpdateError, setWorkspaceUpdateError] = useState<string | null>(null);
+  const workspaceUpdateRef = useRef<{ again: boolean; gone: string[]; done: Promise<void> } | null>(
+    null,
+  );
   /** What the last analysis or cleanup of the workspace has to say. */
   const [workspaceMessage, setWorkspaceMessage] = useState<string | null>(null);
   /** Why saved folders and settings could not be read or changed. */
@@ -137,6 +146,12 @@ export function useAppState() {
   const artifactHistoryRequestRef = useRef(0);
   const historyRequestRef = useRef(0);
   const pathRequestRef = useRef(0);
+  /** The analysis on screen, for work that started before it. */
+  const analysisRef = useRef<{ reviewId: string; ageDays: number } | null>(null);
+  analysisRef.current = cleanupPlan && {
+    reviewId: cleanupPlan.reviewId,
+    ageDays: cleanupAgeDays,
+  };
   const busyRef = useRef(false);
   busyRef.current = busyAction !== null;
   const [artifactHistoryRefreshToken, setArtifactHistoryRefreshToken] = useState(0);
@@ -295,8 +310,12 @@ export function useAppState() {
 
   const canAnalyze = busyAction === null && root.length > 0;
   const canScanWorkflows = busyAction === null && root.length > 0;
-  const canReviewCleanup =
-    busyAction === null && cleanupPlan !== null && selectedCleanupPaths.length > 0;
+  /**
+   * Only what would change the lists under a cleanup stands in its way. Checks
+   * that read other things can go on.
+   */
+  const cleanupBlocked =
+    cleaning || action === 'analyze-workspace' || action === 'change-cleanup-age';
 
   async function runAction(
     action: string,
@@ -405,6 +424,7 @@ export function useAppState() {
     actionRequestRef.current += 1;
     setRoot(nextRoot);
     setWorkspaceMessage(null);
+    setWorkspaceUpdateError(null);
     setAnalysisResult(null);
     setCleanupPlan(null);
     setStorageSummary(null);
@@ -578,6 +598,7 @@ export function useAppState() {
     await runAction('analyze-workspace', setWorkspaceMessage, async () => {
       const requestId = ++workspaceRequestRef.current;
       dispatchWorkspaceOperation({ type: 'start', requestId });
+      setWorkspaceUpdateError(null);
 
       try {
         const response = await runScan(requestId, {
@@ -641,7 +662,10 @@ export function useAppState() {
       return;
     }
 
-    if (await recommendAgain(cleanupPlan.reviewId, nextAgeDays)) {
+    // It replaces the result that the other recommendations are made from.
+    await workspaceUpdateRef.current?.done;
+    const reviewId = analysisRef.current?.reviewId ?? cleanupPlan.reviewId;
+    if (await recommendAgain(reviewId, nextAgeDays)) {
       return;
     }
     // Only a new scan can say it when the last one is no longer available.
@@ -765,12 +789,6 @@ export function useAppState() {
     });
   }
 
-  function toggleCleanupPath(path: string) {
-    setSelectedCleanupPaths((current) =>
-      current.includes(path) ? current.filter((value) => value !== path) : [...current, path],
-    );
-  }
-
   /** Replaces the selection. Filters are cleared so that all of it is visible. */
   function selectCandidates(candidateIds: string[]) {
     setSearch('');
@@ -795,7 +813,7 @@ export function useAppState() {
   }
 
   function handleRequestCleanup(paths: string[]) {
-    if (busyAction !== null || protectedPlan === null) {
+    if (cleanupBlocked || protectedPlan === null) {
       return;
     }
 
@@ -809,12 +827,9 @@ export function useAppState() {
     setCleanupRequest({ reviewId: protectedPlan.reviewId, candidateIds, mode: deleteMode });
   }
 
-  function handleCleanupRunningChange(running: boolean) {
-    setBusyAction(running ? 'cleanup-execute' : null);
-  }
 
   /** Reloads capacity and history, which every kind of cleanup changes. */
-  async function refreshAfterCleanup(): Promise<VolumeStorage | null> {
+  async function refreshAfterCleanup() {
     refreshVolumes();
     const [refreshedVolume] = await Promise.all([
       root ? refreshStorageVolume(root).catch(() => null) : null,
@@ -822,110 +837,82 @@ export function useAppState() {
     ]);
     if (refreshedVolume) {
       setVolume(refreshedVolume);
+      setStorageSummary((current) =>
+        current?.status === 'available' ? withVolume({ ...current, ...refreshedVolume }) : current,
+      );
     }
-    return refreshedVolume;
+  }
+
+  /** Takes out what is gone at once. The exact totals follow from Core. */
+  function dropCleaned({ deletedPaths }: CleanupResultResponse) {
+    workspaceUpdateRef.current?.gone.push(...deletedPaths);
+    setCleanupPlan((current) => current && planWithout(current, deletedPaths));
+    setAnalysisResult((current) => current && analysisWithout(current, deletedPaths));
+    setSelectedCleanupPaths((current) =>
+      withoutPaths(
+        current.map((path) => ({ path })),
+        deletedPaths,
+      ).map(({ path }) => path),
+    );
   }
 
   /**
-   * Sizes of artifacts that share files cannot be subtracted from a total that
-   * counts each file once. Only a new measurement gives the right total.
+   * Brings the analysis up to date with what cleanups and restores changed.
+   * Core measures only what they touched. The page stays usable meanwhile.
    */
-  async function refreshSharedTotals(removed: ReadonlySet<string>) {
-    const shared = analysisResult?.artifacts.some(
-      (artifact) => removed.has(artifact.path) && artifact.footprint?.externallyLinkedBytes,
-    );
-    if (!shared) {
+  async function updateWorkspace() {
+    if (workspaceUpdateRef.current) {
+      workspaceUpdateRef.current.again = true;
       return;
     }
-    const requestId = ++workspaceRequestRef.current;
-    // The cleanup that led here clears this when it is over.
-    setBusyAction('measure-again');
-    try {
-      const response = await runScan(requestId, {
-        cleanupAgeDays,
-        recordHistory: false,
-        recordArtifactSnapshot: false,
-      });
-      if (requestId !== workspaceRequestRef.current) {
-        return;
-      }
-      // A stopped scan knows only a part. The earlier list stays instead.
-      if (response.coverage?.cancelled) {
-        setWorkspaceMessage(
-          'Sizes were not measured again, so files that several folders share may be counted wrong. Analyze the workspace again for current sizes.',
-        );
-        return;
-      }
-      showAnalysis(response);
-      const available = new Set(response.cleanupPlan.candidates.map(({ path }) => path));
-      setSelectedCleanupPaths((current) => current.filter((path) => available.has(path)));
-    } catch (invokeError) {
-      if (requestId === workspaceRequestRef.current) {
-        setWorkspaceMessage(`Sizes could not be measured again: ${String(invokeError)}`);
-      }
+    if (!analysisRef.current) {
+      return;
     }
-  }
-
-  async function handleCleanupFinished(result: CleanupResultResponse) {
-    const refreshedVolume = await refreshAfterCleanup();
-    const removed = new Set(result.deletedPaths);
-    const removedCandidates = (cleanupPlan?.candidates ?? []).filter((candidate) =>
-      removed.has(candidate.path),
-    );
-    const totalBytes = (candidates: typeof removedCandidates) =>
-      candidates.reduce((total, candidate) => total + candidate.sizeBytes, 0);
-    const removedBytes = totalBytes(removedCandidates);
-    const removedRecommendedBytes = totalBytes(
-      removedCandidates.filter((candidate) => candidate.selectedByDefault),
-    );
-
-    setWorkspaceMessage(
-      needsRescan(result)
-        ? 'Some items changed while they were being reviewed. Analyze the workspace again for current sizes.'
-        : null,
-    );
-    setCleanupPlan((current) =>
-      current
-        ? {
-            ...current,
-            candidates: current.candidates.filter((candidate) => !removed.has(candidate.path)),
-            reclaimableSizeBytes: Math.max(
-              0,
-              current.reclaimableSizeBytes - removedRecommendedBytes,
-            ),
-          }
-        : current,
-    );
-    setAnalysisResult((current) => {
-      if (!current) {
-        return current;
+    let finish: () => void = () => undefined;
+    const state = {
+      again: true,
+      gone: [] as string[],
+      done: new Promise<void>((resolve) => (finish = resolve)),
+    };
+    workspaceUpdateRef.current = state;
+    // A new analysis or another folder makes this result worthless.
+    const requestId = workspaceRequestRef.current;
+    const isCurrent = () => requestId === workspaceRequestRef.current;
+    let { reviewId } = analysisRef.current;
+    setWorkspaceUpdating(true);
+    setWorkspaceUpdateError(null);
+    try {
+      while (state.again && isCurrent()) {
+        state.again = false;
+        const next = await continueWorkspace(
+          reviewId,
+          analysisRef.current?.ageDays ?? cleanupAgeDays,
+          crypto.randomUUID(),
+        );
+        if (next && isCurrent()) {
+          reviewId = next.cleanupPlan.reviewId;
+          // What was removed during this check is taken out by the next one.
+          const gone = state.again ? state.gone : [];
+          setAnalysisResult(analysisWithout(next.analysis, gone));
+          setCleanupPlan(planWithout(next.cleanupPlan, gone));
+          setStorageSummary(next.storageSummary);
+          const available = new Set(
+            next.cleanupPlan.candidates
+              .filter(({ blocked }) => !blocked)
+              .map(({ path }) => path),
+          );
+          setSelectedCleanupPaths((current) => current.filter((path) => available.has(path)));
+        }
       }
-      const artifacts = current.artifacts.filter((artifact) => !removed.has(artifact.path));
-      return {
-        ...current,
-        artifacts,
-        totalSizeBytes: artifacts.reduce((total, artifact) => total + artifact.sizeBytes, 0),
-      };
-    });
-    setStorageSummary((current) => {
-      if (current?.status !== 'available') {
-        return current;
+    } catch (invokeError) {
+      if (isCurrent()) {
+        setWorkspaceUpdateError(String(invokeError));
       }
-      const detectedDevelopmentBytes = Math.max(
-        0,
-        current.detectedDevelopmentBytes - removedBytes,
-      );
-      const next = { ...current, ...refreshedVolume, detectedDevelopmentBytes };
-      return {
-        ...next,
-        detectedSharePercent:
-          next.usedBytes > 0 ? (detectedDevelopmentBytes / next.usedBytes) * 100 : null,
-        recommendedBytes: Math.max(0, current.recommendedBytes - removedRecommendedBytes),
-      };
-    });
-    setSelectedCleanupPaths((current) => current.filter((path) => !removed.has(path)));
-    setSelectedItemId(null);
-    await refreshSharedTotals(removed);
+    } finally {
+      workspaceUpdateRef.current = null;
+      setWorkspaceUpdating(false);
+      finish();
+    }
   }
 
   const stoppable: Record<string, Pick<Operation<unknown>, 'stop' | 'stopping'>> = {
@@ -959,7 +946,10 @@ export function useAppState() {
     scopePaths,
     allWorkspaces,
     coverage,
-    scanning: busyAction === 'analyze-workspace' || busyAction === 'measure-again',
+    scanning: action === 'analyze-workspace',
+    cleanupBlocked,
+    workspaceUpdating,
+    workspaceUpdateError,
     scanProgress,
     scanStopping,
     selectedCleanupPaths,
@@ -985,9 +975,7 @@ export function useAppState() {
     runningCheck,
     canAnalyze,
     canScanWorkflows,
-    canReviewCleanup,
     summary,
-    deleteModes,
     setSearch,
     setActiveCategory,
     setEcosystemFilter,
@@ -996,7 +984,7 @@ export function useAppState() {
     setSelectedItemId,
     setDeleteMode,
     closeCleanupReview: () => setCleanupRequest(null),
-    toggleCleanupPath,
+    setSelectedCleanupPaths,
     selectCandidates,
     openWorkspaceArtifact,
     openActivityHistory,
@@ -1020,8 +1008,45 @@ export function useAppState() {
     handleClearHistory,
     handleSetAsideHistory,
     handleRequestCleanup,
-    handleCleanupRunningChange,
-    handleCleanupFinished,
+    setCleaning,
+    dropCleaned,
+    updateWorkspace,
     refreshAfterCleanup,
+  };
+}
+
+function withVolume(summary: Extract<StorageSummary, { status: 'available' }>) {
+  return {
+    ...summary,
+    detectedSharePercent:
+      summary.usedBytes > 0 ? (summary.detectedDevelopmentBytes / summary.usedBytes) * 100 : null,
+  };
+}
+
+function analysisWithout(analysis: AnalysisResponse, gone: string[]): AnalysisResponse {
+  const artifacts = withoutPaths(analysis.artifacts, gone);
+  const removed = analysis.artifacts
+    .filter((artifact) => !artifacts.includes(artifact))
+    // Another artifact can still hold the files that this one shared.
+    .reduce(
+      (total, { sizeBytes, footprint }) =>
+        total + Math.max(0, sizeBytes - (footprint?.externallyLinkedBytes ?? 0)),
+      0,
+    );
+  return {
+    ...analysis,
+    artifacts,
+    totalSizeBytes: Math.max(0, analysis.totalSizeBytes - removed),
+  };
+}
+
+function planWithout(plan: CleanupPlanResponse, gone: string[]): CleanupPlanResponse {
+  const candidates = withoutPaths(plan.candidates, gone);
+  return {
+    ...plan,
+    candidates,
+    reclaimableSizeBytes: candidates
+      .filter(({ selectedByDefault }) => selectedByDefault)
+      .reduce((total, { sizeBytes }) => total + sizeBytes, 0),
   };
 }

@@ -1,9 +1,16 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
 import { EmptyState } from '../../../components/EmptyState/EmptyState';
 import { FolderIcon, SearchIcon } from '../../../components/icons';
 import { ExportReport } from '../../../components/ExportReport';
 import { PathActions } from '../../../components/PathActions';
+import {
+  SelectAll,
+  SelectionBar,
+  SelectRow,
+  useRowSelection,
+  type ToggleRow,
+} from '../../../components/Selection';
 import { SortableHeader } from '../../../components/SortableHeader/SortableHeader';
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -19,9 +26,9 @@ import {
   canonicalEcosystemLabel,
   leafName,
   recommendationLabel,
-  selectedCandidateBytes,
   technologyLabel,
 } from '../../../model/presentation';
+import { artifactSelectionItem, type SelectionItem } from '../../../model/selection';
 import type {
   ArtifactAnalysis,
   CleanupCandidate,
@@ -56,11 +63,11 @@ type WorkspaceViewProps = {
   operationStatus?: AsyncOperationStatus;
   selectedItemId: string | null;
   selectedPaths: string[];
-  canReviewCleanup: boolean;
   deleteMode: DeleteMode;
-  deleteModes: DeleteMode[];
   cleanupAgeDays: number;
   busy: boolean;
+  /** The list cannot be cleaned or selected from right now. */
+  cleanupBlocked: boolean;
   analysisReady: boolean;
   error: string | null;
   onSelectItem: (path: string) => void;
@@ -69,7 +76,7 @@ type WorkspaceViewProps = {
   onKeep?: (path: string) => void;
   /** Opens the review of related files for a project folder. */
   onReviewRelated?: (path: string) => void;
-  onTogglePath: (path: string) => void;
+  onSelectPaths: (paths: string[]) => void;
   onDeleteModeChange: (mode: DeleteMode) => void;
   onCleanupAgeChange: (days: number) => void | Promise<void>;
   onRequestCleanup: (paths: string[]) => void;
@@ -127,25 +134,26 @@ export function WorkspaceView(props: WorkspaceViewProps) {
         : props.candidates.filter((candidate) => candidate.ecosystem === activeFilter),
     [props.candidates, activeFilter],
   );
-  const visibleSelectedPaths = useMemo(
-    () =>
-      props.selectedPaths.filter((path) =>
-        visibleCandidates.some((candidate) => candidate.path === path),
-      ),
-    [props.selectedPaths, visibleCandidates],
-  );
-  const visibleSelectedBytes = useMemo(
-    () => selectedCandidateBytes(visibleCandidates, visibleSelectedPaths),
-    [visibleCandidates, visibleSelectedPaths],
-  );
-  const candidatesByPath = new Map(
-    visibleCandidates.map((candidate) => [candidate.path, candidate]),
+  const selected = useMemo(() => new Set(props.selectedPaths), [props.selectedPaths]);
+  const candidatesByPath = useMemo(
+    () => new Map(visibleCandidates.map((candidate) => [candidate.path, candidate])),
+    [visibleCandidates],
   );
   const selectedArtifact =
     visibleArtifacts.find((artifact) => artifact.path === props.selectedItemId) ?? null;
   const sortedArtifacts = useMemo(
     () => sortArtifacts(visibleArtifacts, sort),
     [visibleArtifacts, sort],
+  );
+  /** Rows that can be cleaned: all of them, and those shown in their order. */
+  const items = useMemo(() => props.candidates.map(artifactSelectionItem), [props.candidates]);
+  const shownItems = useMemo(
+    () =>
+      sortedArtifacts.flatMap((artifact) => {
+        const candidate = candidatesByPath.get(artifact.path);
+        return candidate ? [artifactSelectionItem(candidate)] : [];
+      }),
+    [sortedArtifacts, candidatesByPath],
   );
   const visibleTotalSizeBytes = visibleArtifacts.reduce(
     (total, artifact) => total + artifact.sizeBytes,
@@ -241,6 +249,7 @@ export function WorkspaceView(props: WorkspaceViewProps) {
                 value={props.search ?? ''}
                 onChange={(event) => props.onSearchChange?.(event.currentTarget.value)}
                 placeholder={t('Filter artifacts')}
+                data-view-search
                 aria-label={t('Filter workspace artifacts')}
                 spellCheck={false}
               />
@@ -300,63 +309,35 @@ export function WorkspaceView(props: WorkspaceViewProps) {
             artifacts={sortedArtifacts}
             candidatesByPath={candidatesByPath}
             selectedItemId={props.selectedItemId}
-            selectedPaths={visibleSelectedPaths}
+            selected={selected}
+            items={shownItems}
+            blocked={props.cleanupBlocked}
             analysisReady={props.analysisReady}
             operationStatus={props.operationStatus ?? 'idle'}
             sort={sort}
             onSort={handleSort}
             onSelectItem={props.onSelectItem}
-            onTogglePath={props.onTogglePath}
+            onSelect={(next) => props.onSelectPaths([...next])}
           />
 
           {props.goal}
-          <div className="workspace-controls">
-            <div className="cleanup-mode-control">
-              <span className="control-label">{t('Mode')}</span>
-              <div className="mode-toggle" role="group" aria-label={t('MODE')}>
-                {props.deleteModes.map((mode) => {
-                  const active = props.deleteMode === mode;
-                  const activeClass = active
-                    ? mode === 'Permanent'
-                      ? 'mode-active mode-active-danger'
-                      : 'mode-active'
-                    : '';
-                  return (
-                    <button
-                      key={mode}
-                      type="button"
-                      className={activeClass}
-                      aria-pressed={active}
-                      onClick={() => props.onDeleteModeChange(mode)}
-                    >
-                      {t(mode === 'Trash' ? 'Move to Trash' : 'Delete permanently')}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <div className="cleanup-selection-summary">
-              <span>
-                {t('{count} selected', { count: formatCount(visibleSelectedPaths.length) })} ·{' '}
-                {formatBytes(visibleSelectedBytes)}
-              </span>
-              <Button
-                variant={props.deleteMode === 'Permanent' ? 'danger' : 'primary'}
-                size="sm"
-                onClick={() => props.onRequestCleanup(visibleSelectedPaths)}
-                disabled={!props.canReviewCleanup || visibleSelectedPaths.length === 0}
-              >
-                {t('Review Cleanup')}
-              </Button>
-            </div>
-          </div>
+          <SelectionBar
+            items={items}
+            shown={shownItems}
+            selected={selected}
+            onSelect={(next) => props.onSelectPaths([...next])}
+            mode={props.deleteMode}
+            onModeChange={props.onDeleteModeChange}
+            busy={props.cleanupBlocked}
+            onReview={props.onRequestCleanup}
+          />
         </section>
 
         {selectedArtifact ? (
           <Inspector
             artifact={selectedArtifact}
             candidate={candidatesByPath.get(selectedArtifact.path)}
-            selectedPaths={visibleSelectedPaths}
+            selected={selected.has(selectedArtifact.path)}
             onClose={props.onCloseInspector}
             onKeep={props.busy ? undefined : props.onKeep}
             onReviewRelated={props.busy ? undefined : props.onReviewRelated}
@@ -371,17 +352,21 @@ type WorkspaceResultsProps = {
   artifacts: ArtifactAnalysis[];
   candidatesByPath: Map<string, CleanupCandidate>;
   selectedItemId: string | null;
-  selectedPaths: string[];
+  selected: ReadonlySet<string>;
+  /** The shown rows that can be cleaned, in their order. */
+  items: SelectionItem[];
+  blocked: boolean;
   analysisReady: boolean;
   operationStatus: AsyncOperationStatus;
   sort: WorkspaceSortState;
   onSort: (column: WorkspaceSortColumn) => void;
   onSelectItem: (path: string) => void;
-  onTogglePath: (path: string) => void;
+  onSelect: (selected: ReadonlySet<string>) => void;
 };
 
 function WorkspaceResults(props: WorkspaceResultsProps) {
   const t = useTranslate();
+  const rows = useRowSelection(props.items, props.selected, props.onSelect);
   if (props.operationStatus === 'loading' && !props.analysisReady) {
     return (
       <div className="view-scroll">
@@ -425,9 +410,22 @@ function WorkspaceResults(props: WorkspaceResultsProps) {
   }
 
   return (
-    <div className="workspace-table" role="table" aria-label={t('Workspace artifacts')}>
+    <div
+      className="workspace-table"
+      role="table"
+      aria-label={t('Workspace artifacts')}
+      onKeyDown={props.blocked ? undefined : rows.onKeyDown}
+    >
       <div className="result-row result-row-header" role="row">
-        <span aria-hidden="true" />
+        <span className="result-selection" role="columnheader">
+          <SelectAll
+            items={props.items}
+            selected={props.selected}
+            disabled={props.blocked}
+            label={t('Select all shown')}
+            onSelect={props.onSelect}
+          />
+        </span>
         <SortableHeader
           label="Project"
           active={props.sort.column === 'project'}
@@ -469,107 +467,133 @@ function WorkspaceResults(props: WorkspaceResultsProps) {
         />
       </div>
       <div className="workspace-table-body">
-        {props.artifacts.map((artifact) => {
-          const candidate = props.candidatesByPath.get(artifact.path);
-          const selected = candidate ? props.selectedPaths.includes(candidate.path) : false;
-          const active = artifact.path === props.selectedItemId;
-
-          return (
-            <div
-              key={artifact.path}
-              className={`result-row${active ? ' result-row-active' : ''}`}
-              role="row"
-              tabIndex={0}
-              onClick={() => props.onSelectItem(artifact.path)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  props.onSelectItem(artifact.path);
-                }
-              }}
-            >
-              <span className="result-selection" role="cell">
-                {candidate ? (
-                  <input
-                    type="checkbox"
-                    checked={selected}
-                    disabled={Boolean(candidate.blocked)}
-                    title={candidate.blocked && translateMessage(t, candidate.blocked)}
-                    onChange={() => props.onTogglePath(candidate.path)}
-                    onClick={(event) => event.stopPropagation()}
-                    onKeyDown={(event) => event.stopPropagation()}
-                    aria-label={t('Select {artifact} in {project} for cleanup', {
-                      artifact: artifactLabel(artifact),
-                      project: artifact.project.displayName,
-                    })}
-                  />
-                ) : (
-                  <span aria-hidden="true" />
-                )}
-              </span>
-              <span className="result-project" role="cell" title={artifact.project.root}>
-                <strong>{artifact.project.displayName}</strong>
-              </span>
-              <span className="result-type" role="cell" title={technologyLabel(artifact)}>
-                {technologyLabel(artifact)}
-              </span>
-              <span className="result-artifact" role="cell" title={artifact.path}>
-                <strong className="mono">{leafName(artifact.path)}</strong>
-              </span>
-              <span role="cell" className="result-size">
-                {formatBytes(artifact.sizeBytes)}
-                <DiskSize bytes={artifact.sizeBytes} footprint={artifact.footprint} />
-              </span>
-              <span
-                role="cell"
-                className="result-modified modified-column"
-                title={
-                  artifact.lastModifiedMs === null
-                    ? formatAge(artifact.ageDays, t)
-                    : formatDate(artifact.lastModifiedMs, t)
-                }
-              >
-                {artifact.lastModifiedMs === null
-                  ? formatAge(artifact.ageDays, t)
-                  : formatDay(artifact.lastModifiedMs, t)}
-              </span>
-              <span role="cell" className="result-status-cell">
-                <Badge tone={recommendationTone(artifact.recommendation)}>
-                  {t(recommendationLabel(artifact.recommendation))}
-                </Badge>
-                {candidate?.blocked ? (
-                  <small
-                    className="recommendation-guidance"
-                    title={translateMessage(t, candidate.blocked)}
-                  >
-                    {t('Protected')}
-                  </small>
-                ) : null}
-                {selected && artifact.recommendation !== 'SafeToClean' ? (
-                  <small className="recommendation-guidance">
-                    {t(recommendationGuidance(artifact.recommendation))}
-                  </small>
-                ) : null}
-              </span>
-            </div>
-          );
-        })}
+        {props.artifacts.map((artifact) => (
+          <ArtifactRow
+            key={artifact.path}
+            artifact={artifact}
+            candidate={props.candidatesByPath.get(artifact.path)}
+            selected={props.selected.has(artifact.path)}
+            active={artifact.path === props.selectedItemId}
+            blocked={props.blocked}
+            onSelectItem={props.onSelectItem}
+            onToggle={rows.toggle}
+          />
+        ))}
       </div>
     </div>
   );
 }
 
+const ArtifactRow = memo(function ArtifactRow({
+  artifact,
+  candidate,
+  selected,
+  active,
+  blocked,
+  onSelectItem,
+  onToggle,
+}: {
+  artifact: ArtifactAnalysis;
+  candidate: CleanupCandidate | undefined;
+  selected: boolean;
+  active: boolean;
+  blocked: boolean;
+  onSelectItem: (path: string) => void;
+  onToggle: ToggleRow;
+}) {
+  const t = useTranslate();
+  return (
+    <div
+      className={`result-row${active ? ' result-row-active' : ''}`}
+      role="row"
+      tabIndex={0}
+      onClick={() => onSelectItem(artifact.path)}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) {
+          return;
+        }
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onSelectItem(artifact.path);
+        }
+      }}
+    >
+      <span className="result-selection" role="cell">
+        {candidate ? (
+          <SelectRow
+            path={candidate.path}
+            selected={selected}
+            disabled={blocked || Boolean(candidate.blocked)}
+            title={candidate.blocked && translateMessage(t, candidate.blocked)}
+            label={t('Select {artifact} in {project} for cleanup', {
+              artifact: artifactLabel(artifact),
+              project: artifact.project.displayName,
+            })}
+            onToggle={onToggle}
+          />
+        ) : (
+          <span aria-hidden="true" />
+        )}
+      </span>
+      <span className="result-project" role="cell" title={artifact.project.root}>
+        <strong>{artifact.project.displayName}</strong>
+      </span>
+      <span className="result-type" role="cell" title={technologyLabel(artifact)}>
+        {technologyLabel(artifact)}
+      </span>
+      <span className="result-artifact" role="cell" title={artifact.path}>
+        <strong className="mono">{leafName(artifact.path)}</strong>
+      </span>
+      <span role="cell" className="result-size">
+        {formatBytes(artifact.sizeBytes)}
+        <DiskSize bytes={artifact.sizeBytes} footprint={artifact.footprint} />
+      </span>
+      <span
+        role="cell"
+        className="result-modified modified-column"
+        title={
+          artifact.lastModifiedMs === null
+            ? formatAge(artifact.ageDays, t)
+            : formatDate(artifact.lastModifiedMs, t)
+        }
+      >
+        {artifact.lastModifiedMs === null
+          ? formatAge(artifact.ageDays, t)
+          : formatDay(artifact.lastModifiedMs, t)}
+      </span>
+      <span role="cell" className="result-status-cell">
+        <Badge tone={recommendationTone(artifact.recommendation)}>
+          {t(recommendationLabel(artifact.recommendation))}
+        </Badge>
+        {candidate?.blocked ? (
+          <small
+            className="recommendation-guidance"
+            title={translateMessage(t, candidate.blocked)}
+          >
+            {t('Protected')}
+          </small>
+        ) : null}
+        {selected && artifact.recommendation !== 'SafeToClean' ? (
+          <small className="recommendation-guidance">
+            {t(recommendationGuidance(artifact.recommendation))}
+          </small>
+        ) : null}
+      </span>
+    </div>
+  );
+});
+
 function Inspector({
   artifact,
   candidate,
-  selectedPaths,
+  selected,
   onClose,
   onKeep,
   onReviewRelated,
 }: {
   artifact: ArtifactAnalysis | null;
   candidate: CleanupCandidate | undefined;
-  selectedPaths: string[];
+  selected: boolean;
   onClose: () => void;
   onKeep?: (path: string) => void;
   onReviewRelated?: (path: string) => void;
@@ -593,9 +617,7 @@ function Inspector({
         </Button>
       </div>
       <div className="inspector-content">
-        {candidate &&
-        selectedPaths.includes(candidate.path) &&
-        artifact.recommendation !== 'SafeToClean' ? (
+        {candidate && selected && artifact.recommendation !== 'SafeToClean' ? (
           <StatusBanner tone="warning" role="status">
             {t(recommendationGuidance(artifact.recommendation))}
           </StatusBanner>
@@ -611,7 +633,7 @@ function Inspector({
           {artifactDetailLines(
             artifact,
             candidate,
-            candidate ? selectedPaths.includes(candidate.path) : false,
+            Boolean(candidate) && selected,
             t,
           ).map(([label, value]) => (
             <div key={label}>

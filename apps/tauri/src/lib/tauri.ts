@@ -10,6 +10,8 @@ import type {
   IntegrityScanResponse,
   DependencyBaselineAcceptOptions,
   DependencyInventoryResponse,
+  PutBackChoice,
+  PutBackOutcome,
   RunOptions,
   SecurityScanResponse,
   VolumeStorage,
@@ -88,6 +90,9 @@ const commands = {
   damagedActivityHistory: 'damaged_activity_history',
   setAsideActivityHistory: 'set_aside_activity_history',
   putBackFromTrash: 'put_back_from_trash',
+  openTrash: 'open_trash',
+  continueReview: 'continue_review',
+  continueWorkspace: 'continue_workspace',
   summarizeCleanup: 'summarize_cleanup',
   loadArtifactSnapshotHistory: 'load_artifact_snapshot_history',
   loadDependencyInventory: 'load_dependency_inventory',
@@ -337,9 +342,31 @@ export function summarizeCleanup(reviewIds: string[]) {
   return invoke<CleanupSummary>(commands.summarizeCleanup, { reviewIds });
 }
 
-/** Moves one item of a recorded cleanup from the Trash to its old place. */
-export function putBackFromTrash(recordId: string, item: number) {
-  return invoke<void>(commands.putBackFromTrash, { recordId, item });
+/**
+ * Moves one item of a recorded cleanup from the Trash to its old place. Another
+ * place or a new folder needs the choice of the user.
+ */
+export function putBackFromTrash(recordId: string, item: number, choice?: PutBackChoice) {
+  return invoke<PutBackOutcome>(commands.putBackFromTrash, { recordId, item, choice });
+}
+
+/** Shows the Trash in Finder. DustFril never empties it. */
+export function openTrash() {
+  return invoke<void>(commands.openTrash);
+}
+
+/** Checks again what changed in a review. `null` when nothing in it did. */
+export function continueReview(reviewId: string, operationId: string) {
+  return invoke<Review | null>(commands.continueReview, { reviewId, operationId });
+}
+
+/** The same for the last workspace analysis, without a new scan. */
+export function continueWorkspace(reviewId: string, cleanupAgeDays: number, operationId: string) {
+  return invoke<WorkspaceAnalysisResponse | null>(commands.continueWorkspace, {
+    reviewId,
+    cleanupAgeDays,
+    operationId,
+  });
 }
 
 export function loadArtifactSnapshotHistory(root: string) {

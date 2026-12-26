@@ -119,6 +119,7 @@ fn review_in(
         bundle_identifier: resolved.bundle_identifier,
         version: resolved.version,
     });
+    engine.describe(&review);
     Ok(review)
 }
 

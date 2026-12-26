@@ -180,6 +180,24 @@ DustFril uses a compact two-column desktop shell:
 - Preserve the distinction between executable integrity evidence (path/hash changes
   or signature state) and proven malicious behavior.
 
+### Selecting and working on after a cleanup
+
+- Every list that can be cleaned uses `components/Selection.tsx`: a checkbox above
+  the list and above each group, Shift-click, `Cmd/Ctrl+A`, and the arrow keys.
+- Selecting many items never adds what is protected, for review only, or marked
+  `individualOnly` by Core: data that can be lost, items with consequences, and items
+  whose owner is a guess. Those are chosen one by one.
+- Selecting all means the rows on screen. While a filter hides rows, a separate button
+  selects the whole list, and the bar says how many selected items are hidden. Hidden
+  items are never cleaned.
+- A cleanup locks lists only while files are being removed. What is gone leaves the list
+  at once. Core then checks only what the cleanup touched, in the background.
+- Keep the page, filter, order, open details, and selection. Never select anything new
+  after a cleanup. Only a scan the user asks for starts with the recommended items.
+- When the check afterwards fails, say so and keep the list usable. When the outcome of a
+  cleanup is not known, never call it a success.
+- A read-only page says when something it shows was removed since its scan.
+
 ### Destructive actions
 
 - Cleanup always requires explicit review and confirmation in a modal dialog.
@@ -196,6 +214,8 @@ Reusable presentation primitives live in `apps/tauri/src/components/ui/`:
 - `Badge` (`neutral` | `info` | `success` | `warning` | `danger`)
 - `StatusBanner` (`neutral` | `info` | `warning` | `danger`)
 - `SubNavTabs` (accessible `tablist` for Security and History sub-views)
+- `Dialog` (the frame of every dialog: holds the focus, closes with `Escape`, gives the
+  focus back, and starts on the safe choice when something cannot be undone)
 
 All business rules, scanners, analyzers, cleanup validation, and Tauri contracts remain
 unchanged in `crates/core` and `apps/tauri/src-tauri`.

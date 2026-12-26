@@ -85,6 +85,21 @@ pub(crate) async fn review_leftovers(
     .await
 }
 
+/// Brings a review up to date after a cleanup or a restore. Only what changed
+/// is read again. `None` means that the review is still valid as it is.
+#[tauri::command]
+pub(crate) async fn continue_review(
+    review_id: String,
+    operation_id: String,
+) -> Result<Option<Review>, String> {
+    blocking(move || {
+        let operation = Operation::start(operation_id);
+        api::review::bring_up_to_date(&review_id, &operation.cancellation)
+            .map_err(|error| error.to_string())
+    })
+    .await
+}
+
 /// Suggests items that together free the requested space.
 #[tauri::command]
 pub(crate) async fn suggest_for_goal(

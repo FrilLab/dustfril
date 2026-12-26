@@ -20,7 +20,7 @@ describe('ReviewList', () => {
     const onScreen: boolean[] = [];
     function Probe({ value }: { value: Review }) {
       useLayoutEffect(() => {
-        onScreen.push(screen.getByRole<HTMLInputElement>('checkbox').checked);
+        onScreen.push(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Select Tool Cache' }).checked);
       });
       return (
         <ReviewList

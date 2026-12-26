@@ -978,3 +978,166 @@ fn an_artifact_name_alone_is_never_enough() {
 
     assert!(scanned(&fixture).is_empty());
 }
+
+/// Names of the candidates, to compare what a review offers.
+fn offered(review: &Review) -> Vec<&Path> {
+    review
+        .candidates
+        .iter()
+        .map(|candidate| candidate.path.as_path())
+        .collect()
+}
+
+fn update(fixture: &Fixture, review: &Review) -> Option<Review> {
+    fixture
+        .engine
+        .bring_up_to_date(&review.id, &CancellationToken::default())
+        .unwrap()
+}
+
+fn clean(fixture: &Fixture, review: &Review, path: &Path) -> ReviewExecution {
+    let id = review
+        .candidates
+        .iter()
+        .find(|candidate| candidate.path == path)
+        .unwrap()
+        .id
+        .clone();
+    let plan = fixture
+        .engine
+        .prepare(&review.id, &[id], DeleteMode::Trash)
+        .unwrap();
+    fixture.run(&plan)
+}
+
+#[test]
+fn several_cleanups_follow_each_other_without_a_new_scan() {
+    let fixture = Fixture::new();
+    let paths = ["a", "b", "c"].map(|name| fixture.directory(name));
+    let mut review = fixture.review_paths(&[&paths[0], &paths[1], &paths[2]]);
+    assert_eq!(update(&fixture, &review), None);
+
+    for removed in 0..paths.len() {
+        let execution = clean(&fixture, &review, &paths[removed]);
+        assert_eq!(statuses(&execution), [CleanupItemStatus::MovedToTrash]);
+        let next = update(&fixture, &review).unwrap();
+
+        assert_eq!(offered(&next), paths[removed + 1..]);
+        assert_eq!(next.continues.as_ref(), Some(&review.id));
+        assert_ne!(next.id, review.id);
+        // Nothing else happened, so there is nothing to bring up to date.
+        assert_eq!(update(&fixture, &next), None);
+        review = next;
+    }
+}
+
+#[test]
+fn a_cleanup_during_a_measurement_is_not_taken_for_an_earlier_one() {
+    let fixture = Fixture::new();
+    let (first, second) = (fixture.directory("a"), fixture.directory("b"));
+    let review = fixture.review_paths(&[&first, &second]);
+    clean(&fixture, &review, &first);
+
+    // While `b` is measured again, another cleanup removes it.
+    let (changed, measured) = fixture.engine.changed_since(&review.id).unwrap();
+    assert_eq!(changed, [first]);
+    let drafts = vec![fixture.draft(&second)];
+    clean(&fixture, &review, &second);
+    let next = fixture
+        .engine
+        .register_measured(&fixture.home, drafts, Vec::new(), measured)
+        .unwrap();
+
+    let (changed, _) = fixture.engine.changed_since(&next.id).unwrap();
+    assert_eq!(changed, [second]);
+}
+
+#[test]
+fn an_older_review_never_removes_something_twice() {
+    let fixture = Fixture::new();
+    let (cache, other) = (fixture.directory("a"), fixture.directory("b"));
+    let review = fixture.review_paths(&[&cache, &other]);
+    clean(&fixture, &review, &cache);
+    update(&fixture, &review).unwrap();
+
+    // The page may not have replaced the review yet. Identities still hold.
+    let plan = fixture.plan(&review, DeleteMode::Trash);
+    assert_eq!(
+        statuses(&fixture.run(&plan)),
+        [CleanupItemStatus::Missing, CleanupItemStatus::MovedToTrash]
+    );
+}
+
+#[test]
+fn a_restored_item_is_offered_again() {
+    let fixture = Fixture::new();
+    let (cache, other) = (fixture.directory("a"), fixture.directory("b"));
+    let review = fixture.review_paths(&[&cache, &other]);
+    let execution = clean(&fixture, &review, &cache);
+    let review = update(&fixture, &review).unwrap();
+    assert_eq!(offered(&review), [other.as_path()]);
+
+    let trashed = execution.result.items[0].trash_path.as_ref().unwrap();
+    fs::rename(trashed, &cache).unwrap();
+    fixture.engine.note_restored(cache.clone());
+    let review = update(&fixture, &review).unwrap();
+
+    assert_eq!(offered(&review), [other.as_path(), cache.as_path()]);
+    assert_eq!(
+        statuses(&clean(&fixture, &review, &cache)),
+        [CleanupItemStatus::MovedToTrash]
+    );
+}
+
+#[test]
+fn only_a_folder_around_the_removed_item_is_measured_again() {
+    let fixture = Fixture::new();
+    let project = fixture.directory("project");
+    let target = fixture.directory("project/target");
+    let other = fixture.directory("other");
+    let review = fixture.review_paths(&[&project, &target, &other]);
+    assert_eq!(review.candidates[0].footprint.logical_bytes, 8192);
+    clean(&fixture, &review, &target);
+    // Nobody told DustFril about this, so the listing keeps what it measured.
+    // Removing the item still finds out.
+    fs::write(other.join("late.bin"), [1; 10]).unwrap();
+
+    let review = update(&fixture, &review).unwrap();
+    assert_eq!(offered(&review), [project.as_path(), other.as_path()]);
+    let sizes = review.candidates.iter().map(|c| c.footprint.logical_bytes);
+    assert_eq!(sizes.collect::<Vec<_>>(), [4096, 4096]);
+    assert!(review.candidates[0].selected_by_default);
+    assert_eq!(
+        statuses(&clean(&fixture, &review, &other)),
+        [CleanupItemStatus::Changed]
+    );
+
+    // Now it is known, but no longer recommended without a look at it.
+    let review = update(&fixture, &review).unwrap();
+    assert_eq!(review.candidates[1].footprint.logical_bytes, 4106);
+    assert!(!review.candidates[1].selected_by_default);
+    assert_eq!(
+        statuses(&clean(&fixture, &review, &other)),
+        [CleanupItemStatus::MovedToTrash]
+    );
+}
+
+#[test]
+fn another_review_of_the_same_item_learns_about_the_cleanup() {
+    let fixture = Fixture::new();
+    let (cache, other) = (fixture.directory("a"), fixture.directory("b"));
+    let first = fixture.review_paths(&[&cache]);
+    let second = fixture.review_paths(&[&cache, &other]);
+    let unrelated = fixture.review_paths(&[&other]);
+    clean(&fixture, &first, &cache);
+
+    assert_eq!(
+        offered(&update(&fixture, &first).unwrap()),
+        [] as [&Path; 0]
+    );
+    assert_eq!(
+        offered(&update(&fixture, &second).unwrap()),
+        [other.as_path()]
+    );
+    assert_eq!(update(&fixture, &unrelated), None);
+}

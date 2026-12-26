@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import { useTranslate } from '../../i18n/language';
+import { memo, useDeferredValue, useMemo, useState } from 'react';
+import { useTranslate, type Translate } from '../../i18n/language';
 import { translateMessage } from '../../i18n/messages';
-import { diskBytes, formatBytes, formatDate } from '../../lib/format';
+import { diskBytes, formatDate } from '../../lib/format';
 import { openWebPage } from '../../lib/tauri';
 import { documentationFor, searchUrl } from '../../model/documentation';
 import {
@@ -14,10 +14,10 @@ import {
   isSelectable,
   kindLabel,
   reclaimLabel,
-  selectedTotal,
   sizeLabel,
   verdicts,
 } from '../../model/review';
+import { reviewSelectionItem } from '../../model/selection';
 import type {
   CleanupRequest,
   RelatedTarget,
@@ -27,155 +27,173 @@ import type {
 import type { CleanupResultResponse, DeleteMode } from '../../types/workflow';
 import { ReviewCleanupDialog } from '../ReviewCleanupDialog/ReviewCleanupDialog';
 import { ItemExplanation } from '../ItemExplanation/ItemExplanation';
+import { SearchIcon } from '../icons';
+import {
+  SelectAll,
+  SelectionBar,
+  SelectRow,
+  useRowSelection,
+  type ToggleRow,
+} from '../Selection';
 import { WebLookup } from '../WebLookup/WebLookup';
 import { DiskSize } from '../DiskSize';
 import { PathActions } from '../PathActions';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { StatusBanner } from '../ui/StatusBanner';
+import { useListState, type ListState, type ReviewSort } from './useListState';
 
 type ReviewListProps = {
   label: string;
   review: Review;
   busy: boolean;
+  /** Kept outside to outlive a page change. */
+  list?: ListState;
   onRunningChange: (running: boolean) => void;
-  onFinished: (result: CleanupResultResponse) => void | Promise<void>;
+  onFinished: (result: CleanupResultResponse | null) => unknown;
   /** Called when the cleanup review opens. */
   onOpened?: () => void;
   /** Called when the cleanup review closes, finished or not. */
   onClosed?: () => void;
 };
 
+/** A search field and a sort order are only in the way of a short list. */
+const LONG_LIST = 6;
+
+const sorts: ReadonlyArray<{ id: ReviewSort; label: string }> = [
+  { id: 'size', label: 'Largest first' },
+  { id: 'name', label: 'By name' },
+  { id: 'modified', label: 'Oldest first' },
+];
+
 /**
  * Selectable review candidates with the shared cleanup review. A review of
  * related files shows the inspected item first and groups the others.
  */
-export function ReviewList({
-  label,
-  review,
-  busy,
-  onRunningChange,
-  onFinished,
-  onOpened,
-  onClosed,
-}: ReviewListProps) {
+export function ReviewList(props: ReviewListProps) {
   const t = useTranslate();
+  const { label, review, busy } = props;
+  const own = useListState(review);
+  const { selected, setSelected, search, setSearch, sort, setSort } = props.list ?? own;
   const [mode, setMode] = useState<DeleteMode>('Trash');
-  const [selectedIds, setSelectedIds] = useState(() => recommendedIds(review));
-  const [selectionReview, setSelectionReview] = useState(review);
   const [request, setRequest] = useState<CleanupRequest | null>(null);
+  const query = useDeferredValue(search);
 
-  // Identities are meaningless outside their review. An effect would run after
-  // the new review is on screen, with the old identities still selected.
-  if (selectionReview !== review) {
-    setSelectionReview(review);
-    setSelectedIds(recommendedIds(review));
-  }
-
-  const candidates = [...review.candidates].sort(
-    (left, right) =>
-      diskBytes(right.footprint.logicalBytes, right.footprint) -
-      diskBytes(left.footprint.logicalBytes, left.footprint),
-  );
-  const selected = candidates.filter((candidate) => selectedIds.includes(candidate.id));
-  const total = selectedTotal(selected);
   const targetId = review.target?.candidateId;
-  const groups = groupCandidates(candidates, targetId);
+  const groups = useMemo(
+    () => groupCandidates(sortCandidates(search ? filterCandidates(review.candidates, query, t) : review.candidates, sort), targetId),
+    [review.candidates, query, search, sort, targetId, t],
+  );
+  const items = useMemo(() => review.candidates.map(reviewSelectionItem), [review.candidates]);
+  const shown = groups.flatMap((group) => group.candidates.map(reviewSelectionItem));
+  const rows = useRowSelection(shown, selected, setSelected);
+  const isFiltered = shown.length < items.length;
+
+  function openReview(paths: string[]) {
+    const wanted = new Set(paths);
+    const candidateIds = review.candidates
+      .filter((candidate) => wanted.has(candidate.path) && isSelectable(candidate))
+      .map(({ id }) => id);
+    if (!candidateIds.length) {
+      setRequest(null);
+      return;
+    }
+    props.onOpened?.();
+    setRequest({ reviewId: review.id, candidateIds, mode });
+  }
 
   return (
     <>
-      {candidates.length ? (
-        <>
+      {items.length ? (
+        <div className="review-list" onKeyDown={busy ? undefined : rows.onKeyDown}>
+          <div className="review-list-head">
+            <label className="select-all">
+              <SelectAll
+                items={shown}
+                selected={selected}
+                disabled={busy}
+                label={t(isFiltered ? 'Select all shown' : 'Select all')}
+                onSelect={setSelected}
+              />
+              <span aria-hidden="true">{t(isFiltered ? 'Select all shown' : 'Select all')}</span>
+            </label>
+            {items.length > LONG_LIST || search ? (
+              <span className="review-list-tools">
+                <label className="workspace-search">
+                  <SearchIcon />
+                  <input
+                    value={search}
+                    data-view-search
+                    onChange={(event) => setSearch(event.currentTarget.value)}
+                    placeholder={t('Filter by name or path')}
+                    aria-label={t('Filter by name or path')}
+                    spellCheck={false}
+                  />
+                </label>
+                <select
+                  value={sort}
+                  aria-label={t('Sort order')}
+                  onChange={(event) => setSort(event.currentTarget.value as ReviewSort)}
+                >
+                  {sorts.map(({ id, label: name }) => (
+                    <option key={id} value={id}>
+                      {t(name)}
+                    </option>
+                  ))}
+                </select>
+              </span>
+            ) : null}
+          </div>
+          {shown.length ? null : (
+            <p className="muted-copy">{t('Nothing in this list matches the filter.')}</p>
+          )}
           {groups.map((group) => (
             <div key={group.title ?? label}>
-              {group.title ? <h2 className="review-group-title">{t(group.title)}</h2> : null}
+              {group.title ? (
+                <h2 className="review-group-title">
+                  {groups.length > 1 ? (
+                    <SelectAll
+                      items={group.candidates.map(reviewSelectionItem)}
+                      selected={selected}
+                      disabled={busy}
+                      label={t('Select all in {group}', { group: t(group.title) })}
+                      onSelect={setSelected}
+                    />
+                  ) : null}
+                  {t(group.title)}
+                </h2>
+              ) : null}
               {group.detail ? <p className="muted-copy">{t(group.detail)}</p> : null}
-              <div className="cache-list" aria-label={group.title ? t(group.title) : label} role="group">
+              <div
+                className="cache-list"
+                aria-label={group.title ? t(group.title) : label}
+                role="group"
+              >
                 {group.candidates.map((candidate) => (
                   <CandidateRow
-                    key={candidate.id}
+                    key={`${candidate.provider}:${candidate.path}`}
                     candidate={candidate}
                     target={review.target?.kind}
-                    selected={selectedIds.includes(candidate.id)}
+                    selected={selected.has(candidate.path)}
                     disabled={busy}
-                    onToggle={() =>
-                      setSelectedIds((current) =>
-                        current.includes(candidate.id)
-                          ? current.filter((id) => id !== candidate.id)
-                          : [...current, candidate.id],
-                      )
-                    }
+                    onToggle={rows.toggle}
                   />
                 ))}
               </div>
             </div>
           ))}
 
-          <div className="workspace-controls review-list-controls">
-            <div className="cleanup-mode-control">
-              <span className="control-label">{t('Mode')}</span>
-              <div className="mode-toggle" role="group" aria-label={t('Cleanup mode')}>
-                {(['Trash', 'Permanent'] as const).map((deleteMode) => {
-                  const active = mode === deleteMode;
-                  const activeClass = active
-                    ? deleteMode === 'Permanent'
-                      ? 'mode-active mode-active-danger'
-                      : 'mode-active'
-                    : '';
-                  return (
-                    <button
-                      key={deleteMode}
-                      type="button"
-                      className={activeClass}
-                      aria-pressed={active}
-                      disabled={busy}
-                      onClick={() => setMode(deleteMode)}
-                    >
-                      {t(deleteMode === 'Trash' ? 'Move to Trash' : 'Delete permanently')}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <div className="cleanup-selection-summary">
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={busy || !recommendedIds(review).length}
-                onClick={() => setSelectedIds(recommendedIds(review))}
-              >
-                {t('Select recommended')}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={busy || !selected.length}
-                onClick={() => setSelectedIds([])}
-              >
-                {t('Clear selection')}
-              </Button>
-              <span>
-                {t('{count} selected', { count: selected.length })} · {formatBytes(total.bytes)}
-                {total.incomplete ? ` · ${t('{count} not fully measured', { count: total.incomplete })}` : ''}
-              </span>
-              <Button
-                variant={mode === 'Permanent' ? 'danger' : 'primary'}
-                size="sm"
-                disabled={selected.length === 0 || busy}
-                onClick={() => {
-                  onOpened?.();
-                  setRequest({
-                    reviewId: review.id,
-                    candidateIds: selected.map((candidate) => candidate.id),
-                    mode,
-                  });
-                }}
-              >
-                {t('Review cleanup')}
-              </Button>
-            </div>
-          </div>
-        </>
+          <SelectionBar
+            items={items}
+            shown={shown}
+            selected={selected}
+            onSelect={setSelected}
+            mode={mode}
+            onModeChange={setMode}
+            busy={busy}
+            onReview={openReview}
+          />
+        </div>
       ) : null}
 
       {request ? (
@@ -183,20 +201,43 @@ export function ReviewList({
           request={request}
           onClose={() => {
             setRequest(null);
-            onClosed?.();
+            props.onClosed?.();
           }}
-          onRunningChange={onRunningChange}
-          onFinished={onFinished}
+          onRunningChange={props.onRunningChange}
+          onFinished={props.onFinished}
+          onRetry={openReview}
         />
       ) : null}
     </>
   );
 }
 
-function recommendedIds(review: Review) {
-  return review.candidates
-    .filter((candidate) => candidate.selectedByDefault && isSelectable(candidate))
-    .map((candidate) => candidate.id);
+function filterCandidates(candidates: ReviewCandidate[], query: string, t: Translate) {
+  const wanted = query.trim().toLowerCase();
+  return candidates.filter((candidate) =>
+    [candidate.name, candidate.owner, candidate.path, candidateTitle(candidate, t)].some((text) =>
+      text.toLowerCase().includes(wanted),
+    ),
+  );
+}
+
+function sortCandidates(candidates: ReviewCandidate[], sort: ReviewSort) {
+  const size = ({ footprint }: ReviewCandidate) => diskBytes(footprint.logicalBytes, footprint);
+  return [...candidates].sort((left, right) => {
+    switch (sort) {
+      case 'name':
+        return (
+          left.owner.localeCompare(right.owner) ||
+          left.name.localeCompare(right.name) ||
+          left.path.localeCompare(right.path)
+        );
+      case 'modified':
+        // An unknown age is not an old one.
+        return (left.lastModifiedMs ?? Infinity) - (right.lastModifiedMs ?? Infinity) || 0;
+      default:
+        return size(right) - size(left);
+    }
+  });
 }
 
 type Group = { title: string | null; detail?: string; candidates: ReviewCandidate[] };
@@ -232,7 +273,7 @@ function groupByCategory(candidates: ReviewCandidate[], targetId: string) {
     );
 }
 
-function CandidateRow({
+const CandidateRow = memo(function CandidateRow({
   candidate,
   target,
   selected,
@@ -243,7 +284,7 @@ function CandidateRow({
   target?: RelatedTarget['kind'];
   selected: boolean;
   disabled: boolean;
-  onToggle: () => void;
+  onToggle: ToggleRow;
 }) {
   const t = useTranslate();
   const reviewOnly = candidate.action === 'reviewOnly';
@@ -254,12 +295,12 @@ function CandidateRow({
   return (
     <article className="cache-row">
       <label className="cache-row-head">
-        <input
-          type="checkbox"
-          checked={selected}
+        <SelectRow
+          path={candidate.path}
+          selected={selected}
           disabled={disabled || !isSelectable(candidate)}
-          onChange={onToggle}
-          aria-label={`${t('Select')} ${candidate.owner} ${candidate.name}`}
+          label={`${t('Select')} ${candidate.owner} ${candidate.name}`}
+          onToggle={onToggle}
         />
         <span className="cache-row-title">
           <strong>{candidateTitle(candidate, t)}</strong>
@@ -279,6 +320,9 @@ function CandidateRow({
               <Badge tone="warning">{t('Protected area')}</Badge>
             ) : null}
             {reviewOnly ? <small>{t('Review only')}</small> : null}
+            {candidate.individualOnly && isSelectable(candidate) ? (
+              <small>{t('Choose this one on its own')}</small>
+            ) : null}
           </span>
         </span>
         <strong className="cache-row-size">
@@ -346,7 +390,7 @@ function CandidateRow({
       ) : null}
     </article>
   );
-}
+});
 
 /** Links from a fixed list. Neither one contains anything about this item. */
 function DocumentationLinks({ candidate }: { candidate: ReviewCandidate }) {

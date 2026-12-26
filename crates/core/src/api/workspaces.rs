@@ -7,12 +7,14 @@ use std::{
 
 pub use crate::workspaces::PreferenceChange;
 use crate::{
+    analyzer,
     error::DustResult,
     models::{
-        AnalysisResult, Ecosystem, LastScan, Preferences, ScanProgress, ScanResult, ScannedRoot,
-        WorkspaceScan, WorkspaceScanRequest,
+        AnalysisResult, ArtifactAnalysis, Ecosystem, LastScan, Preferences, RecommendationPolicy,
+        ScanProgress, ScanResult, ScannedRoot, WorkspaceScan, WorkspaceScanRequest,
     },
     operation::CancellationToken,
+    review::{self, ChangeMark},
     workspace_scan, workspaces,
 };
 
@@ -60,4 +62,52 @@ pub fn scan(
     on_progress: &(dyn Fn(ScanProgress) + Sync),
 ) -> DustResult<WorkspaceScan> {
     workspace_scan::scan(request, cancellation, on_progress)
+}
+
+/// A scan with the artifacts that were removed since. One that is put back from
+/// the Trash is listed again without a new scan.
+#[derive(Debug, Clone)]
+pub struct KnownScan {
+    pub scan: WorkspaceScan,
+    pub gone: Vec<ArtifactAnalysis>,
+    /// Taken before the measurement. Later changes are not part of it.
+    pub measured: ChangeMark,
+}
+
+/// Brings a scan up to date with what cleanups and restores changed since its
+/// review was made. Only what they touched is measured again. `None` means that
+/// they touched none of its artifacts.
+pub fn bring_up_to_date(
+    known: &KnownScan,
+    review_id: &str,
+    policy: RecommendationPolicy,
+    cancellation: &CancellationToken,
+) -> DustResult<Option<KnownScan>> {
+    let (changed, measured) = review::engine().changed_since(review_id)?;
+    let concerns = |artifact: &ArtifactAnalysis| {
+        let path = &artifact.artifact.path;
+        changed
+            .iter()
+            .any(|changed| changed.starts_with(path) || path.starts_with(changed))
+    };
+    let analysis = &known.scan.analysis;
+    if !analysis.artifacts.iter().chain(&known.gone).any(concerns) {
+        return Ok(None);
+    }
+    let (analysis, gone) = analyzer::Analyzer::after_changes(
+        analysis,
+        &known.gone,
+        &changed,
+        policy,
+        &workspaces::load()?.exclusions.into_iter().collect(),
+        cancellation,
+    )?;
+    Ok(Some(KnownScan {
+        scan: WorkspaceScan {
+            analysis,
+            ..known.scan.clone()
+        },
+        gone,
+        measured,
+    }))
 }

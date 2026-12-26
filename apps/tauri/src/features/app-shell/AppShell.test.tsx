@@ -5,6 +5,7 @@ import {
   analyzeWorkspace,
   cancelOperation,
   changeCleanupAge,
+  continueWorkspace,
   changePreferences,
   defaultRoot,
   loadPreferences,
@@ -40,7 +41,13 @@ import type { Review } from '../../types/review';
 import type { Preferences, ScanProgress } from '../../types/workspaces';
 import { reviewCandidate, reviewPlan } from '../../test/review';
 
+/** Checkboxes of single artifacts, without the one above the list. */
+const artifactBox = /for cleanup$/;
+
 vi.mock('../../lib/tauri', () => ({
+  continueReview: vi.fn().mockResolvedValue(null),
+  continueWorkspace: vi.fn().mockResolvedValue(null),
+  openTrash: vi.fn(),
   analyzeWorkspace: vi.fn(),
   changeCleanupAge: vi.fn(),
   damagedActivityHistory: vi.fn().mockResolvedValue(null),
@@ -303,7 +310,7 @@ describe('AppShell navigation and workflows', () => {
       'aria-selected',
       'true',
     );
-    expect(screen.getByRole('checkbox')).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Select app target' })).not.toBeChecked();
     expect(reviewRelated).toHaveBeenCalledWith(
       '/workspace/old',
       expect.any(String),
@@ -404,11 +411,11 @@ describe('AppShell navigation and workflows', () => {
       expect(screen.getByRole('button', { name: 'Inspect dustfril target' })).toBeInTheDocument(),
     );
 
-    expect(screen.queryByRole('button', { name: 'Review Cleanup' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Review cleanup' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^History/ }));
-    expect(screen.queryByRole('button', { name: 'Review Cleanup' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Review cleanup' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Workspace/ }));
-    expect(screen.getByRole('button', { name: 'Review Cleanup' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Review cleanup' })).toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Overview' }));
     fireEvent.click(screen.getByRole('button', { name: 'Inspect dustfril target' }));
@@ -419,7 +426,7 @@ describe('AppShell navigation and workflows', () => {
     );
     expect(screen.getByRole('complementary', { name: 'Artifact inspector' })).toBeInTheDocument();
     expect(screen.getAllByText('/workspace/dustfril/target').length).toBeGreaterThan(0);
-    expect(screen.getByRole('checkbox')).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: artifactBox })).not.toBeChecked();
   });
 
   it('runs Supply Chain only after an explicit click and refreshes one history result', async () => {
@@ -596,12 +603,12 @@ describe('AppShell navigation and workflows', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /^Workspace/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Analyze Workspace' }));
-    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByRole('checkbox', { name: artifactBox })).toHaveLength(2));
 
     fireEvent.click(screen.getByRole('button', { name: /^Rust/ }));
-    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    expect(screen.getAllByRole('checkbox', { name: artifactBox })).toHaveLength(1);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Review Cleanup' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review cleanup' }));
     expect(prepareCleanup).toHaveBeenCalledWith({
       reviewId: 'review-1',
       candidateIds: ['item-0'],
@@ -680,15 +687,15 @@ describe('AppShell navigation and workflows', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /^Workspace/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Analyze Workspace' }));
-    await waitFor(() => expect(screen.getByRole('checkbox')).toBeChecked());
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: artifactBox })).toBeChecked());
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Review Cleanup' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review cleanup' }));
     await waitFor(() =>
-      expect(screen.getByRole('dialog').querySelector('.button-confirm')).toBeEnabled(),
+      expect(screen.getByRole('alertdialog').querySelector('.button-confirm')).toBeEnabled(),
     );
     fireEvent.click(
-      screen.getByRole('dialog').querySelector('.button-confirm') as HTMLButtonElement,
+      screen.getByRole('alertdialog').querySelector('.button-confirm') as HTMLButtonElement,
     );
 
     fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
@@ -696,7 +703,7 @@ describe('AppShell navigation and workflows', () => {
     expect(screen.getByText('300 GB used of 512 GB')).toBeInTheDocument();
   });
 
-  it('measures again when a removed artifact shared files with another one', async () => {
+  it('takes the exact totals from Core after a cleanup without scanning again', async () => {
     const gb = 1000 ** 3;
     const footprint = {
       logicalBytes: gb,
@@ -746,9 +753,8 @@ describe('AppShell navigation and workflows', () => {
         categories: ['Rust' as const],
       },
     });
-    vi.mocked(analyzeWorkspace)
-      .mockResolvedValueOnce(response(['a', 'b']))
-      .mockResolvedValue(response(['b']));
+    vi.mocked(analyzeWorkspace).mockResolvedValue(response(['a', 'b']));
+    vi.mocked(continueWorkspace).mockResolvedValueOnce(response(['b']));
     vi.mocked(prepareCleanup).mockResolvedValue(
       reviewPlan({
         items: [
@@ -776,17 +782,16 @@ describe('AppShell navigation and workflows', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /^Workspace/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Analyze Workspace' }));
-    await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(2));
-    fireEvent.click(screen.getByRole('button', { name: 'Review Cleanup' }));
+    await waitFor(() => expect(screen.getAllByRole('checkbox', { name: artifactBox })).toHaveLength(2));
+    fireEvent.click(screen.getByRole('button', { name: 'Review cleanup' }));
     const dialog = screen.getByRole('dialog');
     await waitFor(() => expect(dialog).toHaveTextContent('1 selected'));
     fireEvent.click(dialog.querySelector('.button-confirm') as HTMLButtonElement);
 
-    await waitFor(() => expect(analyzeWorkspace).toHaveBeenCalledTimes(2));
-    expect(vi.mocked(analyzeWorkspace).mock.calls[1][0]).toMatchObject({
-      recordHistory: false,
-      recordArtifactSnapshot: false,
-    });
+    await waitFor(() =>
+      expect(vi.mocked(continueWorkspace).mock.calls[0]?.slice(0, 2)).toEqual(['review-2', 30]),
+    );
+    expect(analyzeWorkspace).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole('button', { name: 'Overview' }));
     // The file is still there, in the artifact that was kept.
     expect(await screen.findByText('Workspace artifacts (1.0 GB)')).toBeInTheDocument();
@@ -900,7 +905,7 @@ describe('AppShell navigation and workflows', () => {
       );
       fireEvent.click(screen.getByRole('button', { name: /^Workspace/ }));
       fireEvent.click(screen.getByRole('button', { name: 'Analyze Workspace' }));
-      const checkbox = await screen.findByRole('checkbox');
+      const checkbox = await screen.findByRole('checkbox', { name: artifactBox });
       expect(checkbox).not.toBeChecked();
       fireEvent.change(screen.getByRole('combobox', { name: 'AGE' }), {
         target: { value: '7' },
@@ -910,7 +915,7 @@ describe('AppShell navigation and workflows', () => {
     it('recommends again from the last scan without scanning', async () => {
       vi.mocked(changeCleanupAge).mockResolvedValue(analyzed('SafeToClean', 'second'));
       await changeAge();
-      await waitFor(() => expect(screen.getByRole('checkbox')).toBeChecked());
+      await waitFor(() => expect(screen.getByRole('checkbox', { name: artifactBox })).toBeChecked());
       expect(changeCleanupAge).toHaveBeenCalledWith('first', 7);
       expect(analyzeWorkspace).toHaveBeenCalledOnce();
       expect(screen.getByRole('combobox', { name: 'AGE' })).toHaveValue('7');

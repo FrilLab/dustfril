@@ -14,17 +14,31 @@ import {
 } from '../../model/review';
 import type { CleanupProgress, CleanupRequest, PlanItem, ReviewPlan } from '../../types/review';
 import type { CleanupResultResponse, DeleteMode } from '../../types/workflow';
+import { OpenTrashButton } from '../OpenTrashButton';
 import { PutBackButton } from '../PutBackButton/PutBackButton';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
+import { Dialog } from '../ui/Dialog';
 import { StatusBanner } from '../ui/StatusBanner';
 
 type ReviewCleanupDialogProps = {
   request: CleanupRequest;
   onClose: () => void;
+  /** Says when files start and stop being removed, and nothing else. */
   onRunningChange?: (running: boolean) => void;
-  onFinished: (result: CleanupResultResponse) => void | Promise<void>;
+  /**
+   * Called once the cleanup is over, with `null` when its outcome is not known.
+   * What the caller refreshes afterwards does not hold up this dialog.
+   */
+  onFinished: (result: CleanupResultResponse | null) => unknown;
+  /** Reviews the items again that are still there. */
+  onRetry?: (paths: string[]) => void;
 };
+
+type Phase = 'preparing' | 'confirming' | 'executing' | 'cancelling' | 'finished' | 'failed';
+
+/** Without news for this long, the user is told that it is still going on. */
+const QUIET_MS = 15_000;
 
 /**
  * The only place a cleanup is confirmed. It shows the exact plan Core built
@@ -33,70 +47,86 @@ type ReviewCleanupDialogProps = {
 export function ReviewCleanupDialog(props: ReviewCleanupDialogProps) {
   const t = useTranslate();
   const { request, onClose } = props;
+  const [phase, setPhase] = useState<Phase>('preparing');
   const [plan, setPlan] = useState<ReviewPlan | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [acknowledged, setAcknowledged] = useState(false);
   const [progress, setProgress] = useState<CleanupProgress | null>(null);
-  const [cancelling, setCancelling] = useState(false);
+  const [quiet, setQuiet] = useState(false);
   const [result, setResult] = useState<CleanupResultResponse | null>(null);
   const operationId = useRef<string | null>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const running = progress !== null && result === null && error === null;
+  const startedRef = useRef(false);
+  const running = phase === 'executing' || phase === 'cancelling';
 
   useEffect(() => {
     let current = true;
+    startedRef.current = false;
+    setPhase('preparing');
     setPlan(null);
     setError(null);
+    setResult(null);
+    setProgress(null);
+    setAcknowledged(false);
     prepareCleanup(request)
-      .then((prepared) => current && setPlan(prepared))
-      .catch((invokeError) => current && setError(String(invokeError)));
+      .then((prepared) => {
+        if (current) {
+          setPlan(prepared);
+          setPhase('confirming');
+        }
+      })
+      .catch((invokeError) => {
+        if (current) {
+          setError(String(invokeError));
+          setPhase('failed');
+        }
+      });
     return () => {
       current = false;
     };
   }, [request]);
 
   useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    dialogRef.current?.focus();
-    return () => previous?.focus?.();
-  }, []);
-
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !running) {
-        event.stopPropagation();
-        onClose();
-      } else if (event.key === 'Tab') {
-        keepFocusInside(event, dialogRef.current);
-      }
-    }
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onClose, running]);
-
-  async function confirm() {
-    if (!plan || running) {
+    setQuiet(false);
+    if (!running) {
       return;
     }
+    const timer = window.setTimeout(() => setQuiet(true), QUIET_MS);
+    return () => window.clearTimeout(timer);
+  }, [running, progress]);
+
+  async function confirm() {
+    // Two clicks can arrive before the button is disabled.
+    if (!plan || phase !== 'confirming' || startedRef.current) {
+      return;
+    }
+    startedRef.current = true;
     const id = crypto.randomUUID();
     operationId.current = id;
     setProgress({ completed: 0, total: plan.items.length });
+    setPhase('executing');
     props.onRunningChange?.(true);
+    let response: CleanupResultResponse | null = null;
     try {
-      const response = await executeCleanup(plan.token, acknowledged, id, setProgress);
+      response = await executeCleanup(plan.token, acknowledged, id, setProgress);
       setResult(response);
-      await props.onFinished(response);
+      setPhase('finished');
     } catch (invokeError) {
       setError(String(invokeError));
+      setPhase('failed');
     } finally {
+      operationId.current = null;
+      // The files are done. Reading sizes again must not keep anything locked.
       props.onRunningChange?.(false);
     }
+    props.onFinished(response);
   }
 
   function cancelRunning() {
     if (operationId.current) {
-      setCancelling(true);
-      void cancelOperation(operationId.current);
+      setPhase('cancelling');
+      cancelOperation(operationId.current).catch(() =>
+        setPhase((current) => (current === 'cancelling' ? 'executing' : current)),
+      );
     }
   }
 
@@ -107,139 +137,166 @@ export function ReviewCleanupDialog(props: ReviewCleanupDialogProps) {
   const covered = plan?.items.filter((item) => item.coveredBy && !item.refused) ?? [];
   const consequences = plan?.consequences ?? [];
   const needsAcknowledgement = Boolean(plan?.acknowledge.length || consequences.length);
+  const remaining = result ? remainingPaths(result) : [];
 
   return (
-    <div className="dialog-backdrop">
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="cleanup-dialog-title"
-        tabIndex={-1}
-        className={`cleanup-dialog${permanent ? ' cleanup-dialog-danger' : ''}`}
-      >
-        <div className="dialog-header">
-          <h2 id="cleanup-dialog-title">
-            {t(
-              result
-                ? result.cancelled
-                  ? 'Cleanup cancelled'
-                  : 'Cleanup finished'
-                : `${actionLabel}?`,
-            )}
-          </h2>
-          <Badge tone={permanent ? 'danger' : 'info'}>
-            {t(permanent ? 'Irreversible' : 'Recoverable')}
-          </Badge>
-        </div>
+    <Dialog
+      labelledBy="cleanup-dialog-title"
+      alert={(permanent || needsAcknowledgement) && !result}
+      danger={permanent}
+      locked={running}
+      onClose={onClose}
+    >
+      <div className="dialog-header">
+        <h2 id="cleanup-dialog-title">
+          {t(result ? outcomeTitle(result) : `${actionLabel}?`)}
+        </h2>
+        <Badge tone={permanent ? 'danger' : 'info'}>
+          {t(permanent ? 'Irreversible' : 'Recoverable')}
+        </Badge>
+      </div>
 
-        {error ? (
-          <StatusBanner tone="danger" role="alert">
-            {translateMessage(t, error)}
-          </StatusBanner>
-        ) : null}
-
-        {result ? (
-          <CleanupOutcome result={result} mode={request.mode} />
-        ) : plan ? (
-          <>
-            <p className="dialog-copy">
+      {error ? (
+        <StatusBanner tone="danger" role="alert">
+          {translateMessage(t, error)}
+          {startedRef.current ? (
+            <p>
               {t(
-                permanent
-                  ? 'This permanently deletes the selected items. This action cannot be undone.'
-                  : 'The selected items will be moved to the system Trash, where they can still be recovered. Disk space is released only after you empty the Trash.',
+                'DustFril does not know how far the cleanup came. The list is being checked again, and nothing is removed twice.',
               )}
             </p>
-            <div className="dialog-summary">
-              <span>
-                {t('{count} selected', { count: actionable.length })} · {formatBytes(plan.selectedBytes)}
-              </span>
-              <span>
-                {t(permanent ? 'Expected to free' : 'Expected to free after emptying the Trash')}:{' '}
-                <strong>{reclaimLabel(plan.reclaimableBytes, t)}</strong>
-              </span>
-            </div>
-            {plan.warnings.map((warning) => (
-              <StatusBanner tone="warning" key={warning}>
-                {translateMessage(t, warning)}
-              </StatusBanner>
-            ))}
-            <div className="dialog-paths">
-              <PlanGroup title="Will be processed" items={actionable} />
-              <PlanGroup title="Included in a selected parent" items={covered} />
-              <PlanGroup title="Will be skipped" items={refused} />
-            </div>
-            {consequences.length ? <Consequences plan={plan} /> : null}
-            {needsAcknowledgement ? (
-              <label className="dialog-acknowledge">
-                <input
-                  type="checkbox"
-                  checked={acknowledged}
-                  disabled={running}
-                  onChange={(event) => setAcknowledged(event.currentTarget.checked)}
-                />
-                <span>
-                  {[
-                    plan.acknowledge.length
-                      ? t('I reviewed the items that DustFril cannot recreate ({items}).', {
-                          items: acknowledgedKinds(plan).map((kind) => t(kind)).join(', '),
-                        })
-                      : null,
-                    consequences.length
-                      ? t('I understand what happens afterwards ({items}).', {
-                          items: consequences
-                            .map((consequence) => t(consequenceTexts[consequence].label))
-                            .join(', '),
-                        })
-                      : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
-                </span>
-              </label>
-            ) : null}
-          </>
-        ) : error ? null : (
-          <p className="dialog-copy" role="status">
-            {t('Checking the selected items…')}
+          ) : null}
+        </StatusBanner>
+      ) : null}
+
+      {result ? (
+        <CleanupOutcome result={result} mode={request.mode} />
+      ) : plan ? (
+        <>
+          <p className="dialog-copy">
+            {t(
+              permanent
+                ? 'This permanently deletes the selected items. This action cannot be undone.'
+                : 'The selected items will be moved to the system Trash, where they can still be recovered. Disk space is released only after you empty the Trash.',
+            )}
           </p>
+          <div className="dialog-summary">
+            <span>
+              {t('{count} selected', { count: actionable.length })} · {formatBytes(plan.selectedBytes)}
+            </span>
+            <span>
+              {t(permanent ? 'Expected to free' : 'Expected to free after emptying the Trash')}:{' '}
+              <strong>{reclaimLabel(plan.reclaimableBytes, t)}</strong>
+            </span>
+          </div>
+          {plan.warnings.map((warning) => (
+            <StatusBanner tone="warning" key={warning}>
+              {translateMessage(t, warning)}
+            </StatusBanner>
+          ))}
+          <div className="dialog-paths">
+            <PlanGroup title="Will be processed" items={actionable} />
+            <PlanGroup title="Included in a selected parent" items={covered} />
+            <PlanGroup title="Will be skipped" items={refused} />
+          </div>
+          {consequences.length ? <Consequences plan={plan} /> : null}
+          {needsAcknowledgement ? (
+            <label className="dialog-acknowledge">
+              <input
+                type="checkbox"
+                checked={acknowledged}
+                disabled={running}
+                onChange={(event) => setAcknowledged(event.currentTarget.checked)}
+              />
+              <span>
+                {[
+                  plan.acknowledge.length
+                    ? t('I reviewed the items that DustFril cannot recreate ({items}).', {
+                        items: acknowledgedKinds(plan).map((kind) => t(kind)).join(', '),
+                      })
+                    : null,
+                  consequences.length
+                    ? t('I understand what happens afterwards ({items}).', {
+                        items: consequences
+                          .map((consequence) => t(consequenceTexts[consequence].label))
+                          .join(', '),
+                      })
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+              </span>
+            </label>
+          ) : null}
+        </>
+      ) : error ? null : (
+        <p className="dialog-copy" role="status">
+          {t('Checking the selected items…')}
+        </p>
+      )}
+
+      {running && progress ? (
+        <p className="dialog-copy" role="status">
+          {phase === 'cancelling'
+            ? t('Stopping after the current item…')
+            : t('Processed {completed} of {total}', progress)}
+          {quiet
+            ? ` ${t('The current item takes long. DustFril is waiting for the system and has not finished.')}`
+            : ''}
+        </p>
+      ) : null}
+
+      <div className="dialog-actions">
+        {running ? (
+          <Button variant="secondary" size="sm" onClick={cancelRunning} disabled={phase === 'cancelling'}>
+            {t('Stop')}
+          </Button>
+        ) : (
+          <Button variant="secondary" size="sm" onClick={onClose} data-autofocus={permanent || undefined}>
+            {t(result || error ? 'Close' : 'Cancel')}
+          </Button>
         )}
-
-        {running && progress ? (
-          <p className="dialog-copy" role="status">
-            {cancelling
-              ? t('Stopping after the current item…')
-              : t('Processed {completed} of {total}', progress)}
-          </p>
+        {result && request.mode === 'Trash' && result.trashedSizeBytes ? <OpenTrashButton /> : null}
+        {remaining.length && props.onRetry ? (
+          <Button variant="primary" size="sm" onClick={() => props.onRetry?.(remaining)}>
+            {t('Review the rest again')}
+          </Button>
         ) : null}
-
-        <div className="dialog-actions">
-          {running ? (
-            <Button variant="secondary" size="sm" onClick={cancelRunning} disabled={cancelling}>
-              {t('Stop')}
-            </Button>
-          ) : (
-            <Button variant="secondary" size="sm" onClick={onClose}>
-              {t(result || error ? 'Close' : 'Cancel')}
-            </Button>
-          )}
-          {result || error ? null : (
-            <Button
-              variant={permanent ? 'danger' : 'primary'}
-              size="sm"
-              onClick={() => void confirm()}
-              disabled={
-                running || !actionable.length || (needsAcknowledgement && !acknowledged)
-              }
-              className={`button-confirm${permanent ? ' button-confirm-danger' : ''}`}
-            >
-              {t(running ? 'Cleaning…' : actionLabel)}
-            </Button>
-          )}
-        </div>
+        {result || error ? null : (
+          <Button
+            variant={permanent ? 'danger' : 'primary'}
+            size="sm"
+            onClick={() => void confirm()}
+            disabled={
+              running || !actionable.length || (needsAcknowledgement && !acknowledged)
+            }
+            className={`button-confirm${permanent ? ' button-confirm-danger' : ''}`}
+          >
+            {t(running ? 'Cleaning…' : actionLabel)}
+          </Button>
+        )}
       </div>
-    </div>
+    </Dialog>
   );
+}
+
+/** Items that the cleanup left where they were, wholly or in part. */
+function remainingPaths(result: CleanupResultResponse) {
+  return (result.items ?? [])
+    .filter(({ status }) =>
+      ['failed', 'blocked', 'changed', 'cancelled', 'partiallyRemoved'].includes(status),
+    )
+    .map(({ path }) => path);
+}
+
+function outcomeTitle(result: CleanupResultResponse) {
+  if (result.cancelled) {
+    return 'Cleanup cancelled';
+  }
+  if (!remainingPaths(result).length && !result.failedPaths.length) {
+    return 'Cleanup finished';
+  }
+  return result.deletedPaths.length ? 'Cleanup partly finished' : 'Nothing was cleaned';
 }
 
 /** What the user will notice, with the selected items that cause it. */
@@ -340,23 +397,4 @@ function CleanupOutcome({ result, mode }: { result: CleanupResultResponse; mode:
       </div>
     </>
   );
-}
-
-function keepFocusInside(event: KeyboardEvent, dialog: HTMLElement | null) {
-  const focusable = dialog?.querySelectorAll<HTMLElement>(
-    'button:not(:disabled), input:not(:disabled), a[href]',
-  );
-  if (!focusable?.length) {
-    return;
-  }
-  const first = focusable[0];
-  const last = focusable[focusable.length - 1];
-  const active = document.activeElement;
-  if (event.shiftKey && (active === first || active === dialog)) {
-    event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && active === last) {
-    event.preventDefault();
-    first.focus();
-  }
 }

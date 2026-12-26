@@ -1,21 +1,25 @@
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
 import { ReviewList } from '../../../components/ReviewList/ReviewList';
-import { ScanError } from '../../../components/OperationNotice';
+import type { ListState } from '../../../components/ReviewList/useListState';
+import { ScanError, UpdateNotice } from '../../../components/OperationNotice';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { useTranslate } from '../../../i18n/language';
 import { translateMessage } from '../../../i18n/messages';
 import { formatCount, formatDate } from '../../../lib/format';
 import type { CacheProvider, CacheScanRequest } from '../../../types/review';
-import type { ReviewScan } from '../hooks/useReviewScan';
+import type { CleanupResultResponse } from '../../../types/workflow';
+import type { CleanableScan } from '../hooks/useReviewScan';
 
 type DeveloperCacheViewProps = {
-  scan: ReviewScan<CacheScanRequest>;
+  scan: CleanableScan<CacheScanRequest>;
   /** Folders whose projects are checked for their own caches. */
   workspaces: string[];
   busy: boolean;
   onRunningChange: (running: boolean) => void;
-  onCleanupFinished: () => unknown;
+  /** Follows what the cleanup changed, on every page. */
+  onCleanupFinished: (result: CleanupResultResponse | null) => unknown;
+  list?: ListState;
 };
 
 const stateLabels: Record<CacheProvider['state'], string> = {
@@ -62,6 +66,7 @@ export function DeveloperCacheView(props: DeveloperCacheViewProps) {
       </header>
 
       <ScanError error={scan.error} />
+      <UpdateNotice error={scan.updateError} onRetry={scan.update} />
       {scan.running ? (
         <StatusBanner tone="neutral" role="status">
           {scan.progress?.total
@@ -93,15 +98,14 @@ export function DeveloperCacheView(props: DeveloperCacheViewProps) {
           review={review}
           busy={props.busy || scan.running}
           onRunningChange={props.onRunningChange}
-          onFinished={async () => {
-            await Promise.all([start(), props.onCleanupFinished()]);
-          }}
+          list={props.list}
+          onFinished={props.onCleanupFinished}
         />
       ) : null}
       {review && !review.candidates.length ? (
         <AsyncStatePanel
           status="empty"
-          title="No caches were found"
+          title={scan.cleaned ? 'Nothing is left in this list' : 'No caches were found'}
           description="The list below shows what was checked."
         />
       ) : null}

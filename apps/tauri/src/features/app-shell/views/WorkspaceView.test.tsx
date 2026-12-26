@@ -58,16 +58,15 @@ function renderElement(overrides: Partial<ComponentProps<typeof WorkspaceView>>)
       onSearchChange={vi.fn()}
       selectedItemId={rustArtifact.path}
       selectedPaths={[]}
-      canReviewCleanup={false}
       deleteMode="Trash"
-      deleteModes={['Trash', 'Permanent']}
       cleanupAgeDays={30}
       busy={false}
+      cleanupBlocked={false}
       analysisReady
       error={null}
       onSelectItem={vi.fn()}
       onCloseInspector={vi.fn()}
-      onTogglePath={vi.fn()}
+      onSelectPaths={vi.fn()}
       onDeleteModeChange={vi.fn()}
       onCleanupAgeChange={vi.fn()}
       onRequestCleanup={vi.fn()}
@@ -105,8 +104,9 @@ describe('WorkspaceView information hierarchy', () => {
     );
     expect(screen.getByRole('button', { name: 'Move to Trash' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete permanently' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Review Cleanup' })).toBeDisabled();
-    expect(screen.getByRole('checkbox')).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Review cleanup' })).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: /for cleanup$/ })).toBeEnabled();
+    expect(screen.getByRole('checkbox', { name: 'Select all shown' })).toBeEnabled();
     expect(screen.getByText('0 selected · 0 B')).toBeInTheDocument();
     expect(screen.queryByText('Trash is the default cleanup mode.')).not.toBeInTheDocument();
     expect(screen.queryByText(/cannot be undone/)).not.toBeInTheDocument();
@@ -134,16 +134,15 @@ describe('WorkspaceView information hierarchy', () => {
         ]}
         selectedItemId={rustArtifact.path}
         selectedPaths={[]}
-        canReviewCleanup={false}
         deleteMode="Trash"
-        deleteModes={['Trash', 'Permanent']}
         cleanupAgeDays={30}
         busy={false}
+        cleanupBlocked={false}
         analysisReady
         error={null}
         onSelectItem={vi.fn()}
         onCloseInspector={vi.fn()}
-        onTogglePath={vi.fn()}
+        onSelectPaths={vi.fn()}
         onDeleteModeChange={vi.fn()}
         onCleanupAgeChange={vi.fn()}
         onRequestCleanup={vi.fn()}
@@ -194,7 +193,7 @@ describe('WorkspaceView information hierarchy', () => {
     expect(screen.getByText('Folder contents here')).toBeInTheDocument();
     // Folders are read-only: nothing here selects or cleans.
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Review Cleanup' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Review cleanup' })).not.toBeInTheDocument();
 
     rerender(view({ analysisReady: false, artifacts: [], operationStatus: 'loading' }));
     expect(screen.queryByText('Folder contents here')).not.toBeInTheDocument();
@@ -204,6 +203,6 @@ describe('WorkspaceView information hierarchy', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Folder view' }));
     expect(screen.getByText('Folder contents here')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Artifacts' }));
-    expect(screen.getByRole('button', { name: 'Review Cleanup' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Review cleanup' })).toBeInTheDocument();
   });
 });
