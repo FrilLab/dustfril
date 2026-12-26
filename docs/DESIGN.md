@@ -69,7 +69,7 @@ DustFril uses a compact two-column desktop shell:
     5. **Cleanup** — Six views. **Caches**: tool and project caches, scanned only on request. **Related Files**: installed applications to pick from, drag and drop, and what belongs to one project, file, folder, tool cache, or application. **Leftovers**: what removed applications left behind, grouped by whether it can go. Docker, Models & Browsers, and Old Files are reports without selection or removal.
     6. **Security** — Tabbed sub-navigation for **Supply Chain**, **GitHub Actions**, and **Executable Integrity**.
     7. **History** — Tabbed sub-navigation for **Activity** and **Artifact History**.
-  - Footer theme switcher (`Light` / `Dark` / `Auto`).
+  - Footer: quick navigation, **Settings**, the language, and the theme switcher (`Light` / `Dark` / `Auto`).
 - **Top bar** (`44px`):
   - Editable path field for the open folder. It accepts `~`, suggests folders while typing, and lists the saved workspaces (with **All saved workspaces** on `Overview` and `Workspace`) and the home folder. An invalid path keeps the open folder and is explained below the field.
   - `Open Folder…` opens the system dialog without saving. `Add Workspace` saves the open folder and appears only while it is not saved.
@@ -155,9 +155,7 @@ DustFril uses a compact two-column desktop shell:
   used for, what happens after removing it, and how to remove it. It names its
   source and says when only the name matches.
 
-- A web search is offered only without a clear verdict and an explanation. Show
-  the words in an editable field and say who receives them before anything is
-  sent.
+- Look an item up through the one web dialog described under **Web search**.
 
 ### Security and Integrity
 
@@ -202,6 +200,35 @@ DustFril uses a compact two-column desktop shell:
 - When the check afterwards fails, say so and keep the list usable. When the outcome of a
   cleanup is not known, never call it a success.
 - A read-only page says when something it shows was removed since its scan.
+
+### Secondary actions, tooltips, and dialogs
+
+- A secondary action that repeats on every row is an `IconButton`: reveal, copy the
+  path, review related files, and look up on the web. Its label is the accessible name
+  and the tooltip, which appears on hover and on keyboard focus.
+- Main and destructive actions keep their text: **Analyze**, **Review cleanup**,
+  **Move to Trash**, **Delete permanently**. A warning is never only in a tooltip.
+- Use the words of the system: **Show in Finder**, **Show in File Explorer**.
+- Every dialog uses `Dialog`. It traps the focus, closes with `Escape` unless work is
+  running, and gives the focus back. A dialog that asks for consent or removes data is an
+  alert dialog and starts on **Cancel**.
+
+### Web search
+
+- One globe button opens one dialog for every search. Official pages come first, then
+  the question, the editable words, the search engine, and the exact address.
+- Fill in only names from DustFril's own lists, public package names, and what Core
+  marks as public. Otherwise leave the field empty and say why.
+- The words follow the language of the app. Words the user typed are never replaced.
+- Send region parameters only where the search engine documents them (DuckDuckGo). Never
+  say that a search engine is forced to answer in a language.
+- Nothing found on the web changes a verdict or starts an action.
+
+### Keyboard
+
+- `Cmd+K` or `Ctrl+K` opens quick navigation, `Cmd+,` opens **Settings**, and `Cmd+F`
+  moves to the filter of the page. They are off while a dialog is open. Quick navigation
+  goes to pages and starts checks, and never removes anything.
 
 ### Destructive actions
 

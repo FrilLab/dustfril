@@ -117,6 +117,8 @@ cargo run -p dustfril-cli -- <command>
 dfr workspaces add ~/projects          # 폴더 저장
 dfr workspaces scan                    # 저장한 폴더 모두 스캔
 dfr workspaces keep ~/projects/thesis  # 이 폴더는 정리하지 않음
+dfr workspaces keep-history 90         # 90일이 지난 활동 기록은 지움
+dfr diagnostics                        # 문제 보고용 개수 정보, 이름이나 경로 없음
 dfr clean ~/projects --dry-run         # 계획만 표시
 dfr clean ~/projects --free 10GB       # 필요한 만큼만 선택
 dfr caches list
