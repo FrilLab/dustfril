@@ -13,6 +13,10 @@ use crate::{
     operation::CancellationToken,
 };
 
+/// Directories an unbounded walk keeps open at once. Applications started from
+/// the macOS Dock may open only 256 files, and several walks run in parallel.
+pub(crate) const MAX_OPEN_DIRECTORIES: usize = 10;
+
 /// Collect all directories in a filesystem tree.
 ///
 /// Invalid or symbolic-link roots and traversal errors are returned instead of
@@ -72,7 +76,9 @@ pub fn visit_dirs(
     };
     let root_device = file_id(&root_metadata).map(|(device, _)| device);
 
-    let mut entries = WalkDir::new(root).into_iter();
+    let mut entries = WalkDir::new(root)
+        .max_open(MAX_OPEN_DIRECTORIES)
+        .into_iter();
     while let Some(entry) = entries.next() {
         if options.cancellation.is_cancelled() {
             return Err(DustError::Cancelled);
@@ -105,7 +111,8 @@ pub fn visit_dirs(
                 entries.skip_current_dir();
                 continue;
             }
-            if let Ok(metadata) = entry.metadata() {
+            // walkdir's own metadata lacks the flags that mark cloud content.
+            if let Ok(metadata) = fs::symlink_metadata(entry.path()) {
                 if is_cloud_placeholder(&metadata) {
                     summary.cloud_skipped = summary.cloud_skipped.saturating_add(1);
                     entries.skip_current_dir();

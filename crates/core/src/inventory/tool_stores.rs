@@ -11,7 +11,7 @@ use serde_json::Value;
 use super::{modified_ms, quoted, read_text};
 use crate::{
     caches::{Environment, System},
-    fs::measure_directory_with,
+    fs::{MAX_OPEN_DIRECTORIES, measure_directory_with},
     models::{NativeCommand, StoredItem, ToolStore, ToolStores},
     operation::CancellationToken,
 };
@@ -290,6 +290,7 @@ fn ollama(path: &Path, cancellation: &CancellationToken) -> ToolStore {
         let manifests = path.join(folder);
         for entry in walkdir::WalkDir::new(&manifests)
             .min_depth(1)
+            .max_open(MAX_OPEN_DIRECTORIES)
             .into_iter()
             .filter_entry(|entry| !entry.file_name().to_string_lossy().starts_with('.'))
         {

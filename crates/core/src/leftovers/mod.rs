@@ -33,7 +33,7 @@ use crate::{
     active_use::ProcessSnapshot,
     caches::{Environment, System},
     error::{DustError, DustResult},
-    fs::measure_directory_with,
+    fs::{MAX_OPEN_DIRECTORIES, measure_directory_with},
     integrity,
     models::{
         CacheScanProgress, Judgement, LeftoverKind, LeftoverReview, StorageFootprint, Verdict,
@@ -623,7 +623,10 @@ fn content_kind(report: &mut Report, path: &Path, other: LeftoverKind) -> Option
 /// cannot be read. Finder's own view settings do not count.
 fn is_empty(folder: &Path) -> Option<bool> {
     let mut complete = true;
-    for entry in WalkDir::new(folder).follow_links(false) {
+    for entry in WalkDir::new(folder)
+        .follow_links(false)
+        .max_open(MAX_OPEN_DIRECTORIES)
+    {
         match entry {
             Ok(entry) if entry.file_type().is_dir() || entry.file_name() == ".DS_Store" => {}
             Ok(_) => return Some(false),
