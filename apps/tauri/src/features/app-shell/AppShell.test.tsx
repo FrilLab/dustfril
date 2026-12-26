@@ -24,6 +24,7 @@ import {
   loadActivityHistory,
   refreshStorageVolume,
   resolveWorkspacePath,
+  previewVulnerabilityLookup,
   scanVulnerabilities,
   securityScan,
   suggestDirectories,
@@ -105,6 +106,7 @@ vi.mock('../../lib/tauri', () => ({
   loadActivityHistory: vi.fn().mockResolvedValue([]),
   clearActivityHistory: vi.fn().mockResolvedValue(undefined),
   securityScan: vi.fn(),
+  previewVulnerabilityLookup: vi.fn(),
   scanVulnerabilities: vi.fn(),
   scanExecutableIntegrity: vi.fn(),
 }));
@@ -499,13 +501,24 @@ describe('AppShell navigation and workflows', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Security' }));
     expect(scanVulnerabilities).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Query Vulnerability DB (OSV)' }));
+    vi.mocked(previewVulnerabilityLookup).mockResolvedValue({
+      packages: [{ ecosystem: 'npm', name: 'lodash', version: '4.17.15', lockfiles: [] }],
+      withheld: [],
+      lockfiles: ['/workspace/package-lock.json'],
+      unchecked: [],
+      fingerprint: 'list-1',
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Query Vulnerability DB/ }));
+    const send = await screen.findByRole('button', { name: 'Agree and send (1)' });
+    expect(scanVulnerabilities).not.toHaveBeenCalled();
+    fireEvent.click(send);
 
     expect(await screen.findByText('3 of 3 packages checked')).toBeInTheDocument();
     expect(scanVulnerabilities).toHaveBeenCalledOnce();
     expect(vi.mocked(scanVulnerabilities).mock.calls[0]?.[0]).toEqual({
       root: '/workspace',
       ecosystems: ['Node', 'Rust'],
+      consent: { fingerprint: 'list-1', leaveOut: [] },
     });
     expect(securityScan).not.toHaveBeenCalled();
   });

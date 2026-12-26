@@ -216,8 +216,6 @@ export const ko: Record<string, string> = {
     '미검사: 지원되는 락파일에서 조회할 패키지를 찾지 못했습니다.',
   'Not checked (partial result)': '미검사(부분 결과)',
   'Packages without an answer: {count}': '응답을 받지 못한 패키지: {count}개',
-  'Packages from Git, URLs, or other registries, never sent: {count}':
-    'Git·URL·다른 레지스트리에서 받아 전송하지 않은 패키지: {count}개',
   'Could not be read': '읽을 수 없음',
   'Unsupported lockfile': '지원되지 않는 락파일',
   'No lockfile': '락파일 없음',
@@ -225,7 +223,6 @@ export const ko: Record<string, string> = {
   'General vulnerability': '일반 취약점',
   'The package is affected, but the details could not be loaded.':
     '영향을 받는 패키지이지만 상세 정보를 불러오지 못했습니다.',
-  'Installed version': '설치 버전',
   'Recommended patched version': '권장 패치 버전',
   'No patched version is known': '알려진 패치 버전 없음',
   'Affected projects': '영향받는 프로젝트',
@@ -1974,6 +1971,40 @@ export const ko: Record<string, string> = {
   'Open the Trash from your desktop.': '바탕 화면에서 휴지통을 여세요.',
   'The home folder is unknown.': '홈 폴더를 알 수 없습니다.',
   'Nothing is left in this list': '이 목록에 남은 항목이 없습니다',
+  'Packages that were not sent: {count}': '보내지 않은 패키지: {count}개',
+  'Version in the lockfile': 'lockfile에 기록된 버전',
+  'Check what is sent to OSV.dev': 'OSV.dev로 보낼 내용 확인',
+  'OSV.dev is a public vulnerability database on the internet. It receives the ecosystem, name, and version of the packages you agree to below, but no code and no paths. Nothing has been sent yet.':
+    'OSV.dev는 인터넷에 공개된 취약점 데이터베이스입니다. 아래에서 동의한 패키지의 생태계, 이름, 버전만 보내며 코드와 경로는 보내지 않습니다. 아직 아무것도 보내지 않았습니다.',
+  'No package that is known to be public was found, so there is nothing to look up.':
+    '공개 패키지로 확인된 항목이 없어 조회할 내용이 없습니다.',
+  'Never sent: {count}': '보내지 않음: {count}개',
+  'Not read: {count}': '읽지 못함: {count}개',
+  'Agree and send ({count})': '동의하고 보내기({count}개)',
+  'From Git, a URL, or another registry': 'Git, URL 또는 다른 레지스트리에서 받음',
+  'Your settings name another registry': '설정에 다른 레지스트리가 지정되어 있음',
+  'The registry in your settings could not be determined': '설정에서 레지스트리를 확인할 수 없음',
+  'Same scope as your project, so possibly private': '프로젝트와 범위(scope)가 같아 비공개일 수 있음',
+  'This project': '이 프로젝트',
+  'Incident list as of': '사고 목록 기준일',
+  'Confirmed affected version': '영향받는 버전으로 확인됨',
+  'Not an affected version': '영향받는 버전이 아님',
+  'Unknown, because the exact version is not recorded': '정확한 버전 기록이 없어 알 수 없음',
+  'Package Incident': '과거 사고가 있는 패키지',
+  'Package with a past incident': '과거 사고가 있는 패키지',
+  'This version was part of a documented supply-chain attack. Replace it and check what it could have accessed.':
+    '이 버전은 공개적으로 기록된 공급망 공격에 쓰였습니다. 다른 버전으로 바꾸고, 이 패키지가 접근할 수 있었던 정보를 점검하세요.',
+  'Other versions of this package were part of a documented attack. The exact version is not known here, so it is not known whether this project is affected.':
+    '이 패키지의 다른 버전이 공개적으로 기록된 공격에 쓰였습니다. 여기서는 정확한 버전을 알 수 없어 이 프로젝트가 영향을 받는지 알 수 없습니다.',
+  'Other versions of this package were part of a documented attack. The recorded version is not one of them.':
+    '이 패키지의 다른 버전이 공개적으로 기록된 공격에 쓰였습니다. 기록된 버전은 여기에 해당하지 않습니다.',
+  'OSV.dev was not found. This computer is probably offline':
+    'OSV.dev를 찾을 수 없습니다. 인터넷에 연결되어 있지 않은 것 같습니다',
+  'OSV.dev accepts no more requests for now. Try again in a few minutes':
+    'OSV.dev가 지금은 요청을 더 받지 않습니다. 몇 분 뒤 다시 시도하세요',
+  'OSV.dev is not available at the moment (status {status})': 'OSV.dev를 지금 사용할 수 없습니다(상태 {status})',
+  'The packages changed after the list was shown. Nothing was sent. Review the list again':
+    '목록을 보여 준 뒤 패키지가 바뀌었습니다. 아무것도 보내지 않았습니다. 목록을 다시 확인하세요',
   // Nouns inside sentences
   'repository': '저장소',
   'repositories': '저장소',
@@ -2194,15 +2225,12 @@ export const ja: Record<string, string> = {
     '未確認: 対応するロックファイルに照会できるパッケージがありません。',
   'Not checked (partial result)': '未確認（一部のみの結果）',
   'Packages without an answer: {count}': '応答がなかったパッケージ: {count}件',
-  'Packages from Git, URLs, or other registries, never sent: {count}':
-    'Git、URL、他のレジストリから取得したため送信しなかったパッケージ: {count}件',
   'Could not be read': '読み取れません',
   'Unsupported lockfile': '未対応のロックファイル',
   'No lockfile': 'ロックファイルなし',
   'Not inspected': '未検査',
   'General vulnerability': '一般的な脆弱性',
   'The package is affected, but the details could not be loaded.': '影響を受けるパッケージですが、詳細を読み込めませんでした。',
-  'Installed version': 'インストール済みバージョン',
   'Recommended patched version': '推奨される修正バージョン',
   'No patched version is known': '修正バージョンは不明です',
   'Affected projects': '影響を受けるプロジェクト',
@@ -3956,6 +3984,40 @@ export const ja: Record<string, string> = {
   'Open the Trash from your desktop.': 'デスクトップからゴミ箱を開いてください。',
   'The home folder is unknown.': 'ホームフォルダがわかりません。',
   'Nothing is left in this list': 'この一覧に残っている項目はありません',
+  'Packages that were not sent: {count}': '送信しなかったパッケージ: {count} 件',
+  'Version in the lockfile': 'ロックファイルに記録されたバージョン',
+  'Check what is sent to OSV.dev': 'OSV.dev に送る内容の確認',
+  'OSV.dev is a public vulnerability database on the internet. It receives the ecosystem, name, and version of the packages you agree to below, but no code and no paths. Nothing has been sent yet.':
+    'OSV.dev はインターネット上の公開脆弱性データベースです。下で同意したパッケージのエコシステム、名前、バージョンだけを送り、コードやパスは送りません。まだ何も送信していません。',
+  'No package that is known to be public was found, so there is nothing to look up.':
+    '公開と確認できたパッケージがないため、照会する内容がありません。',
+  'Never sent: {count}': '送信しない: {count} 件',
+  'Not read: {count}': '読み取れなかった項目: {count} 件',
+  'Agree and send ({count})': '同意して送信（{count} 件）',
+  'From Git, a URL, or another registry': 'Git、URL、または別のレジストリから取得',
+  'Your settings name another registry': '設定で別のレジストリが指定されています',
+  'The registry in your settings could not be determined': '設定のレジストリを判別できません',
+  'Same scope as your project, so possibly private': 'プロジェクトと同じスコープのため非公開の可能性があります',
+  'This project': 'このプロジェクト',
+  'Incident list as of': 'インシデント一覧の基準日',
+  'Confirmed affected version': '影響を受けるバージョンと確認済み',
+  'Not an affected version': '影響を受けるバージョンではありません',
+  'Unknown, because the exact version is not recorded': '正確なバージョンの記録がないため不明',
+  'Package Incident': '過去にインシデントがあったパッケージ',
+  'Package with a past incident': '過去にインシデントがあったパッケージ',
+  'This version was part of a documented supply-chain attack. Replace it and check what it could have accessed.':
+    'このバージョンは記録されているサプライチェーン攻撃に使われました。別のバージョンに置き換え、アクセスされた可能性のある情報を確認してください。',
+  'Other versions of this package were part of a documented attack. The exact version is not known here, so it is not known whether this project is affected.':
+    'このパッケージの別のバージョンが記録されている攻撃に使われました。ここでは正確なバージョンが不明なため、このプロジェクトが影響を受けるかどうかは分かりません。',
+  'Other versions of this package were part of a documented attack. The recorded version is not one of them.':
+    'このパッケージの別のバージョンが記録されている攻撃に使われました。記録されているバージョンは該当しません。',
+  'OSV.dev was not found. This computer is probably offline':
+    'OSV.dev が見つかりません。インターネットに接続されていない可能性があります',
+  'OSV.dev accepts no more requests for now. Try again in a few minutes':
+    'OSV.dev は現在これ以上リクエストを受け付けていません。数分後にもう一度お試しください',
+  'OSV.dev is not available at the moment (status {status})': 'OSV.dev は現在利用できません（ステータス {status}）',
+  'The packages changed after the list was shown. Nothing was sent. Review the list again':
+    '一覧の表示後にパッケージが変わりました。何も送信していません。一覧をもう一度確認してください',
   // Nouns inside sentences
   'repository': 'リポジトリ',
   'repositories': 'リポジトリ',
@@ -3966,6 +4028,7 @@ export const ja: Record<string, string> = {
  * and translated with the entries above.
  */
 export const messageTemplates: string[] = [
+  'OSV.dev is not available at the moment (status {status})',
   'Its old folder {path} cannot be created here',
   '{reason} Lifecycle hook: {hook}.',
   'Dependency uses a non-registry source ({source}); review and pin the source before installation.',

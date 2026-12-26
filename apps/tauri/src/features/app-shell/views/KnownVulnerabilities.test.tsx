@@ -42,7 +42,13 @@ function show(
 ) {
   const lookup: VulnerabilityLookup = {
     review: null,
-    reviewed: state.review ? { root: '/workspace', ecosystems: [] } : null,
+    reviewed: state.review
+      ? {
+          root: '/workspace',
+          ecosystems: [],
+          consent: { fingerprint: 'list-1', leaveOut: [] },
+        }
+      : null,
     scannedAt: null,
     progress: null,
     running: false,
@@ -188,7 +194,7 @@ describe('KnownVulnerabilities', () => {
       '알려진 취약점 (CVE / GHSA)',
       '높음',
       '원격 코드 실행(RCE)',
-      '설치 버전',
+      'lockfile에 기록된 버전',
       '권장 패치 버전',
       '영향받는 프로젝트',
       '공식 권고',

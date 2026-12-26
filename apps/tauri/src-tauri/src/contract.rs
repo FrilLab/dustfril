@@ -1474,7 +1474,8 @@ impl From<DependencyChangeKind> for DependencyChangeKindDto {
 #[cfg(test)]
 mod tests {
     use dustfril_core::models::{
-        AnalysisResult, ExecutionCondition, PackageIncident, RecommendedAction, ThreatImpact,
+        AnalysisResult, ExecutionCondition, IncidentExposure, PackageIncident, RecommendedAction,
+        ThreatImpact,
     };
     use serde_json::json;
     use tempfile::TempDir;

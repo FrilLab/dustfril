@@ -39,7 +39,9 @@ import type {
   ExplorerProgress,
   ExplorerQuery,
 } from '../types/explorer';
-import type { VulnerabilityReport, VulnerabilityScanProgress } from '../types/vulnerability';
+import type { VulnerabilityLookupPreview,
+  VulnerabilityLookupRequest,
+  VulnerabilityReport, VulnerabilityScanProgress } from '../types/vulnerability';
 import type {
   CleanupSummary,
   CacheScanRequest,
@@ -57,6 +59,7 @@ const commands = {
   suggestDirectories: 'suggest_directories',
   analyzeWorkspace: 'analyze_workspace',
   securityScan: 'security_scan',
+  previewVulnerabilityLookup: 'preview_vulnerability_lookup',
   scanVulnerabilities: 'scan_vulnerabilities',
   integrityScan: 'integrity_scan',
   acceptIntegrityChange: 'accept_integrity_change',
@@ -260,9 +263,17 @@ export function securityScan(options: RunOptions, operationId: string) {
   return invoke<SecurityScanResponse>(commands.securityScan, { options, operationId });
 }
 
-/** Sends package names and versions to OSV.dev. Call it only on request. */
+/** Lists what a lookup would send. It uses no network. */
+export function previewVulnerabilityLookup(options: RunOptions, operationId: string) {
+  return invoke<VulnerabilityLookupPreview>(commands.previewVulnerabilityLookup, {
+    options,
+    operationId,
+  });
+}
+
+/** Sends the agreed package names and versions to OSV.dev. */
 export function scanVulnerabilities(
-  options: RunOptions,
+  { consent, ...options }: VulnerabilityLookupRequest,
   operationId: string,
   onProgress: (progress: VulnerabilityScanProgress) => void,
 ) {
@@ -270,6 +281,7 @@ export function scanVulnerabilities(
   channel.onmessage = onProgress;
   return invoke<VulnerabilityReport>(commands.scanVulnerabilities, {
     options,
+    consent,
     operationId,
     onProgress: channel,
   });

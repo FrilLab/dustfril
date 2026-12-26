@@ -2942,6 +2942,35 @@
   font-size: 12px;
 }
 
+.lookup-group {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+}
+
+details.lookup-group {
+  display: block;
+  margin-top: 8px;
+}
+
+.lookup-group ul {
+  max-height: 180px;
+  margin: 4px 0 8px;
+  padding-left: 16px;
+  overflow: auto;
+}
+
+.lookup-group li {
+  content-visibility: auto;
+  overflow-wrap: anywhere;
+}
+
+.lookup-group li small {
+  margin-left: 6px;
+  color: var(--text-secondary);
+}
+
 .dialog-actions {
   display: flex;
   align-items: center;
