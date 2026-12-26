@@ -2,7 +2,9 @@
 
 use std::{collections::HashSet, path::PathBuf, sync::Arc};
 
-use super::{CandidateDraft, ContentSummary, Engine, Entry, Policy, identity::PathIdentity};
+use super::{
+    CandidateDraft, ChangeMark, ContentSummary, Engine, Entry, Policy, identity::PathIdentity,
+};
 use crate::{
     error::{DustError, DustResult},
     fs::measure_directory_with,
@@ -43,9 +45,10 @@ impl Engine {
         self.lock().changes.push(Change { path, record: None });
     }
 
-    /// Paths that changed since the review was made. Saved DustFril state is not
-    /// a path on the disk and is left out.
-    pub(crate) fn changed_since(&self, review_id: &str) -> DustResult<Vec<PathBuf>> {
+    /// Paths that changed since the review was made, and the mark up to which
+    /// they are listed. Saved DustFril state is not a path on the disk and is
+    /// left out.
+    pub(crate) fn changed_since(&self, review_id: &str) -> DustResult<(Vec<PathBuf>, ChangeMark)> {
         let registry = self.lock();
         let seen = registry
             .reviews
@@ -55,11 +58,12 @@ impl Engine {
             })
             .ok_or_else(|| DustError::StaleReview("this review is no longer available".to_owned()))?
             .seen;
-        Ok(registry.changes[seen..]
+        let changed = registry.changes[seen..]
             .iter()
             .filter(|change| change.record.is_none())
             .map(|change| change.path.clone())
-            .collect())
+            .collect();
+        Ok((changed, ChangeMark(registry.changes.len())))
     }
 
     /// A review with new identities that leaves out what is gone, offers again

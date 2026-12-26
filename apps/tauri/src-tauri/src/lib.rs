@@ -36,9 +36,10 @@ use paths::resolve_root;
 fn cleanup_plan_response(
     root: &Path,
     analysis: &AnalysisResult,
+    measured: api::review::ChangeMark,
 ) -> Result<CleanupPlanResponse, String> {
-    let review =
-        api::review::review_artifacts(root, analysis).map_err(|error| error.to_string())?;
+    let review = api::review::review_measured_artifacts(root, analysis, measured)
+        .map_err(|error| error.to_string())?;
     let candidates = analysis
         .artifacts
         .iter()
