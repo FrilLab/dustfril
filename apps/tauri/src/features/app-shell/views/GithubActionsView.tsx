@@ -52,7 +52,7 @@ export function GithubActionsView(props: GithubActionsViewProps) {
         <AsyncStatePanel
           status="idle"
           title="Ready for an explicit scan"
-          description="Choose Scan Workflows to inspect only .github/workflows/*.yml and *.yaml files in the selected workspace."
+          description="Choose Scan Workflows to inspect .github/workflows/*.yml and *.yaml files of the open folder and of every Git repository in it."
         />
       ) : null}
 
@@ -140,7 +140,7 @@ function WorkflowResults({
         <AsyncStatePanel
           status={report.notices.length ? 'partial' : 'empty'}
           title="No workflow files found"
-          description="This workspace has no direct .github/workflows/*.yml or *.yaml files. That is an empty inspection result, not a clean security verdict."
+          description="The open folder and the Git repositories in it have no .github/workflows/*.yml or *.yaml files. That is an empty inspection result, not a clean security verdict."
           warnings={notices}
         />
       </>

@@ -9,7 +9,7 @@ use dustfril_core::{
 
 use crate::{cleanup::blocking, operations::Operation};
 
-fn exclusions() -> Result<Vec<PathBuf>, String> {
+pub(crate) fn exclusions() -> Result<Vec<PathBuf>, String> {
     Ok(api::workspaces::load()
         .map_err(|error| error.to_string())?
         .exclusions)

@@ -107,6 +107,14 @@ fn local_checks_leave_out_excluded_folders_and_never_print_a_secret() {
     project(&work, "private");
     let secret = "aB3dE5fG7hJ9kL2mN4pQ6rS8tU1vW0xYzZ99";
     for name in ["visible", "private"] {
+        let workflows = work.join(name).join(".github/workflows");
+        fs::create_dir_all(&workflows).unwrap();
+        fs::create_dir(work.join(name).join(".git")).unwrap();
+        fs::write(
+            workflows.join("ci.yml"),
+            "on: push\npermissions: write-all\njobs: {}\n",
+        )
+        .unwrap();
         fs::write(
             work.join(name).join("notes.txt"),
             format!("\nghp_{secret}\n"),
@@ -122,6 +130,14 @@ fn local_checks_leave_out_excluded_folders_and_never_print_a_secret() {
     assert!(output.contains("visible/notes.txt:2"), "{output}");
     assert!(!output.contains("private/notes.txt"), "{output}");
     assert!(!output.contains(&secret[..8]), "{output}");
+
+    let (succeeded, output) = dfr(&home, &["security", "workflows", root]);
+    assert!(succeeded, "{output}");
+    assert!(
+        output.contains("visible/.github/workflows/ci.yml"),
+        "{output}"
+    );
+    assert!(!output.contains("private/.github"), "{output}");
 
     let visible = work.join("visible");
     let (succeeded, output) = dfr(&home, &["project", visible.to_str().unwrap()]);
