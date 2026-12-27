@@ -9,6 +9,18 @@ pub(crate) fn reveal(path: &Path) -> io::Result<()> {
     platform::reveal(path)
 }
 
+/// Core returns canonical paths, which start with `\\?\` on Windows. Explorer
+/// does not know that form. `None` when the path has no plain form.
+#[cfg(any(windows, test))]
+fn without_verbatim_prefix(path: &str) -> Option<String> {
+    let path = path.strip_prefix(r"\\?\")?;
+    if let Some(share) = path.strip_prefix(r"UNC\") {
+        return Some(format!(r"\\{share}"));
+    }
+    matches!(path.as_bytes(), [drive, b':', b'\\', ..] if drive.is_ascii_alphabetic())
+        .then(|| path.to_owned())
+}
+
 #[cfg(target_os = "macos")]
 mod platform {
     use std::{io, path::Path};
@@ -36,10 +48,11 @@ mod platform {
     };
 
     pub(super) fn reveal(path: &Path) -> io::Result<()> {
-        // Explorer reads its own command line, and it does not know the `\\?\`
-        // form that `canonicalize` returns. A path cannot contain a quote.
+        let path = path::absolute(path)?;
+        let shown = path.to_str().and_then(super::without_verbatim_prefix);
+        // Explorer reads its own command line. A path cannot contain a quote.
         let mut selection = OsString::from("/select,\"");
-        selection.push(path::absolute(path)?);
+        selection.push(shown.map_or_else(|| path.into_os_string(), OsString::from));
         selection.push("\"");
         Command::new("explorer.exe").raw_arg(selection).spawn()?;
         Ok(())
@@ -80,6 +93,20 @@ mod platform {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn explorer_receives_canonical_paths_in_their_plain_form() {
+        for (canonical, plain) in [
+            (r"\\?\C:\a b\target", Some(r"C:\a b\target")),
+            (r"\\?\C:\", Some(r"C:\")),
+            (r"\\?\UNC\server\share\a", Some(r"\\server\share\a")),
+            (r"\\?\Volume{1}\a", None),
+            (r"C:\a", None),
+            (r"\\server\share", None),
+        ] {
+            assert_eq!(without_verbatim_prefix(canonical).as_deref(), plain);
+        }
+    }
 
     #[test]
     fn a_missing_item_is_an_error_and_opens_nothing() {
