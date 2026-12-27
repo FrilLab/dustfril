@@ -878,6 +878,39 @@ describe('moving one item to the Trash', () => {
     expect(putBackFromTrash).toHaveBeenCalledWith('record-1', 0, undefined);
   });
 
+  it('searches again after an item it found was put back', async () => {
+    offer('/home/projects/notes.txt');
+    vi.mocked(searchFolder).mockResolvedValue(
+      searched({
+        matches: [
+          { entry: entry('notes.txt', { path: '/home/projects/notes.txt', kind: 'file', sizeBytes: 9 }) },
+        ],
+      }),
+    );
+    vi.mocked(putBackFromTrash).mockResolvedValue({
+      status: 'restored',
+      path: '/home/projects/notes.txt',
+    });
+    render(<FolderBrowser path="/home" busy={false} onOpen={vi.fn()} />);
+    await screen.findByText('projects');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Find in this folder' }), {
+      target: { value: 'notes' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Names in subfolders' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Move to Trash /home/projects/notes.txt' }),
+      { detail: 1 },
+    );
+    await waitFor(() => expect(rowNames()).toEqual([]));
+    expect(searchFolder).toHaveBeenCalledOnce();
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Put back /home/projects/notes.txt' }),
+    );
+    await waitFor(() => expect(rowNames()).toEqual(['notes.txt']));
+    expect(searchFolder).toHaveBeenCalledTimes(2);
+  });
+
   it('lists an item again that was put back from the confirmation', async () => {
     offer('/home/projects', { plan: { warnings: ['Uncommitted work'] } });
     vi.mocked(putBackFromTrash).mockResolvedValue({ status: 'restored', path: '/home/projects' });

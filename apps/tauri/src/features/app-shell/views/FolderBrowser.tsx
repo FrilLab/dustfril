@@ -254,6 +254,7 @@ export function FolderBrowser({
   /** The item is in this list again, wherever it was put back from. */
   function followPutBack() {
     browser.refresh();
+    inside.again();
     onPutBack();
   }
 

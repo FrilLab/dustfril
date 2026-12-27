@@ -92,6 +92,9 @@ A selected tab is the visible title of its page. The heading stays for screen re
   on with the check that was cut short. Checks start with the play sign everywhere; the
   magnifier is only for searching.
   The state is always in words beside each check too.
+- What can be removed is a table with a group per answer. The line of a group has its total and
+  opens and closes it. What can go at once and what was not fully checked start open, and
+  the choice is kept.
 - Show each number once, and a section only when
   it has something to say. Never use a row of `Not analyzed` as a placeholder.
 - Never present unanalyzed or unavailable filesystem metrics as zero. Leave out what is

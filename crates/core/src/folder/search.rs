@@ -20,7 +20,7 @@ use crate::{
     error::{DustError, DustResult},
     models::{
         ExplorerLabel, FolderEntry, FolderEntryKind, FolderMatch, FolderSearch, FolderSearchQuery,
-        FolderSearchTarget, MatchedLine, UnmeasuredReason,
+        FolderSearchTarget, MatchedLine, UnmeasuredReason, path_contains,
     },
     operation::CancellationToken,
 };
@@ -65,7 +65,12 @@ pub(crate) fn search(
         in_cloud: AtomicU64::new(0),
         left_out: AtomicU64::new(0),
     };
-    if !walk.texts.is_empty() {
+    if exclusions
+        .iter()
+        .any(|excluded| path_contains(excluded, &folder))
+    {
+        count(&walk.left_out);
+    } else if !walk.texts.is_empty() {
         walk.folder(&folder);
     }
     let mut matches = walk
@@ -378,6 +383,26 @@ mod tests {
 
         assert_eq!(found(&result), ["b.txt"]);
         assert_eq!((result.large, result.left_out), (1, 1));
+    }
+
+    #[test]
+    fn an_excluded_folder_is_not_searched_when_it_is_the_open_one() {
+        let (_temp, root) = fixture(&[("private/a.txt", "needle"), ("private/in/b.txt", "needle")]);
+        let exclusions = [root.join("private")];
+
+        for folder in ["private", "private/in"] {
+            for target in [FolderSearchTarget::Contents, FolderSearchTarget::Names] {
+                let query = FolderSearchQuery {
+                    target,
+                    texts: vec!["needle".to_owned(), "txt".to_owned()],
+                };
+                let folder = root.join(folder);
+                let result =
+                    search(&folder, &query, &exclusions, &CancellationToken::default()).unwrap();
+                assert!(result.matches.is_empty());
+                assert_eq!(result.left_out, 1);
+            }
+        }
     }
 
     #[cfg(unix)]

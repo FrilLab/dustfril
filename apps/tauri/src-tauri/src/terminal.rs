@@ -9,6 +9,7 @@ use serde::Serialize;
 #[serde(rename_all = "camelCase")]
 pub(crate) enum TerminalOpened {
     /// The command stands at the prompt.
+    #[cfg(target_os = "macos")]
     Typed,
     /// Only the terminal is open. This shell takes no text in advance.
     Opened,

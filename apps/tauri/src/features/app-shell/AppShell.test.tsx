@@ -1383,6 +1383,16 @@ describe('AppShell navigation and workflows', () => {
       expect(screen.queryByRole('group', { name: 'Not fully checked' })).not.toBeInTheDocument();
       const item = within(safe).getByRole('button', { name: /^Old Editor · Settings/ });
       expect(item).toHaveTextContent('Leftovers of removed applications1.0 MB');
+      // A closed group still says how much there is.
+      const fold = within(safe).getByRole('button', { name: 'Safe to remove' });
+      fireEvent.click(fold);
+      expect(fold).toHaveAttribute('aria-expanded', 'false');
+      expect(item).not.toBeVisible();
+      expect(safe).toHaveTextContent('3.0 MB · 3 items');
+      fireEvent.click(fold);
+      expect(item).toBeVisible();
+      // Nothing was found there, so there is nothing to open.
+      expect(screen.queryByRole('button', { name: 'Check first' })).toBeNull();
       expect(
         screen.getByRole('button', { name: 'Open Developer caches' }),
       ).toHaveAccessibleDescription('Checked');
