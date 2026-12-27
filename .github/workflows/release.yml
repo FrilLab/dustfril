@@ -1,4 +1,4 @@
-name: Publish macOS release
+name: Prepare macOS release
 
 on:
   push:
@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   release:
-    name: Build and publish DustFril macOS release
+    name: Build DustFril and draft its macOS release
     if: github.repository == 'FrilLab/dustfril'
     runs-on: macos-15
     env:
@@ -135,6 +135,8 @@ jobs:
           APP_EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP_PATH/Contents/Info.plist")
           test -x "$APP_PATH/Contents/MacOS/$APP_EXECUTABLE"
           file "$APP_PATH/Contents/MacOS/$APP_EXECUTABLE" | grep -Eq 'arm64|Apple Silicon'
+          # Without a complete signature macOS calls a download damaged.
+          codesign --verify --deep --strict --verbose=2 "$APP_PATH"
 
           test -f "$DMG_PATH"
           hdiutil verify "$DMG_PATH"
@@ -169,7 +171,8 @@ jobs:
           (cd "$(dirname "$DMG_PATH")" && shasum -a 256 "$(basename "$DMG_PATH")" > "$(basename "$DMG_PATH").sha256")
           cat "$DMG_PATH.sha256"
 
-      - name: Publish GitHub Release
+      # A person reads the draft, tries the DMG, and publishes it.
+      - name: Draft GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -181,4 +184,4 @@ jobs:
             --verify-tag \
             --title "DustFril $RELEASE_TAG" \
             --notes-file "$GITHUB_WORKSPACE/docs/releases/v$RELEASE_VERSION.md" \
-            --latest
+            --draft

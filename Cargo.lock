@@ -820,7 +820,7 @@ checksum = "92773504d58c093f6de2459af4af33faa518c13451eb8f2b5698ed3d36e7c813"
 
 [[package]]
 name = "dustfril-cli"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "clap",
  "dustfril-core",
@@ -831,7 +831,7 @@ dependencies = [
 
 [[package]]
 name = "dustfril-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "cvss",
  "directories",
@@ -859,7 +859,7 @@ dependencies = [
 
 [[package]]
 name = "dustfril-tauri"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "directories",
  "dustfril-core",
