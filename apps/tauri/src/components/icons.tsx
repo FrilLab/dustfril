@@ -86,17 +86,6 @@ export function SearchIcon() {
   );
 }
 
-/** Sizes from large to small. */
-export function SizesIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className="ui-icon" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-      <rect x="3.75" y="4" width="16.5" height="4" rx="1.25" />
-      <rect x="3.75" y="10" width="11" height="4" rx="1.25" />
-      <rect x="3.75" y="16" width="6" height="4" rx="1.25" />
-    </svg>
-  );
-}
-
 export function OverviewIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" className="ui-icon" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
@@ -269,6 +258,31 @@ export function PlusIcon() {
   );
 }
 
+export function UpIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className="ui-icon" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 19V5M6 11l6-6 6 6" />
+    </svg>
+  );
+}
+
+export function StopIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className="ui-icon" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+      <rect x="6" y="6" width="12" height="12" rx="2" />
+    </svg>
+  );
+}
+
+export function VisibleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className="ui-icon" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 12s3.25-6 9-6 9 6 9 6-3.25 6-9 6-9-6-9-6Z" />
+      <circle cx="12" cy="12" r="2.5" />
+    </svg>
+  );
+}
+
 export function QuestionIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" className="ui-icon" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -310,9 +324,12 @@ export function BellIcon() {
 type ArtProps = {
   /** Beside one line of text instead of above a name. */
   small?: boolean;
+  /** Tells a kind apart at a glance. The kind is always written out as well. */
+  tone?: 'artifact' | 'deep' | 'large' | 'archive';
 };
 
-const artClass = ({ small }: ArtProps) => (small ? 'item-art item-art-sm' : 'item-art');
+const artClass = ({ small, tone }: ArtProps) =>
+  ['item-art', small && 'item-art-sm', tone && `art-tone-${tone}`].filter(Boolean).join(' ');
 
 /** Filled pictures of things on the disk, as a file manager shows them. */
 export function FolderArt(props: ArtProps) {
@@ -320,6 +337,15 @@ export function FolderArt(props: ArtProps) {
     <svg viewBox="0 0 48 48" className={artClass(props)} aria-hidden="true">
       <path className="art-folder-back" d="M4 13a4 4 0 0 1 4-4h9.5a4 4 0 0 1 2.8 1.2l2.3 2.3a4 4 0 0 0 2.8 1.2H40a4 4 0 0 1 4 4V34H4V13Z" />
       <path className="art-folder-front" d="M4 19h40v17a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V19Z" />
+    </svg>
+  );
+}
+
+export function FileArt(props: ArtProps) {
+  return (
+    <svg viewBox="0 0 48 48" className={artClass(props)} aria-hidden="true">
+      <path className="art-file" d="M13 4h15l11 11v25a4 4 0 0 1-4 4H13a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4Z" />
+      <path className="art-file-fold" d="M28 4l11 11h-8a3 3 0 0 1-3-3V4Z" />
     </svg>
   );
 }

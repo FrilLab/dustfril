@@ -2,6 +2,8 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+use super::Ecosystem;
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum ExplorerKind {
@@ -39,6 +41,9 @@ pub struct ExplorerEntry {
     pub modified_ms: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<ExplorerLabel>,
+    /// What the project next to generated output is built with.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ecosystem: Option<Ecosystem>,
     /// Whether the folder can be opened in the explorer.
     pub can_open: bool,
 }

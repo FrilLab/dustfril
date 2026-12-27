@@ -1,7 +1,6 @@
 export type SidebarCategory =
   | 'overview'
   | 'workspace'
-  | 'explorer'
   | 'dependencies'
   | 'caches'
   | 'security'
@@ -31,11 +30,6 @@ export const categoryConfigs: CategoryConfig[] = [
     key: 'workspace',
     title: 'Workspace',
     description: 'Analyzed project artifacts, ecosystem filters, and cleanup controls',
-  },
-  {
-    key: 'explorer',
-    title: 'Explorer',
-    description: 'Largest folders and files in a folder you choose',
   },
   {
     key: 'dependencies',
@@ -69,6 +63,20 @@ export const securitySubViews: ReadonlyArray<{ id: SecuritySubView; label: strin
   { id: 'github-actions', label: 'GitHub Actions' },
   { id: 'developer-environment', label: 'Developer Environment' },
   { id: 'executable-integrity', label: 'Executable Integrity' },
+];
+
+/**
+ * What the Workspace lists: the open folder, its analyzed artifacts, or the
+ * largest items of a kind anywhere inside it.
+ */
+export type WorkspaceSubView = 'folder' | 'artifacts' | 'all' | 'files' | 'installers';
+
+export const workspaceSubViews: ReadonlyArray<{ id: WorkspaceSubView; label: string }> = [
+  { id: 'folder', label: 'Folder view' },
+  { id: 'artifacts', label: 'Artifacts' },
+  { id: 'all', label: 'With subfolders' },
+  { id: 'files', label: 'Largest files' },
+  { id: 'installers', label: 'Installers and archives' },
 ];
 
 export type DependencySubView = 'inventory' | 'storage' | 'unused';

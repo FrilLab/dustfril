@@ -63,24 +63,23 @@ DustFril uses a compact two-column desktop shell:
   - `DustFril` text wordmark (`DF` when collapsed).
   - Seven non-duplicated primary destinations:
     1. **Overview** — Storage summary, top artifacts, and recent cleanup.
-    2. **Workspace** — Primary artifact table, ecosystem filters, search, age policy, cleanup bar, and on-demand inspector. A read-only **Folder view** lists what is directly in the open folder.
-    3. **Explorer** — Largest folders and files of a folder the user chooses. Read-only.
-    4. **Dependencies** — Three views. **Inventory**: lockfile inventory and explicit baseline. **Installed Size**: packages, crates, and global packages on disk. **Possibly Unused**: opt-in analyzers.
-    5. **Cleanup** — Six views. **Caches**: tool and project caches, scanned only on request. **Related Files**: installed applications to pick from, drag and drop, and what belongs to one project, file, folder, tool cache, or application. **Leftovers**: what removed applications left behind, grouped by whether it can go. Docker, Models & Browsers, and Old Files are reports without selection or removal, and a line separates their tabs.
-    6. **Security** — Tabbed sub-navigation for **Supply Chain**, **GitHub Actions**, **Developer Environment**, and **Executable Integrity**.
-    7. **History** — Tabbed sub-navigation for **Activity** and **Artifact History**.
-    8. **Settings** — Every choice in one place: language, color theme, search engine, cleanup mode, history, kept and excluded folders, and low-space limits. Each choice applies at once.
+    2. **Workspace** — Primary artifact table, ecosystem filters, search, age policy, cleanup bar, and on-demand inspector. A **Folder view** lists what is directly in the open folder, or the largest items anywhere inside it.
+    3. **Dependencies** — Three views. **Inventory**: lockfile inventory and explicit baseline. **Installed Size**: packages, crates, and global packages on disk. **Possibly Unused**: opt-in analyzers.
+    4. **Cleanup** — Six views. **Caches**: tool and project caches, scanned only on request. **Related Files**: installed applications to pick from, drag and drop, and what belongs to one project, file, folder, tool cache, or application. **Leftovers**: what removed applications left behind, grouped by whether it can go. Docker, Models & Browsers, and Old Files are reports without selection or removal, and a line separates their tabs.
+    5. **Security** — Tabbed sub-navigation for **Supply Chain**, **GitHub Actions**, **Developer Environment**, and **Executable Integrity**.
+    6. **History** — Tabbed sub-navigation for **Activity** and **Artifact History**.
+    7. **Settings** — Every choice in one place: language, color theme, search engine, cleanup mode, history, kept and excluded folders, and low-space limits. Each choice applies at once.
   - Only **Workspace** has a count, once it is analyzed. The sidebar has no footer.
 - **Top bar** (`44px`):
   - Editable path field for the open folder. It accepts `~`, suggests folders while typing, and lists the saved workspaces (with **All saved workspaces** on `Overview` and `Workspace`) and the home folder. An invalid path keeps the open folder and is explained below the field.
-  - `Open Folder…` opens the system dialog without saving. `Add Workspace` saves the open folder and appears only while it is not saved.
+  - The arrow before the path opens the parent folder. `Open Folder…` opens the system dialog without saving. `Add Workspace` saves the open folder and appears only while it is not saved.
   - A folder dropped anywhere on the window opens like a typed path and starts nothing. The page stays the same. **Related Files** looks up the dropped item instead. A drop does nothing while a dialog is open, and says why when it cannot open the item.
   - Without a saved workspace the app opens on the home folder. Opening a folder never starts an analysis. The Workspace folder view measures the folder on screen.
   - Live busy indicator.
   - Contextual primary action (`Analyze Workspace` or `Analyze All`) shown only on `Overview` and `Workspace`. On `Overview` it is a secondary button, because **Check everything** includes it.
   - Quick navigation is the last icon on the right, at the same place on every page.
 - **Status bar** (`28px`):
-  - Active workspace path breadcrumb (displayed once rather than repeated in every view header) and analyzed artifact summary.
+  - Active workspace path breadcrumb (displayed once rather than repeated in every view header), and the analyzed artifact summary or what the folder view lists.
 
 ## View guidelines
 
@@ -92,8 +91,16 @@ A selected tab is the visible title of its page. The heading stays for screen re
   it has something to say. Never use a row of `Not analyzed` as a placeholder.
 - Never present unanalyzed or unavailable filesystem metrics as zero. Leave out what is
   not known yet, and say `Unavailable` when it cannot be known.
-- Start with a single compact horizontal storage bar distinguishing workspace artifacts,
-  other used space, and available volume capacity.
+- Start with the disk as one horizontal bar, like Disk Utility: a part per volume, then the
+  free space. The legend gives each volume its size and what it is in a few words, and
+  explains on hover, click, and keyboard focus what it is for and whether it can be
+  cleaned. Parts below 0.5% are counted as `Everything else`, so the bar always adds up.
+- The open folder, and after an analysis its artifacts, are drawn inset in their volume.
+  Hovering a part of the bar names it. The volume with the open folder also shows what the
+  folder takes and its share, and opens the folder view. There is no second line for it. The
+  folder is measured on its own, except the home folder, which the folder view measures.
+- Where a disk is not divided into volumes, or the system does not say, keep the simple bar
+  distinguishing workspace artifacts, other used space, and available capacity.
 - Show the disk, folders, and checks as flat pictures with a short name, like the icon
   view of a file manager. Space separates the sections, not lines. The pictures use the
   `--art-*` colors and stand only for things on the disk; actions keep the line icons.
@@ -133,13 +140,43 @@ A selected tab is the visible title of its page. The heading stays for screen re
   first, then the project. How it was recognized folds under **Technical details**.
 - The inspector also shows facts about the project. Reuse results of other checks, say
   which fact is not known yet, link each one to its page, and never add them up to a score.
-- Without an analysis, and whenever the user picks **Folder view**, list the direct
-  children of the open folder, hidden ones included, or every saved workspace for
-  **All saved workspaces**. An analysis switches to **Artifacts**.
+- The page starts with **Folder view**, which lists the direct children of the open folder,
+  hidden ones included, or every saved workspace for **All saved workspaces**. An analysis
+  switches to **Artifacts**.
 - The folder view lists first and then measures one row after another. A size that is
   not known yet reads `Measuring…`, never `0 B`. Measuring stops with the Stop button
   and when the folder or the page changes.
-- The folder view opens, reveals, and copies paths. It never selects or removes.
+- The folder view opens, reveals, and copies paths, and moves one item at a time to the
+  Trash. It never selects items and never deletes permanently.
+- **Move to Trash** on a row acts at once for an ordinary file or folder without a warning
+  from Core, and then offers **Put back** below the list. Projects, applications, caches,
+  and items with a warning open the confirmation dialog. Protected items stay, with the
+  reason. An item that its own tool manages stays too: say why, and give the command to copy
+  instead, as a neutral note and not as an error. Only the removed row leaves the list; nothing is read or measured again for it.
+- One row of tabs: **Folder view** first, then **Artifacts**, **With subfolders**, **Largest
+  files**, and **Installers and archives**. Each has a picture in its own color, the rows it
+  finds use the same color, and the kind is always written out as well.
+- Every tab but the first reads everything inside the open folder, once and only when it is
+  opened. What was read is kept over a page change, until a cleanup or **Refresh**, and gives
+  the folder view its sizes at once while they are measured again.
+- **Artifacts** lists found artifact folders, without a selection, until an analysis replaces
+  them.
+- A found item shows the folders that lead to it. Opening a found folder returns to
+  **Folder view**. **All saved workspaces** has only the first two tabs.
+- The line under a row is its share of the folder, or of the largest item that was found.
+- While the folder view is on screen, the folders in the status bar open when pressed.
+- The last column says what an item is: for generated output what its project is
+  built with, such as `Node.js` or `Java`, and otherwise folder, file extension, or what
+  DustFril recognised. Nothing stands beside the name, because the path matters most.
+- Every folder shows how many files are inside it, between its name and its size. The column
+  is absent where only files are listed.
+- The bars between the column titles change the widths of all columns but the name, also with the arrow
+  keys. The name takes the rest, the choice is kept, and a double click resets it.
+- It looks like the list view of a file manager: a picture for each folder and file, dates
+  without seconds, and row actions only on hover and keyboard focus, over the end of the
+  row, so that no column stays empty for them. Hidden items are
+  dimmed. Its controls share the bar of the tabs, and the count and total size are at the
+  right end of the status bar.
 
 ### Dependencies and Caches
 
@@ -237,9 +274,9 @@ A selected tab is the visible title of its page. The heading stays for screen re
 - Main and destructive actions keep their text: **Analyze**, **Review cleanup**,
   **Move to Trash**, **Delete permanently**. A warning is never only in a tooltip.
 - Use the words of the system: **Show in Finder**, **Show in File Explorer**.
-- Every dialog uses `Dialog`. It traps the focus, closes with `Escape` unless work is
-  running, and gives the focus back. A dialog that asks for consent or removes data is an
-  alert dialog and starts on **Cancel**.
+- Every dialog uses `Dialog`. It traps the focus, closes with `Escape` or a press beside it
+  unless work is running, and gives the focus back. A dialog that asks for consent or removes data is an
+  alert dialog, starts on **Cancel**, and ignores a press beside it.
 
 ### Web search
 
@@ -260,7 +297,8 @@ A selected tab is the visible title of its page. The heading stays for screen re
 
 ### Destructive actions
 
-- Cleanup always requires explicit review and confirmation in a modal dialog.
+- Cleanup always requires explicit review and confirmation in a modal dialog. The one
+  exception is **Move to Trash** on a single ordinary item in the folder view.
 - Visually and textually distinguish **Move to Trash** (`Recoverable`) from
   **Delete Permanently** (`Irreversible`, danger border and danger confirm button).
 - Separate recommended items from manually selected `Needs Review` / `Keep` items

@@ -16,7 +16,7 @@ import {
   executeCleanup,
   prepareCleanup,
   exploreFolder,
-  listExploredFolder,
+  searchExplored,
   reviewDeveloperCaches,
   reviewLeftovers,
   onFileDrag,
@@ -68,11 +68,13 @@ vi.mock('../../lib/tauri', () => ({
     .mockResolvedValue({ workspaces: [], exclusions: [], kept: [], thresholds: [] }),
   changePreferences: vi.fn(),
   loadVolumes: vi.fn().mockResolvedValue([]),
+  loadDiskLayout: vi.fn().mockResolvedValue(null),
   reviewRelated: vi.fn(),
   reviewLeftovers: vi.fn(),
   summarizeCleanup: vi.fn().mockResolvedValue({ groups: [] }),
   exploreFolder: vi.fn(),
-  listExploredFolder: vi.fn(),
+  searchExplored: vi.fn(),
+  listExploredFolder: vi.fn().mockRejectedValue('not kept'),
   listInstalledApplications: vi.fn().mockResolvedValue({
     supported: true,
     applications: [],
@@ -238,7 +240,6 @@ describe('AppShell navigation and workflows', () => {
   it.each([
     'Overview',
     'Workspace',
-    'Explorer',
     'Dependencies',
     'Cleanup',
     'Security',
@@ -261,10 +262,10 @@ describe('AppShell navigation and workflows', () => {
     expect(analyzeWorkspace).not.toHaveBeenCalled();
   });
 
-  it('opens the related files of an item found in the Explorer', async () => {
-    const entry = {
-      name: 'old',
-      path: '/workspace/old',
+  it('opens the related files of an item in the folder view, and searches for its name', async () => {
+    const root = {
+      name: 'workspace',
+      path: '/workspace',
       kind: 'directory' as const,
       logicalBytes: 1,
       allocatedBytes: 1,
@@ -272,7 +273,7 @@ describe('AppShell navigation and workflows', () => {
       modifiedMs: 0,
       canOpen: true,
     };
-    const root = { ...entry, name: 'workspace', path: '/workspace' };
+    const entry = { ...root, name: 'old', path: '/workspace/old' };
     vi.mocked(exploreFolder).mockResolvedValue({
       id: 'tree',
       root,
@@ -280,12 +281,7 @@ describe('AppShell navigation and workflows', () => {
       cancelled: false,
       elapsedMs: 1,
     });
-    vi.mocked(listExploredFolder).mockResolvedValue({
-      folder: root,
-      entries: [entry],
-      omitted: 0,
-      omittedBytes: 0,
-    });
+    vi.mocked(searchExplored).mockResolvedValue([entry]);
     vi.mocked(reviewRelated).mockResolvedValue({
       id: 'related',
       scope: entry.path,
@@ -301,14 +297,13 @@ describe('AppShell navigation and workflows', () => {
         reviewCandidate({ path: entry.path, category: 'primary', selectedByDefault: false }),
       ],
     });
-    vi.mocked(chooseWorkspaceFolder).mockResolvedValue('/workspace');
 
     render(<AppShell />);
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
     );
-    fireEvent.click(screen.getByRole('button', { name: /^Explorer/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Choose Folder' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Workspace/ }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Largest files' }));
     fireEvent.click(
       await screen.findByRole('button', { name: 'Review related files /workspace/old' }),
     );
@@ -324,6 +319,48 @@ describe('AppShell navigation and workflows', () => {
       expect.any(String),
       expect.any(Function),
     );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Search by name…' }));
+    expect(screen.getByRole('tab', { name: 'With subfolders' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByRole('textbox', { name: 'Search names' })).toHaveValue('old');
+    await waitFor(() =>
+      expect(searchExplored).toHaveBeenLastCalledWith(
+        'tree',
+        expect.objectContaining({ filter: 'all', text: 'old' }),
+      ),
+    );
+  });
+
+  it('reads a folder on while another page is open, with a way to stop it', async () => {
+    vi.mocked(exploreFolder).mockReturnValue(new Promise(() => {}));
+    render(<AppShell />);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Workspace/ }));
+    expect(screen.getByRole('tab', { name: 'Folder view' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(exploreFolder).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('tab', { name: 'Largest files' }));
+    expect(exploreFolder).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Settings/ }));
+    expect(screen.getByText('Reading the folder…')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(cancelOperation).toHaveBeenCalledWith(vi.mocked(exploreFolder).mock.calls[0][1]);
+
+    // The page comes back as it was left.
+    fireEvent.click(screen.getByRole('button', { name: /^Workspace/ }));
+    expect(screen.getByRole('tab', { name: 'Largest files' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(exploreFolder).toHaveBeenCalledTimes(1);
   });
 
   it('loads artifact history through a read-only query without starting a scan', async () => {
@@ -1401,7 +1438,8 @@ describe('AppShell navigation and workflows', () => {
     await waitFor(() =>
       expect(screen.getByRole('combobox', { name: 'Workspace' })).toHaveValue('~'),
     );
-    expect(refreshStorageVolume).toHaveBeenCalledWith('/Users/me');
+    // The page shows the folder before the effect that reads its capacity runs.
+    await waitFor(() => expect(refreshStorageVolume).toHaveBeenCalledWith('/Users/me'));
     expect(analyzeWorkspace).not.toHaveBeenCalled();
   });
 

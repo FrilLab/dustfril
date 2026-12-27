@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use super::StorageFootprint;
+use super::{Ecosystem, ExplorerLabel, StorageFootprint};
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -43,6 +43,11 @@ pub struct FolderEntry {
     pub size_bytes: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unmeasured: Option<UnmeasuredReason>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<ExplorerLabel>,
+    /// What the project next to generated output is built with.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ecosystem: Option<Ecosystem>,
 }
 
 /// Direct children of a folder. Reading them measures nothing.

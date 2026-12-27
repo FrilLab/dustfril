@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { ChevronDownIcon, FolderIcon } from '../../../components/icons';
+import { ChevronDownIcon, FolderIcon, UpIcon } from '../../../components/icons';
 import { Button } from '../../../components/ui/Button';
+import { IconButton } from '../../../components/ui/IconButton';
 import { useTranslate } from '../../../i18n/language';
 import { translatePathError } from '../../../i18n/messages';
 import { suggestDirectories } from '../../../lib/tauri';
-import { abbreviateHome, leafName } from '../../../model/presentation';
+import { abbreviateHome, leafName, parentPath } from '../../../model/presentation';
 import { ALL_WORKSPACES } from '../../../model/workspaces';
 
 const SUGGESTION_DELAY_MS = 150;
@@ -51,6 +52,7 @@ export function PathCombobox(props: PathComboboxProps) {
   const [error, setError] = useState<string | null>(null);
 
   const { root, home, showAll, busy } = props;
+  const parent = showAll || !root ? null : parentPath(root);
   const short = (path: string) => abbreviateHome(path, home);
 
   function reset() {
@@ -211,6 +213,12 @@ export function PathCombobox(props: PathComboboxProps) {
 
   return (
     <div className="path-combobox">
+      <IconButton
+        label={t('Parent folder')}
+        icon={<UpIcon />}
+        disabled={busy || parent === null}
+        onClick={() => parent !== null && void run(() => props.onOpenPath(parent))}
+      />
       <div className="path-field" title={showAll ? undefined : root || undefined}>
         <FolderIcon />
         <input

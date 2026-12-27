@@ -4,6 +4,8 @@ import { DiskArt, FolderArt, HistoryIcon, TrashIcon } from '../../../components/
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { IconButton } from '../../../components/ui/IconButton';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
+import { DiskLayoutBar } from '../components/DiskLayoutBar';
+import { FolderShare, type OpenFolder } from '../components/FolderShare';
 import { DiskSize } from '../../../components/DiskSize';
 import { useTranslate, type Translate } from '../../../i18n/language';
 import { translateMessage } from '../../../i18n/messages';
@@ -16,6 +18,7 @@ import {
 } from '../../../model/activity';
 import { leafName, recommendationLabel } from '../../../model/presentation';
 import { sortArtifacts } from '../../../model/sorting';
+import type { DiskLayout } from '../../../types/disk';
 import type {
   ActivityRecord,
   ArtifactAnalysis,
@@ -30,6 +33,9 @@ type OverviewViewProps = {
   storageSummary: StorageSummary | null;
   /** Capacity of the workspace volume, read without scanning. */
   volume?: VolumeStorage | null;
+  /** The volumes of the disk, where the system divides it. */
+  layout?: DiskLayout | null;
+  folder?: OpenFolder | null;
   artifacts: ArtifactAnalysis[];
   reclaimableBytes: number;
   historyEntries: ActivityRecord[];
@@ -88,6 +94,8 @@ export function OverviewView(props: OverviewViewProps) {
         analysisReady={props.analysisReady}
         summary={props.storageSummary}
         volume={volume}
+        layout={props.layout ?? null}
+        folder={props.folder ?? null}
       />
 
       {props.cleanup}
@@ -199,42 +207,57 @@ function StorageSection({
   analysisReady,
   summary,
   volume,
+  layout,
+  folder,
 }: {
   analysisReady: boolean;
   summary: StorageSummary | null;
   volume: VolumeStorage | null;
+  layout: DiskLayout | null;
+  folder: OpenFolder | null;
 }) {
   const t = useTranslate();
-  if (!analysisReady) {
-    return (
-      <section className="storage-section" aria-label={t('Volume storage')}>
-        <DiskArt />
-        {volume ? (
+  const measured = analysisReady && summary?.status === 'available' ? summary : null;
+
+  return (
+    <section className="storage-section" aria-label={t('Volume storage')}>
+      <DiskArt />
+      <div className="storage-block">
+        {layout ? (
+          <DiskLayoutBar
+            layout={layout}
+            folder={folder}
+            artifactBytes={measured?.detectedDevelopmentBytes ?? null}
+          />
+        ) : measured ? (
+          <AvailableStorage summary={measured} />
+        ) : analysisReady ? (
+          <StatusBanner tone="neutral" role="status">
+            <strong>{t('Storage unavailable:')}</strong>{' '}
+            {summary?.status === 'unavailable'
+              ? translateMessage(t, summary.reason)
+              : t('No storage summary was returned for this analysis.')}
+          </StatusBanner>
+        ) : volume ? (
           <VolumeOnlyStorage volume={volume} />
         ) : (
           <p className="muted-copy">
             {t('Available storage')}: {t('Unavailable')}
           </p>
         )}
-      </section>
-    );
-  }
-
-  return (
-    <section className="storage-section" aria-label={t('Volume storage')}>
-      <DiskArt />
-      {summary?.status === 'unavailable' ? (
-        <StatusBanner tone="neutral" role="status">
-          <strong>{t('Storage unavailable:')}</strong> {translateMessage(t, summary.reason)}
-        </StatusBanner>
-      ) : summary?.status === 'available' ? (
-        <AvailableStorage summary={summary} />
-      ) : (
-        <StatusBanner tone="neutral" role="status">
-          <strong>{t('Storage unavailable:')}</strong>{' '}
-          {t('No storage summary was returned for this analysis.')}
-        </StatusBanner>
-      )}
+        {folder && !layout ? (
+          <FolderShare
+            folder={folder}
+            whole={volume && { name: null, usedBytes: volume.usedBytes }}
+          />
+        ) : null}
+        {measured?.partial ? (
+          <StatusBanner tone="warning" role="status">
+            {measured.warnings.map((warning) => translateMessage(t, warning)).join(' ') ||
+              t('Partial analysis: some filesystem entries could not be measured.')}
+          </StatusBanner>
+        ) : null}
+      </div>
     </section>
   );
 }
@@ -245,7 +268,7 @@ function VolumeOnlyStorage({ volume }: { volume: VolumeStorage }) {
   const usedPercent = volume.totalBytes ? (volume.usedBytes / volume.totalBytes) * 100 : 0;
 
   return (
-    <div className="storage-block">
+    <>
       <div className="storage-bar-header">
         <strong>
           {usedOf(volume, t)}
@@ -264,7 +287,7 @@ function VolumeOnlyStorage({ volume }: { volume: VolumeStorage }) {
       >
         <span className="storage-bar-used" style={{ width: `${usedPercent}%` }} />
       </div>
-    </div>
+    </>
   );
 }
 
@@ -282,7 +305,7 @@ function AvailableStorage({
     : 0;
 
   return (
-    <div className="storage-block">
+    <>
       <div className="storage-bar-header">
         <strong>
           {usedOf(summary, t)}
@@ -321,13 +344,7 @@ function AvailableStorage({
           {t('Available')} ({formatBytes(summary.availableBytes)})
         </span>
       </div>
-      {summary.partial ? (
-        <StatusBanner tone="warning" role="status">
-          {summary.warnings.map((warning) => translateMessage(t, warning)).join(' ') ||
-            t('Partial analysis: some filesystem entries could not be measured.')}
-        </StatusBanner>
-      ) : null}
-    </div>
+    </>
   );
 }
 

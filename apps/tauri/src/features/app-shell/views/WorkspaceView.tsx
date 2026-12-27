@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
 import { EmptyState } from '../../../components/EmptyState/EmptyState';
-import { FolderIcon, SearchIcon } from '../../../components/icons';
+import { FileArt, FolderArt, FolderIcon, SearchIcon } from '../../../components/icons';
 import { ExportReport } from '../../../components/ExportReport';
 import { PathActions } from '../../../components/PathActions';
 import {
@@ -29,6 +29,7 @@ import {
   recommendationLabel,
   technologyLabel,
 } from '../../../model/presentation';
+import { workspaceSubViews, type WorkspaceSubView } from '../../../model/categories';
 import { artifactSelectionItem, type SelectionItem } from '../../../model/selection';
 import type {
   ArtifactAnalysis,
@@ -46,12 +47,14 @@ import {
 } from '../../../model/sorting';
 import type { EcosystemFilter } from '../hooks/useAppState';
 
-type WorkspaceMode = 'artifacts' | 'folders';
-
-const workspaceModes: ReadonlyArray<{ id: WorkspaceMode; label: string }> = [
-  { id: 'artifacts', label: 'Artifacts' },
-  { id: 'folders', label: 'Folder view' },
-];
+/** The rows that a tab finds have a picture in the same color. */
+const tabArt: Record<WorkspaceSubView, ReactNode> = {
+  folder: <FolderArt small />,
+  artifacts: <FolderArt small tone="artifact" />,
+  all: <FolderArt small tone="deep" />,
+  files: <FileArt small tone="large" />,
+  installers: <FileArt small tone="archive" />,
+};
 
 type WorkspaceViewProps = {
   allArtifacts?: ArtifactAnalysis[];
@@ -85,31 +88,33 @@ type WorkspaceViewProps = {
   goal?: ReactNode;
   /** Facts about the project of the artifact in the inspector. */
   projectFacts?: (root: string) => ReactNode;
-  /** Contents of the open folder, shown until there are artifacts to show. */
-  folders?: ReactNode;
-  /** Identifies what is open. Another scope starts with its own default view. */
-  scope?: string;
+  view?: WorkspaceSubView;
+  onViewChange?: (view: WorkspaceSubView) => void;
+  /** Lists the open folder. Its controls go into the bar with the tabs. */
+  folders?: (
+    view: WorkspaceSubView,
+    toolbar: (controls: ReactNode) => ReactNode,
+  ) => ReactNode;
+  /** Several folders are open. They cannot be looked through as one. */
+  severalFolders?: boolean;
 };
 
 export function WorkspaceView(props: WorkspaceViewProps) {
   const t = useTranslate();
   const [sort, setSort] = useState<WorkspaceSortState>({ column: 'size', direction: 'desc' });
   const status = props.operationStatus ?? 'idle';
-  /** Null follows the analysis: folders first, artifacts once it starts. */
-  const [choice, setChoice] = useState<WorkspaceMode | null>(null);
-  const [shown, setShown] = useState({ scope: props.scope, status });
-  if (shown.scope !== props.scope || shown.status !== status) {
-    setShown({ scope: props.scope, status });
-    if (shown.scope !== props.scope || status === 'loading') {
-      setChoice(null);
-    }
-  }
-  const mode: WorkspaceMode = !props.folders
+  const tabOptions = workspaceSubViews
+    .filter(({ id }) => !props.severalFolders || id === 'folder' || id === 'artifacts')
+    .map((option) => ({ ...option, art: tabArt[option.id] }));
+  const view: WorkspaceSubView = !props.folders
     ? 'artifacts'
-    : (choice ??
-      (props.analysisReady || status === 'loading' || status === 'error'
-        ? 'artifacts'
-        : 'folders'));
+    : tabOptions.some(({ id }) => id === props.view)
+      ? props.view!
+      : 'folder';
+  /** Until there is an analysis, the folders that look like artifacts are listed. */
+  const listsFolders =
+    view !== 'artifacts' ||
+    (!props.severalFolders && !props.analysisReady && status !== 'loading' && status !== 'error');
   const activeFilter: EcosystemFilter = props.ecosystemFilter ?? 'All';
   const sourceForEcosystemCounts = props.allArtifacts ?? props.artifacts;
 
@@ -195,7 +200,7 @@ export function WorkspaceView(props: WorkspaceViewProps) {
     </span>
   );
   const summary =
-    mode === 'artifacts' && props.analysisReady ? (
+    props.analysisReady ? (
       <>
         {totals}
         {visibleArtifacts.length ? (
@@ -206,14 +211,17 @@ export function WorkspaceView(props: WorkspaceViewProps) {
         ) : null}
       </>
     ) : null;
-  const modeTabs = props.folders ? (
+  const tabs = (trailing: ReactNode) => (
     <SubNavTabs
       label="Workspace views"
-      options={workspaceModes}
-      value={mode}
-      onChange={setChoice}
-      trailing={summary}
+      options={tabOptions}
+      value={view}
+      onChange={(next) => props.onViewChange?.(next)}
+      trailing={trailing}
     />
+  );
+  const modeTabs = props.folders ? (
+    tabs(summary)
   ) : summary ? (
     <div className="subnav-bar subnav-trailing">{summary}</div>
   ) : null;
@@ -225,12 +233,15 @@ export function WorkspaceView(props: WorkspaceViewProps) {
     </div>
   ) : null;
 
-  if (mode === 'folders') {
+  if (listsFolders && props.folders) {
     return (
       <div className="workspace-view">
-        {modeTabs}
-        {errorBanner}
-        {props.folders}
+        {props.folders(view, (controls) => (
+          <>
+            {tabs(controls)}
+            {errorBanner}
+          </>
+        ))}
       </div>
     );
   }

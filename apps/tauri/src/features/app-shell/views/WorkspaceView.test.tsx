@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -183,26 +184,47 @@ describe('WorkspaceView information hierarchy', () => {
     );
   });
 
-  it('shows folders until the analysis starts and lets the user switch afterwards', () => {
-    const folders = <p>Folder contents here</p>;
-    const props = { folders, scope: '/workspace', selectedItemId: null, onSelectItem: vi.fn() };
+  it('starts with the folder and lists found artifacts until there is an analysis', () => {
+    const onViewChange = vi.fn();
+    const folders = (view: string, toolbar: (controls: ReactNode) => ReactNode) => (
+      <>
+        {toolbar('Folder controls')}
+        <p>Listing {view}</p>
+      </>
+    );
+    const props = { folders, onViewChange, selectedItemId: null, onSelectItem: vi.fn() };
     const view = (overrides: Partial<ComponentProps<typeof WorkspaceView>>) =>
       renderElement({ ...props, ...overrides });
-    const { rerender } = render(view({ analysisReady: false, artifacts: [] }));
+    const idle = { analysisReady: false, artifacts: [] };
+    const tabs = () => screen.getAllByRole('tab').map((tab) => tab.textContent);
+    const { rerender } = render(view({ ...idle, view: 'folder' }));
 
-    expect(screen.getByText('Folder contents here')).toBeInTheDocument();
+    expect(tabs()).toEqual([
+      'Folder view',
+      'Artifacts',
+      'With subfolders',
+      'Largest files',
+      'Installers and archives',
+    ]);
+    expect(screen.getByText('Listing folder')).toBeInTheDocument();
     // Folders are read-only: nothing here selects or cleans.
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Review cleanup' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Largest files' }));
+    expect(onViewChange).toHaveBeenCalledWith('files');
 
-    rerender(view({ analysisReady: false, artifacts: [], operationStatus: 'loading' }));
-    expect(screen.queryByText('Folder contents here')).not.toBeInTheDocument();
-    rerender(view({ operationStatus: 'success' }));
-    expect(screen.getByRole('tab', { name: 'Artifacts' })).toHaveAttribute('aria-selected', 'true');
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Folder view' }));
-    expect(screen.getByText('Folder contents here')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: 'Artifacts' }));
+    rerender(view({ ...idle, view: 'artifacts' }));
+    expect(screen.getByText('Listing artifacts')).toBeInTheDocument();
+    rerender(view({ ...idle, view: 'artifacts', operationStatus: 'loading' }));
+    expect(screen.queryByText('Listing artifacts')).not.toBeInTheDocument();
+    rerender(view({ view: 'artifacts', operationStatus: 'success' }));
     expect(screen.getByRole('button', { name: 'Review cleanup' })).toBeInTheDocument();
+    rerender(view({ view: 'files', operationStatus: 'success' }));
+    expect(screen.getByText('Listing files')).toBeInTheDocument();
+
+    // Several folders cannot be looked through as one.
+    rerender(view({ view: 'files', severalFolders: true }));
+    expect(tabs()).toEqual(['Folder view', 'Artifacts']);
+    expect(screen.getByText('Listing folder')).toBeInTheDocument();
   });
 });

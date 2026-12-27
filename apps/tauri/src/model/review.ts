@@ -144,6 +144,20 @@ export function acknowledgedKinds(plan: ReviewPlan) {
   ];
 }
 
+/**
+ * Whether one item can go to the Trash without another question. Projects,
+ * applications, and caches, and everything Core has a warning about, cannot.
+ */
+export function goesStraightToTrash(target: RelatedTarget, plan: ReviewPlan) {
+  return (
+    (target.kind === 'ordinaryFile' || target.kind === 'ordinaryDirectory') &&
+    plan.mode === 'Trash' &&
+    plan.items.every(({ refused }) => !refused) &&
+    !plan.consequences?.length &&
+    !plan.warnings.length
+  );
+}
+
 /** How sure the relationship is, and for applications what it rests on. */
 export function confidenceLabel({ confidence, evidence }: ReviewCandidate) {
   const has = (kind: string) => evidence.some((item) => item.kind === kind);

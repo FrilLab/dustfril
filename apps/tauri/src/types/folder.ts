@@ -1,4 +1,5 @@
-import type { StorageFootprint } from './workflow';
+import type { ExplorerLabel } from './explorer';
+import type { Ecosystem, StorageFootprint } from './workflow';
 
 export type UnmeasuredReason =
   | 'excluded'
@@ -17,6 +18,17 @@ export type FolderEntry = {
   sizeBytes: number | null;
   /** Why the entry has no size and will not get one. */
   unmeasured?: UnmeasuredReason;
+  label?: ExplorerLabel;
+  /** What the project next to generated output is built with. */
+  ecosystem?: Ecosystem;
+};
+
+/** An entry found somewhere inside the open folder. */
+export type FoundEntry = FolderEntry & {
+  /** Folders between the open folder and the entry. Empty for a direct child. */
+  location: string;
+  /** Files inside a folder. Null for a file. */
+  files: number | null;
 };
 
 export type FolderListing = {

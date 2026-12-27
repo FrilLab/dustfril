@@ -11,19 +11,6 @@ export const explorerLabels: Record<ExplorerLabel, string> = {
   archive: 'Archive',
 };
 
-/** Folders from the explored root down to `path`, for the breadcrumb. */
-export function trail(root: string, path: string) {
-  const steps = [root];
-  const base = root === '/' ? '' : root;
-  const relative = path.slice(base.length).split('/').filter(Boolean);
-  let current = base;
-  for (const part of relative) {
-    current = `${current}/${part}`;
-    steps.push(current);
-  }
-  return steps;
-}
-
 /** Explains what an exploration does not include, or returns null. */
 export function gapNotice(exploration: Exploration, t: Translate = english) {
   const { gaps } = exploration;

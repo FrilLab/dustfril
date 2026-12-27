@@ -49,6 +49,22 @@ describe('PathCombobox', () => {
     expect(field).toHaveValue('/Users/meow');
   });
 
+  it('goes to the parent folder, and says why when that fails', async () => {
+    const { props, update } = setup();
+    vi.mocked(props.onOpenPath).mockRejectedValueOnce('Cannot access path');
+    const up = screen.getByRole('button', { name: 'Parent folder' });
+    fireEvent.click(up);
+    expect(props.onOpenPath).toHaveBeenCalledWith('/Users/me/code');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cannot access path');
+
+    update({ root: '/' });
+    expect(up).toBeDisabled();
+    update({ showAll: true });
+    expect(up).toBeDisabled();
+    update({ busy: true });
+    expect(up).toBeDisabled();
+  });
+
   it('opens on focus with separate groups and marks the open folder', () => {
     const { field } = setup();
     act(() => field.focus());

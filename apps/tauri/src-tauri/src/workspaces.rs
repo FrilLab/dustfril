@@ -13,7 +13,7 @@ use dustfril_core::{
         workspaces::{KnownScan, PreferenceChange},
     },
     models::{
-        AnalysisResult, Ecosystem, MountedVolume, Preferences, ScanPhase, ScanProgress,
+        AnalysisResult, DiskLayout, Ecosystem, MountedVolume, Preferences, ScanPhase, ScanProgress,
         SkippedRoot, WorkspaceScan, WorkspaceScanRequest,
     },
     operation::CancellationToken,
@@ -104,6 +104,15 @@ pub(crate) async fn diagnostics() -> Result<Diagnostics, String> {
 #[tauri::command]
 pub(crate) async fn load_volumes(paths: Vec<PathBuf>) -> Result<Vec<MountedVolume>, String> {
     tokio::task::spawn_blocking(move || api::storage::volumes(&paths))
+        .await
+        .map_err(|error| error.to_string())
+}
+
+/// Reads how the volumes of the disk that holds `path` share its space.
+/// `None` where the system does not divide a disk this way.
+#[tauri::command]
+pub(crate) async fn load_disk_layout(path: PathBuf) -> Result<Option<DiskLayout>, String> {
+    tokio::task::spawn_blocking(move || api::storage::layout(&path))
         .await
         .map_err(|error| error.to_string())
 }

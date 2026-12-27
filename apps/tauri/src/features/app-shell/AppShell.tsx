@@ -30,10 +30,12 @@ import {
   dependencySubViews,
   historySubViews,
   securitySubViews,
+  workspaceSubViews,
   type CleanupSubView,
   type DependencySubView,
   type SecuritySubView,
   type SidebarCategory,
+  type WorkspaceSubView,
 } from '../../model/categories';
 import { Button } from '../../components/ui/Button';
 import { StatusBanner } from '../../components/ui/StatusBanner';
@@ -45,8 +47,9 @@ import {
 } from '../../model/cleanupOverview';
 import { coverageNotice } from '../../model/workspaces';
 import { operationData } from '../../model/async';
-import { pathBreadcrumb } from '../../model/presentation';
-import { isInside, mentionsPath } from '../../model/selection';
+import { isBelow } from '../../model/folder';
+import { leafName, pathTrail } from '../../model/presentation';
+import { mentionsPath } from '../../model/selection';
 import type { LeftoverReview, Review } from '../../types/review';
 import type { CleanupResultResponse } from '../../types/workflow';
 import { AppHeader } from './components/AppHeader';
@@ -57,7 +60,9 @@ import { useCleanupOverview } from './hooks/useCleanupOverview';
 import { defaultIntegrityTools, useExecutableIntegrity } from './hooks/useExecutableIntegrity';
 import { useSequence } from './hooks/useSequence';
 import { useAppState } from './hooks/useAppState';
-import { useExplorer } from './hooks/useExplorer';
+import { useDiskLayout } from './hooks/useDiskLayout';
+import { useExplorations } from './hooks/useExplorations';
+import { useFolderSize } from './hooks/useFolderSize';
 import { useFolderDrop } from './hooks/useFileDrag';
 import { useCleanableScan, useReviewScan } from './hooks/useReviewScan';
 import { ArtifactHistoryView } from './views/ArtifactHistoryView';
@@ -66,7 +71,6 @@ import { DependencyStorageView } from './views/DependencyStorageView';
 import { DeveloperCacheView } from './views/DeveloperCacheView';
 import { DeveloperEnvironmentView } from './views/DeveloperEnvironmentView';
 import { ExecutableIntegrityView } from './views/ExecutableIntegrityView';
-import { ExplorerView } from './views/ExplorerView';
 import { FolderBrowser } from './views/FolderBrowser';
 import { GithubActionsView } from './views/GithubActionsView';
 import { HistoryView } from './views/HistoryView';
@@ -94,7 +98,7 @@ export function AppShell() {
   const t = useTranslate();
   const app = useAppState();
   const executableIntegrity = useExecutableIntegrity();
-  const explorer = useExplorer();
+  const explorations = useExplorations();
   const caches = useCleanableScan(reviewDeveloperCaches);
   const related = useCleanableScan(reviewRelated);
   const leftovers = useCleanableScan(reviewLeftovers, leftoverPart);
@@ -157,9 +161,45 @@ export function AppShell() {
       ).length ?? null,
   };
 
+  const [workspaceSubView, setWorkspaceSubView] = useState<WorkspaceSubView>('folder');
+  const workspaceState = {
+    scope: app.allWorkspaces ? null : app.root,
+    status: app.workspaceOperation.status,
+  };
+  const [shownWorkspace, setShownWorkspace] = useState(workspaceState);
+  if (
+    shownWorkspace.scope !== workspaceState.scope ||
+    shownWorkspace.status !== workspaceState.status
+  ) {
+    setShownWorkspace(workspaceState);
+    if (workspaceState.status === 'loading') {
+      setWorkspaceSubView('artifacts');
+    } else if (shownWorkspace.scope !== workspaceState.scope && workspaceSubView === 'artifacts') {
+      setWorkspaceSubView('folder');
+    }
+  }
+  // The folder that was left is not waited for.
+  useEffect(() => explorations.leave(workspaceState.scope), [workspaceState.scope]);
+
+  const onOverview = app.activeCategory === 'overview';
+  const diskLayout = useDiskLayout(app.root || (app.scopePaths[0] ?? ''), onOverview, app.volume);
+  const openPaths = app.allWorkspaces
+    ? app.preferences.workspaces.map(({ path }) => path)
+    : [app.root].filter(Boolean);
+  const folderSize = useFolderSize(workspaceState.scope, {
+    active: onOverview && openPaths.length > 0,
+    // The home folder takes long, and macOS asks for access to parts of it.
+    automatic:
+      app.home !== null &&
+      openPaths.every((path) => path !== app.home && !isBelow(app.home ?? '', path)),
+    explored: explorations.of(workspaceState.scope),
+  });
+
   /** Opens the page where the items of a check can be reviewed and removed. */
   function openCheck(check: CleanupCheckId) {
-    if (check !== 'workspace') {
+    if (check === 'workspace') {
+      setWorkspaceSubView('artifacts');
+    } else {
       setCleanupSubView(check);
     }
     app.setActiveCategory(check === 'workspace' ? 'workspace' : 'caches');
@@ -188,25 +228,44 @@ export function AppShell() {
     app.setActiveCategory('caches');
   }
 
+  /** Looks for a name in the open folder, or in the first one if all are open. */
+  function searchFolder(name: string) {
+    setFolderSearch(name);
+    setWorkspaceSubView('all');
+    app.setActiveCategory('workspace');
+    const folder = app.root || app.home;
+    if (app.allWorkspaces && folder) {
+      void app.handleOpenPath(folder).catch(() => undefined);
+    }
+  }
+
   /** Checks again what a cleanup or a restore touched. Nothing waits for it. */
-  function followChanges() {
+  function followChanges(readingsHold = false) {
+    if (!readingsHold) {
+      explorations.clear();
+      folderSize.clear();
+    }
     void app.refreshAfterCleanup();
     void app.updateWorkspace();
     [caches, related, leftovers].forEach((scan) => void scan.update());
   }
 
   /** `null` stands for a cleanup whose outcome is not known. */
-  function handleCleanupFinished(result: CleanupResultResponse | null) {
+  function handleCleanupFinished(result: CleanupResultResponse | null, readingsHold = false) {
     if (result) {
       app.dropCleaned(result);
       [caches, related, leftovers].forEach((scan) => scan.drop(result));
       const at = Date.now();
       setRemoved((known) => [...known, ...result.deletedPaths.map((path) => ({ path, at }))]);
     }
-    followChanges();
+    followChanges(readingsHold);
   }
 
   const [paletteOpen, setPaletteOpen] = useState(false);
+  /** What the folder view lists. The status bar shows it instead of the analysis. */
+  const [folderStatus, setFolderStatus] = useState<string | null>(null);
+  /** A name for the folder view to look for when it opens. */
+  const [folderSearch, setFolderSearch] = useState('');
   useShortcuts({
     onPalette: () => setPaletteOpen(true),
     onSettings: () => app.setActiveCategory('settings'),
@@ -242,6 +301,9 @@ export function AppShell() {
     const busy = app.busyAction !== null;
     return [
       ...categoryConfigs.map(({ key, title }) => page(key, title)),
+      ...workspaceSubViews.map(({ id, label }) =>
+        page('workspace', label, () => setWorkspaceSubView(id)),
+      ),
       ...cleanupSubViews.map(({ id, label }) =>
         page('caches', label, () => setCleanupSubView(id)),
       ),
@@ -294,20 +356,15 @@ export function AppShell() {
   const isOutdated = (result: unknown, since: number | null) =>
     since !== null && removed.some(({ path, at }) => at > since && mentionsPath(result, path));
 
-  // The size tree of the Explorer covers everything inside its folder.
-  const explored = explorer.exploration?.root.path;
-  const isExplorerOutdated = removed.some(
-    ({ path, at }) =>
-      explored !== undefined && at > (explorer.exploredAt ?? 0) && isInside(path, explored),
-  );
-
   const showAnalyzeAction =
     app.activeCategory === 'overview' || app.activeCategory === 'workspace';
   const busyLabel =
     busyActionLabel(app.busyAction, executableIntegrity.running) ??
     (app.workspaceUpdating || caches.updating || related.updating || leftovers.updating
       ? 'Checking changed items again…'
-      : null);
+      : explorations.reading && app.activeCategory !== 'workspace'
+        ? 'Reading the folder…'
+        : null);
   const scanNotice = coverageNotice(app.coverage, t);
   // The Overview says it beside the check that it belongs to.
   const notice = app.activeCategory === 'workspace' ? scanNotice : null;
@@ -316,7 +373,7 @@ export function AppShell() {
     : null;
 
   return (
-    <PutBackContext.Provider value={followChanges}>
+    <PutBackContext.Provider value={() => followChanges()}>
       <main className="app-shell">
         <Sidebar
           entries={app.sidebarEntries}
@@ -331,7 +388,14 @@ export function AppShell() {
             busy={folderInUse}
             analyzing={app.scanning}
             busyLabel={busyLabel && t(busyLabel)}
-            check={executableIntegrity.running ? executableIntegrity : app.runningCheck}
+            check={
+              executableIntegrity.running
+                ? executableIntegrity
+                : (app.runningCheck ??
+                  (busyLabel === 'Reading the folder…' && explorations.reading
+                    ? { stop: explorations.stop, stopping: explorations.reading.stopping }
+                    : null))
+            }
             showAnalyzeAction={showAnalyzeAction}
             analyzeIsSecondary={app.activeCategory === 'overview'}
             canAnalyze={app.canAnalyze}
@@ -382,11 +446,32 @@ export function AppShell() {
                   analysisReady={app.analysisResult !== null}
                   storageSummary={app.storageSummary}
                   volume={app.volume}
+                  layout={diskLayout}
+                  folder={
+                    // Folders on several disks have no common share.
+                    openPaths.length && (!app.allWorkspaces || app.volumes.length < 2)
+                      ? {
+                          name: app.allWorkspaces
+                            ? t(openPaths.length === 1 ? '{count} saved folder' : '{count} saved folders', {
+                                count: openPaths.length,
+                              })
+                            : leafName(app.root),
+                          size: folderSize.size,
+                          onOpen: () => {
+                            setWorkspaceSubView('folder');
+                            app.setActiveCategory('workspace');
+                          },
+                        }
+                      : null
+                  }
                   artifacts={app.workspaceArtifacts}
                   reclaimableBytes={app.cleanupPlan?.reclaimableSizeBytes ?? 0}
                   historyEntries={app.historyEntries}
                   error={app.workspaceMessage}
-                  onInspectArtifact={app.openWorkspaceArtifact}
+                  onInspectArtifact={(path) => {
+                    setWorkspaceSubView('artifacts');
+                    app.openWorkspaceArtifact(path);
+                  }}
                   onOpenHistory={app.openActivityHistory}
                   notice={<LowSpaceWarnings volumes={app.volumes} preferences={app.preferences} />}
                   cleanup={
@@ -431,16 +516,28 @@ export function AppShell() {
                   analysisReady={app.analysisResult !== null || app.workspaceArtifacts.length > 0}
                   onKeep={(path) => void app.handlePreferenceChange({ type: 'keep', path })}
                   error={app.workspaceMessage}
-                  scope={app.allWorkspaces ? '' : app.root}
+                  view={workspaceSubView}
+                  onViewChange={setWorkspaceSubView}
+                  severalFolders={app.allWorkspaces}
                   folders={
-                    app.allWorkspaces || app.root ? (
+                    app.allWorkspaces || app.root ? (view, toolbar) => (
                       <FolderBrowser
                         path={app.allWorkspaces ? null : app.root}
-                        busy={app.busyAction !== null}
+                        view={view}
+                        onViewChange={setWorkspaceSubView}
+                        explorations={explorations}
+                        busy={folderInUse}
                         onOpen={app.handleOpenPath}
                         onReviewRelated={reviewRelatedFiles}
+                        onTrashRunning={app.setCleaning}
+                        onTrashed={(result) => handleCleanupFinished(result, result !== null)}
+                        toolbar={toolbar}
+                        onMeasured={folderSize.keep}
+                        onStatus={setFolderStatus}
+                        initialSearch={folderSearch}
+                        onSearchTaken={() => setFolderSearch('')}
                       />
-                    ) : null
+                    ) : undefined
                   }
                   onReviewRelated={reviewRelatedFiles}
                   projectFacts={(root) => (
@@ -471,18 +568,6 @@ export function AppShell() {
                     ) : null
                   }
                 />
-              ) : null}
-
-              {app.activeCategory === 'explorer' ? (
-                <>
-                  <OutdatedNotice outdated={isExplorerOutdated} />
-                  <ExplorerView
-                    explorer={explorer}
-                    folders={app.scopePaths}
-                    busy={app.busyAction !== null}
-                    onReviewRelated={reviewRelatedFiles}
-                  />
-                </>
               ) : null}
 
               {app.activeCategory === 'dependencies' ? (
@@ -551,10 +636,7 @@ export function AppShell() {
                       list={relatedList}
                       onRunningChange={app.setCleaning}
                       onCleanupFinished={handleCleanupFinished}
-                      onSearch={(name) => {
-                        explorer.setInitialSearch(name);
-                        app.setActiveCategory('explorer');
-                      }}
+                      onSearch={searchFolder}
                     />
                   ) : null}
                   {cleanupSubView === 'leftovers' ? (
@@ -709,17 +791,31 @@ export function AppShell() {
               {app.allWorkspaces && showAnalyzeAction ? (
                 <span>{t('All saved workspaces')}</span>
               ) : app.root ? (
-                pathBreadcrumb(app.root).map((segment, index) => (
-                  <span key={`${segment}-${index}`}>
+                pathTrail(app.root).map((folder, index) => (
+                  <span key={folder}>
                     {index ? <span className="breadcrumb-separator">/</span> : null}
-                    {segment}
+                    {/* Elsewhere a press by accident would drop the results of the folder. */}
+                    {folderStatus !== null && folder !== app.root ? (
+                      <button
+                        type="button"
+                        title={folder}
+                        disabled={folderInUse}
+                        onClick={() => void app.handleOpenPath(folder).catch(() => undefined)}
+                      >
+                        {leafName(folder)}
+                      </button>
+                    ) : (
+                      leafName(folder)
+                    )}
                   </span>
                 ))
               ) : (
                 <span>{t('No workspace selected')}</span>
               )}
             </div>
-            {statusSummary ? <span className="statusbar-meta">{statusSummary}</span> : null}
+            <span className="statusbar-meta" aria-live="polite">
+              {folderStatus ?? statusSummary}
+            </span>
           </footer>
         </div>
 

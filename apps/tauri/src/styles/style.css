@@ -56,6 +56,12 @@
   --art-cache-top: #f3cf6b;
   --art-file: #c9c9d1;
   --art-file-fold: #a5a5b0;
+  --art-artifact-back: #3f9b6d;
+  --art-artifact-front: #74c69a;
+  --art-deep-back: #7f6bd0;
+  --art-deep-front: #a897ec;
+  --art-large: #ec8b7d;
+  --art-large-fold: #cf6152;
 
   --focus-ring: #1677b8;
   --scrollbar-thumb: rgba(113, 113, 122, 0.32);
@@ -130,6 +136,12 @@
   --art-cache-top: #e2b94a;
   --art-file: #83838f;
   --art-file-fold: #5d5d69;
+  --art-artifact-back: #2f8059;
+  --art-artifact-front: #52ad82;
+  --art-deep-back: #6a57b8;
+  --art-deep-front: #9080dc;
+  --art-large: #dc7667;
+  --art-large-fold: #a94c3f;
 
   --focus-ring: #38bdf8;
   --scrollbar-thumb: rgba(161, 161, 170, 0.26);
@@ -446,6 +458,31 @@
   border-radius: 6px;
   font-size: 12px;
   line-height: 1.45;
+}
+
+.kept-notice {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.kept-notice strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.kept-notice p {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin: 2px 0 0;
+}
+
+.kept-notice code {
+  color: var(--text-primary);
+  user-select: text;
 }
 
 .ui-banner-neutral {
@@ -816,6 +853,11 @@
   color: var(--border-strong);
 }
 
+.breadcrumb button:hover:not(:disabled) {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
+
 .statusbar-meta {
   flex: 0 0 auto;
   color: var(--text-muted);
@@ -835,6 +877,13 @@
   padding: 0 16px;
   border-bottom: 1px solid var(--border-subtle);
   background: var(--surface-subtle);
+}
+
+/* Every tab stays in sight. The controls move below them instead. */
+.workspace-view > .subnav-bar {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding-block: 5px;
 }
 
 .subnav-tabs {
@@ -1215,6 +1264,26 @@
 .art-file { fill: var(--art-file); }
 .art-file-fold { fill: var(--art-file-fold); }
 
+.art-tone-artifact {
+  --art-folder-back: var(--art-artifact-back);
+  --art-folder-front: var(--art-artifact-front);
+}
+
+.art-tone-deep {
+  --art-folder-back: var(--art-deep-back);
+  --art-folder-front: var(--art-deep-front);
+}
+
+.art-tone-large {
+  --art-file: var(--art-large);
+  --art-file-fold: var(--art-large-fold);
+}
+
+.art-tone-archive {
+  --art-file: var(--art-cache-top);
+  --art-file-fold: var(--art-cache-side);
+}
+
 .art-outline {
   fill: none;
   stroke: var(--text-muted);
@@ -1465,6 +1534,152 @@
   background: var(--accent-track);
 }
 
+/* One color per volume, for the bar and its legend. */
+[data-volume='system'] { --volume: var(--art-folder-back); }
+[data-volume='data'] { --volume: var(--art-large); }
+[data-volume='vm'] { --volume: var(--art-deep-front); }
+[data-volume='preboot'] { --volume: var(--art-file-fold); }
+[data-volume='recovery'] { --volume: var(--art-cache-top); }
+[data-volume='update'],
+[data-volume='backup'],
+[data-volume='other'] { --volume: var(--art-file); }
+
+.legend-swatch[data-volume] {
+  background: var(--volume);
+}
+
+.disk-bar {
+  display: flex;
+  gap: 1px;
+  height: 18px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--accent-track);
+}
+
+.disk-part {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 2px;
+  padding: 0;
+  border: 0;
+  background: var(--volume);
+}
+
+button.disk-part {
+  cursor: pointer;
+}
+
+button.disk-part:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: -2px;
+}
+
+/* Inset, so that they read as a part of the volume and not as another one. */
+.disk-folder,
+.disk-artifacts {
+  position: absolute;
+  inset: 5px auto 5px 5px;
+  min-width: 4px;
+  max-width: calc(100% - 10px);
+  border-radius: 3px;
+}
+
+.disk-folder,
+.disk-folder-swatch {
+  background: var(--art-large-fold);
+}
+
+.disk-artifacts,
+.disk-artifacts-swatch {
+  background: var(--art-artifact-front);
+}
+
+.disk-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.explained {
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: help;
+}
+
+.disk-legend-item {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.disk-legend-text {
+  display: grid;
+  gap: 1px;
+}
+
+.disk-legend-item strong {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.disk-legend-item small,
+.folder-share-row small {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.disk-tip,
+.disk-tip > span {
+  display: flex;
+  gap: 2px;
+}
+
+.disk-tip {
+  flex-direction: column;
+  padding: 2px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.disk-tip > span {
+  align-items: center;
+  gap: 5px;
+}
+
+.disk-tip strong {
+  font-weight: 600;
+}
+
+.disk-tip small {
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.folder-share-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.folder-share-row strong {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
 .overview-artifact-table {
   border: 1px solid var(--border-subtle);
   border-radius: 6px;
@@ -1592,6 +1807,11 @@
   color: var(--text-primary);
 }
 
+.subnav-tab .item-art-sm {
+  width: 15px;
+  height: 15px;
+}
+
 .filter-pill-count {
   color: var(--text-muted);
   font-size: 11px;
@@ -1680,6 +1900,10 @@
   padding: 8px 16px 0;
 }
 
+.workspace-banner-wrap + .workspace-table {
+  margin-top: 8px;
+}
+
 .workspace-layout {
   position: relative;
   display: grid;
@@ -1765,15 +1989,143 @@
 
 /* Two classes, so the artifact columns in the media queries do not apply. */
 .result-row.folder-row {
-  grid-template-columns: minmax(180px, 1fr) 110px 150px 320px;
-  min-width: 790px;
+  grid-template-columns: minmax(150px, 1fr) var(--fixed-columns);
+  gap: var(--column-gap);
+  min-width: calc(150px + var(--fixed-width) + 32px);
   cursor: default;
+}
+
+.folder-row:not(.result-row-header) {
+  min-height: 34px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+  border-bottom-color: transparent;
+}
+
+.folder-row > [role='columnheader'] {
+  position: relative;
+}
+
+/* Lies in the middle of the gap before its column. */
+.column-resizer {
+  position: absolute;
+  top: 50%;
+  left: -15px;
+  width: 11px;
+  height: 28px;
+  transform: translateY(-50%);
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.column-resizer::before {
+  position: absolute;
+  inset: 7px 5px;
+  background: var(--border-strong);
+  content: '';
+}
+
+.column-resizer:hover::before,
+.column-resizer:active::before,
+.column-resizer:focus-visible::before {
+  inset-block: 0;
+  background: var(--focus-ring);
+}
+
+.column-resizer:focus-visible {
+  outline: none;
+}
+
+.folder-row:not(.result-row-header) {
+  position: relative;
+}
+
+/* How much of the list one row takes. */
+.folder-share {
+  position: absolute;
+  inset: auto 16px 0;
+  height: 2px;
+  pointer-events: none;
+}
+
+.folder-share > span {
+  display: block;
+  height: 100%;
+  background: var(--accent-progress);
+  opacity: 0.5;
+}
+
+.result-kind {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.result-files {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-row .result-size-unknown {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.folder-row-hidden .item-art {
+  opacity: 0.5;
+}
+
+.trash-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 4px 16px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface-subtle);
+  font-size: 12px;
+}
+
+.trash-bar > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trash-bar > .icon-button {
+  margin-left: auto;
+}
+
+/* Only the row in use shows its actions. The keyboard reaches all of them.
+   They lie over the end of the row, so that no column stays empty for them. */
+.folder-actions {
+  position: absolute;
+  inset: 0 0 2px auto;
+  display: flex;
+  align-items: center;
+  padding: 0 8px 0 4px;
+  background: var(--surface-hover);
+  opacity: 0;
+}
+
+.folder-row:hover .folder-actions,
+.folder-actions:has(:focus-visible) {
+  opacity: 1;
 }
 
 .folder-name {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .folder-name .scope-open {
@@ -2439,48 +2791,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-}
-
-.explorer-trail {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-
-.explorer-trail button:hover {
-  text-decoration: underline;
-}
-
-.explorer-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.explorer-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  padding: 4px 10px;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.explorer-share {
-  position: absolute;
-  inset: auto 0 0;
-  height: 2px;
-}
-
-.explorer-share > span {
-  display: block;
-  height: 100%;
-  background: var(--accent-progress);
-  opacity: 0.5;
 }
 
 .cache-row-details > summary {
@@ -3291,6 +3601,15 @@
   border-radius: 6px;
   background: var(--surface-subtle);
   text-align: left;
+}
+
+.empty-state .reading-place {
+  overflow: hidden;
+  min-height: 16px;
+  max-width: 100%;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .empty-state p {
