@@ -30,6 +30,16 @@ describe('SavedWorkspaces', () => {
     expect(props.onAddFolder).toHaveBeenCalledWith('addWorkspace');
   });
 
+  it('explains itself only on request when nothing is saved', () => {
+    renderPanel([]);
+
+    const text = 'Add the folders that hold your projects to scan them together.';
+    expect(screen.getByRole('button', { name: 'Add folder' })).toBeEnabled();
+    expect(screen.queryByText(text)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: text }));
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
   it('tells folders with the same name apart and says when a size is partial', () => {
     renderPanel([
       { path: '/work/one/app', lastScan: { ...lastScan, partial: false } },

@@ -102,7 +102,10 @@ export function SavedWorkspaces(
   return (
     <section className="view-section" aria-labelledby="workspaces-heading">
       <div className="view-section-header">
-        <h2 id="workspaces-heading">{t('Saved workspaces')}</h2>
+        <div className="title-with-hint">
+          <h2 id="workspaces-heading">{t('Saved workspaces')}</h2>
+          <Hint text={t('Add the folders that hold your projects to scan them together.')} />
+        </div>
       </div>
       <ul className="item-grid" aria-label={t('Saved workspaces')}>
         {preferences.workspaces.map((workspace) => {
@@ -146,11 +149,6 @@ export function SavedWorkspaces(
           </button>
         </li>
       </ul>
-      {preferences.workspaces.length ? null : (
-        <p className="muted-copy">
-          {t('Add the folders that hold your projects to scan them together.')}
-        </p>
-      )}
     </section>
   );
 }
