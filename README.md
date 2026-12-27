@@ -321,10 +321,8 @@ comparison as unavailable instead of presenting a misleading new baseline.
 | Page | What it does |
 | --- | --- |
 | Overview | Volume capacity, everything that can be removed, last results, saved workspaces, kept and excluded folders, low-space warnings |
-| Workspace | Contents of the open folder with sizes, build output of your projects, reasons, facts about each project, goal selection, and cleanup |
-| Explorer | Largest folders and files of a folder you choose |
-| Dependencies | Inventory, installed size, and possibly unused dependencies |
-| Cleanup | Caches, related files, leftovers of removed applications (macOS), Docker, models and browsers, old files |
+| Workspace | Contents and largest items of the open folder, opening files with their application, build output of your projects, reasons, facts about each project, goal selection, and cleanup. Installed size, caches, inventory, and possibly unused dependencies of those projects |
+| Cleanup | For the whole computer: tool caches, crates and global packages, leftovers of removed applications and deleting applications (macOS), related files, Docker, models and browsers, old files |
 | Security | Supply chain, GitHub Actions, developer environment, and executable integrity, one by one or with **Run all checks** |
 | History | Past scans and cleanups, putting items back from the Trash, and artifact sizes over time |
 
@@ -332,7 +330,9 @@ Every page, explanation, and date is available in English, Korean, and Japanese.
 Reports of other tools, such as Docker or an analyzer, and the details of a
 malformed file stay as they are.
 
-Every check runs only when you ask, shows that it runs, and can be stopped. A
+The first scans for caches and leftovers start when you open their page. They
+only read, and never select or remove anything. Every other check runs only when
+you ask. Each one shows that it runs, and can be stopped. A
 stopped check says that it did not finish and never looks like a clean result.
 Changing the inactive age uses the sizes that are known, without a new scan.
 

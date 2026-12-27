@@ -23,7 +23,7 @@ const total = (allocatedBytes: number, partial = false): FolderTotal => ({
   },
 });
 
-type Props = { folder: string; active: boolean; automatic: boolean };
+type Props = { folder: string | null; active: boolean; automatic: boolean };
 const render = (initialProps: Props) =>
   renderHook(
     ({ folder, ...options }: Props) => useFolderSize(folder, { ...options, explored: null }),
@@ -85,4 +85,27 @@ it('says when it failed and takes a later result', async () => {
   expect(measureFolder).toHaveBeenCalledOnce();
   act(() => result.current.keep('/a', total(8)));
   expect(result.current.size.state).toBe('known');
+});
+
+it('knows each saved folder, and forgets one that changed inside another', async () => {
+  vi.mocked(measureFolder).mockImplementation(async (_folder, _id, onMeasured) => {
+    onMeasured({ path: '/a', footprint: total(30).footprint });
+    await Promise.resolve();
+    onMeasured({ path: '/b', footprint: total(40).footprint });
+    return total(70);
+  });
+  const { result, rerender } = render({ folder: null, active: true, automatic: true });
+  expect(result.current.sizeOf('/b')).toEqual({ state: 'measuring' });
+  await waitFor(() => expect(result.current.size.state).toBe('known'));
+  expect(result.current.sizeOf('/a')).toEqual({ state: 'known', bytes: 30, atLeast: false });
+  expect(result.current.sizeOf('/c')).toEqual({ state: 'unknown' });
+
+  rerender({ folder: '/b/project', active: false, automatic: true });
+  act(() => result.current.keep('/b/project', total(5)));
+  expect(result.current.sizeOf('/b/project')).toMatchObject({ bytes: 5 });
+  expect(result.current.sizeOf('/a')).toMatchObject({ bytes: 30 });
+  expect(result.current.sizeOf('/b')).toEqual({ state: 'unknown' });
+
+  act(() => result.current.clear());
+  expect(result.current.sizeOf('/a')).toEqual({ state: 'unknown' });
 });

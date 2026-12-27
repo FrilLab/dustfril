@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ColumnResizer } from '../../../components/ColumnResizer';
 import { PutBackButton, PutBackContext } from '../../../components/PutBackButton/PutBackButton';
 import { ReviewCleanupDialog } from '../../../components/ReviewCleanupDialog/ReviewCleanupDialog';
@@ -18,12 +18,14 @@ import {
 import { PathActions } from '../../../components/PathActions';
 import { SortableHeader } from '../../../components/SortableHeader/SortableHeader';
 import { Button } from '../../../components/ui/Button';
-import { Hint, IconButton } from '../../../components/ui/IconButton';
+import { Hint, IconButton, Tooltip, useTooltip } from '../../../components/ui/IconButton';
 import { KeptNotice } from '../components/KeptNotice';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { useTranslate } from '../../../i18n/language';
 import { translateMessage } from '../../../i18n/messages';
 import { formatBytes, formatCount, formatDate, formatDateShort } from '../../../lib/format';
+import { revealLabel } from '../../../lib/platform';
+import { fileOpener, openFile } from '../../../lib/tauri';
 import { gapNotice } from '../../../model/explorer';
 import {
   defaultFolderWidths,
@@ -44,10 +46,12 @@ import {
   type FolderSortColumn,
   type ResizableFolderColumn,
 } from '../../../model/folder';
-import type { FolderEntry, FolderTotal, FoundEntry } from '../../../types/folder';
+import { showToast } from '../../../model/toast';
+import type { FileOpener, FolderEntry, FolderTotal, FoundEntry } from '../../../types/folder';
+import type { StorageFootprint } from '../../../types/workflow';
 import { useMoveToTrash, type OnTrashed } from '../hooks/useMoveToTrash';
 import { useFolderBrowser } from '../hooks/useFolderBrowser';
-import type { WorkspaceSubView } from '../../../model/categories';
+import type { FolderSubView } from '../../../model/categories';
 import type { Explorations } from '../hooks/useExplorations';
 import { useExploredSearch, useKnownEntries } from '../hooks/useExplored';
 
@@ -59,8 +63,8 @@ type FolderBrowserProps = {
   /** The open folder, or null to list every saved workspace. */
   path: string | null;
   /** The folder itself, or the largest of everything inside. */
-  view: WorkspaceSubView;
-  onViewChange: (view: WorkspaceSubView) => void;
+  view: FolderSubView;
+  onViewChange: (view: FolderSubView) => void;
   explorations: Explorations;
   busy: boolean;
   /** Opens a folder in the path bar. Rejects when it cannot be opened. */
@@ -73,7 +77,11 @@ type FolderBrowserProps = {
   /** Places the controls of the list, for example beside the tabs. */
   toolbar?: (controls: ReactNode) => ReactNode;
   /** Hands over the size of the whole folder once it is measured. */
-  onMeasured?: (folder: string | null, total: FolderTotal) => void;
+  onMeasured?: (
+    folder: string | null,
+    total: FolderTotal,
+    listed: ReadonlyMap<string, StorageFootprint>,
+  ) => void;
   /** How much is listed, for the status bar. Null once the list is gone. */
   onStatus?: (status: string | null) => void;
   /** A name another page asked to look for, taken over once. */
@@ -109,7 +117,7 @@ export function FolderBrowser({
   const { listing, total } = browser;
   useEffect(() => {
     if (total && !total.cancelled) {
-      onMeasured?.(total.folder, total);
+      onMeasured?.(total.folder, total, browser.sizes);
     }
   }, [total]);
   const onPutBack = useContext(PutBackContext);
@@ -232,6 +240,21 @@ export function FolderBrowser({
       await onOpen(folder);
     } catch (invokeError) {
       onViewChange(view);
+      setOpenError(String(invokeError));
+    }
+  }
+
+  async function openInApplication(entry: FolderEntry) {
+    try {
+      setOpenError(null);
+      if ((await openFile(entry.path)) === 'revealed') {
+        showToast(
+          t('{name} could run a program when opened. It is shown in its folder instead.', {
+            name: entry.name,
+          }),
+        );
+      }
+    } catch (invokeError) {
       setOpenError(String(invokeError));
     }
   }
@@ -448,6 +471,7 @@ export function FolderBrowser({
                 tone={view === 'files' ? 'large' : undefined}
                 share={whole ? (entryBytes(entry, sizes) ?? 0) / whole : 0}
                 onOpen={() => void open(entry.path)}
+                onOpenFile={() => void openInApplication(entry)}
                 onReviewRelated={onReviewRelated}
                 trashBlocked={busy || trashing !== null}
                 // A saved workspace is more than one item in a list.
@@ -540,7 +564,10 @@ export function FolderBrowser({
     return [
       t('{count} files', { count: formatCount(footprint.files) }),
       t(footprint.partial ? '{size} or more in total' : '{size} in total', { size }),
-    ].join(' · ');
+      found?.cancelled ? t('Partial result') : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
   }
 }
 
@@ -554,6 +581,7 @@ function FolderRow({
   tone,
   share,
   onOpen,
+  onOpenFile,
   onReviewRelated,
   trashBlocked,
   onTrash,
@@ -570,12 +598,14 @@ function FolderRow({
   /** Between 0 and 1. */
   share: number;
   onOpen: () => void;
+  onOpenFile: () => void;
   onReviewRelated?: (path: string) => void;
   trashBlocked: boolean;
   onTrash?: () => void;
 }) {
   const t = useTranslate();
   const canOpen = entry.kind === 'directory' && entry.unmeasured !== 'unavailable';
+  const opensFile = entry.kind === 'file' && entry.unmeasured !== 'unavailable';
   const { label } = entry;
   const packed = label === 'installer' || label === 'archive';
   const name = (
@@ -587,7 +617,7 @@ function FolderRow({
 
   return (
     <div className={`result-row folder-row${entry.hidden ? ' folder-row-hidden' : ''}`} role="row">
-      <span className="folder-name" role="cell" title={entry.path}>
+      <span className="folder-name" role="cell" title={opensFile ? undefined : entry.path}>
         {entry.kind === 'directory' ? (
           <FolderArt small tone={label === 'projectArtifact' ? 'artifact' : undefined} />
         ) : (
@@ -603,6 +633,10 @@ function FolderRow({
           >
             {name}
           </button>
+        ) : opensFile ? (
+          <FileName entry={entry} onOpen={onOpenFile}>
+            {name}
+          </FileName>
         ) : (
           <span className="scope-open">{name}</span>
         )}
@@ -651,5 +685,79 @@ function FolderRow({
         <span style={{ width: `${Math.min(100, share * 100)}%` }} />
       </span>
     </div>
+  );
+}
+
+/** Opens the file, and says on hover which application does that. */
+function FileName({
+  entry,
+  onOpen,
+  children,
+}: {
+  entry: FolderEntry;
+  onOpen: () => void;
+  children: ReactNode;
+}) {
+  const t = useTranslate();
+  const ref = useRef<HTMLButtonElement>(null);
+  const tooltip = useTooltip(ref);
+  const [opener, setOpener] = useState<FileOpener | null>(null);
+  useEffect(() => {
+    if (!tooltip.open) {
+      return;
+    }
+    let current = true;
+    // Asked each time, since the application can be changed in between.
+    fileOpener(entry.path).then(
+      (answer) => current && setOpener(answer),
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [tooltip.open, entry.path]);
+
+  const action = !opener
+    ? null
+    : opener.runs
+      ? `${t(revealLabel())} · ${t('Opening it could run a program')}`
+      : opener.application
+        ? t('Open with {application}', { application: opener.application })
+        : t('Open with the default application');
+
+  return (
+    <>
+      <button
+        ref={ref}
+        type="button"
+        className="scope-open"
+        aria-label={t('Open {name}', { name: entry.name })}
+        aria-description={action ?? undefined}
+        onPointerEnter={tooltip.showLater}
+        onPointerLeave={tooltip.hide}
+        onPointerDown={tooltip.hide}
+        onFocus={(event) => event.currentTarget.matches(':focus-visible') && tooltip.show()}
+        onBlur={tooltip.hide}
+        onClick={(event) => {
+          // A double click opens it once.
+          if (event.detail < 2) {
+            onOpen();
+          }
+        }}
+      >
+        {children}
+      </button>
+      {tooltip.open ? (
+        <Tooltip
+          trigger={ref}
+          label={
+            <>
+              {action}
+              <small>{entry.path}</small>
+            </>
+          }
+        />
+      ) : null}
+    </>
   );
 }

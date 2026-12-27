@@ -79,7 +79,7 @@ describe('KnownVulnerabilities', () => {
   it('shows versions, threat, projects, and the official advisory', () => {
     show({ review: report });
 
-    const row = screen.getByText('lodash@4.17.15').closest('details')!;
+    const row = screen.getByText('lodash@4.17.15').closest('article')!;
     const text = within(row);
     expect(text.getByText('CVE-2021-23337 · GHSA-35jh-r3h4-6jhm')).toBeInTheDocument();
     expect(text.getByText('High')).toBeInTheDocument();
@@ -117,11 +117,56 @@ describe('KnownVulnerabilities', () => {
       },
     });
 
+    // Closed, the line still says how many there are and how severe they are.
+    const heading = screen.getByRole('button', { name: /^Known vulnerabilities/ });
+    expect(heading).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText(/@4\.17\.15$/)).toBeNull();
+    expect(heading.closest('.view-section-header')).toHaveTextContent(
+      /6Critical 1High 1Medium 1Low 1Unknown 2/,
+    );
+    fireEvent.click(heading);
+
     expect(screen.getAllByText(/@4\.17\.15$/).map((item) => item.textContent)).toEqual(
       ['malware', 'critical', 'high', 'medium', 'low', 'unknown'].map((id) => `${id}@4.17.15`),
     );
     expect(screen.getAllByText('General vulnerability')).toHaveLength(5);
     expect(screen.getAllByText('No patched version is known')).toHaveLength(6);
+  });
+
+  it('joins the vulnerabilities of one installed version and names the update', () => {
+    const spawn = (id: string, severity: Vulnerability['severity'], version: string) => ({
+      ...lodash,
+      id,
+      severity,
+      package: 'cross-spawn',
+      installedVersion: '7.0.6',
+      summary: `Problem ${id}`,
+      recommendedUpgrade: version,
+    });
+    show({
+      review: {
+        ...report,
+        vulnerabilities: [
+          spawn('one', 'High', '>= 7.0.7'),
+          lodash,
+          spawn('two', 'Critical', '>= 7.0.10'),
+        ],
+      },
+    });
+
+    // The heading counts vulnerabilities, not rows.
+    expect(
+      screen
+        .getByRole('button', { name: /^Known vulnerabilities/ })
+        .closest('.view-section-header'),
+    ).toHaveTextContent(/3Critical 1High 2/);
+    const row = within(screen.getByText('cross-spawn@7.0.6').closest('article')!);
+    expect(row.getByText('2 vulnerabilities')).toBeInTheDocument();
+    expect(row.getByText('Update that fixes all of them: >= 7.0.10')).toBeInTheDocument();
+    expect(row.getByText('Critical 1')).toBeInTheDocument();
+    expect(row.getByText('Problem one')).toBeInTheDocument();
+    expect(row.getAllByRole('button', { name: /Official advisory/ })).toHaveLength(2);
+    expect(screen.getByText('lodash@4.17.15')).toBeInTheDocument();
   });
 
   it('never presents a partial or empty lookup as clean', () => {
@@ -139,7 +184,7 @@ describe('KnownVulnerabilities', () => {
       errors: ['OSV.dev did not answer in time'],
     };
     const { unmount } = show({ review: partial });
-    expect(screen.getByText('Not checked (partial result)')).toBeInTheDocument();
+    expect(screen.getByText('Not checked (partial result): 5')).toBeInTheDocument();
     expect(screen.getByText('old/yarn.lock')).toBeInTheDocument();
     expect(screen.getByText('new/package.json')).toBeInTheDocument();
     expect(screen.getByText('Packages without an answer: 2')).toBeInTheDocument();
@@ -158,6 +203,19 @@ describe('KnownVulnerabilities', () => {
     expect(screen.getByText(clean)).toBeInTheDocument();
   });
 
+  it('says that it is partial while the list is closed', () => {
+    show({
+      review: {
+        ...report,
+        status: 'partial',
+        unsentPackages: 1,
+        vulnerabilities: ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ ...lodash, id })),
+      },
+    });
+    expect(screen.queryByText('lodash@4.17.15')).toBeNull();
+    expect(screen.getByText('Not checked (partial result): 1')).toBeVisible();
+  });
+
   it('tells a failure from a stopped lookup', () => {
     const { unmount } = show({ error: 'Vulnerability lookup failed: no connection' });
     expect(screen.getByRole('alert')).toHaveTextContent('This is not a clean result.');
@@ -166,7 +224,9 @@ describe('KnownVulnerabilities', () => {
 
     show({ error: 'Operation cancelled' });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByText(/The lookup was stopped/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Stopped' })).toHaveAccessibleDescription(
+      /No new result was produced/,
+    );
   });
 
   it('keeps a match whose details could not be loaded', () => {
@@ -198,7 +258,7 @@ describe('KnownVulnerabilities', () => {
       '권장 패치 버전',
       '영향받는 프로젝트',
       '공식 권고',
-      '미검사(부분 결과)',
+      '미검사(부분 결과): 1',
     ]) {
       expect(screen.getByText(text)).toBeInTheDocument();
     }

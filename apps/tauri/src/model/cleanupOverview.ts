@@ -4,7 +4,7 @@ import { OPERATION_CANCELLED } from './async';
 import type { LeftoverReview, Review, Verdict } from '../types/review';
 
 /** One of the checks the overview brings together, and the page that shows it. */
-export type CleanupCheckId = 'workspace' | 'caches' | 'leftovers';
+export type CleanupCheckId = 'workspace' | 'projectCaches' | 'caches' | 'leftovers';
 
 export type CleanupCheck = {
   id: CleanupCheckId;
@@ -17,6 +17,7 @@ export type CleanupCheck = {
 
 export const checkLabels: Record<CleanupCheckId, string> = {
   workspace: 'Workspace artifacts',
+  projectCaches: 'Project caches',
   caches: 'Developer caches',
   leftovers: 'Leftovers of removed applications',
 };
@@ -38,10 +39,12 @@ export const groupDetails: Partial<Record<Verdict, string>> = {
 
 type Scan<Result> = { running: boolean; error: string | null; review: Result | null };
 
-export function cacheCheck(scan: Scan<Review>, t: Translate): CleanupCheck {
-  return (
-    unfinished('caches', scan, t) ?? result('caches', scan.review!, scan.review!.warnings, t)
-  );
+export function cacheCheck(
+  id: 'projectCaches' | 'caches',
+  scan: Scan<Review>,
+  t: Translate,
+): CleanupCheck {
+  return unfinished(id, scan, t) ?? result(id, scan.review!, scan.review!.warnings, t);
 }
 
 export function leftoverCheck(scan: Scan<LeftoverReview>, t: Translate): CleanupCheck {

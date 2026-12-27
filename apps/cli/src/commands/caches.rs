@@ -44,6 +44,7 @@ fn review() -> DustResult<Review> {
             .map(|workspace| workspace.path)
             .collect(),
         exclusions: preferences.exclusions,
+        ..CacheScanRequest::default()
     };
     let terminal = std::io::stderr().is_terminal();
     let review =

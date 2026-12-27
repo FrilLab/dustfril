@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
 import { cancelOperation, continueReview } from '../../../lib/tauri';
+import { OPERATION_CANCELLED, STOPPED_WITHOUT_RESULT, STOPPED_WITH_PART, wasStopped } from '../../../model/async';
+import { showToast } from '../../../model/toast';
 import { withoutPaths } from '../../../model/selection';
 import type { Review, ReviewScanProgress } from '../../../types/review';
 import type { CleanupResultResponse } from '../../../types/workflow';
@@ -68,10 +70,16 @@ export function useReviewScan<Request, Result = Review, Progress = ReviewScanPro
         setReview(result);
         setReviewed(() => request);
         setScannedAt(Date.now());
+        if (wasStopped(result)) {
+          showToast(STOPPED_WITH_PART);
+        }
       }
     } catch (invokeError) {
       if (isCurrent()) {
         setError(String(invokeError));
+        if (String(invokeError) === OPERATION_CANCELLED) {
+          showToast(STOPPED_WITHOUT_RESULT);
+        }
       }
     } finally {
       if (isCurrent()) {

@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
 import { EmptyState } from '../../../components/EmptyState/EmptyState';
-import { FileArt, FolderArt, FolderIcon, SearchIcon } from '../../../components/icons';
+import { CacheArt, FileArt, FolderArt, FolderIcon, SearchIcon } from '../../../components/icons';
 import { ExportReport } from '../../../components/ExportReport';
 import { PathActions } from '../../../components/PathActions';
 import {
@@ -29,7 +29,11 @@ import {
   recommendationLabel,
   technologyLabel,
 } from '../../../model/presentation';
-import { workspaceSubViews, type WorkspaceSubView } from '../../../model/categories';
+import {
+  workspaceSubViews,
+  type FolderSubView,
+  type WorkspaceSubView,
+} from '../../../model/categories';
 import { artifactSelectionItem, type SelectionItem } from '../../../model/selection';
 import type {
   ArtifactAnalysis,
@@ -54,6 +58,7 @@ const tabArt: Record<WorkspaceSubView, ReactNode> = {
   all: <FolderArt small tone="deep" />,
   files: <FileArt small tone="large" />,
   installers: <FileArt small tone="archive" />,
+  dependencies: <CacheArt small />,
 };
 
 type WorkspaceViewProps = {
@@ -92,9 +97,11 @@ type WorkspaceViewProps = {
   onViewChange?: (view: WorkspaceSubView) => void;
   /** Lists the open folder. Its controls go into the bar with the tabs. */
   folders?: (
-    view: WorkspaceSubView,
+    view: FolderSubView,
     toolbar: (controls: ReactNode) => ReactNode,
   ) => ReactNode;
+  /** What the projects in the open folder installed, cached, and declare. */
+  dependencies?: ReactNode;
   /** Several folders are open. They cannot be looked through as one. */
   severalFolders?: boolean;
 };
@@ -104,7 +111,11 @@ export function WorkspaceView(props: WorkspaceViewProps) {
   const [sort, setSort] = useState<WorkspaceSortState>({ column: 'size', direction: 'desc' });
   const status = props.operationStatus ?? 'idle';
   const tabOptions = workspaceSubViews
-    .filter(({ id }) => !props.severalFolders || id === 'folder' || id === 'artifacts')
+    .filter(({ id }) =>
+      id === 'dependencies'
+        ? props.dependencies !== undefined
+        : !props.severalFolders || id === 'folder' || id === 'artifacts',
+    )
     .map((option) => ({ ...option, art: tabArt[option.id] }));
   const view: WorkspaceSubView = !props.folders
     ? 'artifacts'
@@ -232,6 +243,15 @@ export function WorkspaceView(props: WorkspaceViewProps) {
       </StatusBanner>
     </div>
   ) : null;
+
+  if (view === 'dependencies') {
+    return (
+      <div className="workspace-view">
+        {tabs(null)}
+        {props.dependencies}
+      </div>
+    );
+  }
 
   if (listsFolders && props.folders) {
     return (

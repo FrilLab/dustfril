@@ -20,6 +20,7 @@ export const ko: Record<string, string> = {
   'Possibly Unused': '미사용 가능성',
   Caches: '캐시',
   'Related Files': '관련 파일',
+  'Delete Apps': '앱 삭제',
   'Models & Browsers': '모델 및 브라우저',
   'Old Files': '오래된 파일',
   'Supply Chain': '공급망',
@@ -202,8 +203,8 @@ export const ko: Record<string, string> = {
   'Workspace artifacts': '작업 폴더 산출물',
   'Not scanned or not classified': '스캔 또는 분류하지 않음',
   Available: '사용 가능',
-  '{size} · artifacts: {count} · scanned {date}': '{size} · 산출물 {count}개 · {date} 스캔',
-  '{size} or more · artifacts: {count} · scanned {date}': '{size} 이상 · 산출물 {count}개 · {date} 스캔',
+  'Artifacts: {count}, {size} · scanned {date}': '산출물 {count}개, {size} · {date} 스캔',
+  'Artifacts: {count}, {size} or more · scanned {date}': '산출물 {count}개, {size} 이상 · {date} 스캔',
   'Add the folders that hold your projects to scan them together.': '프로젝트가 들어 있는 폴더를 추가하면 함께 스캔합니다.',
   'Choose Project…': '프로젝트 선택…',
   Protected: '보호됨',
@@ -226,7 +227,6 @@ export const ko: Record<string, string> = {
   'Asking OSV.dev about packages: {completed} of {total}':
     'OSV.dev에 패키지 조회 중: {total}개 중 {completed}개',
   'Loading advisories: {completed} of {total}': '보안 권고를 불러오는 중: {total}개 중 {completed}개',
-  'The lookup was stopped. No result was produced.': '조회를 중지했습니다. 결과가 없습니다.',
   'The vulnerability lookup failed. This is not a clean result.': '취약점 조회에 실패했습니다. 안전하다는 뜻이 아닙니다.',
   'Showing the previous result.': '이전 결과를 표시합니다.',
   'OSV.dev knows no vulnerability for the checked packages.': '검사한 패키지에서 OSV.dev에 등록된 취약점이 없습니다.',
@@ -244,6 +244,11 @@ export const ko: Record<string, string> = {
   'The package is affected, but the details could not be loaded.':
     '영향을 받는 패키지이지만 상세 정보를 불러오지 못했습니다.',
   'Recommended patched version': '권장 패치 버전',
+  '{count} vulnerabilities': '취약점 {count}개',
+  'Update that fixes all of them: {version}': '모두 해결되는 업데이트: {version}',
+  'No single update is known to fix all of them. Each one says what is known.':
+    '한 번에 모두 해결되는 버전은 확인되지 않았습니다. 항목별로 확인하세요.',
+  'Disk Usage': '용량 확인',
   'No patched version is known': '알려진 패치 버전 없음',
   'Affected projects': '영향받는 프로젝트',
   'Official advisory': '공식 권고',
@@ -301,6 +306,13 @@ export const ko: Record<string, string> = {
   '{size} or more in total': '전체 {size} 이상',
   '{size} in total': '전체 {size}',
   'Open {name}': '{name} 열기',
+  '{name} could run a program when opened. It is shown in its folder instead.':
+    '{name}은(는) 열면 프로그램이 실행될 수 있어 열지 않고 폴더에서 위치만 표시했습니다.',
+  'Opening it could run a program': '열면 프로그램이 실행될 수 있음',
+  'Open with {application}': '{application}에서 열기',
+  'Open with the default application': '기본 앱으로 열기',
+  'No application on this computer opens this file.': '이 파일을 열 수 있는 앱이 이 컴퓨터에 없습니다.',
+  'Only files can be opened.': '파일만 열 수 있습니다.',
   Hidden: '숨김',
   Link: '링크',
 
@@ -355,12 +367,10 @@ export const ko: Record<string, string> = {
   'Some folders could not be read, so sizes are minimums.': '일부 폴더를 읽지 못해 크기는 최솟값입니다.',
 
   // Operation states and progress
-  Ready: '준비됨',
   Loading: '불러오는 중',
   Complete: '완료',
   Partial: '일부 완료',
   Planned: '예정',
-  'No results': '결과 없음',
   Error: '오류',
   'Scan progress': '스캔 진행 상황',
   'Scanning…': '스캔 중…',
@@ -396,7 +406,6 @@ export const ko: Record<string, string> = {
   'Package manager': '패키지 관리자',
   'The latest scan failed: {error}. Showing the previous result until another scan completes.':
     '최근 스캔이 실패했습니다: {error}. 다시 스캔할 때까지 이전 결과를 표시합니다.',
-  'Ready for an explicit scan': '스캔 준비 완료',
 
   // Supply chain
   'Scan Supply Chain': '공급망 스캔',
@@ -439,8 +448,8 @@ export const ko: Record<string, string> = {
   'Missing lockfile': '락파일 없음',
   'Modified lockfile': '변경된 락파일',
   'Untracked lockfile': '추적하지 않는 락파일',
-  'Choose Scan Supply Chain to inspect the selected workspace. Navigating here does not start a scan.':
-    '공급망 스캔을 누르면 선택한 작업 폴더를 검사합니다. 이 화면을 여는 것만으로는 스캔하지 않습니다.',
+  'Checks the packages, scripts, and lockfiles of the open folder.':
+    '연 폴더의 패키지, 스크립트, 락파일을 검사합니다.',
   'Inspecting supply chain inputs': '공급망 검사 중',
   'DustFril is reading supported manifests and lockfiles and applying offline rules.':
     '지원하는 매니페스트와 락파일을 읽어 오프라인 규칙으로 검사하고 있습니다.',
@@ -566,8 +575,8 @@ export const ko: Record<string, string> = {
   'Reference name unavailable': '참조 이름을 알 수 없음',
   'Known sink': '노출 경로',
   'Supported sink': '지원하는 출력 경로',
-  'Choose Scan Workflows to inspect .github/workflows/*.yml and *.yaml files of the open folder and of every Git repository in it.':
-    '워크플로 스캔을 누르면 연 폴더와 그 안의 모든 Git 저장소에서 .github/workflows/*.yml, *.yaml 파일을 검사합니다.',
+  'Checks the workflow files of the open folder and of every Git repository in it.':
+    '연 폴더와 그 안의 Git 저장소에 있는 워크플로 파일을 검사합니다.',
   'Inspecting workflows': '워크플로 검사 중',
   'DustFril is parsing local workflow structure and applying supported static rules.':
     '로컬 워크플로 구조를 분석하고 지원하는 정적 규칙으로 검사하고 있습니다.',
@@ -643,7 +652,6 @@ export const ko: Record<string, string> = {
   'Dependency inventory failed': '의존성 목록을 불러오지 못함',
   'The inventory could not be read. A parse failure is not treated as zero dependencies.':
     '목록을 읽지 못했습니다. 읽기에 실패한 것을 의존성이 없는 것으로 처리하지 않습니다.',
-  'Inspect this workspace': '작업 폴더 검사',
   'Load the current dependency inventory, or compare it with the stored accepted baseline.':
     '현재 의존성 목록을 불러오거나 저장된 기준과 비교하세요.',
   Added: '추가됨',
@@ -681,17 +689,39 @@ export const ko: Record<string, string> = {
 
   // Installed size
   'Installed size': '설치 용량',
-  'Packages in your workspaces, crates Cargo downloaded, and global packages. This page only reports. To free space, use Workspace or Cleanup.':
-    '작업 폴더의 패키지, Cargo가 받은 크레이트, 전역 패키지입니다. 이 화면은 정보만 보여 줍니다. 공간을 확보하려면 작업 폴더나 정리를 이용하세요.',
   'Scanned {date}.': '{date}에 스캔했습니다.',
   'Measure Dependencies': '의존성 측정',
   'Measured {measured} of {total} packages…': '패키지 {total}개 중 {measured}개 측정함…',
   'Looking for installed packages…': '설치된 패키지를 찾는 중…',
-  'Measured only when you ask': '요청할 때만 측정합니다',
-  'Add a workspace first': '먼저 작업 폴더를 추가하세요',
+  'This starts when the running work is finished.': '진행 중인 작업이 끝나면 시작합니다.',
+  'Report views': '정보 화면',
+  'Crates and global packages': '크레이트와 전역 패키지',
+  'What Cargo, npm, and Bun downloaded for every project, one by one. This list only reports.':
+    'Cargo, npm, Bun이 모든 프로젝트에서 함께 쓰려고 받아 둔 것을 하나씩 보여 줍니다. 이 목록은 정보만 보여 줍니다.',
+  'No crates or global packages were found.': '크레이트나 전역 패키지를 찾지 못했습니다.',
+  'Part of the Cargo caches above.': '위 Cargo 캐시에 이미 포함된 용량입니다.',
+  'Open a folder first': '먼저 폴더를 여세요',
+  'Project caches': '프로젝트 캐시',
+  'Project Caches': '프로젝트 캐시',
+  'Scan Project Caches': '프로젝트 캐시 스캔',
+  'No project in the open folder has a cache that DustFril knows.':
+    '열어 둔 폴더의 프로젝트에는 DustFril이 아는 캐시가 없습니다.',
+  'They can be created again. Clean them under Artifacts.': '다시 만들 수 있습니다. ‘산출물’에서 정리하세요.',
+  'They may still be needed elsewhere. See the caches under Cleanup.':
+    '다른 곳에서 아직 필요할 수 있습니다. ‘정리’의 캐시를 확인하세요.',
+  'The open folder: its files, artifacts, and dependencies': '열어 둔 폴더의 파일, 산출물, 의존성',
+  'For the whole computer: caches, leftovers, and applications': '컴퓨터 전체의 캐시, 앱이 남긴 파일, 설치된 앱',
+  'Dependencies & Caches': '의존성과 캐시',
+  'Caches and stores that package managers and build tools such as Cargo, npm, Gradle, Xcode, Go, and CocoaPods share between all projects. Scanning only reads folder sizes.':
+    'Cargo, npm, Gradle, Xcode, Go, CocoaPods 같은 패키지 관리자와 빌드 도구가 모든 프로젝트에서 함께 쓰는 캐시입니다. 스캔은 폴더 크기만 읽습니다.',
+  'Caches that build tools keep inside the projects of the open folder, such as .next/cache and .gradle. Scanning only reads folder sizes.':
+    '.next/cache나 .gradle처럼, 빌드 도구가 열어 둔 폴더의 프로젝트 안에 두는 캐시입니다. 스캔은 폴더 크기만 읽습니다.',
+  'Node.js packages installed in the open folder. This page only reports. To free space, remove their folders under Artifacts. Shared downloads are under Cleanup.':
+    '열어 둔 폴더에 설치된 Node.js 패키지입니다. 이 화면은 정보만 보여 줍니다. 공간을 확보하려면 ‘산출물’에서 해당 폴더를 지우세요. 함께 쓰는 다운로드는 ‘정리’에 있습니다.',
+  'DustFril looks for files that no installed application claims and decides which of them can go. Only file names and records on this Mac are read.':
+    '설치된 앱 중 어느 것도 쓰지 않는 파일을 찾아, 지워도 되는지 판단합니다. 이 Mac에 있는 파일 이름과 기록만 읽습니다.',
   'Package metadata and file sizes are read. No package manager is started.':
     '패키지 메타데이터와 파일 크기만 읽습니다. 패키지 관리자를 실행하지 않습니다.',
-  'The scan was stopped, so sizes are minimums.': '스캔을 중지해서 크기는 최솟값입니다.',
   'No installed Node.js packages were found.': '설치된 Node.js 패키지를 찾지 못했습니다.',
   'Global {manager} packages': '{manager} 전역 패키지',
   'DustFril cannot tell whether you still use these and never removes them. To remove one yourself:':
@@ -716,7 +746,6 @@ export const ko: Record<string, string> = {
   Notes: '비고',
   'Downloaded crates': '다운로드한 크레이트',
   '{size} in {count} crates': '크레이트 {count}개, {size}',
-  'Shared by every project.': '모든 프로젝트가 공유합니다.',
   'Use is unknown, because not every scanned project has a readable lockfile.':
     '스캔한 프로젝트 중 읽을 수 있는 락파일이 없는 것이 있어 사용 여부를 알 수 없습니다.',
   '{size} is not recorded in the {count} lockfiles of your workspaces. Projects elsewhere, installed tools, and offline builds may still need it.':
@@ -743,8 +772,6 @@ export const ko: Record<string, string> = {
   'The latest scan failed: {error}. The result below is from the previous completed scan.':
     '최근 스캔이 실패했습니다: {error}. 아래는 이전에 완료한 스캔 결과입니다.',
   Checked: '확인함',
-  '{count} tool checked': '도구 {count}개 확인함',
-  '{count} tools checked': '도구 {count}개 확인함',
   'Path / content changes': '경로 / 내용 변경',
   'Signature review': '서명 확인 필요',
   'Not resolved': '찾지 못함',
@@ -755,7 +782,6 @@ export const ko: Record<string, string> = {
   'No signature result is available because the target could not be inspected.':
     '대상을 검사하지 못해 서명 결과가 없습니다.',
   'Signature evidence': '서명 정보',
-  'Ready to inspect': '검사 준비 완료',
   'Run an explicit scan to establish or compare the local executable-integrity baseline.':
     '스캔을 실행하면 로컬 무결성 기준을 만들거나 비교합니다.',
   'Inspecting developer tools': '개발 도구 검사 중',
@@ -863,7 +889,6 @@ export const ko: Record<string, string> = {
   'Choose a File or Application': '파일 또는 앱 선택',
   'Choose File or App': '파일 또는 앱 선택',
   'Looking for related files…': '관련 파일을 찾는 중…',
-  'Choose an item to inspect': '확인할 항목을 선택하세요',
   'DustFril looks only at documented locations. It never searches your disk for similar names.':
     '문서에 나온 위치만 확인합니다. 디스크에서 비슷한 이름을 검색하지 않습니다.',
   'version {version}': '버전 {version}',
@@ -944,17 +969,15 @@ export const ko: Record<string, string> = {
   'Review related files': '관련 파일 검토',
   'Choose or drop an application, project, file, or folder to see what belongs to it. The item you choose is never selected for you.':
     '앱, 프로젝트, 파일, 폴더를 선택하거나 끌어다 놓으면 함께 정리할 수 있는 항목을 보여 줍니다. 선택한 항목 자체는 자동으로 체크하지 않습니다.',
-  'Show applications': '앱 목록 보기',
+  'All applications': '앱 목록',
   'Drop the item to review its related files.': '놓으면 관련 파일을 검토합니다.',
   'Drop to open this folder': '놓으면 이 폴더를 엽니다',
   'Another folder can be opened when the running work is finished.':
     '진행 중인 작업이 끝나면 다른 폴더를 열 수 있습니다.',
   'Drop one item at a time.': '한 번에 하나만 끌어다 놓으세요.',
-  'Drop an item here or pick an application below. DustFril looks only at documented locations. It never searches your disk for similar names.':
-    '여기에 항목을 끌어다 놓거나 아래에서 앱을 고르세요. DustFril은 정해진 위치만 확인하며, 비슷한 이름을 찾아 디스크를 검색하지 않습니다.',
   'Installed applications': '설치된 앱',
   'Search applications': '앱 검색',
-  'Measure sizes': '크기 측정',
+  'Recently changed first': '최근 변경 순서',
   'Reading installed applications…': '설치된 앱을 읽는 중…',
   'Applications can only be listed on macOS.': '앱 목록은 macOS에서만 볼 수 있습니다.',
   '{path} could not be read.': '{path}을(를) 읽을 수 없습니다.',
@@ -1120,7 +1143,6 @@ export const ko: Record<string, string> = {
   'Comparison unavailable': '비교할 수 없음',
 
   // Panels that other pages show with the shared components
-  'Caches are measured only when you ask': '캐시는 요청할 때만 측정합니다',
   'Scanning reads folder sizes. Nothing is changed or sent anywhere.':
     '스캔은 폴더 크기만 읽습니다. 아무것도 바꾸거나 전송하지 않습니다.',
   'No caches were found': '캐시를 찾지 못했습니다',
@@ -1130,13 +1152,8 @@ export const ko: Record<string, string> = {
   Leftovers: '남은 파일',
   Leftover: '남은 파일',
   'Leftovers of removed applications': '삭제한 앱이 남긴 파일',
-  'DustFril looks for files that no installed application claims and decides which of them can go.':
-    '설치된 앱 중 어느 것도 쓰지 않는 파일을 찾아, 지워도 되는지 판단합니다.',
   'Look for leftovers': '남은 파일 찾기',
   'Looking for leftovers…': '남은 파일을 찾는 중…',
-  'Nothing was looked for yet': '아직 찾아보지 않았습니다',
-  'Only file names and records on this Mac are read. Nothing is changed or sent anywhere.':
-    '이 Mac에 있는 파일 이름과 기록만 읽습니다. 아무것도 바꾸거나 외부로 보내지 않습니다.',
   'No leftovers were found': '남은 파일이 없습니다',
   'Every item in the checked folders belongs to something that is installed.':
     '확인한 폴더의 항목은 모두 설치된 앱의 것입니다.',
@@ -1473,6 +1490,14 @@ export const ko: Record<string, string> = {
   'What can be removed': '지울 수 있는 것',
   'Check everything': '전체 확인',
   'Check everything again': '전체 다시 확인',
+  '{current} of {total}': '{total}개 중 {current}번째',
+  'Holds all images and volumes. Never delete it yourself.':
+    '모든 이미지와 볼륨이 들어 있습니다. 직접 지우지 마세요.',
+  'Executable integrity summary': '실행 파일 무결성 요약',
+  Advisory: '보안 권고',
+  'Pick the app to delete. Its settings, caches, and data are listed with it.':
+    '삭제할 앱을 고르세요. 설정, 캐시, 데이터도 함께 보여 줍니다.',
+  'Drop an item here, or choose one.': '항목을 여기로 끌어다 놓거나 선택하세요.',
   'Nothing is changed or sent anywhere.': '확인만 합니다. 아무것도 바꾸거나 전송하지 않습니다.',
   'You stopped the check, so there may be more than what is shown.': '확인을 중지했습니다. 표시된 것보다 더 있을 수 있습니다.',
   'Not every check is complete, so there may be more than what is shown.':
@@ -1481,12 +1506,16 @@ export const ko: Record<string, string> = {
   'Not checked yet': '아직 확인하지 않음',
   'Checking…': '확인 중…',
   'Nothing found': '없음',
+  'Item': '항목',
+  'Found in': '찾은 곳',
+  'Still checking': '확인하는 중',
+  'Not fully checked': '다 확인하지 못함',
+  'Everything, by where it was found:': '전체를 찾은 곳별로:',
+  'Found in:': '찾은 곳:',
   'Nothing found so far': '아직 발견되지 않음',
   '{name}: {size} in {count}': '{name}: {count}개, {size}',
   'These can go, but something may still need them. Read what happens afterwards first.':
     '지울 수 있지만 아직 필요할 수 있습니다. 지운 뒤 어떻게 되는지 먼저 읽어 보세요.',
-  'Caches and stores of package managers and build tools such as Cargo, npm, Gradle, Xcode, Go, and CocoaPods, and caches inside the projects of your workspaces.':
-    'Cargo, npm, Gradle, Xcode, Go, CocoaPods 같은 패키지 관리자와 빌드 도구의 캐시, 그리고 작업 폴더 프로젝트 안의 캐시입니다.',
 
   // Overview of what can be removed, states
   'Not complete': '일부만 확인함',
@@ -1498,6 +1527,16 @@ export const ko: Record<string, string> = {
     'Finder에서 표시해 먼저 안을 확인하세요. 그다음 Finder에서 휴지통으로 옮기세요.',
 
   // Stopping, progress, and errors
+  'Other projects may rely on some of these items.': '다른 프로젝트가 이 항목 중 일부를 쓰고 있을 수 있습니다.',
+  "DustFril's saved state is deleted immediately. It does not go to the Trash.":
+    'DustFril이 저장한 상태는 바로 삭제됩니다. 휴지통으로 가지 않습니다.',
+  'Partial result': '일부만 표시',
+  'Earlier result': '이전 결과',
+  'Changed since': '이후 변경됨',
+  'The scan was stopped. Only what was measured until then is shown, and sizes are minimums.':
+    '스캔을 중지했습니다. 그때까지 측정한 것만 표시하며, 크기는 최솟값입니다.',
+  'The scan was stopped. Only the caches measured until then are shown.':
+    '스캔을 중지했습니다. 그때까지 측정한 캐시만 표시합니다.',
   'Stopped': '중지됨',
   'Stopped before it finished. No new result was produced.': '끝나기 전에 중지했습니다. 새 결과는 없습니다.',
   'The latest check was stopped. The result below is from the check before it.':
@@ -1511,9 +1550,6 @@ export const ko: Record<string, string> = {
   'Primary navigation': '주요 메뉴',
   'Color theme': '화면 색상',
   'Storage summary, largest artifacts, and recent activity': '용량 요약, 가장 큰 산출물, 최근 활동',
-  'Analyzed project artifacts, ecosystem filters, and cleanup controls': '분석한 프로젝트 산출물, 생태계 필터, 정리 설정',
-  'Lockfile inventory, installed size, and possibly unused dependencies': '락파일 목록, 설치 용량, 쓰지 않을 수 있는 의존성',
-  'Developer caches and what belongs to a project, file, or application': '개발 도구 캐시와 프로젝트·파일·앱에 딸린 파일',
   'Offline supply-chain, GitHub Actions, and executable integrity inspection':
     '오프라인 공급망, GitHub Actions, 실행 파일 무결성 검사',
   'Workspace activity log and generated-artifact snapshot history': '작업 폴더 활동 기록과 산출물 스냅샷 기록',
@@ -1535,7 +1571,6 @@ export const ko: Record<string, string> = {
   'Found': '찾음',
   'Not found': '찾지 못함',
   'Copy command': '명령 복사',
-  'Copy': '복사',
   'Unknown size': '크기 알 수 없음',
   'Context': '컨텍스트',
   '{name} (not on this computer)': '{name} (이 컴퓨터가 아님)',
@@ -1577,7 +1612,6 @@ export const ko: Record<string, string> = {
   'Large archives and installers': '큰 압축 파일과 설치 파일',
   'Files over 20 MB. An archive can be the only copy of its contents. Reveal it in Finder to check it.':
     '20MB가 넘는 파일입니다. 압축 파일에 든 내용이 유일한 사본일 수 있습니다. Finder에서 열어 확인하세요.',
-  'The scan was stopped, so this list is incomplete.': '스캔을 중지해 목록이 완전하지 않습니다.',
   'Inspect {project} {artifact}': '{project} {artifact} 자세히 보기',
   'Storage unavailable:': '용량을 알 수 없음:',
   'No storage summary was returned for this analysis.': '이 분석에서는 용량 요약을 받지 못했습니다.',
@@ -1592,9 +1626,7 @@ export const ko: Record<string, string> = {
     '이 폴더를 지원하는 분석 도구가 없습니다. package.json이나 Cargo.toml이 있는 프로젝트를 선택하세요.',
   'Unused can mean three things': '‘쓰지 않음’에는 세 가지 뜻이 있습니다',
   'Generated folders of old projects': '오래된 프로젝트의 생성된 폴더',
-  'They can be created again. Clean them on the Workspace page.': '다시 만들 수 있습니다. 작업 폴더 페이지에서 정리하세요.',
   'Shared downloads that no known lockfile records': '알려진 락파일에 기록되지 않은 공유 다운로드',
-  'They may still be needed elsewhere. See Installed Size.': '다른 곳에서 아직 필요할 수 있습니다. ‘설치 용량’을 확인하세요.',
   'Declared dependencies your code may not use': '코드가 쓰지 않을 수 있는 선언된 의존성',
   'They are listed here as advice for a code review, not as a way to free space.':
     '공간을 비우기 위한 것이 아니라 코드 검토를 위한 참고 자료로 여기에 표시합니다.',
@@ -2170,6 +2202,7 @@ export const ja: Record<string, string> = {
   'Possibly Unused': '未使用の可能性',
   Caches: 'キャッシュ',
   'Related Files': '関連ファイル',
+  'Delete Apps': 'アプリの削除',
   'Models & Browsers': 'モデルとブラウザ',
   'Old Files': '古いファイル',
   'Supply Chain': 'サプライチェーン',
@@ -2352,8 +2385,8 @@ export const ja: Record<string, string> = {
   'Workspace artifacts': 'ワークスペースの生成物',
   'Not scanned or not classified': '未スキャンまたは未分類',
   Available: '空き',
-  '{size} · artifacts: {count} · scanned {date}': '{size} · 生成物{count}件 · {date}にスキャン',
-  '{size} or more · artifacts: {count} · scanned {date}': '{size}以上 · 生成物{count}件 · {date}にスキャン',
+  'Artifacts: {count}, {size} · scanned {date}': '生成物{count}件、{size} · {date}にスキャン',
+  'Artifacts: {count}, {size} or more · scanned {date}': '生成物{count}件、{size}以上 · {date}にスキャン',
   'Add the folders that hold your projects to scan them together.': 'プロジェクトのあるフォルダを追加すると、まとめてスキャンします。',
   'Choose Project…': 'プロジェクトを選択…',
   Protected: '保護',
@@ -2376,7 +2409,6 @@ export const ja: Record<string, string> = {
   'Asking OSV.dev about packages: {completed} of {total}':
     'OSV.devにパッケージを照会中: {total}件中{completed}件',
   'Loading advisories: {completed} of {total}': 'アドバイザリを読み込み中: {total}件中{completed}件',
-  'The lookup was stopped. No result was produced.': '照会を中止しました。結果はありません。',
   'The vulnerability lookup failed. This is not a clean result.': '脆弱性の照会に失敗しました。安全という意味ではありません。',
   'Showing the previous result.': '前回の結果を表示しています。',
   'OSV.dev knows no vulnerability for the checked packages.':
@@ -2394,6 +2426,11 @@ export const ja: Record<string, string> = {
   'General vulnerability': '一般的な脆弱性',
   'The package is affected, but the details could not be loaded.': '影響を受けるパッケージですが、詳細を読み込めませんでした。',
   'Recommended patched version': '推奨される修正バージョン',
+  '{count} vulnerabilities': '脆弱性 {count} 件',
+  'Update that fixes all of them: {version}': 'すべてを修正する更新: {version}',
+  'No single update is known to fix all of them. Each one says what is known.':
+    'すべてを一度に修正するバージョンは確認できていません。項目ごとに確認してください。',
+  'Disk Usage': '容量の確認',
   'No patched version is known': '修正バージョンは不明です',
   'Affected projects': '影響を受けるプロジェクト',
   'Official advisory': '公式アドバイザリ',
@@ -2451,6 +2488,13 @@ export const ja: Record<string, string> = {
   '{size} or more in total': '合計{size}以上',
   '{size} in total': '合計{size}',
   'Open {name}': '{name}を開く',
+  '{name} could run a program when opened. It is shown in its folder instead.':
+    '{name} は開くとプログラムが実行される可能性があるため、開かずにフォルダー内の場所だけを表示しました。',
+  'Opening it could run a program': '開くとプログラムが実行される可能性があります',
+  'Open with {application}': '{application} で開く',
+  'Open with the default application': '既定のアプリで開く',
+  'No application on this computer opens this file.': 'このファイルを開けるアプリがこのコンピューターにありません。',
+  'Only files can be opened.': '開けるのはファイルだけです。',
   Hidden: '隠し',
   Link: 'リンク',
 
@@ -2505,12 +2549,10 @@ export const ja: Record<string, string> = {
   'Some folders could not be read, so sizes are minimums.': '読み取れないフォルダがあるため、サイズは最小値です。',
 
   // Operation states and progress
-  Ready: '準備完了',
   Loading: '読み込み中',
   Complete: '完了',
   Partial: '一部完了',
   Planned: '予定',
-  'No results': '結果なし',
   Error: 'エラー',
   'Scan progress': 'スキャンの進行状況',
   'Scanning…': 'スキャン中…',
@@ -2546,7 +2588,6 @@ export const ja: Record<string, string> = {
   'Package manager': 'パッケージマネージャー',
   'The latest scan failed: {error}. Showing the previous result until another scan completes.':
     '最新のスキャンに失敗しました: {error}。次のスキャンが完了するまで、前回の結果を表示します。',
-  'Ready for an explicit scan': 'スキャンの準備ができました',
 
   // Supply chain
   'Scan Supply Chain': 'サプライチェーンをスキャン',
@@ -2590,8 +2631,8 @@ export const ja: Record<string, string> = {
   'Missing lockfile': 'ロックファイルなし',
   'Modified lockfile': '変更されたロックファイル',
   'Untracked lockfile': '追跡されていないロックファイル',
-  'Choose Scan Supply Chain to inspect the selected workspace. Navigating here does not start a scan.':
-    '「サプライチェーンをスキャン」を押すと、選択したワークスペースを検査します。この画面を開くだけではスキャンは始まりません。',
+  'Checks the packages, scripts, and lockfiles of the open folder.':
+    '開いているフォルダのパッケージ、スクリプト、ロックファイルを検査します。',
   'Inspecting supply chain inputs': 'サプライチェーンを検査中',
   'DustFril is reading supported manifests and lockfiles and applying offline rules.':
     '対応するマニフェストとロックファイルを読み込み、オフラインのルールで検査しています。',
@@ -2717,8 +2758,8 @@ export const ja: Record<string, string> = {
   'Reference name unavailable': '参照名は不明',
   'Known sink': '出力先',
   'Supported sink': '対応する出力先',
-  'Choose Scan Workflows to inspect .github/workflows/*.yml and *.yaml files of the open folder and of every Git repository in it.':
-    'ワークフローをスキャンを選ぶと、開いているフォルダとその中のすべてのGitリポジトリの.github/workflows/*.ymlと*.yamlを検査します。',
+  'Checks the workflow files of the open folder and of every Git repository in it.':
+    '開いているフォルダとその中の Git リポジトリにあるワークフローを検査します。',
   'Inspecting workflows': 'ワークフローを検査中',
   'DustFril is parsing local workflow structure and applying supported static rules.':
     'ローカルのワークフロー構造を解析し、対応する静的ルールで検査しています。',
@@ -2794,7 +2835,6 @@ export const ja: Record<string, string> = {
   'Dependency inventory failed': '依存関係の一覧を読み込めませんでした',
   'The inventory could not be read. A parse failure is not treated as zero dependencies.':
     '一覧を読み取れませんでした。解析の失敗を、依存関係がないものとは見なしません。',
-  'Inspect this workspace': 'ワークスペースを検査',
   'Load the current dependency inventory, or compare it with the stored accepted baseline.':
     '現在の依存関係の一覧を読み込むか、保存済みの基準と比較してください。',
   Added: '追加',
@@ -2831,17 +2871,39 @@ export const ja: Record<string, string> = {
 
   // Installed size
   'Installed size': 'インストール容量',
-  'Packages in your workspaces, crates Cargo downloaded, and global packages. This page only reports. To free space, use Workspace or Cleanup.':
-    'ワークスペースのパッケージ、Cargoがダウンロードしたクレート、グローバルパッケージです。この画面は表示だけを行います。容量を空けるには、ワークスペースまたはクリーンアップを使ってください。',
   'Scanned {date}.': '{date}にスキャンしました。',
   'Measure Dependencies': '依存関係を測定',
   'Measured {measured} of {total} packages…': 'パッケージ{total}件中{measured}件を測定しました…',
   'Looking for installed packages…': 'インストール済みのパッケージを探しています…',
-  'Measured only when you ask': '指示したときだけ測定します',
-  'Add a workspace first': '先にワークスペースを追加してください',
+  'This starts when the running work is finished.': '実行中の処理が終わると始まります。',
+  'Report views': '情報の画面',
+  'Crates and global packages': 'クレートとグローバルパッケージ',
+  'What Cargo, npm, and Bun downloaded for every project, one by one. This list only reports.':
+    'Cargo、npm、Bunがすべてのプロジェクト用にダウンロードしたものを一つずつ表示します。この一覧は表示だけを行います。',
+  'No crates or global packages were found.': 'クレートやグローバルパッケージは見つかりませんでした。',
+  'Part of the Cargo caches above.': '上のCargoキャッシュに含まれている容量です。',
+  'Open a folder first': '先にフォルダを開いてください',
+  'Project caches': 'プロジェクトのキャッシュ',
+  'Project Caches': 'プロジェクトのキャッシュ',
+  'Scan Project Caches': 'プロジェクトのキャッシュをスキャン',
+  'No project in the open folder has a cache that DustFril knows.':
+    '開いているフォルダのプロジェクトに、DustFrilが認識できるキャッシュはありません。',
+  'They can be created again. Clean them under Artifacts.': 'もう一度作成できます。「生成物」でクリーンアップしてください。',
+  'They may still be needed elsewhere. See the caches under Cleanup.':
+    '別の場所でまだ必要かもしれません。「クリーンアップ」のキャッシュを確認してください。',
+  'The open folder: its files, artifacts, and dependencies': '開いているフォルダのファイル、生成物、依存関係',
+  'For the whole computer: caches, leftovers, and applications': 'コンピュータ全体のキャッシュ、残ったファイル、アプリ',
+  'Dependencies & Caches': '依存関係とキャッシュ',
+  'Caches and stores that package managers and build tools such as Cargo, npm, Gradle, Xcode, Go, and CocoaPods share between all projects. Scanning only reads folder sizes.':
+    'Cargo、npm、Gradle、Xcode、Go、CocoaPodsなどのパッケージマネージャーとビルドツールが、すべてのプロジェクトで共有するキャッシュです。スキャンではフォルダのサイズだけを読み取ります。',
+  'Caches that build tools keep inside the projects of the open folder, such as .next/cache and .gradle. Scanning only reads folder sizes.':
+    '.next/cacheや.gradleのように、ビルドツールが開いているフォルダのプロジェクト内に置くキャッシュです。スキャンではフォルダのサイズだけを読み取ります。',
+  'Node.js packages installed in the open folder. This page only reports. To free space, remove their folders under Artifacts. Shared downloads are under Cleanup.':
+    '開いているフォルダにインストールされたNode.jsパッケージです。この画面は表示だけを行います。容量を空けるには「生成物」でそのフォルダを削除してください。共有のダウンロードは「クリーンアップ」にあります。',
+  'DustFril looks for files that no installed application claims and decides which of them can go. Only file names and records on this Mac are read.':
+    'インストール済みのどのアプリのものでもないファイルを探し、削除してよいか判断します。このMacのファイル名と記録だけを読み取ります。',
   'Package metadata and file sizes are read. No package manager is started.':
     'パッケージのメタデータとファイルサイズだけを読み取ります。パッケージマネージャーは起動しません。',
-  'The scan was stopped, so sizes are minimums.': 'スキャンを停止したため、サイズは最小値です。',
   'No installed Node.js packages were found.': 'インストール済みのNode.jsパッケージは見つかりませんでした。',
   'Global {manager} packages': '{manager}のグローバルパッケージ',
   'DustFril cannot tell whether you still use these and never removes them. To remove one yourself:':
@@ -2866,7 +2928,6 @@ export const ja: Record<string, string> = {
   Notes: '備考',
   'Downloaded crates': 'ダウンロード済みのクレート',
   '{size} in {count} crates': 'クレート{count}件、{size}',
-  'Shared by every project.': 'すべてのプロジェクトで共有しています。',
   'Use is unknown, because not every scanned project has a readable lockfile.':
     '読み取れるロックファイルがないプロジェクトがあるため、使用中かどうかは不明です。',
   '{size} is not recorded in the {count} lockfiles of your workspaces. Projects elsewhere, installed tools, and offline builds may still need it.':
@@ -2893,8 +2954,6 @@ export const ja: Record<string, string> = {
   'The latest scan failed: {error}. The result below is from the previous completed scan.':
     '最新のスキャンに失敗しました: {error}。以下は前回完了したスキャンの結果です。',
   Checked: '確認済み',
-  '{count} tool checked': 'ツール{count}件を確認',
-  '{count} tools checked': 'ツール{count}件を確認',
   'Path / content changes': 'パス / 内容の変更',
   'Signature review': '署名の確認が必要',
   'Not resolved': '見つかりません',
@@ -2905,7 +2964,6 @@ export const ja: Record<string, string> = {
   'No signature result is available because the target could not be inspected.':
     '対象を検査できなかったため、署名の結果はありません。',
   'Signature evidence': '署名の情報',
-  'Ready to inspect': '検査の準備ができました',
   'Run an explicit scan to establish or compare the local executable-integrity baseline.':
     'スキャンを実行すると、ローカルの整合性の基準を作成または比較します。',
   'Inspecting developer tools': '開発ツールを検査中',
@@ -3012,7 +3070,6 @@ export const ja: Record<string, string> = {
   'Choose a File or Application': 'ファイルまたはアプリを選択',
   'Choose File or App': 'ファイルまたはアプリを選択',
   'Looking for related files…': '関連ファイルを探しています…',
-  'Choose an item to inspect': '調べる項目を選んでください',
   'DustFril looks only at documented locations. It never searches your disk for similar names.':
     '文書化された場所だけを確認します。似た名前をディスクから探すことはありません。',
   'version {version}': 'バージョン{version}',
@@ -3095,17 +3152,15 @@ export const ja: Record<string, string> = {
   'Review related files': '関連ファイルを確認',
   'Choose or drop an application, project, file, or folder to see what belongs to it. The item you choose is never selected for you.':
     'アプリ、プロジェクト、ファイル、フォルダを選ぶかドロップすると、それに属する項目を表示します。選んだ項目自体は自動では選択しません。',
-  'Show applications': 'アプリの一覧を表示',
+  'All applications': 'アプリの一覧',
   'Drop the item to review its related files.': 'ドロップすると関連ファイルを確認します。',
   'Drop to open this folder': 'ドロップするとこのフォルダを開きます',
   'Another folder can be opened when the running work is finished.':
     '実行中の処理が終わると、別のフォルダを開けます。',
   'Drop one item at a time.': '一度に1つだけドロップしてください。',
-  'Drop an item here or pick an application below. DustFril looks only at documented locations. It never searches your disk for similar names.':
-    'ここに項目をドロップするか、下からアプリを選んでください。DustFrilは決まった場所だけを確認し、似た名前をディスクから検索することはありません。',
   'Installed applications': 'インストール済みのアプリ',
   'Search applications': 'アプリを検索',
-  'Measure sizes': 'サイズを測定',
+  'Recently changed first': '最近変更された順',
   'Reading installed applications…': 'インストール済みのアプリを読み込んでいます…',
   'Applications can only be listed on macOS.': 'アプリの一覧はmacOSでのみ表示できます。',
   '{path} could not be read.': '{path}を読み込めませんでした。',
@@ -3271,7 +3326,6 @@ export const ja: Record<string, string> = {
   'Comparison unavailable': '比較できません',
 
   // Panels that other pages show with the shared components
-  'Caches are measured only when you ask': 'キャッシュは指示したときだけ測定します',
   'Scanning reads folder sizes. Nothing is changed or sent anywhere.':
     'スキャンではフォルダのサイズだけを読み取ります。変更や送信は行いません。',
   'No caches were found': 'キャッシュは見つかりませんでした',
@@ -3281,13 +3335,8 @@ export const ja: Record<string, string> = {
   Leftovers: '残ったファイル',
   Leftover: '残ったファイル',
   'Leftovers of removed applications': '削除したアプリが残したファイル',
-  'DustFril looks for files that no installed application claims and decides which of them can go.':
-    'インストール済みのどのアプリのものでもないファイルを探し、削除してよいか判断します。',
   'Look for leftovers': '残ったファイルを探す',
   'Looking for leftovers…': '残ったファイルを探しています…',
-  'Nothing was looked for yet': 'まだ探していません',
-  'Only file names and records on this Mac are read. Nothing is changed or sent anywhere.':
-    'このMacのファイル名と記録だけを読み取ります。何も変更せず、外部にも送信しません。',
   'No leftovers were found': '残ったファイルはありません',
   'Every item in the checked folders belongs to something that is installed.':
     '確認したフォルダの項目は、すべてインストール済みのアプリのものです。',
@@ -3623,6 +3672,14 @@ export const ja: Record<string, string> = {
   'What can be removed': '削除できるもの',
   'Check everything': 'すべて確認',
   'Check everything again': 'すべてもう一度確認',
+  '{current} of {total}': '{total}件中{current}件目',
+  'Holds all images and volumes. Never delete it yourself.':
+    'すべてのイメージとボリュームが入っています。自分で削除しないでください。',
+  'Executable integrity summary': '実行ファイルの整合性の概要',
+  Advisory: 'アドバイザリ',
+  'Pick the app to delete. Its settings, caches, and data are listed with it.':
+    '削除するアプリを選んでください。設定、キャッシュ、データも一緒に表示します。',
+  'Drop an item here, or choose one.': '項目をここにドロップするか、選択してください。',
   'Nothing is changed or sent anywhere.': '確認するだけです。何も変更せず、どこにも送信しません。',
   'You stopped the check, so there may be more than what is shown.': '確認を停止しました。表示されているもの以外にもある可能性があります。',
   'Not every check is complete, so there may be more than what is shown.':
@@ -3631,12 +3688,16 @@ export const ja: Record<string, string> = {
   'Not checked yet': 'まだ確認していません',
   'Checking…': '確認中…',
   'Nothing found': '見つかりませんでした',
+  'Item': '項目',
+  'Found in': '見つかった場所',
+  'Still checking': '確認中',
+  'Not fully checked': 'すべては確認できていません',
+  'Everything, by where it was found:': '見つかった場所ごとの合計:',
+  'Found in:': '見つかった場所:',
   'Nothing found so far': '今のところ見つかっていません',
   '{name}: {size} in {count}': '{name}: {count}項目、{size}',
   'These can go, but something may still need them. Read what happens afterwards first.':
     '削除できますが、まだ必要な場合があります。削除後にどうなるかを先に読んでください。',
-  'Caches and stores of package managers and build tools such as Cargo, npm, Gradle, Xcode, Go, and CocoaPods, and caches inside the projects of your workspaces.':
-    'Cargo、npm、Gradle、Xcode、Go、CocoaPodsなどのパッケージマネージャーとビルドツールのキャッシュ、およびワークスペースのプロジェクト内のキャッシュです。',
 
   // Overview of what can be removed, states
   'Not complete': '一部のみ確認',
@@ -3648,6 +3709,16 @@ export const ja: Record<string, string> = {
     'Finderで表示して、まず中身を確認してください。その後、Finderでゴミ箱に入れてください。',
 
   // Stopping, progress, and errors
+  'Other projects may rely on some of these items.': '他のプロジェクトがこれらの項目の一部を使っている可能性があります。',
+  "DustFril's saved state is deleted immediately. It does not go to the Trash.":
+    'DustFril が保存した状態はすぐに削除されます。ゴミ箱には入りません。',
+  'Partial result': '一部のみ',
+  'Earlier result': '前回の結果',
+  'Changed since': 'その後に変更あり',
+  'The scan was stopped. Only what was measured until then is shown, and sizes are minimums.':
+    'スキャンを中止しました。それまでに測定したものだけを表示し、サイズは最小値です。',
+  'The scan was stopped. Only the caches measured until then are shown.':
+    'スキャンを中止しました。それまでに測定したキャッシュだけを表示しています。',
   'Stopped': '中止しました',
   'Stopped before it finished. No new result was produced.': '完了する前に中止しました。新しい結果はありません。',
   'The latest check was stopped. The result below is from the check before it.':
@@ -3661,12 +3732,6 @@ export const ja: Record<string, string> = {
   'Primary navigation': 'メインメニュー',
   'Color theme': '配色',
   'Storage summary, largest artifacts, and recent activity': '容量の概要、大きな生成物、最近の履歴',
-  'Analyzed project artifacts, ecosystem filters, and cleanup controls':
-    '分析したプロジェクトの生成物、エコシステムのフィルタ、クリーンアップの設定',
-  'Lockfile inventory, installed size, and possibly unused dependencies':
-    'ロックファイルの一覧、インストール容量、未使用の可能性がある依存関係',
-  'Developer caches and what belongs to a project, file, or application':
-    '開発ツールのキャッシュと、プロジェクト・ファイル・アプリに関連するファイル',
   'Offline supply-chain, GitHub Actions, and executable integrity inspection':
     'オフラインのサプライチェーン、GitHub Actions、実行ファイルの整合性の検査',
   'Workspace activity log and generated-artifact snapshot history': 'ワークスペースの履歴と生成物のスナップショット履歴',
@@ -3688,7 +3753,6 @@ export const ja: Record<string, string> = {
   'Found': '検出',
   'Not found': '見つかりません',
   'Copy command': 'コマンドをコピー',
-  'Copy': 'コピー',
   'Unknown size': 'サイズ不明',
   'Context': 'コンテキスト',
   '{name} (not on this computer)': '{name} (このコンピュータではありません)',
@@ -3731,7 +3795,6 @@ export const ja: Record<string, string> = {
   'Large archives and installers': '大きなアーカイブとインストーラ',
   'Files over 20 MB. An archive can be the only copy of its contents. Reveal it in Finder to check it.':
     '20 MB を超えるファイルです。アーカイブの中身が唯一のコピーかもしれません。Finder で表示して確認してください。',
-  'The scan was stopped, so this list is incomplete.': 'スキャンを中止したため、この一覧は不完全です。',
   'Inspect {project} {artifact}': '{project} {artifact} の詳細を見る',
   'Storage unavailable:': '容量を取得できません:',
   'No storage summary was returned for this analysis.': 'この分析では容量の概要を取得できませんでした。',
@@ -3746,9 +3809,7 @@ export const ja: Record<string, string> = {
     'このフォルダに対応する分析ツールはありません。package.json または Cargo.toml があるプロジェクトを選んでください。',
   'Unused can mean three things': '「未使用」には 3 つの意味があります',
   'Generated folders of old projects': '古いプロジェクトの生成されたフォルダ',
-  'They can be created again. Clean them on the Workspace page.': 'もう一度作成できます。ワークスペースのページでクリーンアップしてください。',
   'Shared downloads that no known lockfile records': '既知のロックファイルに記録がない共有ダウンロード',
-  'They may still be needed elsewhere. See Installed Size.': '別の場所でまだ必要かもしれません。「インストール容量」を確認してください。',
   'Declared dependencies your code may not use': 'コードが使っていない可能性がある宣言済みの依存関係',
   'They are listed here as advice for a code review, not as a way to free space.':
     '容量を空けるためではなく、コードレビューの参考としてここに表示します。',

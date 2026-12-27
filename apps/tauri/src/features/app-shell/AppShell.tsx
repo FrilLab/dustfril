@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
+import { IconButton, StopButton } from '../../components/ui/IconButton';
 import { GoalSelect } from '../../components/GoalSelect';
-import { OutdatedNotice, UpdateNotice } from '../../components/OperationNotice';
+import { ScanMark, UpdateNotice } from '../../components/OperationNotice';
 import { PutBackContext } from '../../components/PutBackButton/PutBackButton';
 import { ReviewCleanupDialog } from '../../components/ReviewCleanupDialog/ReviewCleanupDialog';
 import { useListState } from '../../components/ReviewList/useListState';
 import { ScanProgressBar } from '../../components/ScanProgressBar/ScanProgressBar';
 import { Sidebar } from '../../components/Sidebar/Sidebar';
 import { SubNavTabs } from '../../components/ui/SubNavTabs';
+import { ViewSwitch } from '../../components/ui/ViewSwitch';
 import { useTranslate } from '../../i18n/language';
 import { translateMessage, translatePathError } from '../../i18n/messages';
 import { formatBytes, formatCount } from '../../lib/format';
@@ -29,15 +31,17 @@ import {
   cleanupSubViews,
   dependencySubViews,
   historySubViews,
+  reportSubViews,
   securitySubViews,
   workspaceSubViews,
   type CleanupSubView,
   type DependencySubView,
+  type ReportSubView,
   type SecuritySubView,
   type SidebarCategory,
   type WorkspaceSubView,
 } from '../../model/categories';
-import { Button } from '../../components/ui/Button';
+import { ToastMessage } from '../../components/ToastMessage';
 import { StatusBanner } from '../../components/ui/StatusBanner';
 import {
   cacheCheck,
@@ -49,15 +53,18 @@ import { coverageNotice } from '../../model/workspaces';
 import { operationData } from '../../model/async';
 import { isBelow } from '../../model/folder';
 import { leafName, pathTrail } from '../../model/presentation';
-import { mentionsPath } from '../../model/selection';
+import { isInside, mentionsPath } from '../../model/selection';
+import type { DependencyStorage } from '../../types/dependencyStorage';
 import type { LeftoverReview, Review } from '../../types/review';
 import type { CleanupResultResponse } from '../../types/workflow';
 import { AppHeader } from './components/AppHeader';
 import { CleanupOverview } from './components/CleanupOverview';
 import { ProjectFacts, type ProjectPage } from './components/ProjectFacts';
+import { SharedDownloads } from './components/SharedDownloads';
 import { LowSpaceWarnings, SavedWorkspaces, ScopeSettings } from './components/ScopePanel';
 import { useCleanupOverview } from './hooks/useCleanupOverview';
 import { defaultIntegrityTools, useExecutableIntegrity } from './hooks/useExecutableIntegrity';
+import { useAutomaticScan } from './hooks/useAutomaticScan';
 import { useSequence } from './hooks/useSequence';
 import { useAppState } from './hooks/useAppState';
 import { useDiskLayout } from './hooks/useDiskLayout';
@@ -76,7 +83,7 @@ import { GithubActionsView } from './views/GithubActionsView';
 import { HistoryView } from './views/HistoryView';
 import { useShortcuts } from './hooks/useShortcuts';
 import { CommandPalette, type Command } from '../../components/CommandPalette';
-import { FolderArt } from '../../components/icons';
+import { FolderArt, CheckListIcon } from '../../components/icons';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 import { OverviewView } from './views/OverviewView';
 import { DockerView, OldFilesView, ToolStoresView } from './views/InventoryViews';
@@ -100,15 +107,20 @@ export function AppShell() {
   const executableIntegrity = useExecutableIntegrity();
   const explorations = useExplorations();
   const caches = useCleanableScan(reviewDeveloperCaches);
+  const projectCaches = useCleanableScan(reviewDeveloperCaches);
   const related = useCleanableScan(reviewRelated);
   const leftovers = useCleanableScan(reviewLeftovers, leftoverPart);
   // Selections and filters outlive a page change.
   const cacheList = useListState(caches.review);
+  const projectCacheList = useListState(projectCaches.review);
   const relatedList = useListState(related.review);
   const leftoverList = useListState(leftovers.review?.review ?? null);
   /** What cleanups removed, for results that do not follow them. */
   const [removed, setRemoved] = useState<RemovedPath[]>([]);
-  const dependencyStorage = useReviewScan(scanDependencyStorage);
+  const installed = useReviewScan(scanDependencyStorage);
+  const downloads = useReviewScan(scanDependencyStorage);
+  /** The shared downloads changed, or the user asked for them, at this time. */
+  const [downloadsDue, setDownloadsDue] = useState({ at: 0, asked: false });
   const docker = useReviewScan(inspectDocker);
   const toolStores = useReviewScan(listToolStores);
   const oldFiles = useReviewScan(listOldFiles);
@@ -119,8 +131,21 @@ export function AppShell() {
   const vulnerabilities = useReviewScan(scanVulnerabilities);
   // A lookup belongs to one folder.
   useEffect(() => vulnerabilities.clear(), [app.root]);
-  const [dependencySubView, setDependencySubView] = useState<DependencySubView>('inventory');
+  const [dependencySubView, setDependencySubView] = useState<DependencySubView>('storage');
   const [cleanupSubView, setCleanupSubView] = useState<CleanupSubView>('caches');
+  const [reportSubView, setReportSubView] = useState<ReportSubView>('docker');
+
+  /** What the Workspace shows: the open folder, or every saved one. */
+  const savedPaths = app.preferences.workspaces.map(({ path }) => path);
+  const openPaths = app.allWorkspaces ? savedPaths : [app.root].filter(Boolean);
+  const scanProjectCaches = () =>
+    projectCaches.scan({ workspaces: openPaths, scope: 'projects' });
+  const scanCaches = () => caches.scan({ workspaces: [], scope: 'shared' });
+  // What was measured inside one folder says nothing about the next one.
+  useEffect(() => {
+    projectCaches.clear();
+    installed.clear();
+  }, [openPaths.join('\n')]);
 
   const cleanupOverview = useCleanupOverview(
     [
@@ -133,12 +158,14 @@ export function AppShell() {
         reviewId: app.cleanupPlan?.reviewId ?? null,
         notice: coverageNotice(app.coverage, t),
       }),
-      cacheCheck(caches, t),
+      cacheCheck('projectCaches', projectCaches, t),
+      cacheCheck('caches', caches, t),
       leftoverCheck(leftovers, t),
     ],
     [
       { run: app.handleAnalyzeWorkspace, stop: app.stopScan },
-      { run: () => caches.scan({ workspaces: app.scopePaths }), stop: caches.stop },
+      { run: scanProjectCaches, stop: projectCaches.stop },
+      { run: scanCaches, stop: caches.stop },
       { run: () => leftovers.scan(), stop: leftovers.stop },
     ],
     [app.cleanupPlan],
@@ -183,9 +210,6 @@ export function AppShell() {
 
   const onOverview = app.activeCategory === 'overview';
   const diskLayout = useDiskLayout(app.root || (app.scopePaths[0] ?? ''), onOverview, app.volume);
-  const openPaths = app.allWorkspaces
-    ? app.preferences.workspaces.map(({ path }) => path)
-    : [app.root].filter(Boolean);
   const folderSize = useFolderSize(workspaceState.scope, {
     active: onOverview && openPaths.length > 0,
     // The home folder takes long, and macOS asks for access to parts of it.
@@ -195,21 +219,33 @@ export function AppShell() {
     explored: explorations.of(workspaceState.scope),
   });
 
+  function openDependencies(view: DependencySubView) {
+    setDependencySubView(view);
+    setWorkspaceSubView('dependencies');
+    app.setActiveCategory('workspace');
+  }
+
   /** Opens the page where the items of a check can be reviewed and removed. */
-  function openCheck(check: CleanupCheckId) {
+  function openCheck(check: CleanupCheckId, path?: string) {
     if (check === 'workspace') {
       setWorkspaceSubView('artifacts');
+      if (path) {
+        app.openWorkspaceArtifact(path);
+      } else {
+        app.setActiveCategory('workspace');
+      }
+    } else if (check === 'projectCaches') {
+      openDependencies('caches');
     } else {
       setCleanupSubView(check);
+      app.setActiveCategory('caches');
     }
-    app.setActiveCategory(check === 'workspace' ? 'workspace' : 'caches');
   }
 
   function openProjectPage(page: ProjectPage, root: string) {
     if (page === 'unused') {
       setUnusedProject(root);
-      setDependencySubView('unused');
-      app.setActiveCategory('dependencies');
+      openDependencies('unused');
     } else if (page === 'artifact-history') {
       app.setHistorySubView('artifact-history');
       app.setActiveCategory('history');
@@ -239,6 +275,8 @@ export function AppShell() {
     }
   }
 
+  const cleanable = [caches, projectCaches, related, leftovers];
+
   /** Checks again what a cleanup or a restore touched. Nothing waits for it. */
   function followChanges(readingsHold = false) {
     if (!readingsHold) {
@@ -247,16 +285,28 @@ export function AppShell() {
     }
     void app.refreshAfterCleanup();
     void app.updateWorkspace();
-    [caches, related, leftovers].forEach((scan) => void scan.update());
+    cleanable.forEach((scan) => void scan.update());
   }
 
   /** `null` stands for a cleanup whose outcome is not known. */
   function handleCleanupFinished(result: CleanupResultResponse | null, readingsHold = false) {
     if (result) {
       app.dropCleaned(result);
-      [caches, related, leftovers].forEach((scan) => scan.drop(result));
+      cleanable.forEach((scan) => scan.drop(result));
       const at = Date.now();
+      const shared = downloadFolders(downloads.review);
+      if (
+        result.deletedPaths.some((path) =>
+          shared.some(
+            (folder) => path === folder || isInside(path, folder) || isInside(folder, path),
+          ),
+        )
+      ) {
+        setDownloadsDue((due) => ({ ...due, at }));
+      }
       setRemoved((known) => [...known, ...result.deletedPaths.map((path) => ({ path, at }))]);
+    } else {
+      setDownloadsDue((due) => ({ ...due, at: Date.now() }));
     }
     followChanges(readingsHold);
   }
@@ -285,6 +335,49 @@ export function AppShell() {
   // The message is about one attempt, not about the next page or folder.
   useEffect(() => folderDrop.clearError(), [app.root, app.activeCategory]);
 
+  // The global pages only read, so they start on their own. A running overview
+  // check gets to the same scans by itself.
+  const onCleanup = app.activeCategory === 'caches';
+  const readingWaits = app.cleanupBlocked || cleanupOverview.running;
+  const cachesWait = useAutomaticScan({
+    shown: onCleanup && cleanupSubView === 'caches',
+    blocked: readingWaits,
+    scan: caches,
+    start: scanCaches,
+  });
+  const leftoversWait = useAutomaticScan({
+    shown: onCleanup && cleanupSubView === 'leftovers',
+    blocked: readingWaits,
+    scan: leftovers,
+    start: () => leftovers.scan(),
+  });
+  useAutomaticScan({
+    shown:
+      onCleanup && cleanupSubView === 'caches' && caches.review !== null && !caches.running,
+    blocked: readingWaits,
+    scan: downloads,
+    outdated: downloads.scannedAt !== null && downloadsDue.at > downloads.scannedAt,
+    start: () => {
+      // macOS asks for access to parts of the home folder, and reading all of
+      // it takes long. Without it, the use of a crate stays unknown.
+      const readsHome = savedPaths.some(
+        (path) => path === app.home || isBelow(app.home ?? '', path),
+      );
+      void downloads.scan({
+        workspaces: readsHome && !downloadsDue.asked ? [] : savedPaths,
+        scope: 'shared',
+      });
+    },
+  });
+  function scanCachesAgain() {
+    setDownloadsDue({ at: Date.now(), asked: true });
+    if (downloads.running || downloads.error !== null) {
+      // It starts again after the caches, also if it failed before.
+      downloads.clear();
+    }
+    void scanCaches();
+  }
+
   /** Every page and every check that can be started. Removing is not one of them. */
   function commands(): Command[] {
     const pages = t('Pages');
@@ -307,8 +400,14 @@ export function AppShell() {
       ...cleanupSubViews.map(({ id, label }) =>
         page('caches', label, () => setCleanupSubView(id)),
       ),
+      ...reportSubViews.map(({ id, label }) =>
+        page('caches', label, () => {
+          setCleanupSubView('other');
+          setReportSubView(id);
+        }),
+      ),
       ...dependencySubViews.map(({ id, label }) =>
-        page('dependencies', label, () => setDependencySubView(id)),
+        page('workspace', label, () => openDependencies(id)),
       ),
       ...securitySubViews.map(({ id, label }) =>
         page('security', label, () => app.setSecuritySubView(id)),
@@ -334,7 +433,7 @@ export function AppShell() {
         run: () => {
           setCleanupSubView('caches');
           app.setActiveCategory('caches');
-          void caches.scan({ workspaces: app.scopePaths });
+          scanCachesAgain();
         },
       },
       {
@@ -356,24 +455,30 @@ export function AppShell() {
   const isOutdated = (result: unknown, since: number | null) =>
     since !== null && removed.some(({ path, at }) => at > since && mentionsPath(result, path));
 
-  const showAnalyzeAction =
+  const allowAll =
     app.activeCategory === 'overview' || app.activeCategory === 'workspace';
   const busyLabel =
     busyActionLabel(app.busyAction, executableIntegrity.running) ??
-    (app.workspaceUpdating || caches.updating || related.updating || leftovers.updating
+    (app.workspaceUpdating || cleanable.some(({ updating }) => updating)
       ? 'Checking changed items again…'
       : explorations.reading && app.activeCategory !== 'workspace'
         ? 'Reading the folder…'
         : null);
   const scanNotice = coverageNotice(app.coverage, t);
   // The Overview says it beside the check that it belongs to.
-  const notice = app.activeCategory === 'workspace' ? scanNotice : null;
+  const notice =
+    app.activeCategory === 'workspace' && !app.coverage?.cancelled ? scanNotice : null;
   const statusSummary = app.analysisResult
     ? `${t(app.workspaceArtifacts.length === 1 ? '{count} artifact' : '{count} artifacts', { count: formatCount(app.workspaceArtifacts.length) })} · ${formatBytes(app.analysisResult.totalSizeBytes)}`
     : null;
 
   return (
-    <PutBackContext.Provider value={() => followChanges()}>
+    <PutBackContext.Provider
+      value={() => {
+        setDownloadsDue((due) => ({ ...due, at: Date.now() }));
+        followChanges();
+      }}
+    >
       <main className="app-shell">
         <Sidebar
           entries={app.sidebarEntries}
@@ -396,12 +501,12 @@ export function AppShell() {
                     ? { stop: explorations.stop, stopping: explorations.reading.stopping }
                     : null))
             }
-            showAnalyzeAction={showAnalyzeAction}
-            analyzeIsSecondary={app.activeCategory === 'overview'}
+            // On the Overview, "Check everything" includes the analysis.
+            showAnalyzeAction={app.activeCategory === 'workspace'}
             canAnalyze={app.canAnalyze}
             workspaces={app.preferences.workspaces.map(({ path }) => path)}
             allWorkspaces={app.allWorkspaces}
-            allowAll={showAnalyzeAction}
+            allowAll={allowAll}
             onSelectScope={app.handleSelectScope}
             onOpenPath={app.handleOpenPath}
             onBrowse={app.handleBrowse}
@@ -485,6 +590,7 @@ export function AppShell() {
                   <SavedWorkspaces
                     preferences={app.preferences}
                     busy={folderInUse}
+                    sizeOf={folderSize.sizeOf}
                     onOpenWorkspace={app.handleSelectScope}
                     onAddFolder={(kind) => void app.handleAddFolder(kind)}
                     onChange={(change) => void app.handlePreferenceChange(change)}
@@ -539,6 +645,52 @@ export function AppShell() {
                       />
                     ) : undefined
                   }
+                  dependencies={
+                    <ViewSwitch
+                      label="Dependency views"
+                      options={dependencySubViews}
+                      value={dependencySubView}
+                      onChange={setDependencySubView}
+                    >
+                      {dependencySubView === 'storage' ? (
+                        <DependencyStorageView
+                          outdated={isOutdated(installed.review, installed.scannedAt)}
+                          scan={installed}
+                          workspaces={openPaths}
+                          busy={app.busyAction !== null}
+                        />
+                      ) : null}
+                      {dependencySubView === 'caches' ? (
+                        <DeveloperCacheView
+                          kind="projects"
+                          scan={projectCaches}
+                          onScan={scanProjectCaches}
+                          busy={app.cleanupBlocked || !openPaths.length}
+                          list={projectCacheList}
+                          onRunningChange={app.setCleaning}
+                          onCleanupFinished={handleCleanupFinished}
+                        />
+                      ) : null}
+                      {dependencySubView === 'unused' ? (
+                        <UnusedDependenciesView
+                          key={unusedProject}
+                          root={app.root}
+                          initialProject={unusedProject}
+                          busy={app.busyAction !== null}
+                        />
+                      ) : null}
+                      {dependencySubView === 'inventory' ? (
+                        <DependenciesView
+                          root={app.root}
+                          operation={app.dependencyOperation}
+                          busy={app.busyAction !== null}
+                          onLoad={app.handleLoadDependencyInventory}
+                          onCompare={app.handleCompareDependencyBaseline}
+                          onAccept={app.handleAcceptDependencyBaseline}
+                        />
+                      ) : null}
+                    </ViewSwitch>
+                  }
                   onReviewRelated={reviewRelatedFiles}
                   projectFacts={(root) => (
                     <ProjectFacts
@@ -570,47 +722,6 @@ export function AppShell() {
                 />
               ) : null}
 
-              {app.activeCategory === 'dependencies' ? (
-                <div className="security-shell">
-                  <SubNavTabs
-                    label="Dependency views"
-                    options={dependencySubViews}
-                    value={dependencySubView}
-                    onChange={setDependencySubView}
-                  />
-                  {dependencySubView === 'inventory' ? (
-                    <DependenciesView
-                      root={app.root}
-                      operation={app.dependencyOperation}
-                      busy={app.busyAction !== null}
-                      onLoad={app.handleLoadDependencyInventory}
-                      onCompare={app.handleCompareDependencyBaseline}
-                      onAccept={app.handleAcceptDependencyBaseline}
-                    />
-                  ) : null}
-                  {dependencySubView === 'storage' ? (
-                    <>
-                      <OutdatedNotice
-                        outdated={isOutdated(dependencyStorage.review, dependencyStorage.scannedAt)}
-                      />
-                      <DependencyStorageView
-                        scan={dependencyStorage}
-                        workspaces={app.scopePaths}
-                        busy={app.busyAction !== null}
-                      />
-                    </>
-                  ) : null}
-                  {dependencySubView === 'unused' ? (
-                    <UnusedDependenciesView
-                      key={unusedProject}
-                      root={app.root}
-                      initialProject={unusedProject}
-                      busy={app.busyAction !== null}
-                    />
-                  ) : null}
-                </div>
-              ) : null}
-
               {app.activeCategory === 'caches' ? (
                 <div className="security-shell">
                   <SubNavTabs
@@ -621,13 +732,17 @@ export function AppShell() {
                   />
                   {cleanupSubView === 'caches' ? (
                     <DeveloperCacheView
+                      kind="shared"
                       scan={caches}
-                      workspaces={app.scopePaths}
+                      onScan={scanCachesAgain}
+                      waiting={cachesWait}
                       busy={app.cleanupBlocked}
                       list={cacheList}
                       onRunningChange={app.setCleaning}
                       onCleanupFinished={handleCleanupFinished}
-                    />
+                    >
+                      <SharedDownloads scan={downloads} />
+                    </DeveloperCacheView>
                   ) : null}
                   {cleanupSubView === 'related-files' ? (
                     <RelatedFilesView
@@ -642,30 +757,39 @@ export function AppShell() {
                   {cleanupSubView === 'leftovers' ? (
                     <LeftoversView
                       scan={leftovers}
+                      waiting={leftoversWait}
                       busy={app.cleanupBlocked}
                       list={leftoverList}
                       onRunningChange={app.setCleaning}
                       onCleanupFinished={handleCleanupFinished}
                     />
                   ) : null}
-                  {cleanupSubView === 'docker' ? (
-                    <DockerView scan={docker} busy={app.busyAction !== null} />
-                  ) : null}
-                  {cleanupSubView === 'models' ? (
-                    <>
-                      <OutdatedNotice outdated={isOutdated(toolStores.review, toolStores.scannedAt)} />
-                      <ToolStoresView scan={toolStores} busy={app.busyAction !== null} />
-                    </>
-                  ) : null}
-                  {cleanupSubView === 'old-files' ? (
-                    <>
-                      <OutdatedNotice outdated={isOutdated(oldFiles.review, oldFiles.scannedAt)} />
-                      <OldFilesView
-                        scan={oldFiles}
-                        workspaces={app.scopePaths}
-                        busy={app.busyAction !== null}
-                      />
-                    </>
+                  {cleanupSubView === 'other' ? (
+                    <ViewSwitch
+                      label="Report views"
+                      options={reportSubViews}
+                      value={reportSubView}
+                      onChange={setReportSubView}
+                    >
+                      {reportSubView === 'docker' ? (
+                        <DockerView scan={docker} busy={app.busyAction !== null} />
+                      ) : null}
+                      {reportSubView === 'models' ? (
+                        <ToolStoresView
+                          outdated={isOutdated(toolStores.review, toolStores.scannedAt)}
+                          scan={toolStores}
+                          busy={app.busyAction !== null}
+                        />
+                      ) : null}
+                      {reportSubView === 'old-files' ? (
+                        <OldFilesView
+                          outdated={isOutdated(oldFiles.review, oldFiles.scannedAt)}
+                          scan={oldFiles}
+                          workspaces={app.scopePaths}
+                          busy={app.busyAction !== null}
+                        />
+                      ) : null}
+                    </ViewSwitch>
                   ) : null}
                 </div>
               ) : null}
@@ -679,22 +803,20 @@ export function AppShell() {
                     onChange={app.setSecuritySubView}
                     trailing={
                       securityChecks.running ? (
-                        <Button
-                          variant="secondary"
-                          onClick={securityChecks.stop}
-                          disabled={securityChecks.stopping}
-                        >
-                          {t(securityChecks.stopping ? 'Stopping…' : 'Stop all')}
-                        </Button>
+                        <StopButton
+                          label="Stop all"
+                          stopping={securityChecks.stopping}
+                          onStop={securityChecks.stop}
+                        />
                       ) : (
-                        <Button
+                        <IconButton
                           variant="secondary"
-                          title={t('Runs the four local checks one after another. Nothing is sent.')}
+                          label={t('Run all checks')}
+                          detail={t('Runs the four local checks one after another. Nothing is sent.')}
+                          icon={<CheckListIcon />}
                           disabled={!app.canScanSecurity || environment.running || executableIntegrity.busy}
                           onClick={securityChecks.start}
-                        >
-                          {t('Run all checks')}
-                        </Button>
+                        />
                       )
                     }
                   />
@@ -788,7 +910,7 @@ export function AppShell() {
 
           <footer className="app-statusbar">
             <div className="breadcrumb" title={app.root}>
-              {app.allWorkspaces && showAnalyzeAction ? (
+              {app.allWorkspaces && allowAll ? (
                 <span>{t('All saved workspaces')}</span>
               ) : app.root ? (
                 pathTrail(app.root).map((folder, index) => (
@@ -815,10 +937,14 @@ export function AppShell() {
             </div>
             <span className="statusbar-meta" aria-live="polite">
               {folderStatus ?? statusSummary}
+              {folderStatus === null ? (
+                <ScanMark scan={{ review: app.coverage, running: app.scanning }} />
+              ) : null}
             </span>
           </footer>
         </div>
 
+        <ToastMessage />
         {folderDrop.dragging ? (
           <div className="folder-drop" role="status">
             <FolderArt />
@@ -840,6 +966,15 @@ export function AppShell() {
       </main>
     </PutBackContext.Provider>
   );
+}
+
+/** Where the shared downloads were found, to tell when a cleanup touched them. */
+function downloadFolders(downloads: DependencyStorage | null) {
+  return downloads
+    ? [downloads.crates.path, ...downloads.globals.map(({ path }) => path)].filter(
+        (path) => path !== null,
+      )
+    : [];
 }
 
 function busyActionLabel(action: string | null, integrityRunning: boolean): string | null {

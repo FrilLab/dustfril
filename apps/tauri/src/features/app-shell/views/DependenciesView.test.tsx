@@ -250,7 +250,9 @@ describe('DependenciesView', () => {
     stopped.unmount();
 
     renderView({ operation: { status: 'stopped', requestId: 2, previous: result } });
-    expect(screen.getByText(/The latest check was stopped/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Earlier result' })).toHaveAccessibleDescription(
+      /The latest check was stopped/,
+    );
     expect(screen.getByRole('heading', { name: 'Current inventory' })).toBeInTheDocument();
   });
 

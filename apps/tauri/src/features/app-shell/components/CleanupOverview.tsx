@@ -6,6 +6,8 @@ import {
   LeftoverArt,
   QuestionIcon,
   RefreshIcon,
+  SearchIcon,
+  StopIcon,
   WarningIcon,
 } from '../../../components/icons';
 import { Button } from '../../../components/ui/Button';
@@ -21,14 +23,15 @@ import {
   type CleanupCheck,
   type CleanupCheckId,
 } from '../../../model/cleanupOverview';
-import { verdicts } from '../../../model/review';
+import { candidateTitle, verdicts } from '../../../model/review';
 import type { CleanupGroup, Verdict } from '../../../types/review';
 import type { CleanupOverviewState } from '../hooks/useCleanupOverview';
 
-const checkArt: Record<CleanupCheckId, ReactNode> = {
-  workspace: <FolderArt />,
-  caches: <CacheArt />,
-  leftovers: <LeftoverArt />,
+const checkArt: Record<CleanupCheckId, (small?: boolean) => ReactNode> = {
+  workspace: (small) => <FolderArt small={small} />,
+  projectCaches: (small) => <CacheArt small={small} tone="artifact" />,
+  caches: (small) => <CacheArt small={small} />,
+  leftovers: (small) => <LeftoverArt small={small} />,
 };
 
 /** Always beside the same state in words. */
@@ -48,8 +51,11 @@ const verdictIcons: Partial<Record<Verdict, ReactNode>> = {
 type CleanupOverviewProps = {
   overview: CleanupOverviewState;
   busy: boolean;
-  onOpen: (check: CleanupCheckId) => void;
+  /** Opens the page of a check, at one of its items where that is possible. */
+  onOpen: OpenCheck;
 };
+
+type OpenCheck = (check: CleanupCheckId, path?: string) => void;
 
 /** What can be removed, from every check that has run. Nothing is removed here. */
 export function CleanupOverview({ overview, busy, onOpen }: CleanupOverviewProps) {
@@ -68,27 +74,9 @@ export function CleanupOverview({ overview, busy, onOpen }: CleanupOverviewProps
           <h2 id="cleanup-overview-heading">{t('What can be removed')}</h2>
           <Hint text={t('Nothing is changed or sent anywhere.')} />
         </div>
-        {overview.running ? (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={overview.stop}
-            disabled={overview.stopping}
-          >
-            {t(overview.stopping ? 'Stopping…' : 'Stop')}
-          </Button>
-        ) : (
-          <Button
-            variant={started ? 'secondary' : 'primary'}
-            size="sm"
-            onClick={overview.start}
-            disabled={busy || checks.some(({ state }) => state === 'running')}
-          >
-            {t(started ? 'Check everything again' : 'Check everything')}
-          </Button>
-        )}
       </div>
       <ul className="item-grid" aria-label={t('Checks')}>
+        <CheckAll overview={overview} started={started} complete={complete} busy={busy} />
         {checks.map((check) => (
           <CheckTile key={check.id} check={check} started={started} onOpen={onOpen} />
         ))}
@@ -98,43 +86,106 @@ export function CleanupOverview({ overview, busy, onOpen }: CleanupOverviewProps
           {translateMessage(t, overview.error)}
         </StatusBanner>
       ) : null}
-      {started && !overview.running && !complete ? (
-        <StatusBanner tone="warning" role="status">
-          {t(
-            overview.stopped
-              ? 'You stopped the check, so there may be more than what is shown.'
-              : 'Not every check is complete, so there may be more than what is shown.',
-          )}
-        </StatusBanner>
+      {started ? (
+        <div className="cleanup-table">
+          <div className="cleanup-row cleanup-row-header" aria-hidden="true">
+            <span>{t('Item')}</span>
+            <span>{t('Found in')}</span>
+            <span className="cleanup-row-size">{t('Size')}</span>
+          </div>
+          {summary
+            ? verdicts.map(({ verdict, title }) => {
+                const group = summary.groups.find((item) => item.verdict === verdict);
+                return group ? (
+                  <Group
+                    key={verdict}
+                    group={group}
+                    title={title}
+                    complete={complete}
+                    sourceOf={(reviewId) =>
+                      checks.find((check) => check.reviewId === reviewId)?.id
+                    }
+                    onOpen={onOpen}
+                  />
+                ) : null;
+              })
+            : null}
+          <Unfinished overview={overview} complete={complete} onOpen={onOpen} />
+        </div>
       ) : null}
-
-      {checks.map((check) =>
-        check.detail ? (
-          <p className="muted-copy" key={check.id}>
-            <strong>{t(checkLabels[check.id])}</strong>{' '}
-            <span>
-              {t(checkStateLabels[check.state])} · {check.detail}
-            </span>
-          </p>
-        ) : null,
-      )}
-
-      {summary
-        ? verdicts.map(({ verdict, title }) => {
-            const group = summary.groups.find((item) => item.verdict === verdict);
-            return group ? (
-              <Group
-                key={verdict}
-                group={group}
-                title={title}
-                complete={complete}
-                sourceOf={(reviewId) => checks.find((check) => check.reviewId === reviewId)?.id}
-                onOpen={onOpen}
-              />
-            ) : null;
-          })
-        : null}
     </section>
+  );
+}
+
+/** The part of the ring that one check fills, in hundredths. */
+const share = (count: number) => 100 / count;
+/** Room for the round ends of two neighbors, and a gap between them. */
+const ringGap = 9;
+
+/** Starts or stops every check. The ring has a part for each of them. */
+function CheckAll({
+  overview,
+  started,
+  complete,
+  busy,
+}: {
+  overview: CleanupOverviewState;
+  started: boolean;
+  complete: boolean;
+  busy: boolean;
+}) {
+  const t = useTranslate();
+  const { checks, running, stopping, current } = overview;
+  // A check that waits for its turn may still have its earlier result.
+  const states = checks.map(({ state }, index) =>
+    current === null || index < current ? state : index === current ? 'running' : 'idle',
+  );
+  const label = running
+    ? stopping
+      ? 'Stopping…'
+      : 'Stop'
+    : started
+      ? 'Check everything again'
+      : 'Check everything';
+  return (
+    <li className="item-tile check-all">
+      <button
+        type="button"
+        className="item-open"
+        aria-describedby={running ? 'check-all-progress' : undefined}
+        onClick={running ? overview.stop : overview.start}
+        disabled={
+          running ? stopping : busy || checks.some(({ state }) => state === 'running')
+        }
+      >
+        <span className="item-picture check-all-picture">
+          <svg viewBox="0 0 56 56" className="item-art" aria-hidden="true">
+            <circle className="check-all-face" cx="28" cy="28" r="20" />
+            <g transform="rotate(-90 28 28)">
+              {states.map((state, index) => (
+                <circle
+                  key={checks[index].id}
+                  className={`check-all-part check-all-part-${state}`}
+                  cx="28"
+                  cy="28"
+                  r="25.5"
+                  pathLength="100"
+                  strokeDasharray={`${share(states.length) - ringGap} 100`}
+                  strokeDashoffset={-(index * share(states.length) + ringGap / 2)}
+                />
+              ))}
+            </g>
+          </svg>
+          {running ? <StopIcon /> : complete ? <RefreshIcon /> : <SearchIcon />}
+        </span>
+        <span className="item-name">{t(label)}</span>
+      </button>
+      {current === null ? null : (
+        <span id="check-all-progress" className="item-caption">
+          {t('{current} of {total}', { current: current + 1, total: checks.length })}
+        </span>
+      )}
+    </li>
   );
 }
 
@@ -162,7 +213,7 @@ function CheckTile({
         onClick={() => onOpen(check.id)}
       >
         <span className="item-picture">
-          {checkArt[check.id]}
+          {checkArt[check.id]()}
           {icon ? <span className={`item-badge item-badge-${check.state}`}>{icon}</span> : null}
         </span>
         <span className="item-name">{name}</span>
@@ -180,6 +231,58 @@ function CheckTile({
   );
 }
 
+/** The checks that say nothing, or not everything, about this computer yet. */
+function Unfinished({
+  overview,
+  complete,
+  onOpen,
+}: {
+  overview: CleanupOverviewState;
+  complete: boolean;
+  onOpen: OpenCheck;
+}) {
+  const t = useTranslate();
+  const open = overview.checks.filter(({ state }) => state !== 'done');
+  if (!open.length) {
+    return null;
+  }
+  const title = t(overview.running ? 'Still checking' : 'Not fully checked');
+  return (
+    <div role="group" aria-label={title}>
+      <div className="cleanup-group-head">
+        <strong className="cleanup-verdict cleanup-verdict-checkFirst">
+          {overview.running ? <RefreshIcon /> : <WarningIcon />}
+          {title}
+        </strong>
+        {overview.running || complete ? null : (
+          <span className="cleanup-group-note" role="status">
+            {t(
+              overview.stopped
+                ? 'You stopped the check, so there may be more than what is shown.'
+                : 'Not every check is complete, so there may be more than what is shown.',
+            )}
+          </span>
+        )}
+      </div>
+      <ul className="cleanup-rows">
+        {open.map((check) => (
+          <li key={check.id}>
+            <button type="button" className="cleanup-row" onClick={() => onOpen(check.id)}>
+              <span className="cleanup-row-item">
+                {checkArt[check.id](true)}
+                <span>{t(checkLabels[check.id])}</span>
+              </span>
+              <span className="cleanup-row-reason">{check.detail}</span>
+              <span className="cleanup-row-size">{t(checkStateLabels[check.state])}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** One answer, with the largest items it is about. */
 function Group({
   group,
   title,
@@ -191,38 +294,71 @@ function Group({
   title: string;
   complete: boolean;
   sourceOf: (reviewId: string) => CleanupCheckId | undefined;
-  onOpen: (check: CleanupCheckId) => void;
+  onOpen: OpenCheck;
 }) {
   const t = useTranslate();
   const size = formatBytes(group.bytes);
   return (
-    <div className="cleanup-group" role="group" aria-label={t(title)}>
+    <div role="group" aria-label={t(title)}>
       <div className="cleanup-group-head">
-        <strong className={`cleanup-verdict cleanup-verdict-${group.verdict}`}>
-          {verdictIcons[group.verdict]}
-          {t(title)}
-        </strong>
-        <strong className="cleanup-group-size">
+        <span className="title-with-hint">
+          <strong className={`cleanup-verdict cleanup-verdict-${group.verdict}`}>
+            {verdictIcons[group.verdict]}
+            {t(title)}
+          </strong>
+          <Hint text={t(groupDetails[group.verdict] ?? '')} />
+        </span>
+        <strong className="cleanup-row-size">
           {group.items
             ? `${group.incomplete || !complete ? t('{size} or more', { size }) : size} · ${countLabel(t, group.items, '{count} item', '{count} items')}`
             : t(complete ? 'Nothing found' : 'Nothing found so far')}
         </strong>
       </div>
-      {group.items ? <p className="muted-copy">{t(groupDetails[group.verdict] ?? '')}</p> : null}
-      <div className="cleanup-group-parts">
-        {group.parts.map((part) => {
-          const source = sourceOf(part.reviewId);
+      <ul className="cleanup-rows">
+        {group.largest.map((item) => {
+          const source = sourceOf(item.reviewId);
+          const bytes = formatBytes(item.bytes);
           return source ? (
-            <Button key={part.reviewId} variant="ghost" size="xs" onClick={() => onOpen(source)}>
-              {t('{name}: {size} in {count}', {
-                name: t(checkLabels[source]),
-                size: formatBytes(part.bytes),
-                count: formatCount(part.items),
-              })}
-            </Button>
+            <li key={item.path}>
+              <button
+                type="button"
+                className="cleanup-row"
+                title={item.path}
+                onClick={() => onOpen(source, item.path)}
+              >
+                <span className="cleanup-row-item">
+                  {checkArt[source](true)}
+                  <span>{candidateTitle(item, t)}</span>
+                </span>
+                <span className="cleanup-row-source">{t(checkLabels[source])}</span>
+                <span className="cleanup-row-size">
+                  {item.partial ? t('{size} or more', { size: bytes }) : bytes}
+                </span>
+              </button>
+            </li>
           ) : null;
         })}
-      </div>
+      </ul>
+      {/* Once every item is listed, the sums say nothing new. */}
+      {group.items > group.largest.length ? (
+        <div className="cleanup-group-parts">
+          <span>
+            {t(group.largest.length ? 'Everything, by where it was found:' : 'Found in:')}
+          </span>
+          {group.parts.map((part) => {
+            const source = sourceOf(part.reviewId);
+            return source ? (
+              <Button key={part.reviewId} variant="ghost" size="xs" onClick={() => onOpen(source)}>
+                {t('{name}: {size} in {count}', {
+                  name: t(checkLabels[source]),
+                  size: formatBytes(part.bytes),
+                  count: formatCount(part.items),
+                })}
+              </Button>
+            ) : null;
+          })}
+        </div>
+      ) : null}
     </div>
   );
 }

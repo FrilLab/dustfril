@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { ChevronDownIcon, FolderIcon, UpIcon } from '../../../components/icons';
-import { Button } from '../../../components/ui/Button';
 import { IconButton } from '../../../components/ui/IconButton';
 import { useTranslate } from '../../../i18n/language';
 import { translatePathError } from '../../../i18n/messages';
@@ -295,16 +294,12 @@ export function PathCombobox(props: PathComboboxProps) {
           <ChevronDownIcon />
         </button>
       </div>
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label={t('Open Folder…')}
-        title={t('Open Folder…')}
+      <IconButton
+        label={t('Open Folder…')}
+        icon={<FolderIcon />}
         disabled={busy}
         onClick={() => void run(props.onBrowse)}
-      >
-        <FolderIcon />
-      </Button>
+      />
 
       {expanded ? (
         <div

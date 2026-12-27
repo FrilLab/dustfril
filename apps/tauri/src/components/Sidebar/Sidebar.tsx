@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import wordmark from '../../assets/dustfril.svg';
 import {
   CachesIcon,
-  DependenciesIcon,
   HistoryIcon,
   OverviewIcon,
   SecurityIcon,
@@ -25,7 +24,6 @@ type SidebarProps = {
 const NAV_ICONS: Record<SidebarCategory, ReactNode> = {
   overview: <OverviewIcon />,
   workspace: <WorkspaceIcon />,
-  dependencies: <DependenciesIcon />,
   caches: <CachesIcon />,
   security: <SecurityIcon />,
   history: <HistoryIcon />,

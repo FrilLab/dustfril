@@ -1,6 +1,21 @@
 /** What Core reports for an operation the user stopped. */
 export const OPERATION_CANCELLED = 'Operation cancelled';
 
+export const STOPPED_WITHOUT_RESULT = 'Stopped before it finished. No new result was produced.';
+export const STOPPED_WITH_PART =
+  'The scan was stopped. Only what was measured until then is shown, and sizes are minimums.';
+
+/** How Core starts the warning about a review that was stopped. */
+export function isStopWarning(warning: string) {
+  return warning.startsWith('The scan was stopped');
+}
+
+/** Whether a result holds only what was found until the user stopped it. */
+export function wasStopped(result: unknown): boolean {
+  const { cancelled, warnings } = (result ?? {}) as { cancelled?: unknown; warnings?: unknown };
+  return cancelled === true || (Array.isArray(warnings) && warnings.some(isStopWarning));
+}
+
 export type AsyncOperationStatus =
   | 'idle'
   | 'loading'

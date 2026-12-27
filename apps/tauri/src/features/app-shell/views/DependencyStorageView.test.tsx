@@ -1,12 +1,13 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { exportReport, scanDependencyStorage } from '../../../lib/tauri';
+import { cancelOperation, exportReport, scanDependencyStorage } from '../../../lib/tauri';
 import type { DependencyStorage, InstalledPackage } from '../../../types/dependencyStorage';
 import { useReviewScan } from '../hooks/useReviewScan';
+import { SharedDownloads } from '../components/SharedDownloads';
 import { DependencyStorageView } from './DependencyStorageView';
 
 vi.mock('../../../lib/tauri', () => ({
-  cancelOperation: vi.fn(),
+  cancelOperation: vi.fn().mockResolvedValue(true),
   exportReport: vi.fn(),
   revealInFileManager: vi.fn(),
   scanDependencyStorage: vi.fn(),
@@ -100,6 +101,62 @@ function View() {
   );
 }
 
+function Downloads() {
+  const scan = useReviewScan(scanDependencyStorage);
+  return (
+    <>
+      <button onClick={() => void scan.scan({ workspaces: [], scope: 'shared' })}>start</button>
+      <SharedDownloads scan={scan} />
+    </>
+  );
+}
+
+describe('SharedDownloads', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('lists crates and global packages one by one without offering removal', async () => {
+    vi.mocked(scanDependencyStorage).mockResolvedValue({ ...storage, installations: [] });
+    render(<Downloads />);
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'start' }));
+
+    expect(await screen.findByText('4.1 KB in 1 crates')).toBeInTheDocument();
+    expect(screen.getByText(/Part of the Cargo caches above/)).toBeInTheDocument();
+    expect(screen.getByText(/Use is unknown/)).toBeInTheDocument();
+    expect(screen.getByText('serde')).toBeInTheDocument();
+    expect(screen.getByText('Global npm packages')).toBeInTheDocument();
+    expect(screen.getByText('npm uninstall --global <name>')).toBeInTheDocument();
+    expect(screen.getByText('typescript')).toBeInTheDocument();
+    expect(screen.getByText('One lockfile was not read.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(remove|delete|clean)/i })).not.toBeInTheDocument();
+  });
+
+  it('can be stopped, and says when nothing was found', async () => {
+    let finish: (value: DependencyStorage) => void = () => undefined;
+    vi.mocked(scanDependencyStorage).mockImplementationOnce(
+      () => new Promise((resolve) => (finish = resolve)),
+    );
+    render(<Downloads />);
+    fireEvent.click(screen.getByRole('button', { name: 'start' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop' }));
+    expect(cancelOperation).toHaveBeenCalledWith(vi.mocked(scanDependencyStorage).mock.calls[0][1]);
+    await act(async () =>
+      finish({
+        ...storage,
+        installations: [],
+        globals: [],
+        warnings: [],
+        crates: { ...storage.crates, crateCount: 0, crates: [] },
+        cancelled: true,
+      }),
+    );
+    expect(screen.getByRole('button', { name: 'Partial result' })).toHaveAccessibleDescription(
+      /sizes are minimums/,
+    );
+    expect(screen.getByText('No crates or global packages were found.')).toBeInTheDocument();
+  });
+});
+
 describe('DependencyStorageView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -116,10 +173,12 @@ describe('DependencyStorageView', () => {
     expect(screen.getByText('Transitive · not in the lockfile')).toBeInTheDocument();
     expect(screen.getByText(/1.0 KB is shared with files outside/)).toBeInTheDocument();
     expect(screen.getByText(/4 smaller packages/)).toBeInTheDocument();
-    expect(screen.getByText(/Use is unknown/)).toBeInTheDocument();
-    expect(screen.getByText('npm uninstall --global <name>')).toBeInTheDocument();
+    expect(vi.mocked(scanDependencyStorage).mock.calls[0][0]).toEqual({
+      workspaces: ['/work'],
+      scope: 'projects',
+    });
     expect(screen.getByText('One lockfile was not read.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /remove|delete|clean/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(remove|delete|clean)/i })).not.toBeInTheDocument();
   });
 
   it('exports full paths only when asked', async () => {

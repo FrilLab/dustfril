@@ -60,8 +60,9 @@ function View({ onCleanupFinished = vi.fn() }: { onCleanupFinished?: () => void 
   const scan = useCleanableScan(reviewDeveloperCaches);
   return (
     <DeveloperCacheView
+      kind="shared"
       scan={scan}
-      workspaces={['/work']}
+      onScan={() => scan.scan({ workspaces: [], scope: 'shared' })}
       busy={false}
       onRunningChange={vi.fn()}
       onCleanupFinished={(result) => {
@@ -97,13 +98,17 @@ describe('DeveloperCacheView', () => {
     const checkbox = await screen.findByRole('checkbox', {
       name: 'Select Cargo Downloaded crates',
     });
-    expect(vi.mocked(reviewDeveloperCaches).mock.calls[0][0]).toEqual({ workspaces: ['/work'] });
+    expect(vi.mocked(reviewDeveloperCaches).mock.calls[0][0]).toEqual({
+      workspaces: [],
+      scope: 'shared',
+    });
     expect(checkbox).not.toBeChecked();
     expect(
       screen.getByRole('checkbox', { name: 'Select Cargo Git dependency checkouts' }),
     ).toBeDisabled();
     expect(screen.getByText(/you marked it as Keep/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Review cleanup' })).toBeDisabled();
+    // Nothing is selected, so there is nothing to review.
+    expect(screen.queryByRole('button', { name: 'Review cleanup' })).not.toBeInTheDocument();
 
     fireEvent.click(checkbox);
     fireEvent.click(screen.getByRole('button', { name: 'Review cleanup' }));

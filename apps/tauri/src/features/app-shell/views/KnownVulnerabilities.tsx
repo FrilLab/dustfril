@@ -1,4 +1,5 @@
 import { ExternalIcon } from '../../../components/icons';
+import { ItemRow } from '../../../components/ItemRow';
 import { WebSearchButton, type WebSearchTopic } from '../../../components/WebSearch/WebSearch';
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -7,8 +8,15 @@ import { useTranslate, type Translate } from '../../../i18n/language';
 import { translateMessage } from '../../../i18n/messages';
 import { formatCount } from '../../../lib/format';
 import { openWebPage } from '../../../lib/tauri';
+import { PartialNotice, ScanMark } from '../../../components/OperationNotice';
+import { countRows, FoldSection } from '../../../components/SectionHeader';
 import { OPERATION_CANCELLED } from '../../../model/async';
 import { relativePath } from '../../../model/presentation';
+import {
+  commonUpgrade,
+  groupByPackage,
+  type VulnerablePackage,
+} from '../../../model/vulnerability';
 import type { SecurityNotice } from '../../../types/workflow';
 import type {
   ThreatType,
@@ -79,120 +87,156 @@ export function KnownVulnerabilities({
     return null;
   }
 
-  return (
-    <section className="view-section" aria-labelledby="known-vulnerabilities-heading">
-      <div className="view-section-header">
-        <h2 id="known-vulnerabilities-heading">{t('Known vulnerabilities (CVE / GHSA)')}</h2>
-        {report ? (
-          <span className="view-section-meta">
-            {t('{checked} of {total} packages checked', {
-              checked: formatCount(report.checkedPackages),
-              total: formatCount(report.totalPackages),
-            })}
-          </span>
-        ) : null}
-      </div>
-      {running ? (
-        <StatusBanner tone="neutral">
-          {lookup.stopping ? t('Stopping…') : progressLabel(t, lookup.progress)}
-        </StatusBanner>
-      ) : null}
-      {error ? (
-        error === OPERATION_CANCELLED ? (
-          <StatusBanner tone="neutral">
-            {t('The lookup was stopped. No result was produced.')}
-          </StatusBanner>
-        ) : (
-          <StatusBanner tone="danger" role="alert">
-            <strong>{t('The vulnerability lookup failed. This is not a clean result.')}</strong>{' '}
-            {translateMessage(t, error)}
-          </StatusBanner>
-        )
-      ) : null}
-      {report && (error || running) ? (
-        <p className="muted-copy">{t('Showing the previous result.')}</p>
-      ) : null}
-      {report ? <Results root={root} report={report} /> : null}
-    </section>
-  );
-}
-
-function Results({ root, report }: { root: string; report: VulnerabilityReport }) {
-  const t = useTranslate();
   // Stable, so malicious packages without a severity keep the place Core gave
   // them in front of their group.
-  const vulnerabilities = [...report.vulnerabilities].sort(
+  const vulnerabilities = [...(report?.vulnerabilities ?? [])].sort(
     (left, right) => sortRank(left) - sortRank(right),
   );
 
   return (
-    <>
-      {report.status !== 'complete' ? <Coverage root={root} report={report} /> : null}
+    <FoldSection
+      id="known-vulnerabilities-heading"
+      title="Known vulnerabilities (CVE / GHSA)"
+      rows={vulnerabilities.length}
+      counts={countRows(
+        vulnerabilities.map(({ severity }) => severity),
+        severityOrder,
+        (severity) => severityTones[severity],
+      )}
+      mark={<ScanMark scan={{ review: report, running, error }} />}
+      meta={
+        report
+          ? t('{checked} of {total} packages checked', {
+              checked: formatCount(report.checkedPackages),
+              total: formatCount(report.totalPackages),
+            })
+          : null
+      }
+      notice={
+        <>
+          {running ? (
+            <StatusBanner tone="neutral">
+              {lookup.stopping ? t('Stopping…') : progressLabel(t, lookup.progress)}
+            </StatusBanner>
+          ) : null}
+          {error && error !== OPERATION_CANCELLED ? (
+            <StatusBanner tone="danger" role="alert">
+              <strong>{t('The vulnerability lookup failed. This is not a clean result.')}</strong>{' '}
+              {translateMessage(t, error)}
+            </StatusBanner>
+          ) : null}
+          {report && (error || running) ? (
+            <p className="muted-copy">{t('Showing the previous result.')}</p>
+          ) : null}
+          {report && report.status !== 'complete' ? <Coverage root={root} report={report} /> : null}
+        </>
+      }
+    >
       {vulnerabilities.length ? (
-        <div className="disclosure-list">
-          {vulnerabilities.map((vulnerability) => (
-            <VulnerabilityRow
-              key={`${vulnerability.ecosystem}-${vulnerability.package}-${vulnerability.installedVersion}-${vulnerability.id}`}
-              root={root}
-              vulnerability={vulnerability}
-            />
-          ))}
+        <div className="review-table">
+          {groupByPackage(vulnerabilities).map((group) =>
+            group.vulnerabilities.length > 1 ? (
+              <PackageRow key={group.key} root={root} group={group} />
+            ) : (
+              <VulnerabilityRow
+                key={group.key}
+                root={root}
+                vulnerability={group.vulnerabilities[0]}
+              />
+            ),
+          )}
         </div>
-      ) : (
+      ) : report ? (
         <p className="muted-copy">
           {report.status === 'complete'
             ? t('OSV.dev knows no vulnerability for the checked packages.')
             : t('No vulnerability was found in the checked part. The rest is unknown.')}
         </p>
-      )}
-    </>
+      ) : null}
+    </FoldSection>
   );
 }
 
 function Coverage({ root, report }: { root: string; report: VulnerabilityReport }) {
   const t = useTranslate();
   const unanswered = report.totalPackages - report.checkedPackages;
+  const reasons = [
+    unanswered > 0 &&
+      t('Packages without an answer: {count}', { count: formatCount(unanswered) }),
+    report.unsentPackages > 0 &&
+      t('Packages that were not sent: {count}', { count: formatCount(report.unsentPackages) }),
+    ...report.unchecked.map((notice) => (
+      <>
+        {t(noticeLabels[notice.kind])}:{' '}
+        <span className="mono" title={notice.reason}>
+          {relativePath(root, notice.path)}
+        </span>
+      </>
+    )),
+    ...report.errors.map((error) => translateMessage(t, error)),
+  ].filter(Boolean);
 
   return (
-    <StatusBanner tone="warning">
-      <strong>
-        {report.status === 'nothingChecked'
+    <PartialNotice
+      title={
+        report.status === 'nothingChecked'
           ? t('Not checked: no package from a supported lockfile was found.')
-          : t('Not checked (partial result)')}
-      </strong>
-      <ul className="async-state-warnings">
-        {unanswered > 0 ? (
-          <li>{t('Packages without an answer: {count}', { count: formatCount(unanswered) })}</li>
-        ) : null}
-        {report.unsentPackages > 0 ? (
-          <li>
-            {t('Packages that were not sent: {count}', {
-              count: formatCount(report.unsentPackages),
-            })}
-          </li>
-        ) : null}
-        {report.unchecked.map((notice, index) => (
-          <li key={`${notice.path}-${index}`}>
-            {t(noticeLabels[notice.kind])}:{' '}
-            <span className="mono" title={notice.reason}>
-              {relativePath(root, notice.path)}
-            </span>
-          </li>
+          : `${t('Not checked (partial result)')}: ${formatCount(reasons.length)}`
+      }
+      reasons={reasons}
+    />
+  );
+}
+
+/** Several vulnerabilities that one update of the package can solve. */
+function PackageRow({ root, group }: { root: string; group: VulnerablePackage }) {
+  const t = useTranslate();
+  const { identity, vulnerabilities } = group;
+  const upgrade = commonUpgrade(vulnerabilities);
+  return (
+    <ItemRow
+      title={<strong className="mono">{identity}</strong>}
+      facts={[t('{count} vulnerabilities', { count: formatCount(vulnerabilities.length) })]}
+      note={
+        upgrade
+          ? t('Update that fixes all of them: {version}', { version: upgrade })
+          : vulnerabilities.some(({ recommendedUpgrade }) => recommendedUpgrade)
+            ? t('No single update is known to fix all of them. Each one says what is known.')
+            : t('No patched version is known')
+      }
+      meta={countRows(
+        vulnerabilities.map(({ severity }) => severity),
+        severityOrder,
+        (severity) => severityTones[severity],
+      ).map(({ label, tone, count }) => (
+        <Badge key={label} tone={tone}>
+          {t(label)} {formatCount(count)}
+        </Badge>
+      ))}
+    >
+      <div className="review-table">
+        {vulnerabilities.map((vulnerability) => (
+          <VulnerabilityRow
+            key={vulnerability.id}
+            root={root}
+            vulnerability={vulnerability}
+            grouped
+          />
         ))}
-        {report.errors.map((error) => (
-          <li key={error}>{translateMessage(t, error)}</li>
-        ))}
-      </ul>
-    </StatusBanner>
+      </div>
+    </ItemRow>
   );
 }
 
 function VulnerabilityRow({
   root,
   vulnerability,
+  grouped = false,
 }: {
   root: string;
   vulnerability: Vulnerability;
+  /** The row around it already names the package. */
+  grouped?: boolean;
 }) {
   const t = useTranslate();
   const { severity, cvssScore, threats, recommendedUpgrade } = vulnerability;
@@ -200,79 +244,69 @@ function VulnerabilityRow({
   const threatNames = threats.length
     ? threats.map((threat) => t(threatLabels[threat]))
     : [t('General vulnerability')];
+  const description = vulnerability.detailsAvailable
+    ? vulnerability.summary || vulnerability.details
+    : t('The package is affected, but the details could not be loaded.');
 
   return (
-    <details className="disclosure-item" open={severity === 'Critical' || severity === 'High'}>
-      <summary className="disclosure-summary">
-        <span className="disclosure-summary-main">
-          <strong className="mono">{identity}</strong>
-          <span className="disclosure-summary-sub mono">
-            {[...vulnerability.aliases, vulnerability.id].join(' · ')}
-          </span>
-        </span>
-        <span className="disclosure-summary-meta">
-          {threatNames.map((name) => (
-            <Badge tone="neutral" key={name}>
-              {name}
-            </Badge>
-          ))}
-          <Badge tone={severityTones[severity]}>{t(severity)}</Badge>
-          <span className="disclosure-chevron" aria-hidden="true">
-            ›
-          </span>
-        </span>
-      </summary>
-      <div className="disclosure-body">
-        {vulnerability.detailsAvailable ? (
-          <>
-            {vulnerability.summary ? <strong>{vulnerability.summary}</strong> : null}
-            {vulnerability.details ? <p className="muted-copy">{vulnerability.details}</p> : null}
-          </>
+    <ItemRow
+      title={
+        grouped ? (
+          <strong>{description || vulnerability.id}</strong>
         ) : (
-          <p className="muted-copy">
-            {t('The package is affected, but the details could not be loaded.')}
-          </p>
-        )}
-        <dl className="kv-grid">
-          <div className="kv-item">
-            <dt>{t('Version in the lockfile')}</dt>
-            <dd className="mono">{vulnerability.installedVersion}</dd>
-          </div>
-          <div className="kv-item">
-            <dt>{t('Recommended patched version')}</dt>
-            <dd className={recommendedUpgrade ? 'mono' : undefined}>
-              {recommendedUpgrade ?? t('No patched version is known')}
-            </dd>
-          </div>
-          {cvssScore !== null ? (
-            <div className="kv-item">
-              <dt>CVSS</dt>
-              <dd>{cvssScore.toFixed(1)}</dd>
-            </div>
-          ) : null}
-          <div className="kv-item">
-            <dt>{t('Affected projects')}</dt>
-            {vulnerability.manifestOrLockfilePaths.map((path) => (
-              <dd className="mono" title={path} key={path}>
-                {relativePath(root, path)}
-              </dd>
-            ))}
-          </div>
-        </dl>
-        <div className="path-actions">
-          <Button
-            variant="secondary"
-            size="xs"
-            aria-label={`${t('Official advisory')}: ${vulnerability.id}`}
-            onClick={() => void openWebPage(vulnerability.advisoryUrl).catch(() => undefined)}
-          >
-            <ExternalIcon />
-            {t('Official advisory')}
-          </Button>
-          <WebSearchButton topic={vulnerabilityTopic(vulnerability)} />
+          <strong className="mono">{identity}</strong>
+        )
+      }
+      facts={threatNames}
+      note={grouped ? null : description}
+      meta={<Badge tone={severityTones[severity]}>{t(severity)}</Badge>}
+      actions={<WebSearchButton topic={vulnerabilityTopic(vulnerability)} />}
+    >
+      {vulnerability.detailsAvailable && vulnerability.summary && vulnerability.details ? (
+        <p>{vulnerability.details}</p>
+      ) : null}
+      <dl className="kv-grid">
+        <div className="kv-item">
+          <dt>{t('Advisory')}</dt>
+          <dd className="mono">{[...vulnerability.aliases, vulnerability.id].join(' · ')}</dd>
         </div>
+        <div className="kv-item">
+          <dt>{t('Version in the lockfile')}</dt>
+          <dd className="mono">{vulnerability.installedVersion}</dd>
+        </div>
+        <div className="kv-item">
+          <dt>{t('Recommended patched version')}</dt>
+          <dd className={recommendedUpgrade ? 'mono' : undefined}>
+            {recommendedUpgrade ?? t('No patched version is known')}
+          </dd>
+        </div>
+        {cvssScore !== null ? (
+          <div className="kv-item">
+            <dt>CVSS</dt>
+            <dd>{cvssScore.toFixed(1)}</dd>
+          </div>
+        ) : null}
+        <div className="kv-item">
+          <dt>{t('Affected projects')}</dt>
+          {vulnerability.manifestOrLockfilePaths.map((path) => (
+            <dd className="mono" title={path} key={path}>
+              {relativePath(root, path)}
+            </dd>
+          ))}
+        </div>
+      </dl>
+      <div className="path-actions">
+        <Button
+          variant="secondary"
+          size="xs"
+          aria-label={`${t('Official advisory')}: ${vulnerability.id}`}
+          onClick={() => void openWebPage(vulnerability.advisoryUrl).catch(() => undefined)}
+        >
+          <ExternalIcon />
+          {t('Official advisory')}
+        </Button>
       </div>
-    </details>
+    </ItemRow>
   );
 }
 

@@ -22,8 +22,9 @@ share their data count fully, so it can be more than removing the folder frees.
 
 ## Everything that can be removed
 
-`Overview > What can be removed` runs the project scan, the cache check, and the
-search for leftovers one after another, and adds up what they found. It starts
+`Overview > What can be removed` runs the project scan, the check of the caches
+inside those projects, the check of the tool caches, and the search for
+leftovers one after another, and adds up what they found. It starts
 only when you press **Check everything**. Nothing is removed on this page: each
 line opens the page where the items can be chosen.
 
@@ -78,7 +79,9 @@ app.
 
 ## Caches inside projects
 
-Checked in the projects of saved workspaces. Folders with files committed to Git
+Checked in the projects of the open folder in the app, under `Workspace >
+Dependencies & Caches > Project Caches`, and of the saved workspaces by
+`dfr caches`. Folders with files committed to Git
 are never removable.
 
 | Cache | Required evidence | Support |
@@ -92,7 +95,7 @@ are never removable.
 
 ## Related files
 
-`Cleanup > Related Files` and `dfr related <target>` list what belongs to one
+`Cleanup > Delete Apps` (`Related Files` outside macOS) and `dfr related <target>` list what belongs to one
 item. Every rule checks fixed locations. DustFril never searches the home
 folder or a disk for similar names. A manual search by name is available in the
 folder view of the Workspace page, and its results cannot be selected.
@@ -146,8 +149,9 @@ folder view of the Workspace page, and its results cannot be selected.
   cannot be chosen as a folder to remove. Folders inside `~/Documents` can.
   Folders of another user are review only.
 - The Desktop lists applications found directly in `/Applications` and
-  `~/Applications` from their metadata. They are measured only on request, and
-  none is started.
+  `~/Applications` from their metadata. Their sizes are measured when
+  the list is shown, and none is started. The date is the later one of the bundle
+  folder and its `Info.plist`, since some applications update in place.
 - Not looked at for an application: group containers, login items, helpers inside other folders,
   and Keychain.
 - On Windows and Linux, applications are reported as not supported.
@@ -205,7 +209,7 @@ items of its list after the same review and confirmation as in the app.
 
 DustFril explains some items whose names say little: what they are, what they
 are used for, what removing them leads to, and how to remove them. This works
-offline and appears in Leftovers, in Related Files, and in `dfr leftovers`.
+offline and appears in Leftovers, in Delete Apps, and in `dfr leftovers`.
 
 - The entries are in
   [`entries.json`](../crates/core/src/dictionary/entries.json): programs that
@@ -277,13 +281,14 @@ which you can copy and run yourself.
 
 ## Dependencies
 
-`Dependencies > Installed Size` and `dfr dependencies --storage` report sizes.
-They never offer anything for removal and never start a package manager.
+`Workspace > Dependencies & Caches > Installed Size` reports the packages in the
+open folder. `Cleanup > Caches` lists crates and global packages below the caches.
+`dfr dependencies --storage` reports both. They never offer anything for removal and never start a package manager.
 
 | What | Read from | Compared with | Limits |
 | --- | --- | --- | --- |
 | Installed Node.js packages (npm, pnpm, Yarn, Bun) | `node_modules`, including `.pnpm`, `.bun`, and `.store` | `package-lock.json`, `pnpm-lock.yaml`, or `bun.lock` of the project or its closest parent project | Yarn lockfiles are not supported, so those packages are measured but not compared |
-| Downloaded crates | `registry/cache` and `registry/src` in the Cargo home | Every `Cargo.lock` in the scanned folders | One unreadable or missing lockfile makes the use of all other crates unknown |
+| Downloaded crates | `registry/cache` and `registry/src` in the Cargo home | Every `Cargo.lock` in the scanned folders. In the app these are the saved workspaces. A saved home folder is read only after **Scan again** | One unreadable or missing lockfile makes the use of all other crates unknown |
 | Global packages | npm next to the `npm` program, and Bun | Nothing. Use is not known | The removal command is shown, not run |
 
 - Files that are hard-linked from outside, such as from the pnpm store, are
@@ -294,7 +299,7 @@ They never offer anything for removal and never start a package manager.
 
 ### Possibly unused dependencies
 
-`Dependencies > Possibly Unused` and `dfr unused` can run
+`Workspace > Dependencies & Caches > Possibly Unused` and `dfr unused` can run
 [Knip](https://knip.dev/) or
 [cargo-machete](https://github.com/bnjbvr/cargo-machete) when you already
 installed them. DustFril never installs them and never passes an option that

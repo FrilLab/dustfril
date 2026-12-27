@@ -138,8 +138,12 @@ export type CacheProvider = {
   detail: string;
 };
 
+/** What every project shares, or what lies inside the projects of the folders. */
+export type ScanScope = 'all' | 'shared' | 'projects';
+
 export type CacheScanRequest = {
   workspaces: string[];
+  scope: ScanScope;
 };
 
 export type ReviewScanProgress = {
@@ -188,6 +192,19 @@ export type CleanupGroup = {
   /** Items that could not be measured completely. */
   incomplete: number;
   parts: Array<{ reviewId: string; bytes: number; items: number }>;
+  /** The largest items, in this order. The rest is only counted. */
+  largest: CleanupItem[];
+};
+
+export type CleanupItem = {
+  reviewId: string;
+  provider: string;
+  owner: string;
+  name: string;
+  path: string;
+  bytes: number;
+  /** It could not be measured completely. */
+  partial: boolean;
 };
 
 /** Everything needed to open the shared cleanup review. */

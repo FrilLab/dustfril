@@ -30,7 +30,12 @@ import type {
 } from '../types/dependencyStorage';
 import type { ApplicationSize, InstalledApplications } from '../types/applications';
 import type { DiskLayout } from '../types/disk';
-import type { FolderListing, FolderMeasurement, FolderTotal } from '../types/folder';
+import type {
+  FileOpener,
+  FolderListing,
+  FolderMeasurement,
+  FolderTotal,
+} from '../types/folder';
 import type { DockerReport, OldFiles, ToolStores } from '../types/inventory';
 import type { EnvironmentReport, ProjectReport } from '../types/checks';
 import type {
@@ -57,6 +62,8 @@ import type {
 const commands = {
   defaultRoot: 'default_root',
   revealInFileManager: 'reveal_in_file_manager',
+  fileOpener: 'file_opener',
+  openFile: 'open_file',
   resolveWorkspacePath: 'resolve_workspace_path',
   suggestDirectories: 'suggest_directories',
   analyzeWorkspace: 'analyze_workspace',
@@ -222,7 +229,7 @@ export function openWebPage(url: string) {
 
 /** Measures dependencies on disk. No package manager is started. */
 export function scanDependencyStorage(
-  { workspaces }: CacheScanRequest,
+  { workspaces, scope }: CacheScanRequest,
   operationId: string,
   onProgress: (progress: ReviewScanProgress) => void,
 ) {
@@ -230,6 +237,7 @@ export function scanDependencyStorage(
   channel.onmessage = onProgress;
   return invoke<DependencyStorage>(commands.scanDependencyStorage, {
     workspaces,
+    scope,
     operationId,
     onProgress: channel,
   });
@@ -430,7 +438,7 @@ export function acceptDependencyBaseline(options: DependencyBaselineAcceptOption
 
 /** Measures tool caches on request. `cancelOperation` stops it early. */
 export function reviewDeveloperCaches(
-  { workspaces }: CacheScanRequest,
+  { workspaces, scope }: CacheScanRequest,
   operationId: string,
   onProgress: (progress: ReviewScanProgress) => void,
 ) {
@@ -438,6 +446,7 @@ export function reviewDeveloperCaches(
   channel.onmessage = onProgress;
   return invoke<Review>(commands.reviewDeveloperCaches, {
     workspaces,
+    scope,
     operationId,
     onProgress: channel,
   });
@@ -489,7 +498,16 @@ export function searchExplored(id: string, query: ExplorerQuery) {
   return invoke<ExplorerEntry[]>(commands.searchExplored, { id, query });
 }
 
-/** Shows an item in Finder or the platform's file manager. */
+/** Which application opens a file, and whether opening could run it. */
+export function fileOpener(path: string) {
+  return invoke<FileOpener>(commands.fileOpener, { path });
+}
+
+/** Opens a file with its application, or only shows it when it could run. */
+export function openFile(path: string) {
+  return invoke<'opened' | 'revealed'>(commands.openFile, { path });
+}
+
 /** Selects the item in Finder, or its folder when it is a link to nothing. */
 export async function revealInFileManager(path: string) {
   try {

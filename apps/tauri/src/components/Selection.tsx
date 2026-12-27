@@ -179,14 +179,16 @@ export function SelectionBar(props: SelectionBarProps) {
   return (
     <div className="workspace-controls selection-bar">
       <div className="selection-tools">
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={props.busy || !recommended.length}
-          onClick={() => props.onSelect(new Set(recommended))}
-        >
-          {t('Select recommended')}
-        </Button>
+        {recommended.length ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={props.busy}
+            onClick={() => props.onSelect(new Set(recommended))}
+          >
+            {t('Select recommended')}
+          </Button>
+        ) : null}
         {isFiltered ? (
           <Button
             variant="ghost"

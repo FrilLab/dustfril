@@ -7,20 +7,23 @@ use crate::{
     active_use::ProcessSnapshot,
     error::DustResult,
     models::{
-        ActionPolicy, CandidateCategory, CleanupGroup, CleanupPart, CleanupSummary, Confidence,
-        UseState, Verdict,
+        ActionPolicy, CandidateCategory, CleanupGroup, CleanupItem, CleanupPart, CleanupSummary,
+        Confidence, UseState, Verdict,
     },
 };
 
 /// Groups that are shown, from the clearest to the least clear.
 const SHOWN: [Verdict; 3] = [Verdict::Safe, Verdict::CheckFirst, Verdict::Unknown];
 
-struct Counted {
+/// Items that a group names.
+const NAMED: usize = 5;
+
+struct Counted<'a> {
     verdict: Verdict,
     /// Position of the review that found it first.
     review: usize,
+    entry: &'a Entry,
     bytes: u64,
-    partial: bool,
 }
 
 impl Engine {
@@ -44,7 +47,7 @@ impl Engine {
 
         let policy = (self.policy)()?;
         let processes = (self.processes)();
-        let mut items = BTreeMap::<PathBuf, Counted>::new();
+        let mut items = BTreeMap::<PathBuf, Counted<'_>>::new();
         for (review, (_, entries)) in found.iter().enumerate() {
             for entry in entries.iter().filter(|entry| entry.record.is_none()) {
                 let Some(verdict) = entry.verdict(&policy, &processes) else {
@@ -57,8 +60,8 @@ impl Engine {
                     .or_insert(Counted {
                         verdict,
                         review,
+                        entry,
                         bytes: entry.candidate.footprint.logical_bytes,
-                        partial: entry.candidate.footprint.partial,
                     });
             }
         }
@@ -88,6 +91,7 @@ impl Engine {
                     items: 0,
                     incomplete: 0,
                     parts: Vec::new(),
+                    largest: Vec::new(),
                 };
                 for (review, (id, _)) in found.iter().enumerate() {
                     let mut part = CleanupPart {
@@ -101,7 +105,7 @@ impl Engine {
                     {
                         part.bytes = part.bytes.saturating_add(item.bytes);
                         part.items += 1;
-                        group.incomplete += usize::from(item.partial);
+                        group.incomplete += usize::from(item.entry.candidate.footprint.partial);
                     }
                     if part.items > 0 {
                         group.bytes = group.bytes.saturating_add(part.bytes);
@@ -109,6 +113,29 @@ impl Engine {
                         group.parts.push(part);
                     }
                 }
+                let mut named = items
+                    .iter()
+                    .filter(|(_, item)| item.verdict == verdict)
+                    .collect::<Vec<_>>();
+                named.sort_by(|(left_path, left), (right_path, right)| {
+                    (right.bytes.cmp(&left.bytes)).then_with(|| left_path.cmp(right_path))
+                });
+                group.largest = named
+                    .into_iter()
+                    .take(NAMED)
+                    .map(|(path, item)| {
+                        let candidate = &item.entry.candidate;
+                        CleanupItem {
+                            review_id: found[item.review].0.clone(),
+                            provider: candidate.provider.clone(),
+                            owner: candidate.owner.clone(),
+                            name: candidate.name.clone(),
+                            path: path.clone(),
+                            bytes: item.bytes,
+                            partial: candidate.footprint.partial,
+                        }
+                    })
+                    .collect();
                 group
             })
             .collect();
@@ -267,6 +294,33 @@ mod tests {
         assert_eq!(group(&both, Verdict::CheckFirst), (2, 2 * 4096));
         let parts = &both.groups[1].parts;
         assert_eq!((parts.len(), &parts[0].review_id), (1, &first.id));
+    }
+
+    #[test]
+    fn each_group_names_its_largest_items() {
+        let fixture = Fixture::new();
+        let drafts = (0..NAMED + 2)
+            .map(|index| {
+                let path = fixture.directory(&format!("cache-{index}"));
+                fs::write(path.join("more"), vec![0; 100 * (index + 1)]).unwrap();
+                fixture.draft(&path)
+            })
+            .collect();
+        let review = fixture.review(drafts);
+
+        let summary = fixture
+            .engine
+            .summarize(std::slice::from_ref(&review.id))
+            .unwrap();
+
+        let safe = &summary.groups[0];
+        assert_eq!((safe.items, safe.largest.len()), (NAMED + 2, NAMED));
+        assert!(
+            safe.largest
+                .is_sorted_by(|one, next| one.bytes >= next.bytes)
+        );
+        assert!(safe.largest.iter().all(|item| item.review_id == review.id));
+        assert!(summary.groups[1].largest.is_empty());
     }
 
     #[test]

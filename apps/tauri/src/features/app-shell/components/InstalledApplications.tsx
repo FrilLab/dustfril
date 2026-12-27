@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { SearchIcon } from '../../../components/icons';
-import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { useTranslate } from '../../../i18n/language';
-import { formatBytes, formatCount } from '../../../lib/format';
-import type { InstalledApplication } from '../../../types/applications';
-import type { InstalledApplicationList } from '../hooks/useInstalledApplications';
+import { formatBytes, formatCount, formatDay } from '../../../lib/format';
+import type { ApplicationSize, InstalledApplication } from '../../../types/applications';
+import type { ApplicationSort, InstalledApplicationList } from '../hooks/useInstalledApplications';
 
 type InstalledApplicationsProps = {
   installed: InstalledApplicationList;
@@ -13,17 +12,30 @@ type InstalledApplicationsProps = {
   onChoose: (path: string) => void;
 };
 
+const sorts: ReadonlyArray<{ id: ApplicationSort; label: string }> = [
+  { id: 'size', label: 'Largest first' },
+  { id: 'recent', label: 'Recently changed first' },
+  { id: 'oldest', label: 'Oldest first' },
+  { id: 'name', label: 'By name' },
+];
+
 /** Applications to pick from. Picking one only opens its review. */
 export function InstalledApplications({ installed, busy, onChoose }: InstalledApplicationsProps) {
   const t = useTranslate();
+  const { list, sizes, measuring, error, sort, setSort } = installed;
   const [search, setSearch] = useState('');
-  const { list, sizes, measuring, error } = installed;
-  const matches = list?.applications.filter((app) => matchesSearch(app, search)) ?? [];
+  // Rows do not move under the pointer while the sizes arrive.
+  const order = sort === 'size' && measuring ? 'name' : sort;
+  const matches = sortApplications(
+    list?.applications.filter((app) => matchesSearch(app, search)) ?? [],
+    order,
+    sizes,
+  );
 
   return (
     <section className="installed-applications" aria-labelledby="installed-applications-title">
       <div className="installed-applications-header">
-        <h2 id="installed-applications-title" className="review-group-title">
+        <h2 id="installed-applications-title">
           {t('Installed applications')}
           {list?.supported ? ` (${formatCount(list.applications.length)})` : ''}
         </h2>
@@ -40,13 +52,18 @@ export function InstalledApplications({ installed, busy, onChoose }: InstalledAp
                 spellCheck={false}
               />
             </label>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => (measuring ? installed.stop() : void installed.measure())}
+            <select
+              className="list-sort"
+              value={sort}
+              aria-label={t('Sort order')}
+              onChange={(event) => setSort(event.currentTarget.value as ApplicationSort)}
             >
-              {t(measuring ? 'Stop' : 'Measure sizes')}
-            </Button>
+              {sorts.map(({ id, label }) => (
+                <option key={id} value={id}>
+                  {t(label)}
+                </option>
+              ))}
+            </select>
           </>
         ) : null}
       </div>
@@ -71,31 +88,44 @@ export function InstalledApplications({ installed, busy, onChoose }: InstalledAp
       ))}
 
       {matches.length ? (
-        <ul className="scope-list" aria-label={t('Installed applications')}>
+        <ul className="review-table app-list" aria-label={t('Installed applications')}>
           {matches.map((app) => {
             const size = sizes[app.path];
             return (
               <li key={app.path}>
                 <button
                   type="button"
-                  className="scope-open"
+                  className="app-row"
                   disabled={busy}
+                  title={app.path}
                   onClick={() => onChoose(app.path)}
                 >
-                  <strong>{app.name}</strong>
-                  <small>
-                    {app.bundleIdentifier}
-                    {app.version ? ` · ${t('version {version}', { version: app.version })}` : ''}
-                  </small>
-                  <small title={app.path}>{app.path}</small>
+                  <span className="review-row-title">
+                    <strong>{app.name}</strong>
+                    {app.version ? (
+                      <small>{t('version {version}', { version: app.version })}</small>
+                    ) : null}
+                    {app.lastModifiedMs === undefined ? null : (
+                      <small>
+                        {t('changed {date}', { date: formatDay(app.lastModifiedMs, t) })}
+                      </small>
+                    )}
+                  </span>
+                  <span className="review-row-note">
+                    {app.path} · {app.bundleIdentifier}
+                  </span>
+                  <span className="review-row-meta">
+                    {size ? (
+                      <strong>
+                        {size.partial
+                          ? t('{size} or more', { size: formatBytes(size.logicalBytes) })
+                          : formatBytes(size.logicalBytes)}
+                      </strong>
+                    ) : (
+                      <small>{t(measuring ? 'Measuring…' : 'Not measured')}</small>
+                    )}
+                  </span>
                 </button>
-                {size ? (
-                  <strong className="cache-row-size">
-                    {size.partial
-                      ? t('{size} or more', { size: formatBytes(size.logicalBytes) })
-                      : formatBytes(size.logicalBytes)}
-                  </strong>
-                ) : null}
               </li>
             );
           })}
@@ -116,6 +146,27 @@ export function InstalledApplications({ installed, busy, onChoose }: InstalledAp
       ) : null}
     </section>
   );
+}
+
+function sortApplications(
+  applications: InstalledApplication[],
+  sort: ApplicationSort,
+  sizes: Record<string, ApplicationSize>,
+) {
+  // What is unknown comes last in every order. The list arrives in the order of names.
+  const rank = (app: InstalledApplication) => {
+    switch (sort) {
+      case 'size':
+        return -(sizes[app.path]?.logicalBytes ?? -1);
+      case 'recent':
+        return -(app.lastModifiedMs ?? -1);
+      case 'oldest':
+        return app.lastModifiedMs ?? Number.MAX_VALUE;
+      default:
+        return 0;
+    }
+  };
+  return [...applications].sort((left, right) => rank(left) - rank(right));
 }
 
 function matchesSearch(app: InstalledApplication, search: string) {

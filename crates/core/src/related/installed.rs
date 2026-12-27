@@ -11,6 +11,7 @@ use super::application;
 use crate::{
     caches::{Environment, System},
     fs::measure_directory_with,
+    inventory::modified_ms,
     models::{ApplicationSize, InstalledApplication, InstalledApplications},
     operation::CancellationToken,
 };
@@ -73,6 +74,7 @@ pub(super) fn list_in(environment: &Environment, folders: &[PathBuf]) -> Install
                     ),
                     bundle_identifier: bundle.identifier,
                     version: bundle.version,
+                    last_modified_ms: changed_ms(&path),
                     path,
                 }),
                 Err(_) => found.unreadable += 1,
@@ -102,6 +104,11 @@ pub(super) fn measure_in(
             partial: measurement.is_partial(),
         });
     }
+}
+
+/// An update in place changes the metadata but not the date of the bundle folder.
+fn changed_ms(bundle: &Path) -> Option<u64> {
+    modified_ms(bundle).max(modified_ms(&bundle.join("Contents/Info.plist")))
 }
 
 fn is_bundle_name(path: &Path) -> bool {

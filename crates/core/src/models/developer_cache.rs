@@ -2,12 +2,35 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-/// Which caches to look for. Global caches are always included.
+/// What a scan covers: what every project of this user shares, what lies
+/// inside the projects of the workspaces, or both.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ScanScope {
+    #[default]
+    All,
+    Shared,
+    Projects,
+}
+
+impl ScanScope {
+    pub fn includes_shared(self) -> bool {
+        self != Self::Projects
+    }
+
+    pub fn includes_projects(self) -> bool {
+        self != Self::Shared
+    }
+}
+
+/// Where to look for caches, dependencies, or old files.
 #[derive(Debug, Clone, Default)]
 pub struct CacheScanRequest {
-    /// Folders whose projects are checked for project-local caches.
+    /// Folders whose projects are checked.
     pub workspaces: Vec<PathBuf>,
     pub exclusions: Vec<PathBuf>,
+    /// Followed by the cache and the dependency scan.
+    pub scope: ScanScope,
 }
 
 #[derive(Debug, Clone, Serialize)]

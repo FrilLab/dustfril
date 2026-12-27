@@ -201,6 +201,24 @@ async fn reveal_in_file_manager(path: PathBuf) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
+/// The application that opens a file, and whether opening could run it.
+#[tauri::command]
+async fn file_opener(path: PathBuf) -> Result<file_manager::FileOpener, String> {
+    tokio::task::spawn_blocking(move || file_manager::opener(&path))
+        .await
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())
+}
+
+/// Opens a file with its application. One that could run is only shown.
+#[tauri::command]
+async fn open_file(path: PathBuf) -> Result<file_manager::FileOpened, String> {
+    tokio::task::spawn_blocking(move || file_manager::open_file(&path))
+        .await
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())
+}
+
 /// Keeps a damaged history under another name and starts a new one.
 #[tauri::command]
 async fn set_aside_activity_history() -> Result<PathBuf, String> {
@@ -466,6 +484,8 @@ pub fn run() {
             open_web_page,
             open_trash,
             reveal_in_file_manager,
+            file_opener,
+            open_file,
             load_artifact_snapshot_history,
             load_dependency_inventory,
             compare_dependency_baseline,

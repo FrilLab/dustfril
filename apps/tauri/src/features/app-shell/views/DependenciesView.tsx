@@ -1,12 +1,18 @@
+import { PlayIcon, RefreshIcon } from '../../../components/icons';
+import { IconButton } from '../../../components/ui/IconButton';
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
-import { StoppedNotice } from '../../../components/OperationNotice';
+import { ScanMark, StoppedNotice } from '../../../components/OperationNotice';
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { countLabel, useTranslate } from '../../../i18n/language';
 import { translateMessage } from '../../../i18n/messages';
 import { formatCount } from '../../../lib/format';
-import { operationData, type AsyncOperationState } from '../../../model/async';
+import {
+  OPERATION_CANCELLED,
+  operationData,
+  type AsyncOperationState,
+} from '../../../model/async';
 import type {
   DependencyChange,
   DependencyDiff,
@@ -40,19 +46,21 @@ export function DependenciesView(props: DependenciesViewProps) {
       <header className="view-header">
         <div className="view-header-copy">
           <h1>{t('Dependencies')}</h1>
+          {status === 'stopped' ? (
+            <ScanMark scan={{ review: result, running: false, error: OPERATION_CANCELLED }} />
+          ) : null}
           <p className="view-subtitle">
             {t('Read-only manifest and lockfile inventory with explicit baseline comparison.')}
           </p>
         </div>
         <div className="view-header-actions">
-          <Button
-            variant="secondary"
-            size="sm"
+          <IconButton
+            variant={result ? 'ghost' : 'primary'}
+            label={t('Load Inventory')}
+            icon={result ? <RefreshIcon /> : <PlayIcon />}
             onClick={() => void props.onLoad()}
             disabled={props.busy || !props.root}
-          >
-            {t('Load Inventory')}
-          </Button>
+          />
           <Button
             variant="secondary"
             size="sm"
@@ -86,7 +94,6 @@ export function DependenciesView(props: DependenciesViewProps) {
         />
       ) : result ? (
         <>
-          {status === 'stopped' ? <StoppedNotice hasPrevious /> : null}
           {status === 'loading' ? (
             <StatusBanner tone="info" role="status">{t('Refreshing the inventory…')}</StatusBanner>
           ) : null}
@@ -94,7 +101,7 @@ export function DependenciesView(props: DependenciesViewProps) {
           {result.diff ? <BaselineSection diff={result.diff} /> : null}
         </>
       ) : status === 'stopped' ? (
-        <StoppedNotice hasPrevious={false} />
+        <StoppedNotice />
       ) : status === 'error' ? (
         <AsyncStatePanel
           status="error"
@@ -103,11 +110,11 @@ export function DependenciesView(props: DependenciesViewProps) {
           error={error ?? undefined}
         />
       ) : (
-        <AsyncStatePanel
-          status="idle"
-          title="Inspect this workspace"
-          description="Load the current dependency inventory, or compare it with the stored accepted baseline."
-        />
+        <p className="muted-copy">
+          {t(
+            'Load the current dependency inventory, or compare it with the stored accepted baseline.',
+          )}
+        </p>
       )}
     </div>
   );

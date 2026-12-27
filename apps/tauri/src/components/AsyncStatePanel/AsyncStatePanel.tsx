@@ -4,8 +4,11 @@ import type { AsyncOperationStatus } from '../../model/async';
 import { Badge, type BadgeTone } from '../ui/Badge';
 import { Button } from '../ui/Button';
 
+/** Before the first run there is no state to report. `ScanHeader` says what to do. */
+type ReportedStatus = Exclude<AsyncOperationStatus, 'idle'>;
+
 type AsyncStatePanelProps = {
-  status: AsyncOperationStatus;
+  status: ReportedStatus;
   /** The title and the description are dictionary keys. */
   title: string;
   description: string;
@@ -15,19 +18,16 @@ type AsyncStatePanelProps = {
   onAction?: () => void;
 };
 
-const statusLabels: Record<AsyncOperationStatus, string> = {
-  idle: 'Ready',
+/** Left out where the title says the same. */
+const statusLabels: Partial<Record<ReportedStatus, string>> = {
   loading: 'Loading',
   success: 'Complete',
   partial: 'Partial',
   unsupported: 'Planned',
-  empty: 'No results',
-  stopped: 'Stopped',
   error: 'Error',
 };
 
-const statusTones: Record<AsyncOperationStatus, BadgeTone> = {
-  idle: 'neutral',
+const statusTones: Record<ReportedStatus, BadgeTone> = {
   loading: 'info',
   success: 'success',
   partial: 'warning',
@@ -39,12 +39,13 @@ const statusTones: Record<AsyncOperationStatus, BadgeTone> = {
 
 export function AsyncStatePanel(props: AsyncStatePanelProps) {
   const t = useTranslate();
+  const label = statusLabels[props.status];
   const message = props.error ? translateMessage(t, props.error) : t(props.description);
 
   return (
     <section className={`async-state-panel async-state-${props.status}`} role="status">
       <div className="async-state-header">
-        <Badge tone={statusTones[props.status]}>{t(statusLabels[props.status])}</Badge>
+        {label ? <Badge tone={statusTones[props.status]}>{t(label)}</Badge> : null}
         <h2>{t(props.title)}</h2>
       </div>
       <p>{message}</p>

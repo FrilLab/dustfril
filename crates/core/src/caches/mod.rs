@@ -200,11 +200,15 @@ fn review_in(
     on_progress: &(dyn Fn(CacheScanProgress) + Sync),
 ) -> DustResult<Review> {
     let mut findings = Findings::default();
-    global::find(environment, &mut findings);
-    for project in projects_in(request, cancellation, &mut findings.warnings) {
-        projects::find(&project, &mut findings);
-        // Problems of a single project are not provider states.
-        findings.problem = None;
+    if request.scope.includes_shared() {
+        global::find(environment, &mut findings);
+    }
+    if request.scope.includes_projects() {
+        for project in projects_in(request, cancellation, &mut findings.warnings) {
+            projects::find(&project, &mut findings);
+            // Problems of a single project are not provider states.
+            findings.problem = None;
+        }
     }
 
     let total = findings.caches.len();

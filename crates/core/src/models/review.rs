@@ -319,6 +319,24 @@ pub struct CleanupGroup {
     /// Items that could not be measured completely.
     pub incomplete: usize,
     pub parts: Vec<CleanupPart>,
+    /// The largest items, in this order. The rest is only counted.
+    #[serde(default)]
+    pub largest: Vec<CleanupItem>,
+}
+
+/// One item of a group, for a list that only names it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CleanupItem {
+    pub review_id: String,
+    pub provider: String,
+    pub owner: String,
+    pub name: String,
+    pub path: PathBuf,
+    /// Without what it holds that is an item itself.
+    pub bytes: u64,
+    /// It could not be measured completely.
+    pub partial: bool,
 }
 
 /// The share of one review in a group.

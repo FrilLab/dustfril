@@ -58,6 +58,7 @@ fn run(command: &InventoryCommands) -> DustResult<bool> {
                     paths.clone()
                 },
                 exclusions: preferences.exclusions,
+                ..CacheScanRequest::default()
             };
             if request.workspaces.is_empty() {
                 println!("Name a folder, or save a workspace first.");

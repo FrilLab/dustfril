@@ -9,6 +9,8 @@ import {
   measureFolder,
   prepareCleanup,
   executeCleanup,
+  fileOpener,
+  openFile,
   putBackFromTrash,
   reviewRelated,
   searchExplored,
@@ -17,9 +19,10 @@ import type { Exploration, ExplorerEntry } from '../../../types/explorer';
 import type { FolderEntry, FolderMeasurement, FolderTotal } from '../../../types/folder';
 import type { RelatedTarget, Review, ReviewPlan } from '../../../types/review';
 import type { StorageFootprint } from '../../../types/workflow';
-import type { WorkspaceSubView } from '../../../model/categories';
+import type { FolderSubView } from '../../../model/categories';
 import { useExplorations } from '../hooks/useExplorations';
 import { reviewCandidate } from '../../../test/review';
+import { ToastMessage } from '../../../components/ToastMessage';
 import { FolderBrowser as Browser } from './FolderBrowser';
 
 vi.mock('../../../lib/tauri', () => ({
@@ -30,6 +33,8 @@ vi.mock('../../../lib/tauri', () => ({
   listExploredFolder: vi.fn(),
   prepareCleanup: vi.fn(),
   executeCleanup: vi.fn(),
+  fileOpener: vi.fn(),
+  openFile: vi.fn(),
   putBackFromTrash: vi.fn(),
   reviewRelated: vi.fn(),
   searchExplored: vi.fn(),
@@ -75,7 +80,7 @@ type Props = Omit<
 > & {
   onTrashRunning?: BrowserProps['onTrashRunning'];
   onTrashed?: BrowserProps['onTrashed'];
-  start?: WorkspaceSubView;
+  start?: FolderSubView;
   /** Another page is open. */
   away?: boolean;
 };
@@ -110,7 +115,7 @@ function FolderBrowser({
     </>
   );
 }
-const show = (view: WorkspaceSubView) => fireEvent.click(screen.getByText(`view ${view}`));
+const show = (view: FolderSubView) => fireEvent.click(screen.getByText(`view ${view}`));
 
 let report: (measurement: FolderMeasurement) => void;
 let finish: (total: FolderTotal) => void;
@@ -280,12 +285,51 @@ describe('FolderBrowser', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Open projects' }));
     expect(onOpen).toHaveBeenLastCalledWith('/home/projects');
-    expect(screen.queryByRole('button', { name: 'Open notes.txt' })).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
 
     onOpen.mockRejectedValueOnce('Path does not exist');
     fireEvent.click(screen.getByRole('button', { name: 'Open projects' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Path does not exist');
+  });
+
+  it('opens a file with its application, which it names on hover', async () => {
+    vi.mocked(fileOpener).mockResolvedValue({ application: 'TextEdit', runs: false });
+    vi.mocked(openFile).mockResolvedValue('opened');
+    const onOpen = vi.fn();
+    render(<FolderBrowser path="/home" busy={false} onOpen={onOpen} />);
+
+    const file = await screen.findByRole('button', { name: 'Open notes.txt' });
+    expect(fileOpener).not.toHaveBeenCalled();
+    fireEvent.pointerEnter(file);
+    expect(await screen.findByText('Open with TextEdit')).toBeInTheDocument();
+    expect(file).toHaveAccessibleDescription('Open with TextEdit');
+
+    fireEvent.click(file, { detail: 1 });
+    fireEvent.click(file, { detail: 2 });
+    expect(openFile).toHaveBeenCalledExactlyOnceWith('/home/notes.txt');
+    expect(onOpen).not.toHaveBeenCalled();
+
+    vi.mocked(openFile).mockRejectedValueOnce('No application on this computer opens this file.');
+    fireEvent.click(file, { detail: 1 });
+    expect(await screen.findByRole('alert')).toHaveTextContent('No application');
+  });
+
+  it('says why a file that could run was only shown in its folder', async () => {
+    vi.mocked(fileOpener).mockResolvedValue({ application: 'Terminal', runs: true });
+    vi.mocked(openFile).mockResolvedValue('revealed');
+    render(
+      <>
+        <FolderBrowser path="/home" busy={false} onOpen={vi.fn()} />
+        <ToastMessage />
+      </>,
+    );
+
+    const file = await screen.findByRole('button', { name: 'Open notes.txt' });
+    fireEvent.pointerEnter(file);
+    expect(await screen.findByText(/Opening it could run a program/)).toBeInTheDocument();
+    expect(screen.queryByText(/Terminal/)).not.toBeInTheDocument();
+    fireEvent.click(file, { detail: 1 });
+    expect(await screen.findByText(/notes.txt could run a program/)).toBeInTheDocument();
   });
 
   it('cancels the measurement on Stop, on another folder, and on leaving', async () => {
@@ -347,7 +391,10 @@ describe('FolderBrowser', () => {
     expect(within(row('tool.dmg')).getByText('Installer')).toBeInTheDocument();
     expect(screen.getByText('3 items could not be read.')).toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
-    expect(onStatus).toHaveBeenLastCalledWith('1 items · 1 files · 9.0 KB or more in total');
+    // Reported in an effect, which can follow the first paint of the list.
+    await waitFor(() =>
+      expect(onStatus).toHaveBeenLastCalledWith('1 items · 1 files · 9.0 KB or more in total'),
+    );
     fireEvent.click(
       screen.getByRole('button', { name: 'Review related files /home/old/tool.dmg' }),
     );
@@ -766,7 +813,7 @@ describe('moving one item to the Trash', () => {
     expect(await screen.findByText('projects was not moved')).toBeInTheDocument();
     expect(screen.getByText(/uv asks not to change its cache directly/)).toBeInTheDocument();
     expect(screen.getByText('uv cache prune')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy command uv cache prune' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(prepareCleanup).not.toHaveBeenCalled();
     expect(rowNames()).toContain('projects');
