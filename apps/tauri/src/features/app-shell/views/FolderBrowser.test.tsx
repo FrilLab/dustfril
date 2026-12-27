@@ -813,7 +813,7 @@ describe('moving one item to the Trash', () => {
     expect(await screen.findByText('projects was not moved')).toBeInTheDocument();
     expect(screen.getByText(/uv asks not to change its cache directly/)).toBeInTheDocument();
     expect(screen.getByText('uv cache prune')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy command uv cache prune' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(prepareCleanup).not.toHaveBeenCalled();
     expect(rowNames()).toContain('projects');

@@ -480,9 +480,8 @@
   margin: 2px 0 0;
 }
 
-.kept-notice code {
-  color: var(--text-primary);
-  user-select: text;
+.kept-notice .manual-action {
+  margin-top: 4px;
 }
 
 .ui-banner-neutral {
@@ -2806,21 +2805,53 @@ button.disk-part:focus-visible {
 }
 
 
-.inventory-command {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
+.manual-action {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
 }
 
-.inventory-command p {
-  flex-basis: 100%;
+.manual-action p {
   margin: 0;
 }
 
-.command-line {
+.exact-command {
   overflow-wrap: anywhere;
-  white-space: normal;
+}
+
+/* Looks like a line of a terminal, and is only as wide as its command. */
+.command-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 2px 4px 2px 10px;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  background: var(--surface-base);
+}
+
+.command-line code {
+  min-width: 0;
+  color: var(--text-primary);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* Not part of the text, so selecting the line does not copy it. */
+.command-line code::before {
+  margin-right: 8px;
+  color: var(--text-muted);
+  content: '$';
+  content: '$' / '';
+}
+
+.command-line-status {
+  color: var(--text-muted);
+  font-size: 11px;
 }
 
 .related-target {

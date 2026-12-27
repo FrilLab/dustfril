@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { CommandLine } from '../../../components/CommandLine';
 import { FolderIcon, UndoIcon } from '../../../components/icons';
 import { IconButton } from '../../../components/ui/IconButton';
 import { ExportReport } from '../../../components/ExportReport';
@@ -8,7 +9,6 @@ import { ItemRow } from '../../../components/ItemRow';
 import { SectionHeader } from '../../../components/SectionHeader';
 import { ScanError } from '../../../components/OperationNotice';
 import { ScanHeader } from '../../../components/ScanHeader';
-import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { useTranslate, type Translate } from '../../../i18n/language';
 import { translateMessage } from '../../../i18n/messages';
@@ -82,32 +82,11 @@ export function InventoryPage(props: InventoryPageProps) {
   );
 }
 
-function CopyCommand({ command }: { command: NativeCommand }) {
-  const t = useTranslate();
-  const [copied, setCopied] = useState(false);
-  return (
-    <Button
-      variant="ghost"
-      size="xs"
-      aria-label={`${t('Copy command')} ${command.command}`}
-      onClick={() =>
-        void navigator.clipboard
-          .writeText(command.command)
-          .then(() => setCopied(true))
-          .catch(() => setCopied(false))
-      }
-    >
-      {t(copied ? 'Copied' : 'Copy')}
-    </Button>
-  );
-}
-
-function CommandLine({ command }: { command: NativeCommand }) {
+function NativeCommandLine({ command }: { command: NativeCommand }) {
   const t = useTranslate();
   return (
-    <div className="inventory-command">
-      <code className="command-line">{command.command}</code>
-      <CopyCommand command={command} />
+    <div className="manual-action">
+      <CommandLine command={command.command} />
       <p className="muted-copy">{translateMessage(t, command.effect)}</p>
     </div>
   );
@@ -248,9 +227,8 @@ export function DockerView({
               {report.commands.map((command) => (
                 <ItemRow
                   key={command.command}
-                  title={<code className="command-line">{command.command}</code>}
+                  title={<CommandLine command={command.command} />}
                   note={translateMessage(t, command.effect)}
-                  meta={<CopyCommand command={command} />}
                 />
               ))}
             </div>
@@ -326,7 +304,7 @@ export function ToolStoresView({
                   actions={<PathActions path={item.path} />}
                   tooltip={item.path}
                 >
-                  <CommandLine command={item.remove} />
+                  <NativeCommandLine command={item.remove} />
                 </ItemRow>
               ))}
             </div>
@@ -454,7 +432,7 @@ export function OldFilesView({
                     {concerns.length || repository.remove ? (
                       <>
                         {concerns.length ? <p>{activity}</p> : null}
-                        {repository.remove ? <CommandLine command={repository.remove} /> : null}
+                        {repository.remove ? <NativeCommandLine command={repository.remove} /> : null}
                       </>
                     ) : null}
                   </ItemRow>

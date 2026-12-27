@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { CommandLine } from '../../../components/CommandLine';
 import { FolderIcon, PlayIcon } from '../../../components/icons';
 import { IconButton, StopButton } from '../../../components/ui/IconButton';
 import { ExportReport } from '../../../components/ExportReport';
@@ -215,12 +216,14 @@ function Analyzer({
         <Badge tone="neutral">{t(plan ? 'Installed' : 'Not installed')}</Badge>
       </div>
       {plan && !plan.restricted ? (
-        <p className="muted-copy">
-          {t(
-            'DustFril does not run it on this system, because nothing would keep it from the network and your files. If you trust the project, run this yourself:',
-          )}{' '}
-          <code>{option.manualCommand}</code>
-        </p>
+        <div className="manual-action">
+          <p className="muted-copy">
+            {t(
+              'DustFril does not run it on this system, because nothing would keep it from the network and your files. If you trust the project, run this yourself:',
+            )}
+          </p>
+          <CommandLine command={option.manualCommand} />
+        </div>
       ) : plan ? (
         <IconButton
           variant="secondary"
@@ -233,17 +236,19 @@ function Analyzer({
           }}
         />
       ) : (
-        <p className="muted-copy">
-          {t('DustFril does not install it. If you have it elsewhere, run this yourself:')}{' '}
-          <code>{option.manualCommand}</code>{' '}
-          <Button
-            variant="ghost"
-            size="xs"
-            onClick={() => void openWebPage(option.documentation)}
-          >
-            {t('Official documentation')}
-          </Button>
-        </p>
+        <div className="manual-action">
+          <p className="muted-copy">
+            {t('DustFril does not install it. If you have it elsewhere, run this yourself:')}{' '}
+            <Button
+              variant="ghost"
+              size="xs"
+              onClick={() => void openWebPage(option.documentation)}
+            >
+              {t('Official documentation')}
+            </Button>
+          </p>
+          <CommandLine command={option.manualCommand} />
+        </div>
       )}
       {asking && plan?.restricted ? (
         <Dialog labelledBy={titleId} alert onClose={() => setAsking(false)}>
@@ -255,7 +260,7 @@ function Analyzer({
             </div>
             <div className="kv-item">
               <dt>{t('Exact command')}</dt>
-              <dd className="mono command-line">{plan.command.join(' ')}</dd>
+              <dd className="mono exact-command">{plan.command.join(' ')}</dd>
             </div>
           </dl>
           <p className="muted-copy">

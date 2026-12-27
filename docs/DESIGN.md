@@ -277,6 +277,9 @@ A selected tab is the visible title of its page. The heading stays for screen re
   control or scan may use the network, and a failed lookup is never a clean result.
 - A package name alone is never a critical finding. Say whether the version is affected,
   not affected, or unknown, and call it the version of the lockfile, not the installed one.
+- A command to run yourself stands on its own line that looks like a terminal, with a button
+  that copies exactly the command (`CommandLine`). A place in another application stays
+  text. A command found in a scanned project is evidence, and gets no such button.
 - Links open through Core's list of known sites (`api::links`). An address from an answer
   of a service is never opened.
 - Show the file, the line, and the kind of a secret. Never show the secret or the value

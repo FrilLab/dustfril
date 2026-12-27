@@ -90,13 +90,17 @@ pub(crate) enum FileOpened {
 
 pub(crate) fn opener(path: &Path) -> io::Result<FileOpener> {
     // The target decides what happens, whatever a link to it is called.
-    let path = path.canonicalize()?;
+    opener_of(&path.canonicalize()?)
+}
+
+/// `path` is already resolved.
+fn opener_of(path: &Path) -> io::Result<FileOpener> {
     let metadata = path.metadata()?;
     if !metadata.is_file() {
         return Err(io::Error::other("Only files can be opened."));
     }
-    let application = platform::application(&path);
-    let runs = can_run(&path, &metadata)
+    let application = platform::application(path);
+    let runs = can_run(path, &metadata)
         || application
             .as_deref()
             .is_some_and(|name| RUNNERS.contains(&name));
@@ -106,11 +110,14 @@ pub(crate) fn opener(path: &Path) -> io::Result<FileOpener> {
 /// Opens a file like a double click in the file manager would, except that
 /// nothing is ever run: such a file is only shown in its folder.
 pub(crate) fn open_file(path: &Path) -> io::Result<FileOpened> {
-    if opener(path)?.runs {
-        reveal(path)?;
+    // Resolved once: a link that changes in between must not lead to a file
+    // that was never checked.
+    let target = path.canonicalize()?;
+    if opener_of(&target)?.runs {
+        reveal(&target)?;
         return Ok(FileOpened::Revealed);
     }
-    platform::open(&path.canonicalize()?)?;
+    platform::open(&target)?;
     Ok(FileOpened::Opened)
 }
 

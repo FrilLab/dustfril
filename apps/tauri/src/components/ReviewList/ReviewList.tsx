@@ -26,6 +26,7 @@ import type {
 } from '../../types/review';
 import type { CleanupResultResponse, DeleteMode } from '../../types/workflow';
 import { ReviewCleanupDialog } from '../ReviewCleanupDialog/ReviewCleanupDialog';
+import { ManualAction } from '../CommandLine';
 import { ItemRow } from '../ItemRow';
 import { ItemExplanation } from '../ItemExplanation/ItemExplanation';
 import { LockIcon, SearchIcon } from '../icons';
@@ -440,10 +441,7 @@ const CandidateRow = memo(function CandidateRow({
         judgement ? (
           <p>{t(candidate.manualAction)}</p>
         ) : (
-          <p>
-            {t('DustFril does not remove this. Use:')}{' '}
-            <code>{translateMessage(t, candidate.manualAction)}</code>
-          </p>
+          <ManualAction action={candidate.manualAction} />
         )
       ) : null}
       <dl className="kv-grid">

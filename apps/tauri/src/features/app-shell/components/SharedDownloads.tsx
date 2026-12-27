@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { StopButton } from '../../../components/ui/IconButton';
 import { ExportReport } from '../../../components/ExportReport';
+import { CommandLine } from '../../../components/CommandLine';
 import { ItemRow } from '../../../components/ItemRow';
 import { ScanError, ScanMark } from '../../../components/OperationNotice';
 import { PackageTable, Table } from '../../../components/PackageTable';
@@ -71,9 +72,9 @@ export function SharedDownloads({ scan }: { scan: ReviewScan<CacheScanRequest, D
                     <p className="section-caption">
                       {t(
                         'DustFril cannot tell whether you still use these and never removes them. To remove one yourself:',
-                      )}{' '}
-                      <code>{globals.removeCommand}</code>
+                      )}
                     </p>
+                    <CommandLine command={globals.removeCommand} />
                     <PackageTable label={title} packages={globals.packages} />
                   </Disclosure>
                 );
