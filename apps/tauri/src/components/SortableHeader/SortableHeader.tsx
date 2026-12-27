@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useTranslate } from '../../i18n/language';
 import type { SortDirection } from '../../model/sorting';
 
@@ -8,6 +9,8 @@ type SortableHeaderProps = {
   direction: SortDirection;
   align?: 'left' | 'right';
   onSort: () => void;
+  /** The bar that changes the width of the column. */
+  resizer?: ReactNode;
 };
 
 export function SortableHeader(props: SortableHeaderProps) {
@@ -32,6 +35,7 @@ export function SortableHeader(props: SortableHeaderProps) {
           </span>
         ) : null}
       </button>
+      {props.resizer}
     </div>
   );
 }

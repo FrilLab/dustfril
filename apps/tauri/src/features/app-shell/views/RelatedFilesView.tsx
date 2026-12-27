@@ -23,7 +23,7 @@ type RelatedFilesViewProps = {
   /** Follows what the cleanup changed, on every page. */
   onCleanupFinished: (result: CleanupResultResponse | null) => unknown;
   list?: ListState;
-  /** Opens the Explorer with a name to search for in a folder the user picks. */
+  /** Searches the open folder for a name, on the Workspace page. */
   onSearch: (name: string) => void;
 };
 
@@ -191,7 +191,7 @@ export function RelatedFilesView(props: RelatedFilesViewProps) {
               variant="ghost"
               size="sm"
               disabled={props.busy}
-              title={t('Searches a folder you choose. Results are never selected.')}
+              title={t('Searches everything inside the open folder. Results are never selected.')}
               onClick={() => props.onSearch(target.name)}
             >
               {t('Search by name…')}

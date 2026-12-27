@@ -12,6 +12,7 @@ mod dependency;
 mod dependency_baseline;
 mod dependency_storage;
 mod developer_environment;
+mod disk_layout;
 mod explorer;
 mod folder;
 mod fs;

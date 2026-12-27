@@ -60,6 +60,11 @@ export function formatDate(timestamp: number | null, t: Translate) {
   return format(timestamp, t);
 }
 
+/** Date and time without seconds, for a column of a list. */
+export function formatDateShort(timestamp: number | null, t: Translate) {
+  return format(timestamp, t, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
 export function formatDay(timestamp: number | null, t: Translate) {
   return format(timestamp, t, { year: 'numeric', month: 'short', day: 'numeric' });
 }

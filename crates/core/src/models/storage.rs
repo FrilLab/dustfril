@@ -187,3 +187,42 @@ impl StorageSummary {
         )
     }
 }
+
+/// How the volumes of one disk share its space.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DiskLayout {
+    pub total_bytes: u64,
+    /// Free space that all volumes share.
+    pub available_bytes: u64,
+    /// The volumes in a fixed order of their purpose.
+    pub volumes: Vec<DiskVolume>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DiskVolume {
+    /// Device of the volume, such as `disk3s5`.
+    pub id: String,
+    pub name: String,
+    pub role: VolumeRole,
+    pub used_bytes: u64,
+    /// Whether the folder that was asked about is on it.
+    pub current: bool,
+}
+
+/// What macOS uses a volume for.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "camelCase")]
+pub enum VolumeRole {
+    System,
+    Data,
+    /// Memory that was moved to the disk.
+    Vm,
+    Preboot,
+    Recovery,
+    Update,
+    /// Time Machine.
+    Backup,
+    Other,
+}

@@ -12,6 +12,14 @@ items are checked again before each removal, and the default is the Trash.
 Except for Cargo, caches are removable only on macOS. On Linux they are review
 only. On Windows only Cargo is supported.
 
+## Volumes of the disk
+
+On macOS, `Overview` shows every volume of the APFS disk that holds the open
+folder, as `diskutil apfs list` reports them. The numbers are read again when the
+page opens and when the window comes back. Elsewhere only the used and the free
+space are shown. The size of the open folder is its space on the disk. Files that
+share their data count fully, so it can be more than removing the folder frees.
+
 ## Everything that can be removed
 
 `Overview > What can be removed` runs the project scan, the cache check, and the
@@ -87,7 +95,7 @@ are never removable.
 `Cleanup > Related Files` and `dfr related <target>` list what belongs to one
 item. Every rule checks fixed locations. DustFril never searches the home
 folder or a disk for similar names. A manual search by name is available in the
-Explorer, and its results cannot be selected.
+folder view of the Workspace page, and its results cannot be selected.
 
 | Target | Recognised by | Related items | Selected by default |
 | --- | --- | --- | --- |

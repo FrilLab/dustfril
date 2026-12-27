@@ -445,6 +445,7 @@ pub fn run() {
             workspaces::change_preferences,
             workspaces::diagnostics,
             workspaces::load_volumes,
+            workspaces::load_disk_layout,
             cleanup::suggest_for_goal,
             cleanup::summarize_cleanup,
             cleanup::prepare_cleanup,

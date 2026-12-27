@@ -22,8 +22,8 @@ use crate::{
     error::{DustError, DustResult},
     fs::{FileId, allocated_bytes, file_id, is_cloud_placeholder, link_count},
     models::{
-        Exploration, ExplorerEntry, ExplorerFilter, ExplorerGaps, ExplorerKind, ExplorerLabel,
-        ExplorerListing, ExplorerProgress, ExplorerQuery, ScanAccessSummary,
+        Ecosystem, Exploration, ExplorerEntry, ExplorerFilter, ExplorerGaps, ExplorerKind,
+        ExplorerLabel, ExplorerListing, ExplorerProgress, ExplorerQuery, ScanAccessSummary,
     },
     operation::CancellationToken,
     review::random_token,
@@ -62,6 +62,7 @@ struct Node {
     files: u64,
     modified: Option<SystemTime>,
     label: Option<ExplorerLabel>,
+    ecosystem: Option<Ecosystem>,
     children: Vec<Node>,
     omitted: u64,
     omitted_bytes: u64,
@@ -238,6 +239,7 @@ fn entry(node: &Node, path: PathBuf, open: bool) -> ExplorerEntry {
             .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
             .map(|elapsed| elapsed.as_millis() as u64),
         label: node.label,
+        ecosystem: node.ecosystem,
         can_open: open || (node.kind == ExplorerKind::Directory && !node.children.is_empty()),
     }
 }
@@ -261,7 +263,7 @@ struct Walk<'a> {
 impl Walk<'_> {
     fn directory(&self, path: &Path, metadata: &Metadata, depth: usize) -> Node {
         let name = name_of(path);
-        let label = directory_label(path, &name);
+        let (label, ecosystem) = directory_label(path, &name);
         let extension = extension(&name);
         let is_package = depth > 0
             && (label == Some(ExplorerLabel::GitData) || PACKAGES.contains(&extension.as_str()));
@@ -277,6 +279,7 @@ impl Walk<'_> {
             files: 0,
             modified: metadata.modified().ok(),
             label,
+            ecosystem,
             children: Vec::new(),
             omitted: 0,
             omitted_bytes: 0,
@@ -356,6 +359,7 @@ impl Walk<'_> {
             files: 1,
             modified: metadata.modified().ok(),
             label: archive_label(&name),
+            ecosystem: None,
             name,
             children: Vec::new(),
             omitted: 0,
@@ -423,28 +427,35 @@ impl Walk<'_> {
     }
 }
 
-fn directory_label(path: &Path, name: &str) -> Option<ExplorerLabel> {
+/// What a folder is, and for generated output what its project is built with.
+pub(crate) fn directory_label(
+    path: &Path,
+    name: &str,
+) -> (Option<ExplorerLabel>, Option<Ecosystem>) {
     if name == ".git" {
-        return Some(ExplorerLabel::GitData);
+        return (Some(ExplorerLabel::GitData), None);
     }
-    if name == "incremental"
-        && path
-            .parent()
-            .is_some_and(|profile| profile.join(".fingerprint").is_dir())
-    {
-        return Some(ExplorerLabel::CargoIncremental);
+    let Some(parent) = path.parent() else {
+        return (None, None);
+    };
+    if name == "incremental" && parent.join(".fingerprint").is_dir() {
+        return (Some(ExplorerLabel::CargoIncremental), None);
     }
     // Reading project metadata for every folder would be slow, so only
     // folders with a known artifact name are checked.
-    let mut summary = ScanAccessSummary::new(path.parent()?);
-    if DETECTORS.iter().any(|detector| {
+    let mut summary = ScanAccessSummary::new(parent);
+    if let Some(detector) = DETECTORS.iter().find(|detector| {
         (detector.artifact_paths().contains(&name) || name.starts_with("cmake-build-"))
             && detector.is_artifact_directory_with_summary(path, &mut summary)
     }) {
-        return Some(ExplorerLabel::ProjectArtifact);
+        // One detector can tell several ecosystems apart, such as Java and Kotlin.
+        let ecosystem = detector
+            .project_with_summary(parent, parent, &mut summary)
+            .map_or(detector.ecosystem(), |project| project.ecosystem);
+        return (Some(ExplorerLabel::ProjectArtifact), Some(ecosystem));
     }
-    (path.join(".fingerprint").is_dir() && path.join("deps").is_dir())
-        .then_some(ExplorerLabel::CargoProfile)
+    let is_profile = path.join(".fingerprint").is_dir() && path.join("deps").is_dir();
+    (is_profile.then_some(ExplorerLabel::CargoProfile), None)
 }
 
 fn name_of(path: &Path) -> String {
@@ -562,6 +573,49 @@ mod tests {
         assert_eq!(label("", "old.DMG"), Some(ExplorerLabel::Installer));
         assert_eq!(label("", "photos.zip"), Some(ExplorerLabel::Archive));
         assert!(list(&result.id, &root.join("app/.git")).is_err());
+    }
+
+    #[test]
+    fn generated_output_names_what_its_project_is_built_with() {
+        let (_temp, root) = fixture();
+        for (project, metadata, text, output) in [
+            ("web", "package.json", "{}", "node_modules"),
+            ("api", "build.gradle", "plugins { id 'java' }", "build"),
+            (
+                "app",
+                "build.gradle.kts",
+                "plugins { kotlin(\"jvm\") }",
+                "build",
+            ),
+            ("shop", "pom.xml", "<project/>", "target"),
+            ("tool", "Cargo.toml", "[package]", "target"),
+        ] {
+            write(&root, &format!("{project}/{output}/file"), 1);
+            fs::write(root.join(project).join(metadata), text).unwrap();
+        }
+        write(&root, "tool/src/main.rs", 1);
+
+        let kind = |path: &str| {
+            let path = root.join(path);
+            directory_label(&path, &name_of(&path))
+        };
+
+        for (path, ecosystem) in [
+            ("web/node_modules", Ecosystem::Node),
+            ("api/build", Ecosystem::Java),
+            ("app/build", Ecosystem::Kotlin),
+            ("shop/target", Ecosystem::Java),
+            ("tool/target", Ecosystem::Rust),
+        ] {
+            let expected = (Some(ExplorerLabel::ProjectArtifact), Some(ecosystem));
+            assert_eq!(kind(path), expected, "{path}");
+        }
+        assert_eq!(kind("tool/src"), (None, None));
+
+        let result = run(&root, &[]);
+        let listed = list(&result.id, &root.join("api")).unwrap();
+        let output = listed.entries.iter().find(|entry| entry.name == "build");
+        assert_eq!(output.unwrap().ecosystem, Some(Ecosystem::Java));
     }
 
     #[test]

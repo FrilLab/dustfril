@@ -19,11 +19,12 @@ const openDialogs: HTMLElement[] = [];
 
 /**
  * The frame of every dialog. It holds the focus, closes with Escape, and gives
- * the focus back. An element with `data-autofocus` gets the focus first, which
+ * the focus back. A press beside it closes it too, unless it is an alert. An element with `data-autofocus` gets the focus first, which
  * is the safe choice in a dialog about something that cannot be undone.
  */
 export function Dialog(props: DialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const pressedBeside = useRef(false);
   const latest = useRef(props);
   latest.current = props;
 
@@ -62,7 +63,22 @@ export function Dialog(props: DialogProps) {
   // Outside of the page, because a row that is laid out on demand would hold the
   // dialog inside itself. React still passes events on to that row.
   return createPortal(
-    <div className="dialog-backdrop" onClick={stop} onKeyDown={stop} onPointerDown={stop}>
+    <div
+      className="dialog-backdrop"
+      onKeyDown={stop}
+      onPointerDown={(event) => {
+        event.stopPropagation();
+        pressedBeside.current = event.target === event.currentTarget;
+      }}
+      onClick={(event) => {
+        event.stopPropagation();
+        // Marking text can end beside the dialog, but it does not start there.
+        const beside = pressedBeside.current && event.target === event.currentTarget;
+        if (beside && !props.alert && !props.locked) {
+          props.onClose();
+        }
+      }}
+    >
       <div
         ref={dialogRef}
         role={props.alert ? 'alertdialog' : 'dialog'}

@@ -175,6 +175,21 @@ export function leafName(path: string) {
   return parts.length ? parts[parts.length - 1] : path;
 }
 
+/** The folder that holds a path, or null for the top of a disk or a share. */
+export function parentPath(path: string): string | null {
+  const separator = path.startsWith('/') ? '/' : '\\';
+  const end = path.endsWith(separator) ? path.length - 1 : path.length;
+  const parent = path.slice(0, Math.max(0, path.lastIndexOf(separator, end - 1)));
+  if (separator === '/') {
+    return end === 0 ? null : parent || '/';
+  }
+  if (/^[A-Za-z]:$/.test(parent)) {
+    return `${parent}\\`;
+  }
+  // The name of a server alone is not a folder.
+  return parent === '' || /^\\+[^\\]*$/.test(parent) ? null : parent;
+}
+
 /** Shows the home folder as `~`. The backend accepts the same notation. */
 export function abbreviateHome(path: string, home: string | null) {
   if (!home || !path.startsWith(home)) {
@@ -192,8 +207,13 @@ export function relativePath(root: string, path: string) {
     : path;
 }
 
-export function pathBreadcrumb(path: string) {
-  return path.split(/[\\/]/).filter(Boolean);
+/** Folders from the top down to `path`. The top itself is left out on Unix. */
+export function pathTrail(path: string) {
+  const steps: string[] = [];
+  for (let step: string | null = path; step; step = parentPath(step)) {
+    steps.unshift(step);
+  }
+  return steps.length > 1 && steps[0] === '/' ? steps.slice(1) : steps;
 }
 
 function pathDepth(path: string) {

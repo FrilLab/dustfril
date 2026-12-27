@@ -5,7 +5,6 @@
 export const ko: Record<string, string> = {
   Overview: '개요',
   Workspace: '작업 폴더',
-  Explorer: '탐색기',
   Dependencies: '의존성',
   Cleanup: '정리',
   Security: '보안',
@@ -68,6 +67,30 @@ export const ko: Record<string, string> = {
   'Available storage': '사용 가능한 용량',
   Unavailable: '확인 불가',
   'Volume storage': '볼륨 용량',
+  'macOS itself': 'macOS 시스템',
+  'The macOS system. It is sealed and the Mac needs it to run, so nothing here can be removed.': 'macOS 시스템 자체입니다. 잠겨 있고 Mac을 켜는 데 필요해서 지울 수 있는 것이 없습니다.',
+  'My files and apps': '내 파일과 앱',
+  'Everything you add: apps, documents, photos, downloads, and development files. Cleaning up frees space here.': '직접 추가한 모든 것입니다. 앱, 문서, 사진, 다운로드, 개발 파일이 여기 있습니다. 정리하면 이곳의 공간이 비워집니다.',
+  'Memory on the disk': '디스크로 옮긴 메모리',
+  'Memory that macOS moves to the disk when it runs short or the Mac sleeps. macOS manages it, and a restart usually makes it smaller.': '메모리가 부족하거나 Mac이 잠잘 때 macOS가 디스크로 옮겨 둔 내용입니다. macOS가 알아서 관리하며, 재시동하면 보통 줄어듭니다.',
+  'Startup files': '시동 파일',
+  'What the Mac needs before macOS starts, and parts of the system that are updated on their own. Without it the Mac does not start.': 'macOS가 켜지기 전에 필요한 파일과, 따로 업데이트되는 시스템 일부입니다. 없으면 Mac이 켜지지 않습니다.',
+  'Repair tools': '복구 도구',
+  'A small system that repairs or reinstalls macOS when the Mac does not start. Keep it.': 'Mac이 켜지지 않을 때 macOS를 고치거나 다시 설치하는 작은 시스템입니다. 그대로 두세요.',
+  'macOS updates': 'macOS 업데이트',
+  'Used by macOS while it installs an update.': 'macOS가 업데이트를 설치할 때 쓰는 공간입니다.',
+  'Time Machine backups': 'Time Machine 백업',
+  'Backups made by Time Machine. Remove old ones in Time Machine, not by hand.': 'Time Machine이 만든 백업입니다. 오래된 백업은 직접 지우지 말고 Time Machine에서 지우세요.',
+  'Another volume on the same disk. All volumes share the free space.': '같은 디스크에 있는 다른 볼륨입니다. 남은 공간은 모든 볼륨이 함께 씁니다.',
+  'Very small volumes, and what the disk needs to manage its files.': '아주 작은 볼륨들과, 디스크가 파일을 관리하는 데 쓰는 공간입니다.',
+  'Everything else': '기타',
+  '{percent}% of {volume}': '{volume}의 {percent}%',
+  'Size unavailable': '크기 확인 불가',
+  'See what takes the space': '무엇이 공간을 차지하는지 보기',
+  'Click to see what takes the space': '누르면 무엇이 공간을 차지하는지 볼 수 있습니다',
+  'Not measured yet': '아직 측정하지 않음',
+  '{count} saved folder': '저장한 폴더 {count}개',
+  '{count} saved folders': '저장한 폴더 {count}개',
   'Largest artifacts': '가장 큰 산출물',
   'Recent cleanup': '최근 정리',
   'View history': '기록 보기',
@@ -260,6 +283,9 @@ export const ko: Record<string, string> = {
   '{count} items could not be read.': '{count}개 항목을 읽지 못했습니다.',
   'No items match the filter.': '필터와 일치하는 항목이 없습니다.',
   'This folder is empty.': '빈 폴더입니다.',
+  'Resize {column}': '{column} 너비 조정',
+  'Drag to change the width. Double-click to reset it.':
+    '끌어서 너비를 조정합니다. 두 번 클릭하면 원래대로 돌아갑니다.',
   'Folder contents': '폴더 내용',
   Name: '이름',
   // Names a date column and the state of a lockfile.
@@ -790,23 +816,26 @@ export const ko: Record<string, string> = {
   'stdout / logging': '표준 출력 / 로그',
   'network request': '네트워크 요청',
 
-  // Storage explorer
-  'Storage explorer': '저장 공간 탐색기',
-  'Shows what takes up space in a folder you choose. It never selects or removes anything.':
-    '선택한 폴더에서 무엇이 공간을 차지하는지 보여 줍니다. 항목을 선택하거나 삭제하지 않습니다.',
+  // Folder view: everything inside
+  'Checking {name}…': '{name} 확인 중…',
+  '{name} was not moved': '{name}: 옮기지 않았습니다',
+  '{name} was not moved: {reason}': '{name}: 옮기지 않았습니다. {reason}',
+  'Moving {name} to the Trash…': '{name} 휴지통으로 옮기는 중…',
+  '{name} is in the Trash. Emptying the Trash frees {size}.':
+    '{name}: 휴지통으로 옮겼습니다. 휴지통을 비우면 {size}가 비워집니다.',
+  'Folders inside the open folder that a project can create again. Analyze Workspace shows which of them can be removed.':
+    '열린 폴더 안에서 프로젝트가 다시 만들 수 있는 폴더입니다. 무엇을 지워도 되는지는 작업 폴더 분석에서 알려 줍니다.',
+  'File count': '파일 수',
+  'With subfolders': '하위 폴더까지',
+  'Looks through everything inside the open folder and lists up to {count} of the largest items. Size and age are hints, not reasons to delete.':
+    '열린 폴더 안을 모두 살펴 큰 항목부터 최대 {count}개를 표시합니다. 크기와 기간은 참고 정보이며 삭제해야 할 이유가 아닙니다.',
+  'Searches everything inside the open folder. Results are never selected.':
+    '열린 폴더 안을 모두 검색합니다. 결과를 자동으로 선택하지 않습니다.',
   'Choose Folder': '폴더 선택',
   '{count} files': '파일 {count}개',
-  'reading {path}': '{path} 읽는 중',
-  'Choose a folder to explore': '탐색할 폴더를 선택하세요',
-  'Then its contents are searched for “{text}”.': '선택하면 그 안에서 “{text}”을(를) 검색합니다.',
-  'Only file names and sizes are read. macOS may ask for access to protected folders.':
-    '파일 이름과 크기만 읽습니다. 보호된 폴더는 macOS가 접근 권한을 물어볼 수 있습니다.',
-  'Saved folders': '저장된 폴더',
   Show: '표시',
-  'Files and folders': '파일과 폴더',
   'Largest files': '가장 큰 파일',
   'Installers and archives': '설치 파일과 압축 파일',
-  'Project artifacts': '프로젝트 산출물',
   'Search names': '이름 검색',
   'Minimum size': '최소 크기',
   Any: '제한 없음',
@@ -814,12 +843,7 @@ export const ko: Record<string, string> = {
   'Any time': '제한 없음',
   '1 year': '1년',
   Folder: '폴더',
-  '{size} in {count} files': '파일 {count}개, {size}',
-  'Up to {count} of the largest matches. Age and size are hints for your review, not reasons to delete.':
-    '일치하는 항목 중 큰 것부터 최대 {count}개를 표시합니다. 기간과 크기는 참고 정보이며 삭제해야 할 이유가 아닙니다.',
-  Matches: '검색 결과',
   'Nothing to show.': '표시할 항목이 없습니다.',
-  '{count} smaller items take up {size}.': '더 작은 항목 {count}개가 {size}를 차지합니다.',
   'changed {date}': '{date} 변경',
   'Project artifact': '프로젝트 산출물',
   'Cargo profile': 'Cargo 프로필',
@@ -843,8 +867,6 @@ export const ko: Record<string, string> = {
   'DustFril looks only at documented locations. It never searches your disk for similar names.':
     '문서에 나온 위치만 확인합니다. 디스크에서 비슷한 이름을 검색하지 않습니다.',
   'version {version}': '버전 {version}',
-  'Searches a folder you choose. Results are never selected.':
-    '선택한 폴더에서 검색합니다. 결과를 자동으로 선택하지 않습니다.',
   'Search by name…': '이름으로 검색…',
   'Nothing else provably belongs to this item.': '확실히 관련된 다른 항목이 없습니다.',
   File: '파일',
@@ -881,8 +903,6 @@ export const ko: Record<string, string> = {
   'It is neither a file nor a folder.': '파일도 폴더도 아닙니다.',
   'It contains your home folder.': '홈 폴더가 들어 있습니다.',
   'Only this cache is listed. It is shared by every project.': '이 캐시만 표시합니다. 모든 프로젝트가 공유합니다.',
-  'It is not a project, a known tool cache, or an application. The Explorer can show what is inside.':
-    '프로젝트, 알려진 도구 캐시, 앱이 아닙니다. 탐색기에서 내용을 볼 수 있습니다.',
   'Some folders could not be read, so this list may be incomplete.':
     '일부 폴더를 읽지 못해 목록이 완전하지 않을 수 있습니다.',
   'Removes the whole project, including source files that may exist nowhere else.':
@@ -1492,7 +1512,6 @@ export const ko: Record<string, string> = {
   'Color theme': '화면 색상',
   'Storage summary, largest artifacts, and recent activity': '용량 요약, 가장 큰 산출물, 최근 활동',
   'Analyzed project artifacts, ecosystem filters, and cleanup controls': '분석한 프로젝트 산출물, 생태계 필터, 정리 설정',
-  'Largest folders and files in a folder you choose': '선택한 폴더에서 가장 큰 폴더와 파일',
   'Lockfile inventory, installed size, and possibly unused dependencies': '락파일 목록, 설치 용량, 쓰지 않을 수 있는 의존성',
   'Developer caches and what belongs to a project, file, or application': '개발 도구 캐시와 프로젝트·파일·앱에 딸린 파일',
   'Offline supply-chain, GitHub Actions, and executable integrity inspection':
@@ -1509,7 +1528,6 @@ export const ko: Record<string, string> = {
   'Choose Workspace': '작업 폴더 선택',
   'Choose a Folder to Keep': '보호할 폴더 선택',
   'Choose a Folder to Exclude': '제외할 폴더 선택',
-  'Choose a Folder to Explore': '탐색할 폴더 선택',
   'Choose a Project': '프로젝트 선택',
   'Measured {measured} of {total} caches…': '캐시 {total}개 중 {measured}개 측정함…',
   'Looking for caches…': '캐시를 찾는 중…',
@@ -2137,7 +2155,6 @@ export const ko: Record<string, string> = {
 export const ja: Record<string, string> = {
   Overview: '概要',
   Workspace: 'ワークスペース',
-  Explorer: 'エクスプローラー',
   Dependencies: '依存関係',
   Cleanup: 'クリーンアップ',
   Security: 'セキュリティ',
@@ -2200,6 +2217,30 @@ export const ja: Record<string, string> = {
   'Available storage': '空き容量',
   Unavailable: '取得できません',
   'Volume storage': 'ボリュームの容量',
+  'macOS itself': 'macOS本体',
+  'The macOS system. It is sealed and the Mac needs it to run, so nothing here can be removed.': 'macOSのシステムです。保護されていてMacの動作に必要なため、削除できるものはありません。',
+  'My files and apps': '自分のファイルとアプリ',
+  'Everything you add: apps, documents, photos, downloads, and development files. Cleaning up frees space here.': '自分で追加したすべてのものです。アプリ、書類、写真、ダウンロード、開発用ファイルが入っています。整理するとここの容量が空きます。',
+  'Memory on the disk': 'ディスクに移したメモリ',
+  'Memory that macOS moves to the disk when it runs short or the Mac sleeps. macOS manages it, and a restart usually makes it smaller.': 'メモリが足りないときやMacのスリープ時に、macOSがディスクへ移した内容です。macOSが管理し、再起動すると通常は小さくなります。',
+  'Startup files': '起動用ファイル',
+  'What the Mac needs before macOS starts, and parts of the system that are updated on their own. Without it the Mac does not start.': 'macOSの起動前に必要なファイルと、個別に更新されるシステムの一部です。これがないとMacは起動しません。',
+  'Repair tools': '修復ツール',
+  'A small system that repairs or reinstalls macOS when the Mac does not start. Keep it.': 'Macが起動しないときにmacOSを修復または再インストールする小さなシステムです。残しておいてください。',
+  'macOS updates': 'macOSアップデート',
+  'Used by macOS while it installs an update.': 'macOSがアップデートのインストール時に使います。',
+  'Time Machine backups': 'Time Machineバックアップ',
+  'Backups made by Time Machine. Remove old ones in Time Machine, not by hand.': 'Time Machineが作成したバックアップです。古いものは手作業ではなくTime Machineで削除してください。',
+  'Another volume on the same disk. All volumes share the free space.': '同じディスクにある別のボリュームです。空き容量はすべてのボリュームで共有します。',
+  'Very small volumes, and what the disk needs to manage its files.': 'ごく小さなボリュームと、ディスクがファイルの管理に使う領域です。',
+  'Everything else': 'その他',
+  '{percent}% of {volume}': '{volume}の{percent}%',
+  'Size unavailable': 'サイズを取得できません',
+  'See what takes the space': '何が容量を使っているかを見る',
+  'Click to see what takes the space': 'クリックすると何が容量を使っているかを確認できます',
+  'Not measured yet': 'まだ測定していません',
+  '{count} saved folder': '保存したフォルダ {count}件',
+  '{count} saved folders': '保存したフォルダ {count}件',
   'Largest artifacts': '最も大きい生成物',
   'Recent cleanup': '最近のクリーンアップ',
   'View history': '履歴を表示',
@@ -2392,6 +2433,9 @@ export const ja: Record<string, string> = {
   '{count} items could not be read.': '{count}項目を読み取れませんでした。',
   'No items match the filter.': '条件に一致する項目はありません。',
   'This folder is empty.': 'このフォルダは空です。',
+  'Resize {column}': '{column}の幅を調整',
+  'Drag to change the width. Double-click to reset it.':
+    'ドラッグで幅を調整します。ダブルクリックで元に戻ります。',
   'Folder contents': 'フォルダの内容',
   Name: '名前',
   // Names a date column and the state of a lockfile.
@@ -2921,23 +2965,26 @@ export const ja: Record<string, string> = {
   'stdout / logging': '標準出力 / ログ',
   'network request': 'ネットワークリクエスト',
 
-  // Storage explorer
-  'Storage explorer': 'ストレージエクスプローラー',
-  'Shows what takes up space in a folder you choose. It never selects or removes anything.':
-    '選んだフォルダで何が容量を使っているかを表示します。項目の選択や削除は行いません。',
+  // Folder view: everything inside
+  'Checking {name}…': '{name} を確認中…',
+  '{name} was not moved': '{name}: 移動しませんでした',
+  '{name} was not moved: {reason}': '{name}: 移動しませんでした。{reason}',
+  'Moving {name} to the Trash…': '{name} をゴミ箱に移動中…',
+  '{name} is in the Trash. Emptying the Trash frees {size}.':
+    '{name}: ゴミ箱に入れました。ゴミ箱を空にすると {size} 空きます。',
+  'Folders inside the open folder that a project can create again. Analyze Workspace shows which of them can be removed.':
+    '開いているフォルダの中で、プロジェクトが再び作成できるフォルダです。削除できるものはワークスペースの分析で分かります。',
+  'File count': 'ファイル数',
+  'With subfolders': 'サブフォルダも含む',
+  'Looks through everything inside the open folder and lists up to {count} of the largest items. Size and age are hints, not reasons to delete.':
+    '開いているフォルダの中をすべて調べ、大きいものから最大 {count} 件を表示します。サイズと期間は参考情報であり、削除する理由ではありません。',
+  'Searches everything inside the open folder. Results are never selected.':
+    '開いているフォルダの中をすべて検索します。結果が自動で選択されることはありません。',
   'Choose Folder': 'フォルダを選択',
   '{count} files': 'ファイル{count}件',
-  'reading {path}': '{path}を読み込み中',
-  'Choose a folder to explore': '調べるフォルダを選んでください',
-  'Then its contents are searched for “{text}”.': '選ぶと、その中から「{text}」を検索します。',
-  'Only file names and sizes are read. macOS may ask for access to protected folders.':
-    'ファイル名とサイズだけを読み取ります。保護されたフォルダでは、macOSがアクセスの許可を求めることがあります。',
-  'Saved folders': '保存したフォルダ',
   Show: '表示',
-  'Files and folders': 'ファイルとフォルダ',
   'Largest files': '最も大きいファイル',
   'Installers and archives': 'インストーラとアーカイブ',
-  'Project artifacts': 'プロジェクトの生成物',
   'Search names': '名前を検索',
   'Minimum size': '最小サイズ',
   Any: '指定なし',
@@ -2945,12 +2992,7 @@ export const ja: Record<string, string> = {
   'Any time': '指定なし',
   '1 year': '1年',
   Folder: 'フォルダ',
-  '{size} in {count} files': 'ファイル{count}件、{size}',
-  'Up to {count} of the largest matches. Age and size are hints for your review, not reasons to delete.':
-    '一致した項目を大きい順に最大{count}件表示します。期間とサイズは参考情報であり、削除の理由ではありません。',
-  Matches: '検索結果',
   'Nothing to show.': '表示する項目はありません。',
-  '{count} smaller items take up {size}.': 'より小さい項目{count}件が{size}を使用しています。',
   'changed {date}': '{date}に変更',
   'Project artifact': 'プロジェクトの生成物',
   'Cargo profile': 'Cargoプロファイル',
@@ -2974,7 +3016,6 @@ export const ja: Record<string, string> = {
   'DustFril looks only at documented locations. It never searches your disk for similar names.':
     '文書化された場所だけを確認します。似た名前をディスクから探すことはありません。',
   'version {version}': 'バージョン{version}',
-  'Searches a folder you choose. Results are never selected.': '選んだフォルダを検索します。結果が自動で選択されることはありません。',
   'Search by name…': '名前で検索…',
   'Nothing else provably belongs to this item.': '確実に関連する項目はほかにありません。',
   File: 'ファイル',
@@ -3013,8 +3054,6 @@ export const ja: Record<string, string> = {
   'It contains your home folder.': 'ホームフォルダが含まれています。',
   'Only this cache is listed. It is shared by every project.':
     'このキャッシュだけを表示します。すべてのプロジェクトで共有しています。',
-  'It is not a project, a known tool cache, or an application. The Explorer can show what is inside.':
-    'プロジェクト、既知のツールのキャッシュ、アプリのいずれでもありません。エクスプローラーで中身を確認できます。',
   'Some folders could not be read, so this list may be incomplete.':
     '読み取れないフォルダがあるため、この一覧は完全ではない可能性があります。',
   'Removes the whole project, including source files that may exist nowhere else.':
@@ -3624,7 +3663,6 @@ export const ja: Record<string, string> = {
   'Storage summary, largest artifacts, and recent activity': '容量の概要、大きな生成物、最近の履歴',
   'Analyzed project artifacts, ecosystem filters, and cleanup controls':
     '分析したプロジェクトの生成物、エコシステムのフィルタ、クリーンアップの設定',
-  'Largest folders and files in a folder you choose': '選んだフォルダ内の大きなフォルダとファイル',
   'Lockfile inventory, installed size, and possibly unused dependencies':
     'ロックファイルの一覧、インストール容量、未使用の可能性がある依存関係',
   'Developer caches and what belongs to a project, file, or application':
@@ -3643,7 +3681,6 @@ export const ja: Record<string, string> = {
   'Choose Workspace': 'ワークスペースを選択',
   'Choose a Folder to Keep': '保護するフォルダを選択',
   'Choose a Folder to Exclude': '除外するフォルダを選択',
-  'Choose a Folder to Explore': '調べるフォルダを選択',
   'Choose a Project': 'プロジェクトを選択',
   'Measured {measured} of {total} caches…': 'キャッシュ {total} 件中 {measured} 件を測定しました…',
   'Looking for caches…': 'キャッシュを探しています…',

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { cancelOperation, listFolder, measureFolder } from '../../../lib/tauri';
-import type { FolderSizes } from '../../../model/folder';
+import { listFolder, measureFolder } from '../../../lib/tauri';
+import { isBelow, type FolderSizes, type Gone } from '../../../model/folder';
 import type { FolderListing, FolderTotal } from '../../../types/folder';
 import type { StorageFootprint } from '../../../types/workflow';
+import { cancelRunning } from './cancelRunning';
 
 const FLUSH_INTERVAL_MS = 100;
-const RETRY_INTERVAL_MS = 100;
 
 const noSizes: FolderSizes = new Map();
 
@@ -16,15 +16,17 @@ const noSizes: FolderSizes = new Map();
 export function useFolderBrowser(path: string | null) {
   const [listing, setListing] = useState<FolderListing | null>(null);
   const [sizes, setSizes] = useState<FolderSizes>(noSizes);
-  const [total, setTotal] = useState<FolderTotal | null>(null);
+  const [total, setTotal] = useState<(FolderTotal & { folder: string | null }) | null>(null);
   const [measuring, setMeasuring] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
+  const measuredRef = useRef(new Map<string, StorageFootprint>());
   const stopRef = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     const operationId = crypto.randomUUID();
     const measured = new Map<string, StorageFootprint>();
+    measuredRef.current = measured;
     let current = true;
     let running = false;
     let timer: number | undefined;
@@ -37,16 +39,7 @@ export function useFolderBrowser(path: string | null) {
       }
     }
 
-    // A request can arrive before the operation is registered, so it is
-    // repeated until the operation has seen it or has ended.
-    async function cancel() {
-      while (running) {
-        if (await cancelOperation(operationId).catch(() => false)) {
-          return;
-        }
-        await new Promise((resolve) => window.setTimeout(resolve, RETRY_INTERVAL_MS));
-      }
-    }
+    const cancel = () => void cancelRunning(operationId, () => running);
 
     async function load() {
       try {
@@ -64,7 +57,7 @@ export function useFolderBrowser(path: string | null) {
           }
         });
         if (current) {
-          setTotal(result);
+          setTotal({ ...result, folder: path });
         }
       } catch (invokeError) {
         if (current) {
@@ -84,17 +77,40 @@ export function useFolderBrowser(path: string | null) {
     setTotal(null);
     setMeasuring(false);
     setError(null);
-    stopRef.current = () => void cancel();
+    stopRef.current = cancel;
     void load();
 
     return () => {
       current = false;
       window.clearTimeout(timer);
-      void cancel();
+      cancel();
     };
   }, [path, revision]);
 
+  /** Takes a removed item out of the list, without measuring the rest again. */
+  function drop({ path: gone, bytes, files }: Gone) {
+    const smaller = (footprint: StorageFootprint) => ({
+      ...footprint,
+      logicalBytes: Math.max(0, footprint.logicalBytes - bytes),
+      files: Math.max(0, footprint.files - files),
+    });
+    const measured = measuredRef.current;
+    measured.delete(gone);
+    for (const [folder, footprint] of measured) {
+      if (isBelow(gone, folder)) {
+        measured.set(folder, smaller(footprint));
+      }
+    }
+    setSizes(new Map(measured));
+    setListing(
+      (current) =>
+        current && { ...current, entries: current.entries.filter((entry) => entry.path !== gone) },
+    );
+    setTotal((current) => current && { ...current, footprint: smaller(current.footprint) });
+  }
+
   return {
+    drop,
     listing,
     sizes,
     total,

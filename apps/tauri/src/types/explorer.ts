@@ -1,3 +1,5 @@
+import type { Ecosystem } from './workflow';
+
 export type ExplorerLabel =
   | 'projectArtifact'
   | 'cargoProfile'
@@ -15,6 +17,8 @@ export type ExplorerEntry = {
   files: number;
   modifiedMs: number | null;
   label?: ExplorerLabel;
+  /** What the project next to generated output is built with. */
+  ecosystem?: Ecosystem;
   canOpen: boolean;
 };
 

@@ -29,6 +29,7 @@ import type {
   DependencyStorage,
 } from '../types/dependencyStorage';
 import type { ApplicationSize, InstalledApplications } from '../types/applications';
+import type { DiskLayout } from '../types/disk';
 import type { FolderListing, FolderMeasurement, FolderTotal } from '../types/folder';
 import type { DockerReport, OldFiles, ToolStores } from '../types/inventory';
 import type { EnvironmentReport, ProjectReport } from '../types/checks';
@@ -77,6 +78,7 @@ const commands = {
   changePreferences: 'change_preferences',
   diagnostics: 'diagnostics',
   loadVolumes: 'load_volumes',
+  loadDiskLayout: 'load_disk_layout',
   scanDependencyStorage: 'scan_dependency_storage',
   listAnalyzers: 'list_analyzers',
   inspectDocker: 'inspect_docker',
@@ -164,6 +166,11 @@ export function changePreferences(change: PreferenceChange) {
 /** Reads the capacity of every volume that holds one of the paths. */
 export function loadVolumes(paths: string[]) {
   return invoke<MountedVolume[]>(commands.loadVolumes, { paths });
+}
+
+/** Reads how volumes share the disk. Null where a disk is not divided this way. */
+export function loadDiskLayout(path: string) {
+  return invoke<DiskLayout | null>(commands.loadDiskLayout, { path });
 }
 
 export async function chooseWorkspaceFolder(defaultPath: string | undefined, title: string) {
@@ -463,7 +470,7 @@ export function measureFolder(
   return invoke<FolderTotal>(commands.measureFolder, { path, operationId, onMeasured: channel });
 }
 
-/** Measures a folder the user chose. The size tree stays in Core. */
+/** Measures everything inside a folder. The size tree stays in Core. */
 export function exploreFolder(
   path: string,
   operationId: string,

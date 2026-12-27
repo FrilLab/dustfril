@@ -14,6 +14,7 @@ use rayon::prelude::*;
 
 use crate::{
     error::{DustError, DustResult},
+    explorer::{archive_label, directory_label},
     fs::{combined_footprint, file_id, is_cloud_placeholder, measure_directory_with},
     models::{
         FolderEntry, FolderEntryKind, FolderListing, FolderMeasurement, FolderTotal,
@@ -71,6 +72,8 @@ pub(crate) fn list_roots(roots: &[PathBuf], exclusions: &[PathBuf]) -> FolderLis
                 modified_ms: None,
                 size_bytes: None,
                 unmeasured: Some(UnmeasuredReason::Unavailable),
+                label: None,
+                ecosystem: None,
             },
         })
         .collect();
@@ -161,6 +164,12 @@ fn entry(
         None
     };
     let name = name_of(&path);
+    let (label, ecosystem) = match kind {
+        // What is left alone is not looked into either.
+        _ if unmeasured.is_some() => (None, None),
+        FolderEntryKind::Directory => directory_label(&path, &name),
+        _ => (archive_label(&name), None),
+    };
     FolderEntry {
         hidden: name.starts_with('.'),
         name,
@@ -174,6 +183,8 @@ fn entry(
         size_bytes: (kind == FolderEntryKind::File && unmeasured.is_none())
             .then_some(metadata.len()),
         unmeasured,
+        label,
+        ecosystem,
     }
 }
 
@@ -195,6 +206,7 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
+    use crate::models::{Ecosystem, ExplorerLabel};
 
     fn fixture() -> (TempDir, PathBuf) {
         let temp = TempDir::new().unwrap();
@@ -255,6 +267,28 @@ mod tests {
         assert_eq!(find(&listing, "src").size_bytes, None);
         assert_eq!(find(&listing, "src").unmeasured, None);
         assert!(find(&listing, "src").modified_ms.is_some());
+    }
+
+    #[test]
+    fn entries_say_what_they_are_unless_they_are_left_alone() {
+        let (_temp, root) = fixture();
+        write(&root, "package.json", 2);
+        write(&root, "node_modules/a", 1);
+        write(&root, "photos.zip", 1);
+        write(&root, "src/main.ts", 1);
+
+        let listing = list(&root, &[]).unwrap();
+        let excluded = list(&root, &[root.join("node_modules")]).unwrap();
+
+        let modules = find(&listing, "node_modules");
+        assert_eq!(modules.label, Some(ExplorerLabel::ProjectArtifact));
+        assert_eq!(modules.ecosystem, Some(Ecosystem::Node));
+        assert_eq!(
+            find(&listing, "photos.zip").label,
+            Some(ExplorerLabel::Archive)
+        );
+        assert_eq!(find(&listing, "src").label, None);
+        assert_eq!(find(&excluded, "node_modules").label, None);
     }
 
     #[test]

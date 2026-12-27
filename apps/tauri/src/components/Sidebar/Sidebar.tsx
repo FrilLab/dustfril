@@ -7,7 +7,6 @@ import {
   OverviewIcon,
   SecurityIcon,
   SettingsIcon,
-  SizesIcon,
   WorkspaceIcon,
 } from '../icons';
 import type { CategoryConfig, SidebarCategory } from '../../model/categories';
@@ -26,7 +25,6 @@ type SidebarProps = {
 const NAV_ICONS: Record<SidebarCategory, ReactNode> = {
   overview: <OverviewIcon />,
   workspace: <WorkspaceIcon />,
-  explorer: <SizesIcon />,
   dependencies: <DependenciesIcon />,
   caches: <CachesIcon />,
   security: <SecurityIcon />,

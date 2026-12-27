@@ -4,6 +4,8 @@ import { useTranslate } from '../../i18n/language';
 export type TabOption<T extends string> = {
   id: T;
   label: string;
+  /** A small picture before the label. */
+  art?: ReactNode;
   count?: number | null;
   /** Draws a line before the tab, where another kind of page starts. */
   startsGroup?: boolean;
@@ -39,6 +41,7 @@ export function SubNavTabs<T extends string>({
               className={`subnav-tab${selected ? ' subnav-tab-active' : ''}${option.startsGroup ? ' subnav-tab-group' : ''}`}
               onClick={() => onChange(option.id)}
             >
+              {option.art}
               <span>{t(option.label)}</span>
               {option.count !== undefined && option.count !== null ? (
                 <span className="subnav-tab-count tabular-nums" aria-hidden="true">

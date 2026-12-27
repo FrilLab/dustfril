@@ -82,6 +82,7 @@ describe('working on after a cleanup', () => {
     });
     vi.mocked(tauri.loadActivityHistory).mockResolvedValue([]);
     vi.mocked(tauri.loadVolumes).mockResolvedValue([]);
+    vi.mocked(tauri.loadDiskLayout).mockResolvedValue(null);
     vi.mocked(tauri.refreshStorageVolume).mockResolvedValue({
       totalBytes: 10,
       usedBytes: 5,

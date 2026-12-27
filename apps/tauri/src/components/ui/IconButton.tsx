@@ -70,7 +70,40 @@ export function Hint({ text }: { text: string }) {
   );
 }
 
-function useTooltip(trigger: React.RefObject<HTMLElement | null>) {
+/** Text that explains itself further on hover, click, and keyboard focus. */
+export function Explained({
+  text,
+  className,
+  children,
+}: {
+  text: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const tooltip = useTooltip(ref);
+
+  return (
+    <>
+      <button
+        ref={ref}
+        type="button"
+        className={['explained', className].filter(Boolean).join(' ')}
+        aria-description={text}
+        onPointerEnter={tooltip.showLater}
+        onPointerLeave={tooltip.hide}
+        onClick={tooltip.show}
+        onFocus={(event) => event.currentTarget.matches(':focus-visible') && tooltip.show()}
+        onBlur={tooltip.hide}
+      >
+        {children}
+      </button>
+      {tooltip.open ? <Tooltip trigger={ref} label={text} /> : null}
+    </>
+  );
+}
+
+export function useTooltip(trigger: React.RefObject<HTMLElement | null>) {
   const [open, setOpen] = useState(false);
   const timer = useRef<number | undefined>(undefined);
 
@@ -105,12 +138,15 @@ function useTooltip(trigger: React.RefObject<HTMLElement | null>) {
   };
 }
 
-function Tooltip({
+export function Tooltip({
   trigger,
   label,
+  x,
 }: {
   trigger: React.RefObject<HTMLElement | null>;
-  label: string;
+  label: ReactNode;
+  /** Where on a wide trigger it points. Its middle by default. */
+  x?: number;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
 
@@ -121,11 +157,11 @@ function Tooltip({
       return;
     }
     const { width, height } = tooltip.getBoundingClientRect();
-    const left = button.left + button.width / 2 - width / 2;
+    const left = (x ?? button.left + button.width / 2) - width / 2;
     const above = button.top - height - GAP;
     tooltip.style.left = `${Math.max(GAP, Math.min(left, window.innerWidth - width - GAP))}px`;
     tooltip.style.top = `${above >= GAP ? above : button.bottom + GAP}px`;
-  }, [trigger, label]);
+  }, [trigger, label, x]);
 
   // The button has the same text as its name, so it is not read twice.
   return createPortal(

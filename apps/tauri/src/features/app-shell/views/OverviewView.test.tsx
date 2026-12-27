@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { OverviewView } from './OverviewView';
+import type { DiskLayout } from '../../../types/disk';
 import type {
   ActivityRecord,
   ArtifactAnalysis,
@@ -91,7 +92,76 @@ function renderOverview(overrides: Partial<ComponentProps<typeof OverviewView>> 
   );
 }
 
+const layout: DiskLayout = {
+  totalBytes: 500 * 1000 ** 3,
+  availableBytes: 50 * 1000 ** 3,
+  volumes: [
+    { id: 'disk3s1', name: 'Macintosh HD', role: 'system', usedBytes: 14 * 1000 ** 3, current: false },
+    { id: 'disk3s5', name: 'Data', role: 'data', usedBytes: 400 * 1000 ** 3, current: true },
+    { id: 'disk3s4', name: 'Update', role: 'update', usedBytes: 1000 ** 3, current: false },
+  ],
+};
+
+const folder: ComponentProps<typeof OverviewView>['folder'] = {
+  name: 'dustfril',
+  size: { state: 'known', bytes: 100 * 1000 ** 3, atLeast: false },
+  onOpen: vi.fn(),
+};
+
 describe('OverviewView', () => {
+  it('shows the volumes of the disk and what the open folder takes of its own', () => {
+    renderOverview({ layout, folder });
+    const storage = within(screen.getByRole('region', { name: 'Volume storage' }));
+
+    expect(storage.getByRole('group', { name: '450 GB used of 500 GB' })).toBeInTheDocument();
+    expect(storage.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Macintosh HD 14 GBmacOS itself',
+      'Data 400 GBMy files and apps',
+      // The small volume and what no volume accounts for.
+      'Everything else 36 GB',
+    ]);
+    expect(storage.getByRole('button', { name: /^Data 400 GB/ })).toHaveAccessibleDescription(
+      /Cleaning up frees space here/,
+    );
+
+    const data = storage.getByRole('button', { name: 'Data: See what takes the space' });
+    expect(data).toHaveAccessibleDescription(
+      'dustfril 100 GB, 25.0% of Data, Workspace artifacts 34 GB',
+    );
+    fireEvent.pointerEnter(data);
+    expect(document.querySelector('.tooltip')).toHaveTextContent(
+      'Data 400 GBdustfril 100 GB25.0% of DataWorkspace artifacts 34 GB',
+    );
+    fireEvent.pointerLeave(data);
+    expect(document.querySelector('.tooltip')).toBeNull();
+
+    fireEvent.click(data);
+    expect(folder?.onOpen).toHaveBeenCalledOnce();
+  });
+
+  it('never shows a folder that was not measured as empty', () => {
+    renderOverview({ layout, folder: { ...folder!, size: { state: 'unknown' } } });
+
+    const data = screen.getByRole('button', { name: 'Data: See what takes the space' });
+    expect(data).toHaveAccessibleDescription(
+      'dustfril Not measured yet, Workspace artifacts 34 GB',
+    );
+    expect(document.querySelector('.disk-folder')).toBeNull();
+  });
+
+  it('compares the folder with the whole disk where it is not divided', () => {
+    renderOverview({
+      analysisReady: false,
+      storageSummary: null,
+      volume: { totalBytes: 500e9, usedBytes: 400e9, availableBytes: 100e9 },
+      folder: { ...folder!, size: { state: 'known', bytes: 100e9, atLeast: true } },
+    });
+
+    expect(screen.getByRole('progressbar', { name: 'Used storage' })).toBeInTheDocument();
+    expect(screen.getByText('100 GB or more')).toBeInTheDocument();
+    expect(screen.getByText('25.0% of used storage')).toBeInTheDocument();
+  });
+
   it('says once how much is stored, recommended, and to be reviewed', () => {
     renderOverview();
 
