@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { QuestionIcon } from '../icons';
+import { useTranslate } from '../../i18n/language';
+import { QuestionIcon, StopIcon } from '../icons';
 import { Button, type ButtonProps } from './Button';
 
 const DELAY_MS = 350;
@@ -9,13 +10,15 @@ const GAP = 6;
 type IconButtonProps = Omit<ButtonProps, 'aria-label' | 'children' | 'title'> & {
   /** Says what the button does. Shown on hover and on keyboard focus. */
   label: string;
+  /** What else to know before pressing it. Shown below the label. */
+  detail?: string;
   /** Added for screen readers, which meet many buttons with the same label. */
   about?: string;
   icon: ReactNode;
 };
 
-/** A secondary action that repeats on many rows. Main actions keep their text. */
-export function IconButton({ label, about, icon, className, ...props }: IconButtonProps) {
+/** An action that a picture tells. What removes, accepts, or sends keeps its text. */
+export function IconButton({ label, detail, about, icon, className, ...props }: IconButtonProps) {
   const ref = useRef<HTMLButtonElement>(null);
   const tooltip = useTooltip(ref);
 
@@ -28,7 +31,10 @@ export function IconButton({ label, about, icon, className, ...props }: IconButt
         size="icon"
         className={['icon-button', className].filter(Boolean).join(' ')}
         aria-label={about ? `${label} ${about}` : label}
-        onPointerEnter={tooltip.showLater}
+        aria-description={detail}
+        // A disabled button gets no pointer events, but the system still shows its title.
+        title={props.disabled ? label : undefined}
+        onPointerEnter={props.disabled ? undefined : tooltip.showLater}
         onPointerLeave={tooltip.hide}
         onPointerDown={tooltip.hide}
         onFocus={(event) => {
@@ -40,8 +46,44 @@ export function IconButton({ label, about, icon, className, ...props }: IconButt
       >
         {icon}
       </Button>
-      {tooltip.open ? <Tooltip trigger={ref} label={label} /> : null}
+      {tooltip.open && !props.disabled ? (
+        <Tooltip
+          trigger={ref}
+          label={
+            detail ? (
+              <>
+                {label}
+                <small>{detail}</small>
+              </>
+            ) : (
+              label
+            )
+          }
+        />
+      ) : null}
     </>
+  );
+}
+
+/** Stands where the action was that it stops. */
+export function StopButton({
+  label = 'Stop',
+  stopping,
+  onStop,
+}: {
+  label?: string;
+  stopping?: boolean;
+  onStop: () => void;
+}) {
+  const t = useTranslate();
+  return (
+    <IconButton
+      variant="secondary"
+      label={t(stopping ? 'Stopping…' : label)}
+      icon={<StopIcon />}
+      disabled={stopping}
+      onClick={onStop}
+    />
   );
 }
 

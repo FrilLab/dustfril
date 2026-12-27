@@ -1,7 +1,8 @@
+import { relatedFilesLabel } from '../lib/platform';
+
 export type SidebarCategory =
   | 'overview'
   | 'workspace'
-  | 'dependencies'
   | 'caches'
   | 'security'
   | 'history'
@@ -29,17 +30,12 @@ export const categoryConfigs: CategoryConfig[] = [
   {
     key: 'workspace',
     title: 'Workspace',
-    description: 'Analyzed project artifacts, ecosystem filters, and cleanup controls',
-  },
-  {
-    key: 'dependencies',
-    title: 'Dependencies',
-    description: 'Lockfile inventory, installed size, and possibly unused dependencies',
+    description: 'The open folder: its files, artifacts, and dependencies',
   },
   {
     key: 'caches',
     title: 'Cleanup',
-    description: 'Developer caches and what belongs to a project, file, or application',
+    description: 'For the whole computer: caches, leftovers, and applications',
   },
   {
     key: 'security',
@@ -65,40 +61,50 @@ export const securitySubViews: ReadonlyArray<{ id: SecuritySubView; label: strin
   { id: 'executable-integrity', label: 'Executable Integrity' },
 ];
 
-/**
- * What the Workspace lists: the open folder, its analyzed artifacts, or the
- * largest items of a kind anywhere inside it.
- */
-export type WorkspaceSubView = 'folder' | 'artifacts' | 'all' | 'files' | 'installers';
+/** What the folder view can list: a folder, or the largest of a kind inside it. */
+export type FolderSubView = 'folder' | 'artifacts' | 'all' | 'files' | 'installers';
 
-export const workspaceSubViews: ReadonlyArray<{ id: WorkspaceSubView; label: string }> = [
+/** Everything the Workspace shows is about the open folder. */
+export type WorkspaceSubView = FolderSubView | 'dependencies';
+
+export const workspaceSubViews: ReadonlyArray<{
+  id: WorkspaceSubView;
+  label: string;
+  startsGroup?: boolean;
+}> = [
   { id: 'folder', label: 'Folder view' },
   { id: 'artifacts', label: 'Artifacts' },
   { id: 'all', label: 'With subfolders' },
   { id: 'files', label: 'Largest files' },
   { id: 'installers', label: 'Installers and archives' },
+  { id: 'dependencies', label: 'Dependencies & Caches', startsGroup: true },
 ];
 
-export type DependencySubView = 'inventory' | 'storage' | 'unused';
+/** What the projects in the open folder installed, cached, and declare. */
+export type DependencySubView = 'storage' | 'caches' | 'unused' | 'inventory';
 
 export const dependencySubViews: ReadonlyArray<{ id: DependencySubView; label: string }> = [
-  { id: 'inventory', label: 'Inventory' },
   { id: 'storage', label: 'Installed Size' },
+  { id: 'caches', label: 'Project Caches' },
   { id: 'unused', label: 'Possibly Unused' },
+  { id: 'inventory', label: 'Inventory' },
 ];
 
-export type CleanupSubView = 'caches' | 'related-files' | 'leftovers' | 'docker' | 'models' | 'old-files';
+/** What the whole computer shares, whichever folder is open. */
+export type CleanupSubView = 'caches' | 'leftovers' | 'related-files' | 'other';
 
-/** The first three offer items for removal. The others only report. */
-export const cleanupSubViews: ReadonlyArray<{
-  id: CleanupSubView;
-  label: string;
-  startsGroup?: boolean;
-}> = [
+export const cleanupSubViews: ReadonlyArray<{ id: CleanupSubView; label: string }> = [
   { id: 'caches', label: 'Caches' },
-  { id: 'related-files', label: 'Related Files' },
   { id: 'leftovers', label: 'Leftovers' },
-  { id: 'docker', label: 'Docker', startsGroup: true },
+  { id: 'related-files', label: relatedFilesLabel() },
+  { id: 'other', label: 'Disk Usage' },
+];
+
+/** These only report. Their tools, or the user, remove what is listed. */
+export type ReportSubView = 'docker' | 'models' | 'old-files';
+
+export const reportSubViews: ReadonlyArray<{ id: ReportSubView; label: string }> = [
+  { id: 'docker', label: 'Docker' },
   { id: 'models', label: 'Models & Browsers' },
   { id: 'old-files', label: 'Old Files' },
 ];

@@ -70,11 +70,11 @@ describe('DeveloperEnvironmentView', () => {
     );
     expect(within(secrets).getByText('~/work/web/config.ts:12')).toBeInTheDocument();
     expect(within(secrets).getByText('High')).toBeInTheDocument();
-    expect(within(secrets).getByRole('group')).toHaveAttribute('open');
 
     const programs = screen.getByRole('region', { name: 'Programs with the same name' });
-    expect(within(programs).getByRole('group')).not.toHaveAttribute('open');
-    expect(within(programs).getByText('/usr/local/bin/node')).toBeInTheDocument();
+    expect(within(programs).getByText('/usr/local/bin/node')).not.toBeVisible();
+    fireEvent.click(programs.querySelector('summary')!);
+    expect(within(programs).getByText('/usr/local/bin/node')).toBeVisible();
   });
 
   it('never calls an incomplete check clean', async () => {

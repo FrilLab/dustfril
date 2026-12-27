@@ -108,9 +108,11 @@ describe('SupplyChainView', () => {
       />
     );
     const { rerender } = render(view(false));
-    expect(screen.getByText(/Sends only package names and versions/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Sends only package names and versions/ }),
+    ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Scan Supply Chain' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Scan again' }));
     expect(onScan).toHaveBeenCalledOnce();
     expect(onQueryVulnerabilities).not.toHaveBeenCalled();
 
@@ -176,7 +178,7 @@ describe('SupplyChainView', () => {
       />,
     );
 
-    expect(screen.getByRole('heading', { name: 'Ready for an explicit scan' })).toBeInTheDocument();
+    expect(screen.getByText(/^Checks the packages, scripts/)).toBeInTheDocument();
     expect(onScan).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Scan Supply Chain' }));
@@ -392,8 +394,13 @@ describe('SupplyChainView', () => {
   it('explains a compromised package with its version and what to do', () => {
     renderGuided();
 
-    const finding = screen.getByText('ua-parser-js@0.7.29').closest('details')!;
-    expect(finding).toHaveAttribute('open');
+    const finding = screen.getByText('ua-parser-js@0.7.29').closest('article')!;
+    // The risk and the reason need no press. What to do about it is one press away.
+    expect(within(finding).getByText('Critical')).toBeVisible();
+    expect(within(finding).getByText(/historically compromised packages/)).toBeVisible();
+    expect(within(finding).getByText(/cryptocurrency miner/)).not.toBeVisible();
+    fireEvent.click(finding.querySelector('summary')!);
+    expect(within(finding).getByText(/cryptocurrency miner/)).toBeVisible();
     expect(within(finding).getByText('Past supply-chain compromise')).toBeInTheDocument();
     expect(within(finding).getByText('0.7.29, 0.8.0, 1.0.0')).toBeInTheDocument();
     expect(within(finding).getByText(/cryptocurrency miner/)).toBeInTheDocument();
@@ -413,7 +420,7 @@ describe('SupplyChainView', () => {
     expect(section.getByText('3 of 3 hooks')).toBeInTheDocument();
     // The reported hook stays first although an unreported one is listed before it.
     expect(section.getAllByRole('group')[0]).toHaveTextContent('postinstall');
-    const dormant = section.getByText('topojson-client@3.1.0').closest('details')!;
+    const dormant = section.getByText('topojson-client@3.1.0').closest('article')!;
     expect(dormant).toHaveTextContent('No finding');
     expect(dormant).toHaveTextContent('Runs only when the package is published');
 

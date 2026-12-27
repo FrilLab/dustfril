@@ -9,6 +9,9 @@ import type {
 
 const order: RiskLevel[] = ['None', 'Low', 'Medium', 'High', 'Critical'];
 
+/** For a list that starts with the worst. */
+export const risksFromHighest: readonly RiskLevel[] = [...order].reverse();
+
 export function riskRank(risk: RiskLevel) {
   return order.indexOf(risk);
 }

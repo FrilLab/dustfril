@@ -169,6 +169,19 @@ const emptyAnalysis: WorkspaceAnalysisResponse = {
   storageSummary: { status: 'unavailable', reason: 'not needed' },
 };
 
+/** The app knows its folder, so work can start. */
+const untilReady = () =>
+  waitFor(() => expect(screen.getByRole('button', { name: /^Check everything/ })).toBeEnabled());
+
+/** Analyzes from the Workspace page and comes back. */
+function analyzeFromOverview(action = 'Analyze Workspace') {
+  // The checks of the Overview can name the workspace too.
+  const pages = within(screen.getByRole('navigation'));
+  fireEvent.click(pages.getByRole('button', { name: /^Workspace/ }));
+  fireEvent.click(screen.getByRole('button', { name: action }));
+  fireEvent.click(pages.getByRole('button', { name: /^Overview/ }));
+}
+
 describe('AppShell navigation and workflows', () => {
   afterEach(() => vi.clearAllMocks());
 
@@ -180,9 +193,7 @@ describe('AppShell navigation and workflows', () => {
     });
 
     render(<AppShell />);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
-    );
+    await untilReady();
     fireEvent.click(screen.getByRole('button', { name: 'Security' }));
     fireEvent.click(screen.getByRole('tab', { name: 'GitHub Actions' }));
 
@@ -217,9 +228,7 @@ describe('AppShell navigation and workflows', () => {
       unreadable: 0,
     });
     render(<AppShell />);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
-    );
+    await untilReady();
     fireEvent.click(screen.getByRole('button', { name: 'Workspace' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Open web' }));
 
@@ -240,25 +249,28 @@ describe('AppShell navigation and workflows', () => {
   it.each([
     'Overview',
     'Workspace',
-    'Dependencies',
     'Cleanup',
     'Security',
     'History',
     'Settings',
   ])('navigates to %s without starting workspace analysis', async (title) => {
     render(<AppShell />);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
-    );
+    await untilReady();
 
     const navButton = screen.getByRole('button', { name: new RegExp(`^${title}`) });
     fireEvent.click(navButton);
 
     expect(navButton).toHaveAttribute('aria-current', 'page');
     if (title === 'Cleanup') {
-      expect(reviewDeveloperCaches).not.toHaveBeenCalled();
+      // Its first page only reads, so it starts without another click.
+      expect(vi.mocked(reviewDeveloperCaches).mock.calls.map(([request]) => request)).toEqual([
+        { workspaces: [], scope: 'shared' },
+      ]);
       expect(screen.getByRole('heading', { name: 'Developer caches' })).toBeInTheDocument();
+    } else {
+      expect(reviewDeveloperCaches).not.toHaveBeenCalled();
     }
+    expect(reviewLeftovers).not.toHaveBeenCalled();
     expect(analyzeWorkspace).not.toHaveBeenCalled();
   });
 
@@ -299,9 +311,7 @@ describe('AppShell navigation and workflows', () => {
     });
 
     render(<AppShell />);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
-    );
+    await untilReady();
     fireEvent.click(screen.getByRole('button', { name: /^Workspace/ }));
     fireEvent.click(screen.getByRole('tab', { name: 'Largest files' }));
     fireEvent.click(
@@ -337,9 +347,7 @@ describe('AppShell navigation and workflows', () => {
   it('reads a folder on while another page is open, with a way to stop it', async () => {
     vi.mocked(exploreFolder).mockReturnValue(new Promise(() => {}));
     render(<AppShell />);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
-    );
+    await untilReady();
     fireEvent.click(screen.getByRole('button', { name: /^Workspace/ }));
     expect(screen.getByRole('tab', { name: 'Folder view' })).toHaveAttribute(
       'aria-selected',
@@ -365,9 +373,7 @@ describe('AppShell navigation and workflows', () => {
 
   it('loads artifact history through a read-only query without starting a scan', async () => {
     render(<AppShell />);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
-    );
+    await untilReady();
 
     fireEvent.click(screen.getByRole('button', { name: /^History/ }));
     fireEvent.click(screen.getByRole('tab', { name: 'Artifact History' }));
@@ -387,9 +393,7 @@ describe('AppShell navigation and workflows', () => {
     );
 
     render(<AppShell />);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
-    );
+    await untilReady();
 
     fireEvent.click(screen.getByRole('button', { name: 'Security' }));
     fireEvent.click(screen.getByRole('tab', { name: 'Executable Integrity' }));
@@ -448,10 +452,8 @@ describe('AppShell navigation and workflows', () => {
     });
 
     render(<AppShell />);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze Workspace' }));
+    await untilReady();
+    analyzeFromOverview();
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Inspect dustfril target' })).toBeInTheDocument(),
     );
@@ -486,12 +488,10 @@ describe('AppShell navigation and workflows', () => {
     });
 
     render(<AppShell />);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
-    );
+    await untilReady();
     fireEvent.click(screen.getByRole('button', { name: 'Security' }));
 
-    expect(screen.getByRole('heading', { name: 'Ready for an explicit scan' })).toBeInTheDocument();
+    expect(screen.getByText(/^Checks the (packages|workflow files)/)).toBeInTheDocument();
     expect(securityScan).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Scan Supply Chain' }));
@@ -538,9 +538,7 @@ describe('AppShell navigation and workflows', () => {
     });
 
     render(<AppShell />);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
-    );
+    await untilReady();
     fireEvent.click(screen.getByRole('button', { name: 'Security' }));
     expect(scanVulnerabilities).not.toHaveBeenCalled();
 
@@ -580,7 +578,8 @@ describe('AppShell navigation and workflows', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('tab', { name: 'Docker', selected: true })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Disk Usage', selected: true })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Docker', pressed: true })).toBeInTheDocument();
 
     fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
     fireEvent.change(screen.getByRole('combobox', { name: 'Go to or run' }), {
@@ -817,9 +816,7 @@ describe('AppShell navigation and workflows', () => {
     });
 
     render(<AppShell />);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
-    );
+    await untilReady();
     fireEvent.click(screen.getByRole('button', { name: /^Workspace/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Analyze Workspace' }));
     await waitFor(() => expect(screen.getAllByRole('checkbox', { name: artifactBox })).toHaveLength(2));
@@ -901,9 +898,7 @@ describe('AppShell navigation and workflows', () => {
     });
 
     render(<AppShell />);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
-    );
+    await untilReady();
     fireEvent.click(screen.getByRole('button', { name: /^Workspace/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Analyze Workspace' }));
     await waitFor(() => expect(screen.getByRole('checkbox', { name: artifactBox })).toBeChecked());
@@ -996,9 +991,7 @@ describe('AppShell navigation and workflows', () => {
     });
 
     render(<AppShell />);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
-    );
+    await untilReady();
     fireEvent.click(screen.getByRole('button', { name: /^Workspace/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Analyze Workspace' }));
     await waitFor(() => expect(screen.getAllByRole('checkbox', { name: artifactBox })).toHaveLength(2));
@@ -1022,15 +1015,13 @@ describe('AppShell navigation and workflows', () => {
       () => new Promise((_resolve, rejectScan) => (reject = rejectScan)),
     );
     render(<AppShell />);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
-    );
+    await untilReady();
     vi.mocked(loadActivityHistory).mockClear();
     fireEvent.click(screen.getByRole('button', { name: 'Security' }));
     fireEvent.click(screen.getByRole('button', { name: 'Scan Supply Chain' }));
     // The check goes on, and can be stopped, on every page.
     fireEvent.click(screen.getByRole('button', { name: 'Overview' }));
-    expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Check everything' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
 
     expect(cancelOperation).toHaveBeenCalledWith(vi.mocked(securityScan).mock.calls[0][1]);
@@ -1049,14 +1040,19 @@ describe('AppShell navigation and workflows', () => {
   it('shows the error of a check only on the page of that check', async () => {
     vi.mocked(loadDependencyInventory).mockRejectedValue('malformed package-lock.json');
     render(<AppShell />);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
-    );
-    fireEvent.click(screen.getByRole('button', { name: /^Dependencies/ }));
+    await untilReady();
+    const openInventory = () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Workspace/ }));
+      fireEvent.click(screen.getByRole('tab', { name: 'Dependencies & Caches' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Inventory' }));
+    };
+    openInventory();
     fireEvent.click(screen.getByRole('button', { name: 'Load Inventory' }));
     expect(await screen.findByText('malformed package-lock.json')).toBeInTheDocument();
 
-    for (const page of [/^Overview/, /^Workspace/, /^History/]) {
+    fireEvent.click(screen.getByRole('button', { name: 'Installed Size' }));
+    expect(screen.queryByText('malformed package-lock.json')).not.toBeInTheDocument();
+    for (const page of [/^Overview/, /^Cleanup/, /^History/]) {
       fireEvent.click(screen.getByRole('button', { name: page }));
       expect(screen.queryByText('malformed package-lock.json')).not.toBeInTheDocument();
     }
@@ -1064,11 +1060,9 @@ describe('AppShell navigation and workflows', () => {
     // Other work does not remove it.
     vi.mocked(analyzeWorkspace).mockResolvedValue(emptyAnalysis);
     fireEvent.click(screen.getByRole('button', { name: /^Overview/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze Workspace' }));
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
-    );
-    fireEvent.click(screen.getByRole('button', { name: /^Dependencies/ }));
+    analyzeFromOverview();
+    await untilReady();
+    openInventory();
     expect(screen.getByText('malformed package-lock.json')).toBeInTheDocument();
   });
 
@@ -1077,9 +1071,7 @@ describe('AppShell navigation and workflows', () => {
       .mockRejectedValueOnce('history is locked')
       .mockRejectedValueOnce('history is locked');
     render(<AppShell />);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
-    );
+    await untilReady();
     expect(screen.queryByText('history is locked')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^History/ }));
     expect(await screen.findByText('history is locked')).toBeInTheDocument();
@@ -1119,9 +1111,7 @@ describe('AppShell navigation and workflows', () => {
     async function changeAge() {
       vi.mocked(analyzeWorkspace).mockResolvedValue(analyzed('Keep', 'first'));
       render(<AppShell />);
-      await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
-      );
+      await untilReady();
       fireEvent.click(screen.getByRole('button', { name: /^Workspace/ }));
       fireEvent.click(screen.getByRole('button', { name: 'Analyze Workspace' }));
       const checkbox = await screen.findByRole('checkbox', { name: artifactBox });
@@ -1165,9 +1155,7 @@ describe('AppShell navigation and workflows', () => {
     vi.mocked(chooseWorkspaceFolder).mockResolvedValue('/other');
 
     render(<AppShell />);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
-    );
+    await untilReady();
     fireEvent.click(screen.getByRole('button', { name: /^History/ }));
     fireEvent.click(screen.getByRole('tab', { name: 'Artifact History' }));
     await waitFor(() => expect(loadArtifactSnapshotHistory).toHaveBeenCalledWith('/workspace'));
@@ -1204,7 +1192,10 @@ describe('AppShell navigation and workflows', () => {
     vi.mocked(analyzeWorkspace).mockResolvedValue(emptyAnalysis);
 
     render(<AppShell />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Analyze All' }));
+    await untilReady();
+    // The Overview has one main action, which includes the analysis.
+    expect(screen.queryByRole('button', { name: 'Analyze All' })).not.toBeInTheDocument();
+    analyzeFromOverview('Analyze All');
 
     await waitFor(() => expect(analyzeWorkspace).toHaveBeenCalledOnce());
     expect(vi.mocked(analyzeWorkspace).mock.calls[0][0].roots).toEqual(['/a', '/b']);
@@ -1222,10 +1213,8 @@ describe('AppShell navigation and workflows', () => {
     });
 
     render(<AppShell />);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze Workspace' }));
+    await untilReady();
+    analyzeFromOverview();
     await waitFor(() => expect(report).toBeDefined());
     act(() =>
       report?.({
@@ -1260,7 +1249,11 @@ describe('AppShell navigation and workflows', () => {
         },
       }),
     );
-    expect(await screen.findByText(/The scan was stopped/)).toBeInTheDocument();
+    // The toast leaves by itself; the note beside the check stays.
+    expect(
+      await screen.findByText(/Only what was measured until then is shown/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Only the items measured until then are shown/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument();
   });
 
@@ -1285,9 +1278,34 @@ describe('AppShell navigation and workflows', () => {
       fireEvent.click(button);
     };
 
-    it('brings the three checks together on request and opens their pages', async () => {
+    it('says which check runs, and stops from the same place', async () => {
+      let fail: ((reason: string) => void) | undefined;
+      vi.mocked(analyzeWorkspace).mockImplementation(
+        () => new Promise((_, reject) => (fail = reject)),
+      );
+      await start();
+
+      const stop = within(screen.getByRole('list', { name: 'Checks' })).getByRole('button', {
+        name: 'Stop',
+      });
+      expect(stop).toHaveAccessibleDescription('1 of 4');
+      await waitFor(() => expect(fail).toBeDefined());
+      fireEvent.click(stop);
+      expect(cancelOperation).toHaveBeenCalled();
+      await act(async () => fail?.('Operation cancelled'));
+
+      expect(
+        await screen.findByRole('button', { name: 'Check everything again' }),
+      ).toBeEnabled();
+      expect(screen.queryByText('1 of 4')).not.toBeInTheDocument();
+      expect(reviewDeveloperCaches).not.toHaveBeenCalled();
+    });
+
+    it('brings the four checks together on request and opens their pages', async () => {
       vi.mocked(analyzeWorkspace).mockResolvedValue(emptyAnalysis);
-      vi.mocked(reviewDeveloperCaches).mockResolvedValue(review('caches'));
+      vi.mocked(reviewDeveloperCaches).mockImplementation(async ({ scope }) =>
+        review(scope === 'projects' ? 'project-caches' : 'caches'),
+      );
       vi.mocked(reviewLeftovers).mockResolvedValue({
         supported: true,
         review: review('leftovers'),
@@ -1304,20 +1322,44 @@ describe('AppShell navigation and workflows', () => {
               { reviewId: 'review-1', bytes: 2_000_000, items: 2 },
               { reviewId: 'leftovers', bytes: 1_000_000, items: 1 },
             ],
+            largest: [
+              {
+                reviewId: 'leftovers',
+                provider: 'leftovers',
+                owner: 'Old Editor',
+                name: 'Settings',
+                path: '/home/Library/Old Editor',
+                bytes: 1_000_000,
+                partial: false,
+              },
+            ],
           },
-          { verdict: 'checkFirst', bytes: 0, items: 0, incomplete: 0, parts: [] },
+          { verdict: 'checkFirst', bytes: 0, items: 0, incomplete: 0, parts: [], largest: [] },
         ],
       });
       await start();
 
       await waitFor(() =>
-        expect(summarizeCleanup).toHaveBeenLastCalledWith(['review-1', 'caches', 'leftovers']),
+        expect(summarizeCleanup).toHaveBeenLastCalledWith([
+          'review-1',
+          'project-caches',
+          'caches',
+          'leftovers',
+        ]),
       );
+      // Projects of the open folder, and what all projects share, are separate.
+      expect(vi.mocked(reviewDeveloperCaches).mock.calls.map(([request]) => request)).toEqual([
+        { workspaces: ['/workspace'], scope: 'projects' },
+        { workspaces: [], scope: 'shared' },
+      ]);
       const safe = await screen.findByRole('group', { name: 'Safe to remove' });
       await waitFor(() => expect(safe).toHaveTextContent('3.0 MB · 3 items'));
       expect(safe).not.toHaveTextContent('or more');
       expect(screen.getByRole('group', { name: 'Check first' })).toHaveTextContent('Nothing found');
       expect(screen.queryByText(/may be more than what is shown/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: 'Not fully checked' })).not.toBeInTheDocument();
+      const item = within(safe).getByRole('button', { name: /^Old Editor · Settings/ });
+      expect(item).toHaveTextContent('Leftovers of removed applications1.0 MB');
       expect(
         screen.getByRole('button', { name: 'Open Developer caches' }),
       ).toHaveAccessibleDescription('Checked');
@@ -1332,7 +1374,9 @@ describe('AppShell navigation and workflows', () => {
 
     it('names a failed check and still shows the others', async () => {
       vi.mocked(analyzeWorkspace).mockResolvedValue(emptyAnalysis);
-      vi.mocked(reviewDeveloperCaches).mockRejectedValueOnce('caches are unavailable');
+      vi.mocked(reviewDeveloperCaches)
+        .mockResolvedValueOnce(review('project-caches'))
+        .mockRejectedValueOnce('caches are unavailable');
       vi.mocked(reviewLeftovers).mockResolvedValue({
         supported: true,
         review: review('leftovers'),
@@ -1346,14 +1390,22 @@ describe('AppShell navigation and workflows', () => {
             items: 1,
             incomplete: 0,
             parts: [{ reviewId: 'leftovers', bytes: 1_000_000, items: 1 }],
+            largest: [],
           },
         ],
       });
       await start();
 
-      expect(await screen.findByText(/Failed · caches are unavailable/)).toBeInTheDocument();
+      expect(await screen.findByText('caches are unavailable')).toBeInTheDocument();
+      expect(
+        await screen.findByRole('group', { name: 'Not fully checked' }),
+      ).toHaveTextContent('Developer cachescaches are unavailableFailed');
       await waitFor(() =>
-        expect(summarizeCleanup).toHaveBeenLastCalledWith(['review-1', 'leftovers']),
+        expect(summarizeCleanup).toHaveBeenLastCalledWith([
+          'review-1',
+          'project-caches',
+          'leftovers',
+        ]),
       );
       expect(await screen.findByText(/Not every check is complete/)).toBeInTheDocument();
       expect(screen.getByRole('group', { name: 'Safe to remove' })).toHaveTextContent(
@@ -1409,7 +1461,7 @@ describe('AppShell navigation and workflows', () => {
           }),
       );
       vi.mocked(summarizeCleanup).mockResolvedValue({
-        groups: [{ verdict: 'safe', bytes: 0, items: 0, incomplete: 0, parts: [] }],
+        groups: [{ verdict: 'safe', bytes: 0, items: 0, incomplete: 0, parts: [], largest: [] }],
       });
       await start();
       await waitFor(() => expect(finish).toBeDefined());
@@ -1423,7 +1475,8 @@ describe('AppShell navigation and workflows', () => {
 
       expect(await screen.findByText(/You stopped the check/)).toBeInTheDocument();
       expect(reviewLeftovers).not.toHaveBeenCalled();
-      expect(screen.getByText('Not checked yet')).toBeInTheDocument();
+      const open = screen.getByRole('group', { name: 'Not fully checked' });
+      expect(within(open).getAllByText('Not checked yet')).toHaveLength(2);
       expect(screen.getByRole('group', { name: 'Safe to remove' })).toHaveTextContent(
         'Nothing found so far',
       );
@@ -1462,10 +1515,8 @@ describe('AppShell navigation and workflows', () => {
     vi.mocked(resolveWorkspacePath).mockResolvedValueOnce('/workspace/other');
 
     render(<AppShell />);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Analyze Workspace' })).toBeEnabled(),
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze Workspace' }));
+    await untilReady();
+    analyzeFromOverview();
     await screen.findByRole('button', { name: 'Inspect dustfril target' });
 
     const field = screen.getByRole('combobox', { name: 'Workspace' });
@@ -1511,7 +1562,7 @@ describe('AppShell navigation and workflows', () => {
     await waitFor(() => expect(field).toHaveValue('~'));
     fireEvent.change(field, { target: { value: '/slow' } });
     fireEvent.keyDown(field, { key: 'Enter' });
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze Workspace' }));
+    analyzeFromOverview();
     await waitFor(() => expect(field).toBeDisabled());
     await act(async () => resolvePath?.('/slow'));
 

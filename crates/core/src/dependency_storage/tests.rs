@@ -6,8 +6,8 @@ use super::*;
 use crate::{
     caches::System,
     models::{
-        Analyzer, AnalyzerOption, CachedCrate, CrateReference, DependencyScope, InstalledPackage,
-        LockfileComparison, LockfileKind, NodeInstallation,
+        Analyzer, AnalyzerOption, CachedCrate, CrateReference, CrateSources, DependencyScope,
+        InstalledPackage, LockfileComparison, LockfileKind, NodeInstallation,
     },
 };
 
@@ -58,11 +58,16 @@ impl Fixture {
     }
 
     fn scan(&self, workspaces: &[&str]) -> DependencyStorage {
+        self.scan_of(workspaces, ScanScope::All)
+    }
+
+    fn scan_of(&self, workspaces: &[&str], scope: ScanScope) -> DependencyStorage {
         scan_in(
             &self.environment,
             &CacheScanRequest {
                 workspaces: workspaces.iter().map(|path| self.path(path)).collect(),
                 exclusions: Vec::new(),
+                scope,
             },
             &CancellationToken::default(),
             &|_| {},
@@ -369,6 +374,7 @@ fn an_excluded_workspace_leaves_crate_usage_unknown() {
         &CacheScanRequest {
             workspaces: vec![fixture.path("a"), fixture.path("b")],
             exclusions: vec![fs::canonicalize(fixture.path("b")).unwrap()],
+            ..CacheScanRequest::default()
         },
         &CancellationToken::default(),
         &|_| {},
@@ -442,6 +448,35 @@ fn global_packages_are_listed_with_their_own_removal_command() {
 }
 
 #[test]
+fn a_scope_separates_shared_downloads_from_installed_packages() {
+    let fixture = Fixture::new();
+    fixture.file(
+        ".cargo/registry/cache/index.crates.io-1949cf8c6b5b557f/serde-1.0.1.crate",
+        "x",
+    );
+    fixture.file("work/tool/Cargo.toml", "[package]\nname = \"tool\"");
+    fixture.file("work/tool/Cargo.lock", "version = 4\n");
+    fixture.file("work/web/package.json", r#"{"name":"web"}"#);
+    fixture.package("work/web/node_modules/a", "a", "1.0.0", 10);
+    fixture.package(".bun/install/global/node_modules/b", "b", "1.0.0", 10);
+
+    let shared = fixture.scan_of(&["work"], ScanScope::Shared);
+    assert!(shared.installations.is_empty());
+    assert_eq!(shared.globals.len(), 1);
+    // The projects are still read to tell which crates a lockfile records.
+    assert_eq!(shared.crates.lockfiles_read, 1);
+    assert_eq!(
+        cached(&shared, "serde", "1.0.1").reference,
+        CrateReference::NotObserved
+    );
+
+    let projects = fixture.scan_of(&["work"], ScanScope::Projects);
+    assert_eq!(projects.installations.len(), 1);
+    assert_eq!(projects.crates, CrateSources::default());
+    assert!(projects.globals.is_empty());
+}
+
+#[test]
 fn a_stopped_scan_claims_nothing() {
     let fixture = Fixture::new();
     fixture.file("a/Cargo.toml", "");
@@ -453,6 +488,7 @@ fn a_stopped_scan_claims_nothing() {
         &CacheScanRequest {
             workspaces: vec![fixture.path("a")],
             exclusions: Vec::new(),
+            ..CacheScanRequest::default()
         },
         &cancellation,
         &|_| {},

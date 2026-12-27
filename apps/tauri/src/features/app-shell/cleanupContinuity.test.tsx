@@ -55,9 +55,6 @@ async function openCaches() {
   render(<AppShell />);
   await waitFor(() => expect(tauri.loadPreferences).toHaveBeenCalled());
   fireEvent.click(screen.getByRole('button', { name: /^Cleanup/ }));
-  const scan = screen.getByRole('button', { name: 'Scan Caches' });
-  await waitFor(() => expect(scan).toBeEnabled());
-  fireEvent.click(scan);
   await screen.findByRole('checkbox', { name: 'Select Tool Cache 1' });
 }
 

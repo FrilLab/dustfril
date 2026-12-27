@@ -18,7 +18,7 @@ const core = import.meta.glob<string>(
 const names = new Set(['GitHub Actions', 'English', 'CVSS', 'Docker', 'DustFril', 'GB']);
 
 /** Attributes and properties whose text the user sees or hears. */
-const visible = /^(aria-label|title|placeholder|label|description|empty|action|detail|heading)$/;
+const visible = /^(aria-label|title|placeholder|label|description|empty|action|detail|heading|hint)$/;
 
 /** Text in the user interface that no dictionary has. */
 function untranslated(path: string, code: string): string[] {
@@ -66,7 +66,7 @@ function untranslated(path: string, code: string): string[] {
     },
     CallExpression(node) {
       if (node.callee.type !== 'Identifier') return;
-      if (node.callee.name === 't') node.arguments.slice(0, 1).forEach(literals);
+      if (node.callee.name === 't' || node.callee.name === 'showToast') node.arguments.slice(0, 1).forEach(literals);
       if (node.callee.name === 'countLabel') node.arguments.slice(2).forEach(literals);
     },
   }).visit(program);
@@ -99,7 +99,7 @@ describe('translations', () => {
     const t = translatorFor('ko');
     expect(Object.keys(core).length).toBeGreaterThan(50);
     const missing = Object.entries(core).flatMap(([path, file]) => {
-      const code = file.split('#[cfg(test)]\nmod tests')[0].replace(/^\s*\/\/.*$/gm, '');
+      const code = file.split('#[cfg(test)]\nmod tests {')[0].replace(/^\s*\/\/.*$/gm, '');
       return [...code.matchAll(/"((?:[^"\\\n]|\\.|\\\n)*)"/g)]
         .map(([, literal]) => literal.replace(/\\\n\s*/g, '').replace(/\\"/g, '"'))
         .filter((sentence) => /^[A-Z][^{}]* .*[a-z)]\.$/.test(sentence))

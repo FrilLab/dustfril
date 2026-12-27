@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { listFolder, measureFolder } from '../../../lib/tauri';
-import { isBelow, type FolderSizes, type Gone } from '../../../model/folder';
+import { isBelow, type Gone } from '../../../model/folder';
 import type { FolderListing, FolderTotal } from '../../../types/folder';
 import type { StorageFootprint } from '../../../types/workflow';
 import { cancelRunning } from './cancelRunning';
 
 const FLUSH_INTERVAL_MS = 100;
 
-const noSizes: FolderSizes = new Map();
+const noSizes: ReadonlyMap<string, StorageFootprint> = new Map();
 
 /**
  * Lists a folder, or the saved workspaces for `null`, and then measures its
@@ -16,7 +16,7 @@ const noSizes: FolderSizes = new Map();
  */
 export function useFolderBrowser(path: string | null, shown = true) {
   const [listing, setListing] = useState<FolderListing | null>(null);
-  const [sizes, setSizes] = useState<FolderSizes>(noSizes);
+  const [sizes, setSizes] = useState(noSizes);
   const [total, setTotal] = useState<(FolderTotal & { folder: string | null }) | null>(null);
   const [measuring, setMeasuring] = useState(false);
   const [error, setError] = useState<string | null>(null);

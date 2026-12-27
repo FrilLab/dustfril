@@ -1,6 +1,11 @@
 import { useMemo, useState } from 'react';
+import { IconButton } from '../../../components/ui/IconButton';
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
+import { ChevronDownIcon, PlusIcon, UndoIcon } from '../../../components/icons';
+import { ItemRow } from '../../../components/ItemRow';
 import { StoppedNotice } from '../../../components/OperationNotice';
+import { ScanHeader } from '../../../components/ScanHeader';
+import { SummaryLine } from '../../../components/SectionHeader';
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
@@ -13,6 +18,7 @@ import type {
   SignatureReport,
   SignatureStatus,
 } from '../../../types/workflow';
+import { OPERATION_CANCELLED } from '../../../model/async';
 import {
   defaultIntegrityTools,
   type ExecutableIntegrityState,
@@ -77,42 +83,34 @@ export function ExecutableIntegrityView({
 
   return (
     <div className="view-scroll integrity-view">
-      <header className="view-header">
-        <div className="view-header-copy">
-          <h1>{t('Executable Integrity')}</h1>
-          <p className="view-subtitle">
-            {t(
-              'Compare developer tools with the local baseline. DustFril looks in PATH and the usual install folders. Reads metadata and bytes only; never launches a tool.',
-            )}
-          </p>
-        </div>
-        <div className="view-header-actions">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setSelectedTools(defaultIntegrityTools)}
-            disabled={integrity.busy}
-          >
-            {t('Restore defaults')}
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => void integrity.scan(selectedTools)}
-            disabled={integrity.busy || selectedTools.length === 0}
-          >
-            {t(integrity.busy ? 'Scanning…' : 'Run integrity scan')}
-          </Button>
-        </div>
-      </header>
+      <ScanHeader
+        titleId="executable-integrity-title"
+        title="Executable Integrity"
+        hint="Compare developer tools with the local baseline. DustFril looks in PATH and the usual install folders. Reads metadata and bytes only; never launches a tool."
+        action="Run integrity scan"
+        idle="Run an explicit scan to establish or compare the local executable-integrity baseline."
+        scan={{
+          review: integrity.result,
+          running: integrity.busy,
+          error: integrity.operation.status === 'stopped' ? OPERATION_CANCELLED : null,
+        }}
+        disabled={integrity.busy || selectedTools.length === 0}
+        summary={
+          integrity.result?.checks.length ? (
+            <IntegritySummary checks={integrity.result.checks} />
+          ) : null
+        }
+        onScan={() => void integrity.scan(selectedTools)}
+      />
 
-      <section className="integrity-tool-bar" aria-label={t('Executable integrity scan controls')}>
-        <div className="view-section-header">
-          <span className="control-label">{t('Tools to inspect')}</span>
+      <details className="integrity-tool-bar">
+        <summary>
+          <ChevronDownIcon />
+          {t('Tools to inspect')}
           <span className="view-section-meta">
             {countLabel(t, selectedTools.length, '{count} tool selected', '{count} tools selected')}
           </span>
-        </div>
+        </summary>
 
         <div className="integrity-tool-grid">
           {toolChoices.map((tool) => (
@@ -146,16 +144,20 @@ export function ExecutableIntegrityView({
             disabled={integrity.busy}
             spellCheck={false}
           />
-          <Button
-            variant="secondary"
-            size="sm"
+          <IconButton
+            label={t('Add')}
+            icon={<PlusIcon />}
             onClick={addCustomTool}
             disabled={integrity.busy || !customTool.trim()}
-          >
-            {t('Add')}
-          </Button>
+          />
+          <IconButton
+            label={t('Restore defaults')}
+            icon={<UndoIcon />}
+            onClick={() => setSelectedTools(defaultIntegrityTools)}
+            disabled={integrity.busy}
+          />
         </div>
-      </section>
+      </details>
 
       <IntegrityScanContent integrity={integrity} />
     </div>
@@ -166,13 +168,7 @@ function IntegrityScanContent({ integrity }: { integrity: ExecutableIntegritySta
   const t = useTranslate();
   const { operation, result } = integrity;
   if (!result && operation.status === 'idle') {
-    return (
-      <AsyncStatePanel
-        status="idle"
-        title="Ready to inspect"
-        description="Run an explicit scan to establish or compare the local executable-integrity baseline."
-      />
-    );
+    return null;
   }
 
   if (!result && operation.status === 'loading') {
@@ -186,7 +182,7 @@ function IntegrityScanContent({ integrity }: { integrity: ExecutableIntegritySta
   }
 
   if (!result && operation.status === 'stopped') {
-    return <StoppedNotice hasPrevious={false} />;
+    return <StoppedNotice />;
   }
 
   if (!result && operation.status === 'error') {
@@ -217,7 +213,6 @@ function IntegrityScanContent({ integrity }: { integrity: ExecutableIntegritySta
           {t('Comparing a new scan with the previous result…')}
         </StatusBanner>
       ) : null}
-      {operation.status === 'stopped' ? <StoppedNotice hasPrevious /> : null}
       {operation.status === 'error' ? (
         <StatusBanner tone="danger" role="status">
           {t(
@@ -235,15 +230,15 @@ function IntegrityScanContent({ integrity }: { integrity: ExecutableIntegritySta
         </StatusBanner>
       ) : null}
 
-      <IntegritySummary checks={result.checks} />
+      {result.checks.some(needsAttention) ? (
+        <StatusBanner tone="neutral" role="status">
+          {t(
+            'A changed path or hash is integrity evidence for review, not proof of malware or compromise. Unsigned, invalid, and unsupported signature states are reported as evidence only. A change is reported again on every scan until you accept it.',
+          )}
+        </StatusBanner>
+      ) : null}
 
-      <StatusBanner tone="neutral" role="status">
-        {t(
-          'A changed path or hash is integrity evidence for review, not proof of malware or compromise. Unsigned, invalid, and unsupported signature states are reported as evidence only. A change is reported again on every scan until you accept it.',
-        )}
-      </StatusBanner>
-
-      <div className="disclosure-list">
+      <div className="review-table">
         {result.checks.map((check) => (
           <IntegrityCheckRow
             check={check}
@@ -258,10 +253,7 @@ function IntegrityScanContent({ integrity }: { integrity: ExecutableIntegritySta
 }
 
 function IntegritySummary({ checks }: { checks: IntegrityCheck[] }) {
-  const t = useTranslate();
-  const changed = checks.filter(
-    (check) => check.status === 'contentChanged' || check.status === 'resolvedPathChanged',
-  ).length;
+  const changed = checks.filter(isChanged).length;
   const unavailable = checks.filter(
     (check) => check.status === 'missing' || check.status === 'inspectionFailed',
   ).length;
@@ -272,26 +264,15 @@ function IntegritySummary({ checks }: { checks: IntegrityCheck[] }) {
   ).length;
 
   return (
-    <div className="summary-strip" aria-live="polite">
-      <div className="summary-cell">
-        <span className="summary-cell-label">{t('Checked')}</span>
-        <strong className="summary-cell-value">
-          {countLabel(t, checks.length, '{count} tool checked', '{count} tools checked')}
-        </strong>
-      </div>
-      <div className="summary-cell">
-        <span className="summary-cell-label">{t('Path / content changes')}</span>
-        <strong className="summary-cell-value">{changed}</strong>
-      </div>
-      <div className="summary-cell">
-        <span className="summary-cell-label">{t('Unavailable')}</span>
-        <strong className="summary-cell-value">{unavailable}</strong>
-      </div>
-      <div className="summary-cell">
-        <span className="summary-cell-label">{t('Signature review')}</span>
-        <strong className="summary-cell-value">{signatureReview}</strong>
-      </div>
-    </div>
+    <SummaryLine
+      label="Executable integrity summary"
+      items={[
+        { label: 'Checked', value: checks.length },
+        { label: 'Path / content changes', value: changed },
+        { label: 'Unavailable', value: unavailable },
+        { label: 'Signature review', value: signatureReview },
+      ]}
+    />
   );
 }
 
@@ -307,97 +288,102 @@ function IntegrityCheckRow({
   const t = useTranslate();
   const current = check.observation;
   const previous = check.previousObservation;
-  const changed = check.status === 'contentChanged' || check.status === 'resolvedPathChanged';
-  const needsAttention =
-    changed ||
-    check.status === 'inspectionFailed' ||
-    check.signature?.status === 'invalid';
+  const signature = check.signature?.status;
 
   return (
-    <details className="disclosure-item" open={needsAttention}>
-      <summary className="disclosure-summary">
-        <span className="disclosure-summary-main">
-          <h2 className="mono" style={{ margin: 0, fontSize: '13px', fontWeight: 600 }}>
-            {check.requestedTool}
-          </h2>
-          <span className="disclosure-summary-sub mono">
-            {current?.resolvedPath ?? t('Not resolved')}
-          </span>
+    <ItemRow
+      title={<h2 className="mono">{check.requestedTool}</h2>}
+      note={
+        <span className="mono">
+          {current?.resolvedPath ??
+            (check.failure ? translateMessage(t, check.failure.message) : t('Not resolved'))}
         </span>
-        <span className="disclosure-summary-meta">
-          <Badge tone={integrityTone(check.status)}>{t(integrityStatusLabels[check.status])}</Badge>
-          {check.signature ? (
-            <Badge tone={signatureTone(check.signature.status)}>
-              {t(signatureStatusLabels[check.signature.status])}
+      }
+      meta={
+        <>
+          {check.status === 'unchanged' || check.status === 'newBaseline' ? (
+            <small>{t(integrityStatusLabels[check.status])}</small>
+          ) : (
+            <Badge tone={integrityTone(check.status)}>
+              {t(integrityStatusLabels[check.status])}
             </Badge>
+          )}
+          {/* A valid signature is in the details. Only the others need a look. */}
+          {signature && signature !== 'valid' && signature !== 'unsupported' ? (
+            <Badge tone={signatureTone(signature)}>{t(signatureStatusLabels[signature])}</Badge>
           ) : null}
-          <span className="disclosure-chevron" aria-hidden="true">
-            ›
-          </span>
-        </span>
-      </summary>
-
-      <div className="disclosure-body">
-        <dl className="kv-grid">
-          <Evidence label="Resolved path" value={current?.resolvedPath ?? t('Not resolved')} mono />
-          <Evidence label="Canonical target" value={current?.canonicalPath ?? t('Not available')} mono />
-          {current?.symlinkTarget ? (
-            <Evidence label="Symlink target" value={current.symlinkTarget} mono />
-          ) : null}
-          {previous ? (
-            <Evidence label="Previous resolved path" value={previous.resolvedPath} mono />
-          ) : null}
-          {current ? <Evidence label="Observed at" value={formatDate(Date.parse(current.observedAt), t)} /> : null}
-          {current ? <Evidence label="Size" value={formatBytes(current.sizeBytes)} /> : null}
-        </dl>
-
-        {current ? (
-          <div>
-            <span className="control-label">{t('Current SHA-256')}</span>
-            <code className="evidence-code" title={current.sha256}>
-              {current.sha256}
-            </code>
-          </div>
+        </>
+      }
+    >
+      <dl className="kv-grid">
+        {/* The path on the row says it already when nothing differs from it. */}
+        {current && current.canonicalPath !== current.resolvedPath ? (
+          <Evidence label="Canonical target" value={current.canonicalPath} mono />
         ) : null}
-
-        {previous ? (
-          <div>
-            <span className="control-label">{t('Previous SHA-256')}</span>
-            <code className="evidence-code" title={previous.sha256}>
-              {previous.sha256}
-            </code>
-          </div>
+        {current?.symlinkTarget ? (
+          <Evidence label="Symlink target" value={current.symlinkTarget} mono />
         ) : null}
-
-        {check.failure ? (
-          <StatusBanner tone="warning" role="status">
-            <strong>{check.failure.kind}:</strong> {translateMessage(t, check.failure.message)}
-          </StatusBanner>
+        {previous && previous.resolvedPath !== current?.resolvedPath ? (
+          <Evidence label="Previous resolved path" value={previous.resolvedPath} mono />
         ) : null}
+        {current ? <Evidence label="Observed at" value={formatDate(Date.parse(current.observedAt), t)} /> : null}
+        {current ? <Evidence label="Size" value={formatBytes(current.sizeBytes)} /> : null}
+      </dl>
 
-        {changed && current ? (
-          <div className="integrity-accept">
-            <p className="muted-copy">
-              {t(
-                'Accept it only if you know why it changed, for example after an update. This path and hash become the new baseline.',
-              )}
-            </p>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => void onAccept(current)}
-              disabled={busy}
-              aria-label={t('Accept the change of {tool}', { tool: check.requestedTool })}
-            >
-              {t('Accept this change')}
-            </Button>
-          </div>
-        ) : null}
+      {current ? (
+        <div>
+          <span className="control-label">{t('Current SHA-256')}</span>
+          <code className="evidence-code" title={current.sha256}>
+            {current.sha256}
+          </code>
+        </div>
+      ) : null}
 
-        <SignatureEvidence report={check.signature} />
-      </div>
-    </details>
+      {previous ? (
+        <div>
+          <span className="control-label">{t('Previous SHA-256')}</span>
+          <code className="evidence-code" title={previous.sha256}>
+            {previous.sha256}
+          </code>
+        </div>
+      ) : null}
+
+      {check.failure && current ? (
+        <StatusBanner tone="warning" role="status">
+          <strong>{check.failure.kind}:</strong> {translateMessage(t, check.failure.message)}
+        </StatusBanner>
+      ) : null}
+
+      {isChanged(check) && current ? (
+        <div className="integrity-accept">
+          <p className="muted-copy">
+            {t(
+              'Accept it only if you know why it changed, for example after an update. This path and hash become the new baseline.',
+            )}
+          </p>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void onAccept(current)}
+            disabled={busy}
+            aria-label={t('Accept the change of {tool}', { tool: check.requestedTool })}
+          >
+            {t('Accept this change')}
+          </Button>
+        </div>
+      ) : null}
+
+      <SignatureEvidence report={check.signature} />
+    </ItemRow>
   );
+}
+
+function isChanged({ status }: IntegrityCheck) {
+  return status === 'contentChanged' || status === 'resolvedPathChanged';
+}
+
+function needsAttention(check: IntegrityCheck) {
+  return isChanged(check) || check.signature?.status === 'invalid';
 }
 
 function SignatureEvidence({ report }: { report?: SignatureReport }) {

@@ -82,6 +82,8 @@ const result: LeftoverReview = {
   unreadable: ['/fake/Library/closed'],
 };
 
+const rowOf = (name: RegExp) => screen.getByRole('checkbox', { name }).closest('article')!;
+
 function View() {
   const scan = useCleanableScan(reviewLeftovers, {
     get: ({ review }) => review,
@@ -129,6 +131,7 @@ describe('LeftoversView', () => {
     for (const name of [/maker/, /Used/]) {
       expect(screen.getByRole('checkbox', { name })).toBeDisabled();
     }
+    fireEvent.click(within(rowOf(/maker/)).getByText('Protected area'));
     expect(screen.getByText(/macOS asks for an administrator/)).toBeVisible();
     expect(
       screen.getByRole('button', { name: 'Show in file manager /Library/Application Support/maker' }),
@@ -195,8 +198,13 @@ describe('LeftoversView', () => {
     render(<View />);
     fireEvent.click(screen.getByRole('button', { name: 'Look for leftovers' }));
 
-    expect(await screen.findByRole('region', { name: 'About Veraport' })).toBeVisible();
-    expect(screen.getAllByText('DustFril has no explanation for this item.')).toHaveLength(1);
+    await screen.findByRole('checkbox', { name: /Veraport/ });
+    // Only the name matches, so the row does not say that it is this program.
+    expect(screen.queryByText(/^Veraport: /)).not.toBeInTheDocument();
+    fireEvent.click(rowOf(/Veraport/).querySelector('summary')!);
+    expect(screen.getByRole('region', { name: 'About Veraport' })).toBeVisible();
+    fireEvent.click(rowOf(/Something/).querySelector('summary')!);
+    expect(screen.getByText('DustFril has no explanation for this item.')).toBeVisible();
     expect(screen.getByRole('checkbox', { name: /Veraport/ })).not.toBeChecked();
   });
 
@@ -212,9 +220,9 @@ describe('LeftoversView', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
     reject?.('Operation cancelled');
-    expect(
-      await screen.findByText('Stopped before it finished. No new result was produced.'),
-    ).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Stopped' })).toHaveAccessibleDescription(
+      'Stopped before it finished. No new result was produced.',
+    );
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByText('No leftovers were found')).toBeNull();
   });

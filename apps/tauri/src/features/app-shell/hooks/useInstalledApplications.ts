@@ -8,12 +8,15 @@ import type { ApplicationSize, InstalledApplications } from '../../../types/appl
 
 export type InstalledApplicationList = ReturnType<typeof useInstalledApplications>;
 
-/** Lists applications from their metadata. Sizes are measured only on request. */
+export type ApplicationSort = 'size' | 'recent' | 'oldest' | 'name';
+
+/** Lists applications from their metadata at once. Their sizes follow one by one. */
 export function useInstalledApplications() {
   const [list, setList] = useState<InstalledApplications | null>(null);
   const [sizes, setSizes] = useState<Record<string, ApplicationSize>>({});
   const [measuring, setMeasuring] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sort, setSort] = useState<ApplicationSort>('size');
   const operationRef = useRef<string | null>(null);
   const requestRef = useRef(0);
 
@@ -64,6 +67,7 @@ export function useInstalledApplications() {
 
   useEffect(() => {
     void refresh();
+    void measure();
     return () => {
       requestRef.current += 1;
       stop();
@@ -73,5 +77,5 @@ export function useInstalledApplications() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return { list, sizes, measuring, error, refresh, measure, stop };
+  return { list, sizes, measuring, error, refresh, sort, setSort };
 }

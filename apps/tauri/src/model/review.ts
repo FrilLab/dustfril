@@ -121,7 +121,10 @@ export const consequenceTexts: Record<Consequence, { label: string; detail: stri
 };
 
 /** Name shown for an item. Names from the disk are not translated. */
-export function candidateTitle(candidate: ReviewCandidate, t: Translate) {
+export function candidateTitle(
+  candidate: Pick<ReviewCandidate, 'provider' | 'name' | 'owner'>,
+  t: Translate,
+) {
   // Core names the parts of applications and caches, such as "Package cache".
   const name =
     candidate.provider.startsWith('application') || candidate.provider === 'developerCaches'

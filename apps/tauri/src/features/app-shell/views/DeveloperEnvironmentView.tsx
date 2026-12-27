@@ -1,13 +1,15 @@
-import { ExportReport } from '../../../components/ExportReport';
+import { useId } from 'react';
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
+import { ItemRow } from '../../../components/ItemRow';
+import { PartialNotice } from '../../../components/OperationNotice';
 import { PathActions } from '../../../components/PathActions';
+import { countRows, FoldSection } from '../../../components/SectionHeader';
 import { Badge } from '../../../components/ui/Badge';
-import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { countLabel, useTranslate } from '../../../i18n/language';
 import { translateMessage } from '../../../i18n/messages';
 import { formatCount } from '../../../lib/format';
 import { abbreviateHome } from '../../../model/presentation';
-import { riskBadgeTone, riskRank } from '../../../model/security';
+import { riskBadgeTone, risksFromHighest } from '../../../model/security';
 import type { EnvironmentCheck, EnvironmentFinding, EnvironmentReport } from '../../../types/checks';
 import type { ReviewScan } from '../hooks/useReviewScan';
 import { InventoryPage } from './InventoryViews';
@@ -45,36 +47,30 @@ export function DeveloperEnvironmentView(props: DeveloperEnvironmentViewProps) {
       scan={scan}
       disabled={props.busy || !props.folders.length}
       onScan={() => void scan.scan(props.folders)}
-      extraAction={
-        report ? <ExportReport fileName="dustfril-environment.json" report={report} /> : null
-      }
-    >
-      {report ? (
-        <>
-          <p className="muted-copy">
+      exportName="dustfril-environment.json"
+      summary={
+        report ? (
+          <span className="view-section-meta">
             {[
               countLabel(t, report.repositories, '{count} repository', '{count} repositories'),
               countLabel(t, report.files, '{count} file', '{count} files'),
               countLabel(t, report.searchPath.length, '{count} folder in PATH', '{count} folders in PATH'),
             ].join(' · ')}
-          </p>
+          </span>
+        ) : null
+      }
+    >
+      {report ? (
+        <>
           {report.notices.length ? (
-            <StatusBanner tone="warning" role="status">
-              <details>
-                <summary>
-                  {t('Not everything was checked: {count}', {
-                    count: formatCount(report.notices.length),
-                  })}
-                </summary>
-                <ul>
-                  {report.notices.map((notice, index) => (
-                    <li key={index}>
-                      {[notice.path, translateMessage(t, notice.reason)].filter(Boolean).join(' · ')}
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            </StatusBanner>
+            <PartialNotice
+              title={t('Not everything was checked: {count}', {
+                count: formatCount(report.notices.length),
+              })}
+              reasons={report.notices.map((notice) =>
+                [notice.path, translateMessage(t, notice.reason)].filter(Boolean).join(' · '),
+              )}
+            />
           ) : null}
           {checks.map((check) => (
             <FindingGroup
@@ -113,19 +109,24 @@ function FindingGroup({
   findings: EnvironmentFinding[];
   home: string | null;
 }) {
-  const t = useTranslate();
+  const id = useId();
   return (
-    <section className="view-section" aria-label={t(title)}>
-      <div className="view-section-header">
-        <h2>{t(title)}</h2>
-        <span className="view-section-meta">{formatCount(findings.length)}</span>
-      </div>
-      <div className="disclosure-list">
+    <FoldSection
+      id={id}
+      title={title}
+      rows={findings.length}
+      counts={countRows(
+        findings.map(({ riskLevel }) => riskLevel),
+        risksFromHighest,
+        riskBadgeTone,
+      )}
+    >
+      <div className="review-table">
         {findings.map((finding, index) => (
           <Finding key={index} finding={finding} home={home} />
         ))}
       </div>
-    </section>
+    </FoldSection>
   );
 }
 
@@ -133,45 +134,34 @@ function Finding({ finding, home }: { finding: EnvironmentFinding; home: string 
   const t = useTranslate();
   const place = `${abbreviateHome(finding.path, home)}${finding.line ? `:${finding.line}` : ''}`;
   return (
-    <details
-      className="disclosure-item"
-      open={riskRank(finding.riskLevel) >= riskRank('High')}
+    <ItemRow
+      title={<strong>{t(finding.subject)}</strong>}
+      facts={[
+        <span className="mono" title={finding.path}>
+          {place}
+        </span>,
+      ]}
+      note={translateMessage(t, finding.reason)}
+      meta={<Badge tone={riskBadgeTone(finding.riskLevel)}>{t(finding.riskLevel)}</Badge>}
+      actions={<PathActions path={finding.path} />}
     >
-      <summary className="disclosure-summary">
-        <span className="disclosure-summary-main">
-          <strong>{t(finding.subject)}</strong>
-          <span className="disclosure-summary-sub mono" title={finding.path}>
-            {place}
-          </span>
-        </span>
-        <span className="disclosure-summary-meta">
-          <Badge tone={riskBadgeTone(finding.riskLevel)}>{t(finding.riskLevel)}</Badge>
-          <span className="disclosure-chevron" aria-hidden="true">
-            ›
-          </span>
-        </span>
-      </summary>
-      <div className="disclosure-body">
-        <p>{translateMessage(t, finding.reason)}</p>
-        <p className="muted-copy">{translateMessage(t, finding.advice)}</p>
-        {finding.others?.length ? (
-          <dl className="kv-grid">
-            <div className="kv-item">
-              <dt>{t('Started')}</dt>
-              <dd className="mono">{finding.path}</dd>
-            </div>
-            <div className="kv-item">
-              <dt>{t('Hidden')}</dt>
-              {finding.others.map((path) => (
-                <dd className="mono" key={path}>
-                  {path}
-                </dd>
-              ))}
-            </div>
-          </dl>
-        ) : null}
-        <PathActions path={finding.path} />
-      </div>
-    </details>
+      <p>{translateMessage(t, finding.advice)}</p>
+      {finding.others?.length ? (
+        <dl className="kv-grid">
+          <div className="kv-item">
+            <dt>{t('Started')}</dt>
+            <dd className="mono">{finding.path}</dd>
+          </div>
+          <div className="kv-item">
+            <dt>{t('Hidden')}</dt>
+            {finding.others.map((path) => (
+              <dd className="mono" key={path}>
+                {path}
+              </dd>
+            ))}
+          </div>
+        </dl>
+      ) : null}
+    </ItemRow>
   );
 }

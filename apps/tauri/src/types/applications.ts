@@ -3,6 +3,8 @@ export type InstalledApplication = {
   bundleIdentifier: string;
   version?: string;
   path: string;
+  /** When it was last installed or updated, as far as its files tell. */
+  lastModifiedMs?: number;
 };
 
 export type InstalledApplications = {

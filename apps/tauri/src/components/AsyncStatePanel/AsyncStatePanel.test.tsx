@@ -18,6 +18,11 @@ describe('AsyncStatePanel', () => {
     expect(screen.getByText('One auxiliary record could not be saved.')).toBeInTheDocument();
   });
 
+  it('does not repeat in a badge what the title says', () => {
+    render(<AsyncStatePanel status="empty" title="No caches were found" description="Checked." />);
+    expect(screen.getByRole('status')).toHaveTextContent(/^No caches were foundChecked\.$/);
+  });
+
   it('renders planned surfaces as unsupported instead of functional results', () => {
     render(
       <AsyncStatePanel

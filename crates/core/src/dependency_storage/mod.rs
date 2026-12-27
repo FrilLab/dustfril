@@ -22,7 +22,7 @@ use crate::{
     fs::WalkOptions,
     models::{
         CacheScanProgress, CacheScanRequest, DependencyStorage, Ecosystem, GlobalPackages,
-        ProjectIdentity, ScanAccessSummary, ScanResult,
+        ProjectIdentity, ScanAccessSummary, ScanResult, ScanScope,
     },
     operation::CancellationToken,
     scanner,
@@ -59,6 +59,12 @@ fn scan_in(
         &mut storage.warnings,
     );
     let mut complete = storage.warnings.is_empty();
+    // Shared crates are compared with the lockfiles of the Rust projects.
+    let ecosystems: &[Ecosystem] = match request.scope {
+        ScanScope::All => &[Ecosystem::Node, Ecosystem::Rust],
+        ScanScope::Shared => &[Ecosystem::Rust],
+        ScanScope::Projects => &[Ecosystem::Node],
+    };
     for root in &roots {
         let mut result = ScanResult {
             access_summary: ScanAccessSummary::new(root),
@@ -69,13 +75,7 @@ fn scan_in(
             cancellation: cancellation.clone(),
             tolerant: true,
         };
-        let walked = scanner::discover(
-            root,
-            &[Ecosystem::Node, Ecosystem::Rust],
-            &options,
-            &mut result,
-            |_| {},
-        );
+        let walked = scanner::discover(root, ecosystems, &options, &mut result, |_| {});
         complete &= walked.is_ok() && !result.access_summary.is_incomplete();
         match walked {
             Ok(()) | Err(DustError::Cancelled) => projects.extend(result.projects),
@@ -100,14 +100,16 @@ fn scan_in(
         report: on_progress,
     };
     storage.installations = node::installations(&of(Ecosystem::Node), cancellation, &progress);
-    storage.crates = crates::sources(
-        environment,
-        &of(Ecosystem::Rust),
-        complete,
-        cancellation,
-        &mut storage.warnings,
-    );
-    storage.globals = globals(environment, cancellation, &progress);
+    if request.scope.includes_shared() {
+        storage.crates = crates::sources(
+            environment,
+            &of(Ecosystem::Rust),
+            complete,
+            cancellation,
+            &mut storage.warnings,
+        );
+        storage.globals = globals(environment, cancellation, &progress);
+    }
     storage.cancelled = cancellation.is_cancelled();
     storage.elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     storage

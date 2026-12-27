@@ -61,22 +61,21 @@ DustFril uses a compact two-column desktop shell:
 
 - **Sidebar** (`200px` desktop, `54px` icon rail below `880px`):
   - `DustFril` text wordmark (`DF` when collapsed).
-  - Seven non-duplicated primary destinations:
+  - Six non-duplicated primary destinations:
     1. **Overview** — Storage summary, top artifacts, and recent cleanup.
-    2. **Workspace** — Primary artifact table, ecosystem filters, search, age policy, cleanup bar, and on-demand inspector. A **Folder view** lists what is directly in the open folder, or the largest items anywhere inside it.
-    3. **Dependencies** — Three views. **Inventory**: lockfile inventory and explicit baseline. **Installed Size**: packages, crates, and global packages on disk. **Possibly Unused**: opt-in analyzers.
-    4. **Cleanup** — Six views. **Caches**: tool and project caches, scanned only on request. **Related Files**: installed applications to pick from, drag and drop, and what belongs to one project, file, folder, tool cache, or application. **Leftovers**: what removed applications left behind, grouped by whether it can go. Docker, Models & Browsers, and Old Files are reports without selection or removal, and a line separates their tabs.
-    5. **Security** — Tabbed sub-navigation for **Supply Chain**, **GitHub Actions**, **Developer Environment**, and **Executable Integrity**.
-    6. **History** — Tabbed sub-navigation for **Activity** and **Artifact History**.
-    7. **Settings** — Every choice in one place: language, color theme, search engine, cleanup mode, history, kept and excluded folders, and low-space limits. Each choice applies at once.
+    2. **Workspace** — Primary artifact table, ecosystem filters, search, age policy, cleanup bar, and on-demand inspector. A **Folder view** lists what is directly in the open folder, or the largest items anywhere inside it. **Dependencies & Caches** holds what belongs to the projects in the folder: **Installed Size**, **Project Caches**, **Possibly Unused** with opt-in analyzers, and **Inventory** with the lockfile inventory and its explicit baseline.
+    3. **Cleanup** — What the whole computer shares, whichever folder is open. Four views. **Caches**: caches of the tools, then crates and global packages one by one. **Leftovers**: what removed applications left behind, grouped by whether it can go. **Delete Apps** (**Related Files** outside macOS, where applications cannot be listed): installed applications to pick from, drag and drop, and what belongs to one project, file, folder, tool cache, or application. **Disk Usage**: Docker, Models & Browsers, and Old Files, which are reports without selection or removal.
+    4. **Security** — Tabbed sub-navigation for **Supply Chain**, **GitHub Actions**, **Developer Environment**, and **Executable Integrity**.
+    5. **History** — Tabbed sub-navigation for **Activity** and **Artifact History**.
+    6. **Settings** — Every choice in one place: language, color theme, search engine, cleanup mode, history, kept and excluded folders, and low-space limits. Each choice applies at once.
   - Only **Workspace** has a count, once it is analyzed. The sidebar has no footer.
 - **Top bar** (`44px`):
   - Editable path field for the open folder. It accepts `~`, suggests folders while typing, and lists the saved workspaces (with **All saved workspaces** on `Overview` and `Workspace`) and the home folder. An invalid path keeps the open folder and is explained below the field.
   - The arrow before the path opens the parent folder. `Open Folder…` opens the system dialog without saving. `Add Workspace` saves the open folder and appears only while it is not saved.
-  - A folder dropped anywhere on the window opens like a typed path and starts nothing. The page stays the same. **Related Files** looks up the dropped item instead. A drop does nothing while a dialog is open, and says why when it cannot open the item.
+  - A folder dropped anywhere on the window opens like a typed path and starts nothing. The page stays the same. **Delete Apps** looks up the dropped item instead. A drop does nothing while a dialog is open, and says why when it cannot open the item.
   - Without a saved workspace the app opens on the home folder. Opening a folder never starts an analysis. The Workspace folder view measures the folder on screen.
   - Live busy indicator.
-  - Contextual primary action (`Analyze Workspace` or `Analyze All`) shown only on `Overview` and `Workspace`. On `Overview` it is a secondary button, because **Check everything** includes it.
+  - Contextual primary action (`Analyze Workspace` or `Analyze All`) shown only on `Workspace`. On `Overview`, **Check everything** includes it.
   - Quick navigation is the last icon on the right, at the same place on every page.
 - **Status bar** (`28px`):
   - Active workspace path breadcrumb (displayed once rather than repeated in every view header), and the analyzed artifact summary or what the folder view lists.
@@ -87,7 +86,11 @@ A selected tab is the visible title of its page. The heading stays for screen re
 
 ### Overview
 
-- One main action: **Check everything**. Show each number once, and a section only when
+- One main action: **Check everything**, a round button that comes first in the row of
+  checks. Its ring has one part per check: blue while it runs, green when it is done, amber
+  when it failed or is incomplete. The same button stops a run and says which check runs.
+  The state is always in words beside each check too.
+- Show each number once, and a section only when
   it has something to say. Never use a row of `Not analyzed` as a placeholder.
 - Never present unanalyzed or unavailable filesystem metrics as zero. Leave out what is
   not known yet, and say `Unavailable` when it cannot be known.
@@ -104,8 +107,9 @@ A selected tab is the visible title of its page. The heading stays for screen re
 - Show the disk, folders, and checks as flat pictures with a short name, like the icon
   view of a file manager. Space separates the sections, not lines. The pictures use the
   `--art-*` colors and stand only for things on the disk; actions keep the line icons.
-- A saved workspace shows its name and size. Its path, item count, and scan date are in
-  the tooltip. Two folders with the same name also show their parent. Remove appears on
+- A saved workspace shows its name and what the whole folder takes on the disk, the same
+  number as in the bar. Without a measurement it shows no size. Its path and what the
+  last analysis found are in the tooltip. Two folders with the same name also show their parent. Remove appears on
   hover and keyboard focus.
 - An explanation of a section or a setting is behind a `Hint`, the **?** beside its title,
   on hover, click, and keyboard focus. What can be lost stays readable text.
@@ -114,8 +118,11 @@ A selected tab is the visible title of its page. The heading stays for screen re
   cleanup row follow. Kept folders, excluded folders, and low-space limits are on the
   **Settings** page. A low-space warning itself is always at the top.
 - **What can be removed** runs every check on request and groups the result as
-  `Safe to remove`, `Check first`, and `Unknown`. Each line opens the page where the
-  items are chosen. Never select or remove here, and say when a check is missing.
+  `Safe to remove`, `Check first`, and `Unknown`. A table names
+  the five largest items of each group with where they were found, and then the sums per
+  place. Checks that are running, failed, or incomplete have a group of their own with the
+  reason, so an unfinished result never looks final. Each line opens the page where the
+  items are chosen. Never select or remove here.
 - While scanning, show counters and a **Stop** action. Show a percentage only once every
   artifact is known.
 - Say plainly when a result is stopped or incomplete. Before the first run the checks show
@@ -148,6 +155,10 @@ A selected tab is the visible title of its page. The heading stays for screen re
   and when the folder or the page changes.
 - The folder view opens, reveals, and copies paths, and moves one item at a time to the
   Trash. It never selects items and never deletes permanently.
+- Pressing the name of a file opens it with its application on the desktop. Hovering names
+  that application where the system tells it. A file that could run something when opened,
+  such as a script or an installer, is never opened: it is shown in its folder, with the
+  reason. The check is made again when the file is opened, on the target of a link.
 - **Move to Trash** on a row acts at once for an ordinary file or folder without a warning
   from Core, and then offers **Put back** below the list. Projects, applications, caches,
   and items with a warning open the confirmation dialog. Protected items stay, with the
@@ -183,13 +194,38 @@ A selected tab is the visible title of its page. The heading stays for screen re
 - Use flat bordered sections and disclosure rows instead of nested decorative cards.
 - Preserve Core distinctions between `Complete`, `Missing lockfile`, `Unsupported`,
   `Unknown`, and parse errors; never coerce unknown counts to zero.
+- Keep what all projects share under **Cleanup**, and what lies inside the open folder
+  under **Workspace**. A result about one folder is dropped when another one opens.
+- Caches and leftovers only need reading, so their first scan starts when their tab is
+  first shown. It never selects or removes anything. The result stays until the app
+  quits, and a cleanup checks again only what it touched. Scanning again is an icon.
+  A scan that failed or was stopped is offered again and never repeated on its own.
+  While other work is in the way, the page says that it starts afterwards.
+- Everything inside projects, and the reports under **Disk Usage**, is measured on request.
+- A list to choose from has one line of controls: select all, what the list is and how old it
+  is, search, order, and scanning again. A row is a checkbox, the name, one line below it, and
+  the size. That line says what happens afterwards, or for a leftover what it is or why it
+  can go. Pressing the row opens the rest: the path, evidence, explanation, and the command
+  of its own tool. Actions of a row appear on hover and keyboard focus.
+- Never repeat on every row what is true for the whole list, such as `Cache` or
+  `Shared by every project`. Items with the same name show their folder. What the user would
+  notice, such as signing in again, stays a badge on the closed row.
+- An item that DustFril does not remove has a lock in place of its checkbox, and says so in
+  words. Why the user or Core protects an item is on the closed row.
+- The bar with the totals, mode, and **Review cleanup** appears once something is selected or
+  recommended. It covers the full width and stays at the lower edge of the page.
+- Pages that share a tab are chosen in one bar below the tabs.
 - Display global cache paths, resolution evidence, and cleanup impact before
   explicit individual selection and confirmation.
 
-### Related Files
+### Delete Apps (Related Files)
 
-- Start with the installed applications. Listing reads metadata only; sizes are
-  measured only on request.
+- Name the tab after what people come for. The accurate name, related files, stays on
+  the actions that open it for a project, a file, or a folder.
+- Keep the selection bar in view once an item is picked, also with nothing selected.
+- Start with the installed applications. Their names show at once and
+  their sizes follow on their own. The largest is first, but rows move only when every
+  size is known. The list can also be sorted by the last change or by name.
 - Accept one dropped item. Ignore drops while a cleanup is reviewed or runs.
 - Label every item with its kind, its confidence and what that rests on, and
   whether it is protected. Never rely on color alone.
@@ -201,7 +237,7 @@ A selected tab is the visible title of its page. The heading stays for screen re
 
 ### Leftovers
 
-- Looked for only on request, without a network connection.
+- Looked for when the tab is first shown, without a network connection.
 - Groups in this order: **Safe to remove**, **Check first**, **Unknown**, **Keep**.
   Each group says what it means, and each item gives the reason for its verdict.
 - Only **Safe to remove** is selected at first. Items that only an administrator
@@ -213,6 +249,19 @@ A selected tab is the visible title of its page. The heading stays for screen re
 
 - Look an item up through the one web dialog described under **Web search**.
 
+### Messages
+
+- A page that was not scanned yet has no state: no box and no badge, only a short line
+  beside **?** (`ScanHeader` `idle`) and the button. "Nothing found" is said only after a
+  scan looked, and a badge never repeats the title next to it.
+- Something that just happened and needs nothing from the user, such as a scan that was
+  stopped, is a toast (`showToast`). It goes within five seconds, waits while it is pointed
+  at, and lies over the page, so that no row moves when it goes.
+- What limits a result stays with it as a word beside its date (`ScanMark`): **Partial
+  result**, **Earlier result**, **Stopped**, **Changed since**. A partial list must never
+  look complete once the toast is gone.
+- Errors, choices, and warnings that need an action stay in place until they are solved.
+
 ### Security and Integrity
 
 - **Run all checks** runs the local checks one after another, and never the OSV lookup.
@@ -220,6 +269,9 @@ A selected tab is the visible title of its page. The heading stays for screen re
 - List only categories with findings, and name the others in one line.
 - Require explicit user triggers for every security scan; navigating between views
   never starts a scan.
+- Vulnerabilities of one installed version of a package share a row, which names the update
+  that fixes all of them. Without one that is certain, it says so. The heading keeps
+  counting vulnerabilities.
 - Keep the OSV lookup on its own button. It opens the exact list of what is sent and what
   is kept back, starts on **Cancel**, and sends only what the user agreed to. No other
   control or scan may use the network, and a failed lookup is never a clean result.
@@ -235,8 +287,17 @@ A selected tab is the visible title of its page. The heading stays for screen re
   applies, what to do, and for a known incident the affected versions.
 - Label a package with its version (`name@version`) when Core reports one. While there
   are reported lifecycle scripts, show only those until the user turns the filter off.
-- Use structured summary strips and expandable `<details>` evidence rows rather than
-  stacked decorative cards.
+- Use the same first line and rows as the Cleanup lists (`ScanHeader`, `ItemRow`): the
+  explanation behind **?**, the few numbers of the result (`SummaryLine`), then export and
+  refresh as icons. No summary cards.
+- Every finding is closed at first, also a critical one. The closed row shows the risk in
+  words and the reason; evidence, advice, and links are behind a press. Never put the risk
+  or the reason only in the details.
+- A page with several lists shows all of them at a glance (`FoldSection`): one line per
+  list with its number of rows and how many there are of each risk, in words. A list with
+  more than five rows starts closed. What limits a list stays in view while it is closed.
+- Fold what is rarely changed, such as the choice of tools to check, and fold the reasons
+  of a partial result when there is more than one. Its title always stays visible.
 - Communicate every risk, lockfile, workflow, integrity, and signature state with
   explicit text labels (`Badge`), never color alone.
 - Keep partial analysis, unsupported scope, empty input, and errors visually and
@@ -271,8 +332,13 @@ A selected tab is the visible title of its page. The heading stays for screen re
 - A secondary action that repeats on every row is an `IconButton`: reveal, copy the
   path, review related files, and look up on the web. Its label is the accessible name
   and the tooltip, which appears on hover and on keyboard focus.
-- Main and destructive actions keep their text: **Analyze**, **Review cleanup**,
-  **Move to Trash**, **Delete permanently**. A warning is never only in a tooltip.
+- Starting, stopping, repeating, exporting, and choosing a folder or file are icons too,
+  always the same ones: play (filled, the main action of the page), square, circular arrow,
+  arrow down, folder, and page. `StopButton` stands where the action was. More to know goes
+  into `detail`, below the name in the tooltip. A disabled icon also has its name.
+- What removes, accepts, or sends keeps its text: **Review cleanup**, **Move to Trash**,
+  **Delete permanently**, **Accept Baseline**, the OSV lookup, and every button of a dialog.
+  A warning is never only in a tooltip.
 - Use the words of the system: **Show in Finder**, **Show in File Explorer**.
 - Every dialog uses `Dialog`. It traps the focus, closes with `Escape` or a press beside it
   unless work is running, and gives the focus back. A dialog that asks for consent or removes data is an

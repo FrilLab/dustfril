@@ -16,6 +16,8 @@ import { useTranslate, type Translate } from '../../../i18n/language';
 import { formatBytes, formatCount, formatDate } from '../../../lib/format';
 import { leafName } from '../../../model/presentation';
 import { lowVolumes } from '../../../model/workspaces';
+import { folderSizeText } from './FolderShare';
+import type { FolderSize } from '../hooks/useFolderSize';
 import type {
   MountedVolume,
   PreferenceChange,
@@ -69,12 +71,13 @@ function folderName(path: string, workspaces: SavedWorkspace[]) {
   return path.split(/[\\/]/).filter(Boolean).slice(-2).join('/');
 }
 
+/** What the last analysis found. The artifacts are only a part of the folder. */
 function scanSummary({ lastScan }: SavedWorkspace, t: Translate) {
   return lastScan
     ? t(
         lastScan.partial
-          ? '{size} or more · artifacts: {count} · scanned {date}'
-          : '{size} · artifacts: {count} · scanned {date}',
+          ? 'Artifacts: {count}, {size} or more · scanned {date}'
+          : 'Artifacts: {count}, {size} · scanned {date}',
         {
           size: formatBytes(lastScan.logicalBytes),
           count: formatCount(lastScan.artifacts),
@@ -84,17 +87,13 @@ function scanSummary({ lastScan }: SavedWorkspace, t: Translate) {
     : t('Never scanned');
 }
 
-function scanSize({ lastScan }: SavedWorkspace, t: Translate) {
-  if (!lastScan) {
-    return t('Never scanned');
-  }
-  const size = formatBytes(lastScan.logicalBytes);
-  return lastScan.partial ? t('{size} or more', { size }) : size;
-}
-
 /** The folders that are scanned together. */
 export function SavedWorkspaces(
-  props: ScopeProps & { onOpenWorkspace: (path: string) => void },
+  props: ScopeProps & {
+    onOpenWorkspace: (path: string) => void;
+    /** What the whole folder takes on the disk. */
+    sizeOf: (path: string) => FolderSize;
+  },
 ) {
   const t = useTranslate();
   const { preferences, busy } = props;
@@ -110,6 +109,7 @@ export function SavedWorkspaces(
       <ul className="item-grid" aria-label={t('Saved workspaces')}>
         {preferences.workspaces.map((workspace) => {
           const { path } = workspace;
+          const size = props.sizeOf(path);
           return (
             <li className="item-tile" key={path}>
               <button
@@ -124,7 +124,9 @@ export function SavedWorkspaces(
                 </span>
                 <span className="item-name">{folderName(path, preferences.workspaces)}</span>
               </button>
-              <span className="item-caption">{scanSize(workspace, t)}</span>
+              {size.state === 'unknown' ? null : (
+                <span className="item-caption">{folderSizeText(size, t)}</span>
+              )}
               <IconButton
                 className="item-remove"
                 label={t('Remove {path} from saved workspaces', { path })}

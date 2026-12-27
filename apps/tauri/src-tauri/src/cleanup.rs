@@ -6,7 +6,7 @@ use dustfril_core::{
     api,
     models::{
         CacheScanProgress, CacheScanRequest, CleanupSummary, GoalSelection, LeftoverReview, Review,
-        ReviewPlan,
+        ReviewPlan, ScanScope,
     },
 };
 use serde::Serialize;
@@ -36,6 +36,7 @@ pub(crate) async fn blocking<T: Send + 'static>(
 #[tauri::command]
 pub(crate) async fn review_developer_caches(
     workspaces: Vec<PathBuf>,
+    scope: ScanScope,
     operation_id: String,
     on_progress: Channel<CacheScanProgress>,
 ) -> Result<Review, String> {
@@ -46,6 +47,7 @@ pub(crate) async fn review_developer_caches(
             exclusions: api::workspaces::load()
                 .map_err(|error| error.to_string())?
                 .exclusions,
+            scope,
         };
         api::review::review_developer_caches(&request, &operation.cancellation, &|progress| {
             let _ = on_progress.send(progress);

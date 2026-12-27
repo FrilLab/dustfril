@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { FolderIcon, PlayIcon } from '../../../components/icons';
+import { IconButton, StopButton } from '../../../components/ui/IconButton';
 import { ExportReport } from '../../../components/ExportReport';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -116,26 +118,20 @@ export function UnusedDependenciesView({
           </p>
         </div>
         {running ? (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
+          <StopButton
+            onStop={() => {
               if (operationRef.current) {
                 void cancelOperation(operationRef.current);
               }
             }}
-          >
-            {t('Stop')}
-          </Button>
+          />
         ) : (
-          <Button
-            variant="secondary"
-            size="sm"
+          <IconButton
+            label={t('Choose Project…')}
+            icon={<FolderIcon />}
             disabled={busy}
             onClick={() => void chooseProject()}
-          >
-            {t('Choose Project…')}
-          </Button>
+          />
         )}
       </header>
       {root !== workspace ? <p className="muted-copy mono">{root}</p> : null}
@@ -179,11 +175,11 @@ export function UnusedDependenciesView({
         <ul className="warning-list">
           <li>
             <strong>{t('Generated folders of old projects')}</strong>:{' '}
-            {t('They can be created again. Clean them on the Workspace page.')}
+            {t('They can be created again. Clean them under Artifacts.')}
           </li>
           <li>
             <strong>{t('Shared downloads that no known lockfile records')}</strong>:{' '}
-            {t('They may still be needed elsewhere. See Installed Size.')}
+            {t('They may still be needed elsewhere. See the caches under Cleanup.')}
           </li>
           <li>
             <strong>{t('Declared dependencies your code may not use')}</strong>:{' '}
@@ -226,17 +222,16 @@ function Analyzer({
           <code>{option.manualCommand}</code>
         </p>
       ) : plan ? (
-        <Button
+        <IconButton
           variant="secondary"
-          size="sm"
+          label={t('Run {name}…', { name: option.name })}
+          icon={<PlayIcon />}
           disabled={busy}
           onClick={() => {
             setTrusted(false);
             setAsking(true);
           }}
-        >
-          {t('Run {name}…', { name: option.name })}
-        </Button>
+        />
       ) : (
         <p className="muted-copy">
           {t('DustFril does not install it. If you have it elsewhere, run this yourself:')}{' '}

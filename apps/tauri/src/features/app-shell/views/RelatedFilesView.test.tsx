@@ -353,7 +353,7 @@ describe('RelatedFilesView', () => {
     expect(reviewRelated).toHaveBeenCalledTimes(1);
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
     await waitFor(() =>
-      expect(screen.getByText('Choose an item to inspect')).toBeInTheDocument(),
+      expect(screen.getByText(/^Pick the app to delete/)).toBeInTheDocument(),
     );
   });
 
@@ -409,8 +409,8 @@ describe('RelatedFilesView', () => {
     render(<View />);
     const list = await screen.findByRole('list', { name: 'Installed applications' });
     expect(within(list).getAllByRole('button')).toHaveLength(2);
-    expect(within(list).getByText('com.example.vscode · version 1.9')).toBeInTheDocument();
-    expect(measureInstalledApplications).not.toHaveBeenCalled();
+    expect(within(list).getByText('version 1.9')).toBeInTheDocument();
+    expect(within(list).getByText(/ · com\.example\.vscode$/)).toBeInTheDocument();
 
     const search = screen.getByRole('textbox', { name: 'Search applications' });
     fireEvent.change(search, { target: { value: 'nothing' } });
@@ -425,26 +425,69 @@ describe('RelatedFilesView', () => {
       expect.any(String),
       expect.any(Function),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Show applications' }));
+    fireEvent.click(screen.getByRole('button', { name: 'All applications' }));
     expect(screen.getByRole('button', { name: /^Code/ })).toBeInTheDocument();
   });
 
-  it('measures applications on request and shows sizes as they arrive', async () => {
+  it('measures applications on its own and sorts by size when all are known', async () => {
     let finish: () => void = () => undefined;
     vi.mocked(measureInstalledApplications).mockImplementation((_id, onSize) => {
-      onSize({ path: '/Applications/Code.app', logicalBytes: 2048, partial: true });
+      onSize({ path: '/Applications/Slack.app', logicalBytes: 2048, partial: true });
       return new Promise((resolve) => (finish = resolve));
     });
+    const names = () =>
+      within(screen.getByRole('list', { name: 'Installed applications' }))
+        .getAllByRole('button')
+        .map((button) => button.querySelector('strong')?.textContent);
     const { unmount } = render(<View />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Measure sizes' }));
 
     expect(await screen.findByText('2.0 KB or more')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
-    expect(cancelOperation).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Measuring…')).toBeInTheDocument();
+    expect(names()).toEqual(['Code', 'Slack']);
     await act(async () => finish());
-    expect(screen.getByRole('button', { name: 'Measure sizes' })).toBeInTheDocument();
+    expect(screen.getByText('Not measured')).toBeInTheDocument();
+    expect(names()).toEqual(['Slack', 'Code']);
+
     unmount();
     expect(stopListening).toHaveBeenCalled();
+  });
+
+  it('stops measuring when the page is left', async () => {
+    vi.mocked(measureInstalledApplications).mockReturnValue(new Promise(() => undefined));
+    const { unmount } = render(<View />);
+    await screen.findByRole('list', { name: 'Installed applications' });
+    expect(cancelOperation).not.toHaveBeenCalled();
+    unmount();
+    expect(cancelOperation).toHaveBeenCalledTimes(1);
+  });
+
+  it('sorts by the last change, and keeps the choice after a review', async () => {
+    vi.mocked(measureInstalledApplications).mockResolvedValue(undefined);
+    vi.mocked(listInstalledApplications).mockResolvedValue({
+      ...installed,
+      applications: [
+        { ...installed.applications[0], lastModifiedMs: 2_000 },
+        { ...installed.applications[1], lastModifiedMs: 1_000 },
+        { name: 'Undated', bundleIdentifier: 'com.example.undated', path: '/Applications/U.app' },
+      ],
+    });
+    vi.mocked(reviewRelated).mockResolvedValue(application);
+    const names = () =>
+      within(screen.getByRole('list', { name: 'Installed applications' }))
+        .getAllByRole('button')
+        .map((button) => button.querySelector('strong')?.textContent);
+    const order = () => screen.getByRole('combobox', { name: 'Sort order' });
+    render(<View />);
+    await screen.findByRole('list', { name: 'Installed applications' });
+
+    fireEvent.change(order(), { target: { value: 'recent' } });
+    expect(names()).toEqual(['Code', 'Slack', 'Undated']);
+    fireEvent.change(order(), { target: { value: 'oldest' } });
+    expect(names()).toEqual(['Slack', 'Code', 'Undated']);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Slack/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'All applications' }));
+    expect(order()).toHaveValue('oldest');
   });
 
   it('does not show an unsupported platform as an empty list', async () => {

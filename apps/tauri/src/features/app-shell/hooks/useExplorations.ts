@@ -3,6 +3,8 @@ import { exploreFolder } from '../../../lib/tauri';
 import { isBelow, type Gone } from '../../../model/folder';
 import type { Exploration, ExplorerProgress } from '../../../types/explorer';
 import { cancelRunning } from './cancelRunning';
+import { STOPPED_WITH_PART } from '../../../model/async';
+import { showToast } from '../../../model/toast';
 
 /** Core forgets older ones, in the order in which they ended. */
 const KEPT = 2;
@@ -58,6 +60,9 @@ export function useExplorations() {
           // An abandoned one also takes a place in Core.
           const item = { folder: isCurrent() ? folder : null, exploration, gone: [] };
           setKept((known) => [...known, item].slice(-KEPT));
+          if (item.folder !== null && exploration.cancelled) {
+            showToast(STOPPED_WITH_PART);
+          }
         },
         (error) => {
           if (isCurrent()) {

@@ -3,9 +3,11 @@ import { cancelOperation } from '../../../lib/tauri';
 import {
   idleAsyncOperation,
   OPERATION_CANCELLED,
+  STOPPED_WITHOUT_RESULT,
   reduceAsyncOperation,
   type AsyncOperationState,
 } from '../../../model/async';
+import { showToast } from '../../../model/toast';
 
 /** How a run ended. An outdated run was replaced or no longer belongs here. */
 export type OperationOutcome = 'success' | 'error' | 'stopped' | 'outdated';
@@ -49,7 +51,13 @@ export function useOperation<T>(): Operation<T> {
       const error = String(invokeError);
       const stopped = error === OPERATION_CANCELLED;
       dispatch(stopped ? { type: 'stopped', requestId } : { type: 'error', requestId, error });
-      return requestId !== requestRef.current ? 'outdated' : stopped ? 'stopped' : 'error';
+      if (requestId !== requestRef.current) {
+        return 'outdated';
+      }
+      if (stopped) {
+        showToast(STOPPED_WITHOUT_RESULT);
+      }
+      return stopped ? 'stopped' : 'error';
     } finally {
       if (operationRef.current === operationId) {
         operationRef.current = null;

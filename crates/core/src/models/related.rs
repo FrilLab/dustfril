@@ -43,6 +43,9 @@ pub struct InstalledApplication {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
     pub path: PathBuf,
+    /// When the bundle was last installed or updated, as far as its files tell.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_modified_ms: Option<u64>,
 }
 
 /// Applications whose metadata could be read. Nothing is measured.

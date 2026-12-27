@@ -45,6 +45,7 @@ pub(crate) async fn list_old_files(
             exclusions: api::workspaces::load()
                 .map_err(|error| error.to_string())?
                 .exclusions,
+            ..CacheScanRequest::default()
         };
         Ok(api::inventory::old_files(
             &request,

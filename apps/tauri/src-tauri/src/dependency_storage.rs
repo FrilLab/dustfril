@@ -6,6 +6,7 @@ use dustfril_core::{
     api,
     models::{
         AnalyzerOption, AnalyzerReport, CacheScanProgress, CacheScanRequest, DependencyStorage,
+        ScanScope,
     },
 };
 use tauri::{ipc::Channel, AppHandle};
@@ -16,6 +17,7 @@ use crate::{cleanup::blocking, operations::Operation};
 #[tauri::command]
 pub(crate) async fn scan_dependency_storage(
     workspaces: Vec<PathBuf>,
+    scope: ScanScope,
     operation_id: String,
     on_progress: Channel<CacheScanProgress>,
 ) -> Result<DependencyStorage, String> {
@@ -26,6 +28,7 @@ pub(crate) async fn scan_dependency_storage(
             exclusions: api::workspaces::load()
                 .map_err(|error| error.to_string())?
                 .exclusions,
+            scope,
         };
         api::dependency_storage::scan(&request, &operation.cancellation, &|progress| {
             let _ = on_progress.send(progress);

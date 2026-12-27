@@ -84,7 +84,7 @@ describe('ExecutableIntegrityView', () => {
     vi.mocked(scanExecutableIntegrity).mockResolvedValue(scanResponse);
 
     render(<TestExecutableIntegrityView />);
-    expect(screen.getByRole('heading', { name: 'Ready to inspect' })).toBeInTheDocument();
+    expect(screen.getByText(/^Run an explicit scan to establish/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Run integrity scan' })).toBeEnabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Run integrity scan' }));
@@ -94,7 +94,9 @@ describe('ExecutableIntegrityView', () => {
       { tools: defaultIntegrityTools },
       expect.any(String),
     );
-    expect(screen.getByText('6 tools checked')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Executable integrity summary' })).toHaveTextContent(
+      'Checked6',
+    );
     expect(screen.getByText('Content changed')).toBeInTheDocument();
     expect(screen.getByText('Resolved path changed')).toBeInTheDocument();
     expect(screen.getByText('Missing')).toBeInTheDocument();

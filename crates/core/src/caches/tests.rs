@@ -4,7 +4,7 @@ use tempfile::TempDir;
 
 use super::*;
 use crate::{
-    models::{DeleteMode, ReviewCandidate},
+    models::{DeleteMode, ReviewCandidate, ScanScope},
     review::test_engine,
 };
 
@@ -47,9 +47,14 @@ impl Fixture {
     }
 
     fn review_with(&self, engine: &Engine, workspaces: &[&str]) -> Review {
+        self.review_of(engine, workspaces, ScanScope::All)
+    }
+
+    fn review_of(&self, engine: &Engine, workspaces: &[&str], scope: ScanScope) -> Review {
         let request = CacheScanRequest {
             workspaces: workspaces.iter().map(|path| self.path(path)).collect(),
             exclusions: Vec::new(),
+            scope,
         };
         review_in(
             engine,
@@ -708,6 +713,7 @@ fn projects_of_an_excluded_workspace_are_not_searched() {
     let mut request = CacheScanRequest {
         workspaces: vec![fixture.path("work/web")],
         exclusions: Vec::new(),
+        ..CacheScanRequest::default()
     };
     let token = CancellationToken::default();
     assert_eq!(projects_in(&request, &token, &mut warnings).len(), 1);
@@ -715,6 +721,32 @@ fn projects_of_an_excluded_workspace_are_not_searched() {
     request.exclusions = vec![fs::canonicalize(fixture.path("work")).unwrap()];
     assert!(projects_in(&request, &token, &mut warnings).is_empty());
     assert!(warnings[0].contains("excluded"));
+}
+
+#[test]
+fn a_scope_separates_shared_caches_from_those_of_projects() {
+    let fixture = Fixture::new();
+    fixture.file(".npm/_cacache/content-v2/a", "shared");
+    fixture.file("work/web/package.json", r#"{"dependencies":{"next":"15"}}"#);
+    fixture.file("work/web/.next/cache/a", "x");
+    let shared = fixture.path(".npm/_cacache");
+    let own = fixture.path("work/web/.next/cache");
+    let paths = |scope| {
+        let review = fixture.review_of(&test_engine(), &["work"], scope);
+        let paths = review
+            .candidates
+            .iter()
+            .map(|candidate| candidate.path.clone())
+            .collect::<HashSet<_>>();
+        (paths, review.providers.is_empty())
+    };
+
+    assert_eq!(
+        paths(ScanScope::All),
+        (HashSet::from([shared.clone(), own.clone()]), false)
+    );
+    assert_eq!(paths(ScanScope::Shared), (HashSet::from([shared]), false));
+    assert_eq!(paths(ScanScope::Projects), (HashSet::from([own]), true));
 }
 
 #[test]

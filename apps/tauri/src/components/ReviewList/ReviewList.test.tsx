@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useLayoutEffect } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { reviewCandidate } from '../../test/review';
@@ -74,5 +74,65 @@ describe('ReviewList', () => {
     expect(badges('account')).toContain('May sign you out');
     // The confidence of the others is one click away.
     expect(screen.getAllByText(/^Evidence/)).toHaveLength(4);
+  });
+
+  const rows = (candidates: Array<Partial<Parameters<typeof reviewCandidate>[0]>>) =>
+    render(
+      <ReviewList
+        label="Caches"
+        review={{
+          ...review('r', {}),
+          candidates: candidates.map((changes, index) =>
+            reviewCandidate({
+              id: `${index}`,
+              owner: 'Tool',
+              name: 'Cache',
+              path: `/fake/${index}/Cache`,
+              selectedByDefault: false,
+              ...changes,
+            }),
+          ),
+        }}
+        busy={false}
+        onRunningChange={vi.fn()}
+        onFinished={vi.fn()}
+      />,
+    );
+
+  it('does not repeat on every row what is true for all of them', () => {
+    rows([{ shared: true }, { name: 'Store', shared: true }]);
+    expect(screen.queryByText('Shared by every project')).not.toBeInTheDocument();
+  });
+
+  it('tells items with the same name apart by their folder', () => {
+    rows([{}, { path: '/fake/Logs/Cache' }, { name: 'Store', path: '/fake/Only/Store' }]);
+    expect(screen.getByText('Logs')).toBeInTheDocument();
+    expect(screen.queryByText('Only')).not.toBeInTheDocument();
+  });
+
+  it('says in words that an item stays, and how its tool cleans it', () => {
+    rows([
+      {
+        provider: 'developerCaches',
+        action: 'reviewOnly',
+        manualAction: 'tool prune',
+      },
+      { name: 'Kept', blocked: 'you marked it as Keep' },
+    ]);
+    const row = screen.getByRole('checkbox', { name: 'Select Tool Cache' }).closest('article')!;
+    expect(screen.getByRole('checkbox', { name: 'Select Tool Cache' })).toBeDisabled();
+    fireEvent.click(within(row).getByText('Review only'));
+    expect(screen.getByText('tool prune')).toBeVisible();
+    // Why an item is protected needs no click.
+    expect(screen.getByText('Protected: you marked it as Keep')).toBeVisible();
+  });
+
+  it('offers the review once something is selected', () => {
+    rows([{}]);
+    expect(screen.queryByRole('button', { name: 'Review cleanup' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Tool Cache' }));
+    expect(screen.getByRole('button', { name: 'Review cleanup' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+    expect(screen.queryByRole('button', { name: 'Review cleanup' })).not.toBeInTheDocument();
   });
 });

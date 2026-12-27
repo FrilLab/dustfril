@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { useTranslate } from '../i18n/language';
 import { translateMessage } from '../i18n/messages';
 import { exportReport } from '../lib/tauri';
+import { DownloadIcon } from './icons';
 import { Button } from './ui/Button';
+import { IconButton } from './ui/IconButton';
 
 /** Saves a report as local JSON. Full paths are written only when asked for. */
 export function ExportReport({
@@ -32,9 +34,9 @@ export function ExportReport({
 
   return (
     <div className="path-actions">
-      <Button
-        variant="ghost"
-        size="sm"
+      <IconButton
+        label={t('Export JSON…')}
+        icon={<DownloadIcon />}
         aria-expanded={plain ? undefined : open}
         onClick={() => {
           if (plain) {
@@ -45,9 +47,7 @@ export function ExportReport({
           setIncludePaths(false);
           setStatus(null);
         }}
-      >
-        {t('Export JSON…')}
-      </Button>
+      />
       {open ? (
         <>
           <label className="scope-meta">

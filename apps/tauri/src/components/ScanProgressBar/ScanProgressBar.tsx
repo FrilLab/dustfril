@@ -1,7 +1,7 @@
+import { StopButton } from '../ui/IconButton';
 import { useTranslate } from '../../i18n/language';
 import { formatBytes, formatCount } from '../../lib/format';
 import type { ScanProgress } from '../../types/workspaces';
-import { Button } from '../ui/Button';
 
 type ScanProgressBarProps = {
   progress: ScanProgress | null;
@@ -40,9 +40,7 @@ export function ScanProgressBar({ progress, stopping, onStop }: ScanProgressBarP
               })
             : null}
         </span>
-        <Button variant="secondary" size="xs" onClick={onStop} disabled={stopping}>
-          {t('Stop')}
-        </Button>
+        <StopButton stopping={stopping} onStop={onStop} />
       </div>
       <div
         className={`scan-progress-track${percent === null ? ' scan-progress-indeterminate' : ''}`}

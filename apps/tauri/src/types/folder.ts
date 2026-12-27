@@ -48,3 +48,11 @@ export type FolderTotal = {
   footprint: StorageFootprint;
   cancelled: boolean;
 };
+
+/** What opening a file would do. */
+export type FileOpener = {
+  /** Null when the desktop does not tell. */
+  application: string | null;
+  /** Opening could run the file, so it is shown in its folder instead. */
+  runs: boolean;
+};

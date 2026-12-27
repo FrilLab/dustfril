@@ -1,18 +1,20 @@
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
 import { ReviewList } from '../../../components/ReviewList/ReviewList';
 import type { ListState } from '../../../components/ReviewList/useListState';
-import { ScanError, UpdateNotice } from '../../../components/OperationNotice';
-import { Button } from '../../../components/ui/Button';
+import { ScanError, UpdateNotice, WaitingNotice } from '../../../components/OperationNotice';
+import { ScanAbout, ScanActions, ScanHeader } from '../../../components/ScanHeader';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { useTranslate } from '../../../i18n/language';
 import { translateMessage } from '../../../i18n/messages';
-import { formatCount, formatDate } from '../../../lib/format';
+import { formatCount } from '../../../lib/format';
 import type { LeftoverReview } from '../../../types/review';
 import type { CleanupResultResponse } from '../../../types/workflow';
 import type { CleanableScan } from '../hooks/useReviewScan';
 
 type LeftoversViewProps = {
   scan: CleanableScan<void, LeftoverReview>;
+  /** The scan starts on its own once other work is finished. */
+  waiting?: boolean;
   busy: boolean;
   onRunningChange: (running: boolean) => void;
   /** Follows what the cleanup changed, on every page. */
@@ -25,40 +27,23 @@ export function LeftoversView(props: LeftoversViewProps) {
   const t = useTranslate();
   const { scan } = props;
   const result = scan.review;
-  const start = () => scan.scan();
+  const header = {
+    titleId: 'leftovers-title',
+    title: 'Leftovers of removed applications',
+    hint: 'DustFril looks for files that no installed application claims and decides which of them can go. Only file names and records on this Mac are read.',
+    action: 'Look for leftovers',
+    scan,
+    disabled: props.busy,
+    onScan: () => void scan.scan(),
+  };
 
   return (
     <section className="view-scroll" aria-labelledby="leftovers-title">
-      <header className="view-header">
-        <div className="view-header-copy">
-          <h1 id="leftovers-title">{t('Leftovers of removed applications')}</h1>
-          <p className="view-subtitle">
-            {t(
-              'DustFril looks for files that no installed application claims and decides which of them can go.',
-            )}
-            {scan.scannedAt
-              ? ` ${t('Scanned {date}.', { date: formatDate(scan.scannedAt, t) })}`
-              : ''}
-          </p>
-        </div>
-        {scan.running ? (
-          <Button variant="secondary" size="sm" onClick={scan.stop} disabled={scan.stopping}>
-            {t(scan.stopping ? 'Stopping…' : 'Stop')}
-          </Button>
-        ) : (
-          <Button
-            variant={result ? 'secondary' : 'primary'}
-            size="sm"
-            onClick={() => void start()}
-            disabled={props.busy}
-          >
-            {t(result ? 'Scan again' : 'Look for leftovers')}
-          </Button>
-        )}
-      </header>
+      {result?.supported && result.review.candidates.length ? null : <ScanHeader {...header} />}
 
       <ScanError error={scan.error} />
       <UpdateNotice error={scan.updateError} onRetry={scan.update} />
+      {props.waiting ? <WaitingNotice /> : null}
       {scan.running ? (
         <StatusBanner tone="neutral" role="status">
           {scan.progress?.total
@@ -75,18 +60,12 @@ export function LeftoversView(props: LeftoversViewProps) {
         </StatusBanner>
       ))}
 
-      {!result && !scan.running ? (
-        <AsyncStatePanel
-          status="empty"
-          title={t('Nothing was looked for yet')}
-          description={t('Only file names and records on this Mac are read. Nothing is changed or sent anywhere.')}
-        />
-      ) : null}
-
       {/* Stays mounted when a cleanup empties the list, so its result can be read. */}
       {result?.supported ? (
         <ReviewList
           label={t('Leftovers of removed applications')}
+          about={<ScanAbout {...header} />}
+          actions={<ScanActions {...header} />}
           review={result.review}
           busy={props.busy || scan.running}
           onRunningChange={props.onRunningChange}

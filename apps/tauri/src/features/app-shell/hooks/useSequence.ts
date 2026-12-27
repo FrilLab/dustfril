@@ -4,6 +4,8 @@ export type SequenceStep = { run: () => Promise<unknown>; stop: () => void };
 
 export type Sequence = {
   running: boolean;
+  /** The step that runs now. */
+  current: number | null;
   stopping: boolean;
   /** The last run was stopped, so not every step is up to date. */
   stopped: boolean;
@@ -40,6 +42,7 @@ export function useSequence(steps: SequenceStep[]): Sequence {
 
   return {
     running: current !== null,
+    current,
     stopping,
     stopped,
     start: () => {

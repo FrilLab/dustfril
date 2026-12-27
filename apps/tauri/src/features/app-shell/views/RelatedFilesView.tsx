@@ -1,14 +1,16 @@
 import { useRef, useState } from 'react';
-import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
 import { ReviewList } from '../../../components/ReviewList/ReviewList';
 import type { ListState } from '../../../components/ReviewList/useListState';
+import { BackIcon, DocumentIcon, FolderIcon, SearchIcon } from '../../../components/icons';
 import { Badge } from '../../../components/ui/Badge';
 import { ScanError, UpdateNotice } from '../../../components/OperationNotice';
 import { Button } from '../../../components/ui/Button';
+import { Hint, IconButton, StopButton } from '../../../components/ui/IconButton';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { useTranslate } from '../../../i18n/language';
 import { translateMessage } from '../../../i18n/messages';
 import { chooseFile, chooseWorkspaceFolder } from '../../../lib/tauri';
+import { relatedFilesLabel } from '../../../lib/platform';
 import { targetKindLabels } from '../../../model/review';
 import type { CleanupResultResponse } from '../../../types/workflow';
 import { InstalledApplications } from '../components/InstalledApplications';
@@ -88,47 +90,53 @@ export function RelatedFilesView(props: RelatedFilesViewProps) {
       className={`view-scroll${dragging ? ' view-drop-target' : ''}`}
       aria-labelledby="related-files-title"
     >
-      <header className="view-header">
-        <div className="view-header-copy">
-          <h1 id="related-files-title">{t('Related files')}</h1>
-          <p className="view-subtitle">
-            {t(
+      <header className="view-header scan-header">
+        <div className="title-with-hint">
+          <h1 id="related-files-title">{t(relatedFilesLabel())}</h1>
+          {review && !scan.running ? (
+            <Button variant="ghost" size="sm" disabled={props.busy} onClick={scan.clear}>
+              <BackIcon />
+              {t('All applications')}
+            </Button>
+          ) : null}
+          <Hint
+            text={`${t(
               'Choose or drop an application, project, file, or folder to see what belongs to it. The item you choose is never selected for you.',
-            )}
-          </p>
+            )} ${t(
+              'DustFril looks only at documented locations. It never searches your disk for similar names.',
+            )}`}
+          />
+          {review || scan.running || !installed.list ? null : (
+            <span className="muted-copy">
+              {t(
+                installed.list.supported
+                  ? 'Pick the app to delete. Its settings, caches, and data are listed with it.'
+                  : 'Drop an item here, or choose one.',
+              )}
+            </span>
+          )}
         </div>
         <div className="view-header-actions">
           {scan.running ? (
-            <Button variant="secondary" size="sm" onClick={scan.stop} disabled={scan.stopping}>
-              {t(scan.stopping ? 'Stopping…' : 'Stop')}
-            </Button>
+            <StopButton stopping={scan.stopping} onStop={scan.stop} />
           ) : (
             <>
-              {review ? (
-                <Button variant="ghost" size="sm" disabled={props.busy} onClick={scan.clear}>
-                  {t('Show applications')}
-                </Button>
-              ) : null}
-              <Button
-                variant={review ? 'secondary' : 'primary'}
-                size="sm"
+              <IconButton
+                label={t('Choose Folder')}
+                icon={<FolderIcon />}
                 disabled={props.busy}
                 onClick={() =>
                   void choose(() =>
                     chooseWorkspaceFolder(undefined, t('Choose a Project or Folder')),
                   )
                 }
-              >
-                {t('Choose Folder')}
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
+              />
+              <IconButton
+                label={t('Choose File or App')}
+                icon={<DocumentIcon />}
                 disabled={props.busy}
                 onClick={() => void choose(() => chooseFile(t('Choose a File or Application')))}
-              >
-                {t('Choose File or App')}
-              </Button>
+              />
             </>
           )}
         </div>
@@ -153,22 +161,11 @@ export function RelatedFilesView(props: RelatedFilesViewProps) {
       ))}
 
       {!review && !scan.running ? (
-        <>
-          {error ? null : (
-            <AsyncStatePanel
-              status="empty"
-              title={t('Choose an item to inspect')}
-              description={t(
-                'Drop an item here or pick an application below. DustFril looks only at documented locations. It never searches your disk for similar names.',
-              )}
-            />
-          )}
-          <InstalledApplications
-            installed={installed}
-            busy={props.busy}
-            onChoose={(path) => void inspect(path)}
-          />
-        </>
+        <InstalledApplications
+          installed={installed}
+          busy={props.busy}
+          onChoose={(path) => void inspect(path)}
+        />
       ) : null}
 
       {review && target ? (
@@ -187,15 +184,13 @@ export function RelatedFilesView(props: RelatedFilesViewProps) {
               ) : null}
               <small className="related-target-detail">{translateMessage(t, target.detail)}</small>
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
+            <IconButton
+              label={t('Search by name…')}
+              detail={t('Searches everything inside the open folder. Results are never selected.')}
+              icon={<SearchIcon />}
               disabled={props.busy}
-              title={t('Searches everything inside the open folder. Results are never selected.')}
               onClick={() => props.onSearch(target.name)}
-            >
-              {t('Search by name…')}
-            </Button>
+            />
           </div>
           {review.candidates.length === 1 && target.candidateId ? (
             <p className="muted-copy">{t('Nothing else provably belongs to this item.')}</p>

@@ -1,6 +1,5 @@
-import { SearchIcon } from '../../../components/icons';
-import { Button } from '../../../components/ui/Button';
-import { IconButton } from '../../../components/ui/IconButton';
+import { SearchIcon, PlayIcon, PlusIcon } from '../../../components/icons';
+import { IconButton, StopButton } from '../../../components/ui/IconButton';
 import { useTranslate } from '../../../i18n/language';
 import { shortcutLabel } from '../../../lib/platform';
 import { PathCombobox } from './PathCombobox';
@@ -20,8 +19,6 @@ type AppHeaderProps = {
   /** The running check, if it can be stopped. */
   check: { stop: () => void; stopping: boolean } | null;
   showAnalyzeAction: boolean;
-  /** Another control of the page is the main one. */
-  analyzeIsSecondary: boolean;
   canAnalyze: boolean;
   onSelectScope: (scope: string) => void;
   onOpenPath: (path: string) => Promise<void>;
@@ -51,15 +48,13 @@ export function AppHeader(props: AppHeaderProps) {
           onBrowse={props.onBrowse}
         />
         {unsaved && !showAll ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            title={t('Save this folder as a workspace')}
+          <IconButton
+            label={t('Add Workspace')}
+            detail={t('Save this folder as a workspace')}
+            icon={<PlusIcon />}
             onClick={() => void props.onSaveWorkspace()}
             disabled={props.busy}
-          >
-            {t('Add Workspace')}
-          </Button>
+          />
         ) : null}
 
         {props.busyLabel ? (
@@ -68,32 +63,26 @@ export function AppHeader(props: AppHeaderProps) {
           </span>
         ) : null}
         {props.check ? (
-          <Button
-            variant="secondary"
-            size="xs"
-            onClick={props.check.stop}
-            disabled={props.check.stopping}
-          >
-            {t(props.check.stopping ? 'Stopping…' : 'Stop')}
-          </Button>
+          <StopButton stopping={props.check.stopping} onStop={props.check.stop} />
         ) : null}
       </div>
 
       <div className="topbar-right">
         {props.showAnalyzeAction ? (
-          <Button
-            variant={props.analyzeIsSecondary ? 'secondary' : 'primary'}
-            size="sm"
-            title={
+          <IconButton
+            variant="primary"
+            label={t(
+              props.analyzing ? 'Analyzing…' : showAll ? 'Analyze All' : 'Analyze Workspace',
+            )}
+            detail={
               !showAll && props.root && props.root === props.home
                 ? t('The home folder is large. A project folder is faster to analyze.')
                 : undefined
             }
+            icon={<PlayIcon />}
             onClick={() => void props.onAnalyzeWorkspace()}
             disabled={!props.canAnalyze}
-          >
-            {t(props.analyzing ? 'Analyzing…' : showAll ? 'Analyze All' : 'Analyze Workspace')}
-          </Button>
+          />
         ) : null}
         <IconButton
           label={`${t('Go to or run')} (${shortcutLabel('K')})`}

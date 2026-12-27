@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { PlayIcon, RefreshIcon } from '../../../components/icons';
+import { IconButton, StopButton } from '../../../components/ui/IconButton';
 import { ScanError } from '../../../components/OperationNotice';
 import { Button } from '../../../components/ui/Button';
 import { countLabel, useTranslate, type Translate } from '../../../i18n/language';
@@ -91,19 +93,16 @@ export function ProjectFacts(props: ProjectFactsProps) {
       ) : null}
       {scan.running ? null : <ScanError error={scan.error} />}
       {scan.running ? (
-        <Button variant="secondary" size="sm" disabled={scan.stopping} onClick={scan.stop}>
-          {t(scan.stopping ? 'Stopping…' : 'Stop')}
-        </Button>
+        <StopButton stopping={scan.stopping} onStop={scan.stop} />
       ) : (
-        <Button
+        <IconButton
           variant="secondary"
-          size="sm"
+          label={t(report ? 'Check again' : 'Check this project')}
+          detail={t('Reads size, lockfiles, and supply-chain risks on this computer.')}
+          icon={report ? <RefreshIcon /> : <PlayIcon />}
           disabled={props.busy}
-          title={t('Reads size, lockfiles, and supply-chain risks on this computer.')}
           onClick={() => void scan.scan(root)}
-        >
-          {t(report ? 'Check again' : 'Check this project')}
-        </Button>
+        />
       )}
     </section>
   );

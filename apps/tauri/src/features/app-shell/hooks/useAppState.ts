@@ -34,8 +34,10 @@ import {
   idleAsyncOperation,
   operationData,
   reduceAsyncOperation,
+  STOPPED_WITH_PART,
 } from '../../../model/async';
 import type { AsyncOperationStatus } from '../../../model/async';
+import { showToast } from '../../../model/toast';
 import { useTranslate } from '../../../i18n/language';
 import { useOperation, type Operation } from './useOperation';
 import type { SidebarEntry } from '../../../components/Sidebar/Sidebar';
@@ -617,6 +619,10 @@ export function useAppState() {
 
         if (requestId !== workspaceRequestRef.current) {
           return;
+        }
+
+        if (response.coverage?.cancelled) {
+          showToast(STOPPED_WITH_PART);
         }
 
         showAnalysis(response);

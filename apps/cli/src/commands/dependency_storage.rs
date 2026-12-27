@@ -48,6 +48,7 @@ fn scan(args: &DependencyArgs) -> DustResult<()> {
         &CacheScanRequest {
             workspaces,
             exclusions: preferences.exclusions,
+            ..CacheScanRequest::default()
         },
         &CancellationToken::default(),
         &|step| {

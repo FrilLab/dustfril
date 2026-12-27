@@ -1,7 +1,7 @@
-import { memo, useDeferredValue, useMemo, useState } from 'react';
-import { useTranslate, type Translate } from '../../i18n/language';
+import { memo, useDeferredValue, useMemo, useState, type ReactNode } from 'react';
+import { countLabel, useTranslate, type Translate } from '../../i18n/language';
 import { translateMessage } from '../../i18n/messages';
-import { diskBytes, formatDate } from '../../lib/format';
+import { differentDiskSize, diskBytes, formatBytes, formatDate } from '../../lib/format';
 import { cleanupModePreference } from '../../model/cleanupMode';
 import { topicOf } from '../../model/documentation';
 import {
@@ -16,7 +16,8 @@ import {
   sizeLabel,
   verdicts,
 } from '../../model/review';
-import { reviewSelectionItem } from '../../model/selection';
+import { leafName, parentPath } from '../../model/presentation';
+import { recommendedPaths, reviewSelectionItem } from '../../model/selection';
 import type {
   CleanupRequest,
   RelatedTarget,
@@ -25,8 +26,9 @@ import type {
 } from '../../types/review';
 import type { CleanupResultResponse, DeleteMode } from '../../types/workflow';
 import { ReviewCleanupDialog } from '../ReviewCleanupDialog/ReviewCleanupDialog';
+import { ItemRow } from '../ItemRow';
 import { ItemExplanation } from '../ItemExplanation/ItemExplanation';
-import { SearchIcon } from '../icons';
+import { LockIcon, SearchIcon } from '../icons';
 import {
   SelectAll,
   SelectionBar,
@@ -35,9 +37,9 @@ import {
   type ToggleRow,
 } from '../Selection';
 import { WebSearchButton } from '../WebSearch/WebSearch';
-import { DiskSize } from '../DiskSize';
 import { PathActions } from '../PathActions';
 import { Badge } from '../ui/Badge';
+import { Hint } from '../ui/IconButton';
 import { StatusBanner } from '../ui/StatusBanner';
 import { useListState, type ListState, type ReviewSort } from './useListState';
 
@@ -45,6 +47,10 @@ type ReviewListProps = {
   label: string;
   review: Review;
   busy: boolean;
+  /** What the list is, beside the checkbox for all of it. */
+  about?: ReactNode;
+  /** Actions for the whole list, at the end of its first line. */
+  actions?: ReactNode;
   /** Kept outside to outlive a page change. */
   list?: ListState;
   onRunningChange: (running: boolean) => void;
@@ -86,6 +92,9 @@ export function ReviewList(props: ReviewListProps) {
   const shown = groups.flatMap((group) => group.candidates.map(reviewSelectionItem));
   const rows = useRowSelection(shown, selected, setSelected);
   const isFiltered = shown.length < items.length;
+  /** In a list where everything is shared, saying it on each row sets nothing apart. */
+  const allShared = !review.target && review.candidates.every(({ shared }) => shared);
+  const repeated = useMemo(() => repeatedTitles(review.candidates, t), [review.candidates, t]);
 
   function openReview(paths: string[]) {
     const wanted = new Set(paths);
@@ -115,88 +124,102 @@ export function ReviewList(props: ReviewListProps) {
               />
               <span aria-hidden="true">{t(isFiltered ? 'Select all shown' : 'Select all')}</span>
             </label>
-            {items.length > LONG_LIST || search ? (
-              <span className="review-list-tools">
-                <label className="workspace-search">
-                  <SearchIcon />
-                  <input
-                    value={search}
-                    data-view-search
-                    onChange={(event) => setSearch(event.currentTarget.value)}
-                    placeholder={t('Filter by name or path')}
-                    aria-label={t('Filter by name or path')}
-                    spellCheck={false}
-                  />
-                </label>
-                <select
-                  value={sort}
-                  aria-label={t('Sort order')}
-                  onChange={(event) => setSort(event.currentTarget.value as ReviewSort)}
-                >
-                  {sorts.map(({ id, label: name }) => (
-                    <option key={id} value={id}>
-                      {t(name)}
-                    </option>
-                  ))}
-                </select>
-              </span>
-            ) : null}
+            {props.about}
+            <span className="review-list-tools">
+              {items.length > LONG_LIST || search ? (
+                <>
+                  <label className="workspace-search">
+                    <SearchIcon />
+                    <input
+                      value={search}
+                      data-view-search
+                      onChange={(event) => setSearch(event.currentTarget.value)}
+                      placeholder={t('Filter by name or path')}
+                      aria-label={t('Filter by name or path')}
+                      spellCheck={false}
+                    />
+                  </label>
+                  <select
+                    value={sort}
+                    aria-label={t('Sort order')}
+                    onChange={(event) => setSort(event.currentTarget.value as ReviewSort)}
+                  >
+                    {sorts.map(({ id, label: name }) => (
+                      <option key={id} value={id}>
+                        {t(name)}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              ) : null}
+              {props.actions}
+            </span>
           </div>
           {shown.length ? null : (
             <p className="muted-copy">{t('Nothing in this list matches the filter.')}</p>
           )}
-          {groups.map((group) => (
-            <div key={group.title ?? label}>
-              {group.title ? (
-                <h2 className="review-group-title">
-                  {groups.length > 1 ? (
-                    <SelectAll
-                      items={group.candidates.map(reviewSelectionItem)}
-                      selected={selected}
-                      disabled={busy}
-                      label={t('Select all in {group}', { group: t(group.title) })}
-                      onSelect={setSelected}
-                    />
+          {shown.length ? (
+            <div className="review-table">
+              {groups.map((group) => (
+                <div key={group.title ?? label}>
+                  {group.title ? (
+                    <div className="review-group">
+                      {groups.length > 1 ? (
+                        <SelectAll
+                          items={group.candidates.map(reviewSelectionItem)}
+                          selected={selected}
+                          disabled={busy}
+                          label={t('Select all in {group}', { group: t(group.title) })}
+                          onSelect={setSelected}
+                        />
+                      ) : null}
+                      <h2>{t(group.title)}</h2>
+                      {group.detail ? <Hint text={t(group.detail)} /> : null}
+                      {group.candidates.length > 1 ? (
+                        <span className="review-group-total">{groupTotal(group.candidates, t)}</span>
+                      ) : null}
+                    </div>
                   ) : null}
-                  {t(group.title)}
-                </h2>
-              ) : null}
-              {group.detail ? <p className="muted-copy">{t(group.detail)}</p> : null}
-              <div
-                className="cache-list"
-                aria-label={group.title ? t(group.title) : label}
-                role="group"
-              >
-                {group.candidates.map((candidate) => (
-                  <CandidateRow
-                    key={`${candidate.provider}:${candidate.path}`}
-                    candidate={candidate}
-                    target={review.target?.kind}
-                    showKind={
-                      review.target
-                        ? kindLabel(candidate, review.target.kind) !== group.title
-                        : Boolean(candidate.judgement) ||
-                          new Set(group.candidates.map((item) => kindLabel(item))).size > 1
-                    }
-                    selected={selected.has(candidate.path)}
-                    disabled={busy}
-                    onToggle={rows.toggle}
-                  />
-                ))}
-              </div>
+                  <div aria-label={group.title ? t(group.title) : label} role="group">
+                    {group.candidates.map((candidate) => (
+                      <CandidateRow
+                        key={`${candidate.provider}:${candidate.path}`}
+                        candidate={candidate}
+                        target={review.target?.kind}
+                        showKind={
+                          review.target
+                            ? kindLabel(candidate, review.target.kind) !== group.title
+                            : Boolean(candidate.judgement) ||
+                              (candidate.category !== 'cache' &&
+                                new Set(group.candidates.map((item) => kindLabel(item))).size > 1)
+                        }
+                        showShared={candidate.shared && !allShared}
+                        showFolder={repeated.has(candidateTitle(candidate, t))}
+                        selected={selected.has(candidate.path)}
+                        disabled={busy}
+                        onToggle={rows.toggle}
+                      />
+                    ))}
+                  </div>
+                </div>
+              ))}
             </div>
-          ))}
+          ) : null}
 
-          <SelectionBar
-            items={items}
-            shown={shown}
-            selected={selected}
-            onSelect={setSelected}
-            mode={mode}
-            onModeChange={setMode}
-            busy={busy}
-            onReview={openReview}
-          />
+          {/* Without a choice there is nothing to do with it. Who picked an item came to remove
+              something, so there the way to do it is always in view. */}
+          {review.target || selected.size || recommendedPaths(shown).length ? (
+            <SelectionBar
+              items={items}
+              shown={shown}
+              selected={selected}
+              onSelect={setSelected}
+              mode={mode}
+              onModeChange={setMode}
+              busy={busy}
+              onReview={openReview}
+            />
+          ) : null}
         </div>
       ) : null}
 
@@ -277,10 +300,45 @@ function groupByCategory(candidates: ReviewCandidate[], targetId: string) {
     );
 }
 
+/** Names that more than one item has, which only their folders tell apart. */
+function repeatedTitles(candidates: ReviewCandidate[], t: Translate) {
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const candidate of candidates) {
+    const title = candidateTitle(candidate, t);
+    (seen.has(title) ? repeated : seen).add(title);
+  }
+  return repeated;
+}
+
+function groupTotal(candidates: ReviewCandidate[], t: Translate) {
+  const size = formatBytes(
+    candidates.reduce((total, { footprint }) => total + footprint.logicalBytes, 0),
+  );
+  const partial = candidates.some(({ footprint }) => footprint.partial);
+  return `${partial ? t('{size} or more', { size }) : size} · ${countLabel(t, candidates.length, '{count} item', '{count} items')}`;
+}
+
+/** The one line under a name: what decides whether the item can go. */
+function rowNote(candidate: ReviewCandidate, t: Translate) {
+  if (candidate.blocked && candidate.action !== 'reviewOnly') {
+    return t('Protected: {reason}', { reason: translateMessage(t, candidate.blocked) });
+  }
+  if (!candidate.judgement) {
+    return translateMessage(t, candidate.impact);
+  }
+  const known = candidate.explanations?.find(({ nameOnly }) => !nameOnly);
+  return known
+    ? `${known.name}: ${t(known.what)}`
+    : translateMessage(t, candidate.judgement.reason);
+}
+
 const CandidateRow = memo(function CandidateRow({
   candidate,
   target,
   showKind,
+  showShared,
+  showFolder,
   selected,
   disabled,
   onToggle,
@@ -289,114 +347,127 @@ const CandidateRow = memo(function CandidateRow({
   target?: RelatedTarget['kind'];
   /** The kind says something that the group does not. */
   showKind: boolean;
+  showShared: boolean;
+  /** Another item has the same name. */
+  showFolder: boolean;
   selected: boolean;
   disabled: boolean;
   onToggle: ToggleRow;
 }) {
   const t = useTranslate();
-  const reviewOnly = candidate.action === 'reviewOnly';
+  const { judgement, footprint } = candidate;
+  const selectable = isSelectable(candidate);
   const consequences = candidate.consequences ?? [];
-  /** What the user can do in Finder, because DustFril does not remove the item. */
-  const guidance = candidate.judgement ? candidate.manualAction : undefined;
+  const note = rowNote(candidate, t);
+  const impact = translateMessage(t, candidate.impact);
+  const reason = judgement ? translateMessage(t, judgement.reason) : null;
+  const diskSize = footprint.partial ? null : differentDiskSize(footprint.logicalBytes, footprint);
+  const folder = showFolder ? parentPath(candidate.path) : null;
+  /** Its tool cleans it, or macOS keeps it. The reason is in the details. */
+  const lock =
+    candidate.action === 'reviewOnly' && candidate.provider === 'developerCaches'
+      ? 'Review only'
+      : 'Protected area';
 
   return (
-    <article className="cache-row">
-      <div className="cache-row-line">
-        <label className="cache-row-head">
+    <ItemRow
+      tooltip={candidate.path}
+      leading={
+        <label className="review-row-check">
           <SelectRow
             path={candidate.path}
             selected={selected}
-            disabled={disabled || !isSelectable(candidate)}
+            disabled={disabled || !selectable}
             label={`${t('Select')} ${candidate.owner} ${candidate.name}`}
             onToggle={onToggle}
           />
-          <span className="cache-row-title">
-            <strong>{candidateTitle(candidate, t)}</strong>
-            <span className="candidate-badges">
-              {showKind ? <Badge tone="neutral">{t(kindLabel(candidate, target))}</Badge> : null}
-              {/* In a list without a target every item is found by its known place. */}
-              {candidate.judgement ||
-              (!target && !candidate.shared && candidate.confidence === 'high') ? null : (
-                <Badge tone={candidate.shared ? 'warning' : confidenceTones[candidate.confidence]}>
-                  {t(candidate.shared ? 'Shared by every project' : confidenceLabel(candidate))}
-                </Badge>
-              )}
-              {consequences.map((consequence) => (
-                <Badge key={consequence} tone="warning">
-                  {t(consequenceTexts[consequence].label)}
-                </Badge>
-              ))}
-              {reviewOnly || candidate.blocked ? (
-                <Badge tone="warning">{t('Protected area')}</Badge>
-              ) : null}
-              {reviewOnly ? <small>{t('Review only')}</small> : null}
-              {candidate.individualOnly && isSelectable(candidate) ? (
-                <small>{t('Choose this one on its own')}</small>
-              ) : null}
-            </span>
-          </span>
-          <strong className="cache-row-size">
-            {sizeLabel(candidate, t)}
-            <DiskSize bytes={candidate.footprint.logicalBytes} footprint={candidate.footprint} />
-          </strong>
+          {selectable ? null : <LockIcon />}
         </label>
-        {candidate.category === 'dustFrilState' ? null : (
+      }
+      title={<strong>{candidateTitle(candidate, t)}</strong>}
+      facts={[
+        showKind && t(kindLabel(candidate, target)),
+        folder && leafName(folder),
+        !selectable && t(lock),
+      ]}
+      badges={
+        <>
+          {/* In a list without a target every item is found by its known place. */}
+          {showShared ? (
+            <Badge tone="warning">{t('Shared by every project')}</Badge>
+          ) : judgement || (!target && candidate.confidence === 'high') ? null : (
+            <Badge tone={confidenceTones[candidate.confidence]}>
+              {t(confidenceLabel(candidate))}
+            </Badge>
+          )}
+          {consequences.map((consequence) => (
+            <Badge key={consequence} tone="warning">
+              {t(consequenceTexts[consequence].label)}
+            </Badge>
+          ))}
+        </>
+      }
+      note={note}
+      meta={<strong>{sizeLabel(candidate, t)}</strong>}
+      actions={
+        candidate.category === 'dustFrilState' ? null : (
           <PathActions path={candidate.path}>
             <WebSearchButton topic={webTopic(candidate, t)} />
           </PathActions>
-        )}
-      </div>
-
-      {candidate.judgement ? <p>{translateMessage(t, candidate.judgement.reason)}</p> : null}
-      <details className="cache-row-details">
-        <summary>
-          <span className="muted-copy">{translateMessage(t, candidate.impact)}</span>{' '}
-          <span className="cache-row-more">{t('Details')}</span>
-        </summary>
-        <dl className="kv-grid">
-          <Detail label={t('Path')} value={candidate.path} mono />
-          <div className="kv-item">
-            <dt>
-              {t('Evidence')}
-              {candidate.judgement
-                ? null
-                : ` (${t(confidenceLabels[candidate.confidence]).toLowerCase()})`}
-            </dt>
-            {candidate.evidence.map((item) => (
-              <dd key={item.detail}>{translateMessage(t, item.detail)}</dd>
+        )
+      }
+      footer={
+        selected && consequences.length ? (
+          <StatusBanner tone="warning">
+            {consequences.map((consequence) => (
+              <p key={consequence}>{t(consequenceTexts[consequence].detail)}</p>
             ))}
-          </div>
-          <Detail label={t('Expected to free')} value={reclaimLabel(candidate.reclaimableBytes, t)} />
-          <Detail label={t('Last changed')} value={formatDate(candidate.lastModifiedMs, t)} />
-        </dl>
-      </details>
+          </StatusBanner>
+        ) : null
+      }
+    >
+      {reason && reason !== note ? <p>{reason}</p> : null}
       {candidate.explanations?.map((explanation) => (
         <ItemExplanation key={explanation.name} explanation={explanation} />
       ))}
-      {candidate.judgement?.verdict === 'unknown' && !candidate.explanations?.length ? (
+      {judgement?.verdict === 'unknown' && !candidate.explanations?.length ? (
         <p className="muted-copy">{t('DustFril has no explanation for this item.')}</p>
       ) : null}
-      {selected && consequences.length ? (
-        <StatusBanner tone="warning">
-          {consequences.map((consequence) => (
-            <p key={consequence}>{t(consequenceTexts[consequence].detail)}</p>
+      {candidate.individualOnly && selectable ? (
+        <p className="muted-copy">{t('Choose this one on its own')}</p>
+      ) : null}
+      {candidate.manualAction ? (
+        judgement ? (
+          <p>{t(candidate.manualAction)}</p>
+        ) : (
+          <p>
+            {t('DustFril does not remove this. Use:')}{' '}
+            <code>{translateMessage(t, candidate.manualAction)}</code>
+          </p>
+        )
+      ) : null}
+      <dl className="kv-grid">
+        {impact === note ? null : (
+          <Detail label={t('What happens afterwards')} value={impact} />
+        )}
+        <Detail label={t('Path')} value={candidate.path} mono />
+        <div className="kv-item">
+          <dt>
+            {t('Evidence')}
+            {judgement ? null : ` (${t(confidenceLabels[candidate.confidence]).toLowerCase()})`}
+          </dt>
+          {candidate.evidence.map((item) => (
+            <dd key={item.detail}>{translateMessage(t, item.detail)}</dd>
           ))}
-        </StatusBanner>
-      ) : null}
-      {guidance ? (
-        <p className="muted-copy">{t(guidance)}</p>
-      ) : candidate.manualAction ? (
-        <p className="muted-copy">
-          {t('DustFril does not remove this. Use:')}{' '}
-          <code>{translateMessage(t, candidate.manualAction)}</code>
-        </p>
-      ) : null}
-      {candidate.blocked && !reviewOnly ? (
-        <StatusBanner>
-          {t('Protected: {reason}', { reason: translateMessage(t, candidate.blocked) })}
-        </StatusBanner>
-      ) : null}
-    </article>
+        </div>
+        {diskSize ? <Detail label={t('Size on disk')} value={diskSize} /> : null}
+        <Detail
+          label={t('Expected to free')}
+          value={reclaimLabel(candidate.reclaimableBytes, t)}
+        />
+        <Detail label={t('Last changed')} value={formatDate(candidate.lastModifiedMs, t)} />
+      </dl>
+    </ItemRow>
   );
 });
 

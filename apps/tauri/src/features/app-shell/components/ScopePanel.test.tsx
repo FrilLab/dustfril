@@ -1,14 +1,19 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Preferences } from '../../../types/workspaces';
+import type { FolderSize } from '../hooks/useFolderSize';
 import { SavedWorkspaces } from './ScopePanel';
 
 const lastScan = { finishedMs: Date.UTC(2026, 8, 1), artifacts: 2, logicalBytes: 1000 ** 3 };
 
-function renderPanel(workspaces: Preferences['workspaces']) {
+function renderPanel(
+  workspaces: Preferences['workspaces'],
+  sizeOf: (path: string) => FolderSize = () => ({ state: 'unknown' }),
+) {
   const props = {
     preferences: { workspaces, exclusions: [], kept: ['/work/kept'], thresholds: [] },
     busy: false,
+    sizeOf,
     onOpenWorkspace: vi.fn(),
     onAddFolder: vi.fn(),
     onChange: vi.fn(),
@@ -21,7 +26,6 @@ describe('SavedWorkspaces', () => {
   it('opens and removes a saved workspace', () => {
     const props = renderPanel([{ path: '/work/api' }]);
 
-    expect(screen.getByText('Never scanned')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'api' }));
     expect(props.onOpenWorkspace).toHaveBeenCalledWith('/work/api');
     fireEvent.click(screen.getByRole('button', { name: 'Remove /work/api from saved workspaces' }));
@@ -41,14 +45,21 @@ describe('SavedWorkspaces', () => {
   });
 
   it('tells folders with the same name apart and says when a size is partial', () => {
-    renderPanel([
-      { path: '/work/one/app', lastScan: { ...lastScan, partial: false } },
-      { path: 'C:\\two\\app', lastScan: { ...lastScan, partial: true } },
-    ]);
+    renderPanel(
+      [{ path: '/work/one/app' }, { path: 'C:\\two\\app' }],
+      (path) => ({ state: 'known', bytes: 1000 ** 3, atLeast: path !== '/work/one/app' }),
+    );
 
     expect(screen.getByRole('button', { name: 'one/app' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'two/app' })).toBeInTheDocument();
     expect(screen.getByText('1.0 GB')).toBeInTheDocument();
     expect(screen.getByText('1.0 GB or more')).toBeInTheDocument();
+  });
+
+  it('never shows the size of the artifacts as the size of the folder', () => {
+    renderPanel([{ path: '/work/api', lastScan: { ...lastScan, partial: false } }]);
+
+    expect(screen.queryByText(/GB|Never scanned|Not measured/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'api' }).title).toMatch(/Artifacts: 2, 1.0 GB/);
   });
 });

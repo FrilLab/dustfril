@@ -282,6 +282,7 @@ mod tests {
             &CacheScanRequest {
                 workspaces: owned(workspaces),
                 exclusions: owned(exclusions),
+                ..CacheScanRequest::default()
             },
             &CancellationToken::default(),
             &|_| {},

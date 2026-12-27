@@ -69,7 +69,7 @@ describe('GithubActionsView', () => {
       />,
     );
 
-    expect(screen.getByRole('heading', { name: 'Ready for an explicit scan' })).toBeInTheDocument();
+    expect(screen.getByText(/^Checks the workflow files/)).toBeInTheDocument();
     expect(onScan).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Scan Workflows' }));
@@ -156,10 +156,8 @@ describe('GithubActionsView', () => {
       'Permission findings',
       'Workflow overview',
     ]);
-    const badges = [...document.querySelectorAll('.disclosure-summary-meta .ui-badge')];
-    expect(
-      badges.map((item) => item.textContent).filter((text) => text !== 'Analyzed'),
-    ).toEqual(['Critical', 'High', 'Medium', 'Low']);
+    const badges = [...document.querySelectorAll('.review-row-meta .ui-badge')];
+    expect(badges.map((item) => item.textContent)).toEqual(['Critical', 'High', 'Medium', 'Low']);
     const overview = screen.getByRole('region', { name: 'Workflow overview' }).textContent!;
     expect(overview.indexOf('Other')).toBeLessThan(overview.indexOf('Secure build'));
   });

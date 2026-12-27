@@ -1174,6 +1174,19 @@ fn installed_applications_are_listed_from_their_metadata() {
     );
     assert_eq!(list.applications[0].version.as_deref(), Some("1.2"));
 
+    // An application that updates itself in place keeps an old folder date.
+    let at = |seconds| std::time::UNIX_EPOCH + std::time::Duration::from_secs(seconds);
+    let info = fs::File::options()
+        .write(true)
+        .open(demo.join("Contents/Info.plist"))
+        .unwrap();
+    info.set_modified(at(4_000_000_000)).unwrap();
+    let list = installed::list_in(&fixture.environment, &folders);
+    assert_eq!(
+        list.applications[0].last_modified_ms,
+        Some(4_000_000_000_000)
+    );
+
     let sizes = std::cell::RefCell::new(Vec::new());
     let cancellation = CancellationToken::default();
     let measure = |fixture: &Fixture, cancellation: &CancellationToken| {
