@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { ChevronDownIcon, FolderIcon } from '../../../components/icons';
 import { Button } from '../../../components/ui/Button';
 import { useTranslate } from '../../../i18n/language';
+import { translatePathError } from '../../../i18n/messages';
 import { suggestDirectories } from '../../../lib/tauri';
 import { abbreviateHome, leafName } from '../../../model/presentation';
 import { ALL_WORKSPACES } from '../../../model/workspaces';
@@ -335,7 +336,7 @@ export function PathCombobox(props: PathComboboxProps) {
       ) : null}
       {error && !expanded ? (
         <p id={`${id}-error`} className="path-error" role="alert">
-          {translateReason(error, t)}
+          {translatePathError(t, error)}
         </p>
       ) : null}
     </div>
@@ -345,12 +346,4 @@ export function PathCombobox(props: PathComboboxProps) {
 /** Finder stores Hangul and accents decomposed; keyboards enter them composed. */
 function comparable(text: string) {
   return text.trim().normalize('NFD').toLowerCase();
-}
-
-/** The backend reports `reason: path`. Only the reason has a translation. */
-function translateReason(message: string, t: ReturnType<typeof useTranslate>) {
-  const separator = message.indexOf(': ');
-  return separator === -1
-    ? t(message)
-    : `${t(message.slice(0, separator))}${message.slice(separator)}`;
 }

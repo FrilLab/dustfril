@@ -144,6 +144,9 @@ export const ko: Record<string, string> = {
   'Selected item': '선택한 항목',
   'Generated files': '생성된 파일',
   Cache: '캐시',
+  General: '일반',
+  'Low-space warnings': '용량 부족 경고',
+  'Language, theme, protected and excluded folders, and low-space warnings': '언어, 테마, 보호·제외 폴더, 용량 부족 경고',
   Settings: '설정',
   'Application support': '앱 지원 데이터',
   'Developer state': '개발 도구 상태',
@@ -923,6 +926,9 @@ export const ko: Record<string, string> = {
     '앱, 프로젝트, 파일, 폴더를 선택하거나 끌어다 놓으면 함께 정리할 수 있는 항목을 보여 줍니다. 선택한 항목 자체는 자동으로 체크하지 않습니다.',
   'Show applications': '앱 목록 보기',
   'Drop the item to review its related files.': '놓으면 관련 파일을 검토합니다.',
+  'Drop to open this folder': '놓으면 이 폴더를 엽니다',
+  'Another folder can be opened when the running work is finished.':
+    '진행 중인 작업이 끝나면 다른 폴더를 열 수 있습니다.',
   'Drop one item at a time.': '한 번에 하나만 끌어다 놓으세요.',
   'Drop an item here or pick an application below. DustFril looks only at documented locations. It never searches your disk for similar names.':
     '여기에 항목을 끌어다 놓거나 아래에서 앱을 고르세요. DustFril은 정해진 위치만 확인하며, 비슷한 이름을 찾아 디스크를 검색하지 않습니다.',
@@ -1447,8 +1453,7 @@ export const ko: Record<string, string> = {
   'What can be removed': '지울 수 있는 것',
   'Check everything': '전체 확인',
   'Check everything again': '전체 다시 확인',
-  'Looks through the open folder, the developer caches, and what removed applications left behind. Nothing is changed or sent anywhere.':
-    '열린 폴더, 개발 도구 캐시, 삭제한 앱이 남긴 파일을 살펴봅니다. 아무것도 바꾸거나 전송하지 않습니다.',
+  'Nothing is changed or sent anywhere.': '확인만 합니다. 아무것도 바꾸거나 전송하지 않습니다.',
   'You stopped the check, so there may be more than what is shown.': '확인을 중지했습니다. 표시된 것보다 더 있을 수 있습니다.',
   'Not every check is complete, so there may be more than what is shown.':
     '일부 확인이 끝나지 않았습니다. 표시된 것보다 더 있을 수 있습니다.',
@@ -2016,7 +2021,6 @@ export const ko: Record<string, string> = {
     '페이지에서 바꾸기 전까지 이 방식을 씁니다. 정리할 때마다 확인하는 것은 그대로입니다.',
   'Used when you look something up. The words are always shown first.':
     '무언가를 찾아볼 때 사용합니다. 검색어는 항상 먼저 보여 줍니다.',
-  'Done': '완료',
   'Pages': '페이지',
   'Actions': '작업',
   'Open the Trash': '휴지통 열기',
@@ -2038,11 +2042,6 @@ export const ko: Record<string, string> = {
   'repositories': '저장소',
 
   // Developer environment and project facts
-  'What was checked': '확인한 항목',
-  'Kept and excluded folders, low-space warnings': '유지·제외 폴더, 용량 부족 경고',
-  'Kept: {count}': '유지 {count}',
-  'Excluded: {count}': '제외 {count}',
-  'Warnings: {count}': '경고 {count}',
   'Technical details': '기술 정보',
   'Run all checks': '모두 점검',
   'Stop all': '모두 중지',
@@ -2277,6 +2276,9 @@ export const ja: Record<string, string> = {
   'Selected item': '選択した項目',
   'Generated files': '生成されたファイル',
   Cache: 'キャッシュ',
+  General: '一般',
+  'Low-space warnings': '空き容量の警告',
+  'Language, theme, protected and excluded folders, and low-space warnings': '言語、テーマ、保護・除外フォルダ、空き容量の警告',
   Settings: '設定',
   'Application support': 'アプリのサポートデータ',
   'Developer state': '開発ツールの状態',
@@ -3056,6 +3058,9 @@ export const ja: Record<string, string> = {
     'アプリ、プロジェクト、ファイル、フォルダを選ぶかドロップすると、それに属する項目を表示します。選んだ項目自体は自動では選択しません。',
   'Show applications': 'アプリの一覧を表示',
   'Drop the item to review its related files.': 'ドロップすると関連ファイルを確認します。',
+  'Drop to open this folder': 'ドロップするとこのフォルダを開きます',
+  'Another folder can be opened when the running work is finished.':
+    '実行中の処理が終わると、別のフォルダを開けます。',
   'Drop one item at a time.': '一度に1つだけドロップしてください。',
   'Drop an item here or pick an application below. DustFril looks only at documented locations. It never searches your disk for similar names.':
     'ここに項目をドロップするか、下からアプリを選んでください。DustFrilは決まった場所だけを確認し、似た名前をディスクから検索することはありません。',
@@ -3579,8 +3584,7 @@ export const ja: Record<string, string> = {
   'What can be removed': '削除できるもの',
   'Check everything': 'すべて確認',
   'Check everything again': 'すべてもう一度確認',
-  'Looks through the open folder, the developer caches, and what removed applications left behind. Nothing is changed or sent anywhere.':
-    '開いているフォルダ、開発ツールのキャッシュ、削除したアプリが残したファイルを調べます。何も変更せず、どこにも送信しません。',
+  'Nothing is changed or sent anywhere.': '確認するだけです。何も変更せず、どこにも送信しません。',
   'You stopped the check, so there may be more than what is shown.': '確認を停止しました。表示されているもの以外にもある可能性があります。',
   'Not every check is complete, so there may be more than what is shown.':
     '完了していない確認があります。表示されているもの以外にもある可能性があります。',
@@ -4153,7 +4157,6 @@ export const ja: Record<string, string> = {
   'A page keeps this until you change it there. Every cleanup is still confirmed.':
     'ページで変更するまでこの方法を使います。整理のたびに確認する点は変わりません。',
   'Used when you look something up. The words are always shown first.': '調べるときに使います。検索語は必ず先に表示します。',
-  'Done': '完了',
   'Pages': 'ページ',
   'Actions': '操作',
   'Open the Trash': 'ゴミ箱を開く',
@@ -4175,11 +4178,6 @@ export const ja: Record<string, string> = {
   'repositories': 'リポジトリ',
 
   // Developer environment and project facts
-  'What was checked': '確認した項目',
-  'Kept and excluded folders, low-space warnings': '維持・除外フォルダ、空き容量の警告',
-  'Kept: {count}': '維持 {count}',
-  'Excluded: {count}': '除外 {count}',
-  'Warnings: {count}': '警告 {count}',
   'Technical details': '技術情報',
   'Run all checks': 'すべてチェック',
   'Stop all': 'すべて停止',

@@ -5,7 +5,8 @@ export type SidebarCategory =
   | 'dependencies'
   | 'caches'
   | 'security'
-  | 'history';
+  | 'history'
+  | 'settings';
 
 export type SecuritySubView =
   | 'supply-chain'
@@ -55,6 +56,11 @@ export const categoryConfigs: CategoryConfig[] = [
     key: 'history',
     title: 'History',
     description: 'Workspace activity log and generated-artifact snapshot history',
+  },
+  {
+    key: 'settings',
+    title: 'Settings',
+    description: 'Language, theme, protected and excluded folders, and low-space warnings',
   },
 ];
 

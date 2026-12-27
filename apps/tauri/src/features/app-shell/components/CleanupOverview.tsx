@@ -1,4 +1,15 @@
+import type { ReactNode } from 'react';
+import {
+  CacheArt,
+  CheckIcon,
+  FolderArt,
+  LeftoverArt,
+  QuestionIcon,
+  RefreshIcon,
+  WarningIcon,
+} from '../../../components/icons';
 import { Button } from '../../../components/ui/Button';
+import { Hint } from '../../../components/ui/IconButton';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { countLabel, useTranslate } from '../../../i18n/language';
 import { translateMessage } from '../../../i18n/messages';
@@ -7,11 +18,32 @@ import {
   checkLabels,
   checkStateLabels,
   groupDetails,
+  type CleanupCheck,
   type CleanupCheckId,
 } from '../../../model/cleanupOverview';
 import { verdicts } from '../../../model/review';
-import type { CleanupGroup } from '../../../types/review';
+import type { CleanupGroup, Verdict } from '../../../types/review';
 import type { CleanupOverviewState } from '../hooks/useCleanupOverview';
+
+const checkArt: Record<CleanupCheckId, ReactNode> = {
+  workspace: <FolderArt />,
+  caches: <CacheArt />,
+  leftovers: <LeftoverArt />,
+};
+
+/** Always beside the same state in words. */
+const stateIcons: Partial<Record<CleanupCheck['state'], ReactNode>> = {
+  running: <RefreshIcon />,
+  done: <CheckIcon />,
+  incomplete: <WarningIcon />,
+  failed: <WarningIcon />,
+};
+
+const verdictIcons: Partial<Record<Verdict, ReactNode>> = {
+  safe: <CheckIcon />,
+  checkFirst: <WarningIcon />,
+  unknown: <QuestionIcon />,
+};
 
 type CleanupOverviewProps = {
   overview: CleanupOverviewState;
@@ -29,27 +61,13 @@ export function CleanupOverview({ overview, busy, onOpen }: CleanupOverviewProps
     !overview.stopped &&
     checks.every(({ state }) => state === 'done' || state === 'unsupported');
 
-  const checkList = (
-    <ul className="scope-list" aria-label={t('Checks')}>
-      {checks.map((check) => (
-        <li key={check.id} className="cleanup-check">
-          <span className="cleanup-check-name">{t(checkLabels[check.id])}</span>
-          <span
-            className="muted-copy"
-            role={check.state === 'running' ? 'status' : undefined}
-          >
-            {t(checkStateLabels[check.state])}
-            {check.detail ? ` · ${check.detail}` : ''}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-
   return (
     <section className="view-section" aria-labelledby="cleanup-overview-heading">
       <div className="view-section-header">
-        <h2 id="cleanup-overview-heading">{t('What can be removed')}</h2>
+        <div className="title-with-hint">
+          <h2 id="cleanup-overview-heading">{t('What can be removed')}</h2>
+          <Hint text={t('Nothing is changed or sent anywhere.')} />
+        </div>
         {overview.running ? (
           <Button
             variant="secondary"
@@ -70,14 +88,11 @@ export function CleanupOverview({ overview, busy, onOpen }: CleanupOverviewProps
           </Button>
         )}
       </div>
-      {started ? null : (
-        <p className="muted-copy">
-          {t(
-            'Looks through the open folder, the developer caches, and what removed applications left behind. Nothing is changed or sent anywhere.',
-          )}
-        </p>
-      )}
-
+      <ul className="item-grid" aria-label={t('Checks')}>
+        {checks.map((check) => (
+          <CheckTile key={check.id} check={check} started={started} onOpen={onOpen} />
+        ))}
+      </ul>
       {overview.error ? (
         <StatusBanner tone="danger" role="alert">
           {translateMessage(t, overview.error)}
@@ -93,7 +108,16 @@ export function CleanupOverview({ overview, busy, onOpen }: CleanupOverviewProps
         </StatusBanner>
       ) : null}
 
-      {started && !complete ? checkList : null}
+      {checks.map((check) =>
+        check.detail ? (
+          <p className="muted-copy" key={check.id}>
+            <strong>{t(checkLabels[check.id])}</strong>{' '}
+            <span>
+              {t(checkStateLabels[check.state])} · {check.detail}
+            </span>
+          </p>
+        ) : null,
+      )}
 
       {summary
         ? verdicts.map(({ verdict, title }) => {
@@ -110,13 +134,49 @@ export function CleanupOverview({ overview, busy, onOpen }: CleanupOverviewProps
             ) : null;
           })
         : null}
-      {complete ? (
-        <details className="quiet-details">
-          <summary>{t('What was checked')}</summary>
-          {checkList}
-        </details>
-      ) : null}
     </section>
+  );
+}
+
+/** What a check looks at. Opens the page that shows its items. */
+function CheckTile({
+  check,
+  started,
+  onOpen,
+}: {
+  check: CleanupCheck;
+  started: boolean;
+  onOpen: (check: CleanupCheckId) => void;
+}) {
+  const t = useTranslate();
+  const name = t(checkLabels[check.id]);
+  const captionId = `check-${check.id}-state`;
+  const icon = stateIcons[check.state];
+  return (
+    <li className="item-tile">
+      <button
+        type="button"
+        className="item-open"
+        aria-label={t('Open {name}', { name })}
+        aria-describedby={started ? captionId : undefined}
+        onClick={() => onOpen(check.id)}
+      >
+        <span className="item-picture">
+          {checkArt[check.id]}
+          {icon ? <span className={`item-badge item-badge-${check.state}`}>{icon}</span> : null}
+        </span>
+        <span className="item-name">{name}</span>
+      </button>
+      {started ? (
+        <span
+          id={captionId}
+          className="item-caption"
+          role={check.state === 'running' ? 'status' : undefined}
+        >
+          {t(checkStateLabels[check.state])}
+        </span>
+      ) : null}
+    </li>
   );
 }
 
@@ -138,7 +198,10 @@ function Group({
   return (
     <div className="cleanup-group" role="group" aria-label={t(title)}>
       <div className="cleanup-group-head">
-        <strong>{t(title)}</strong>
+        <strong className={`cleanup-verdict cleanup-verdict-${group.verdict}`}>
+          {verdictIcons[group.verdict]}
+          {t(title)}
+        </strong>
         <strong className="cleanup-group-size">
           {group.items
             ? `${group.incomplete || !complete ? t('{size} or more', { size }) : size} · ${countLabel(t, group.items, '{count} item', '{count} items')}`

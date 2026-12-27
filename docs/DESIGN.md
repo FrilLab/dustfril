@@ -69,14 +69,16 @@ DustFril uses a compact two-column desktop shell:
     5. **Cleanup** — Six views. **Caches**: tool and project caches, scanned only on request. **Related Files**: installed applications to pick from, drag and drop, and what belongs to one project, file, folder, tool cache, or application. **Leftovers**: what removed applications left behind, grouped by whether it can go. Docker, Models & Browsers, and Old Files are reports without selection or removal, and a line separates their tabs.
     6. **Security** — Tabbed sub-navigation for **Supply Chain**, **GitHub Actions**, **Developer Environment**, and **Executable Integrity**.
     7. **History** — Tabbed sub-navigation for **Activity** and **Artifact History**.
-  - Only **Workspace** has a count, once it is analyzed. Footer: quick navigation and
-    **Settings**, which also holds the language and the color theme.
+    8. **Settings** — Every choice in one place: language, color theme, search engine, cleanup mode, history, kept and excluded folders, and low-space limits. Each choice applies at once.
+  - Only **Workspace** has a count, once it is analyzed. The sidebar has no footer.
 - **Top bar** (`44px`):
   - Editable path field for the open folder. It accepts `~`, suggests folders while typing, and lists the saved workspaces (with **All saved workspaces** on `Overview` and `Workspace`) and the home folder. An invalid path keeps the open folder and is explained below the field.
   - `Open Folder…` opens the system dialog without saving. `Add Workspace` saves the open folder and appears only while it is not saved.
+  - A folder dropped anywhere on the window opens like a typed path and starts nothing. The page stays the same. **Related Files** looks up the dropped item instead. A drop does nothing while a dialog is open, and says why when it cannot open the item.
   - Without a saved workspace the app opens on the home folder. Opening a folder never starts an analysis. The Workspace folder view measures the folder on screen.
   - Live busy indicator.
   - Contextual primary action (`Analyze Workspace` or `Analyze All`) shown only on `Overview` and `Workspace`. On `Overview` it is a secondary button, because **Check everything** includes it.
+  - Quick navigation is the last icon on the right, at the same place on every page.
 - **Status bar** (`28px`):
   - Active workspace path breadcrumb (displayed once rather than repeated in every view header) and analyzed artifact summary.
 
@@ -92,18 +94,26 @@ A selected tab is the visible title of its page. The heading stays for screen re
   not known yet, and say `Unavailable` when it cannot be known.
 - Start with a single compact horizontal storage bar distinguishing workspace artifacts,
   other used space, and available volume capacity.
+- Show the disk, folders, and checks as flat pictures with a short name, like the icon
+  view of a file manager. Space separates the sections, not lines. The pictures use the
+  `--art-*` colors and stand only for things on the disk; actions keep the line icons.
+- A saved workspace shows its name and size. Its path, item count, and scan date are in
+  the tooltip. Two folders with the same name also show their parent. Remove appears on
+  hover and keyboard focus.
+- An explanation of a section or a setting is behind a `Hint`, the **?** beside its title,
+  on hover, click, and keyboard focus. What can be lost stays readable text.
 - After an analysis, list up to five largest artifacts with direct navigation into
   Workspace inspection and one line of totals. Saved workspaces and a concise recent
-  cleanup row follow. Kept folders, excluded folders, and low-space limits are settings,
-  so they fold into one row that shows how many there are. A low-space warning itself
-  is always at the top.
+  cleanup row follow. Kept folders, excluded folders, and low-space limits are on the
+  **Settings** page. A low-space warning itself is always at the top.
 - **What can be removed** runs every check on request and groups the result as
   `Safe to remove`, `Check first`, and `Unknown`. Each line opens the page where the
   items are chosen. Never select or remove here, and say when a check is missing.
 - While scanning, show counters and a **Stop** action. Show a percentage only once every
   artifact is known.
-- Say plainly when a result is stopped or incomplete. The list of checks folds away only
-  when all of them are complete.
+- Say plainly when a result is stopped or incomplete. Before the first run the checks show
+  no state. Then each one shows it as a mark on its picture and in words, and the reason
+  of a check that did not complete is always readable text.
 - Every check can be stopped. A check that runs on after the page changes has its
   **Stop** in the top bar, beside what is running.
 - Show an error on the page of the operation that failed, until that operation runs

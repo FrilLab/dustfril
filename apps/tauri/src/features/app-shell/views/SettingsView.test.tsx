@@ -1,10 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { LanguageProvider } from '../i18n/LanguageProvider';
-import { ThemeProvider } from '../theme/ThemeProvider';
-import { SettingsDialog } from './SettingsDialog';
+import { LanguageProvider } from '../../../i18n/LanguageProvider';
+import { ThemeProvider } from '../../../theme/ThemeProvider';
+import { SettingsView } from './SettingsView';
 
-vi.mock('../lib/tauri', () => ({
+vi.mock('../../../lib/tauri', () => ({
   exportReport: vi.fn(),
   loadDiagnostics: vi.fn().mockResolvedValue(null),
 }));
@@ -15,11 +15,9 @@ function open() {
   render(
     <LanguageProvider>
       <ThemeProvider>
-        <SettingsDialog
+        <SettingsView
           preferences={{ workspaces: [], exclusions: [], kept: [], thresholds: [] }}
-          error={null}
           onChange={vi.fn()}
-          onClose={vi.fn()}
         />
       </ThemeProvider>
     </LanguageProvider>,

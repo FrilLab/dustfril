@@ -44,3 +44,11 @@ export function translateMessage(t: Translate, message: string): string {
   }
   return message;
 }
+
+/** Translates an error of the form `reason: path`. Only the reason is a sentence. */
+export function translatePathError(t: Translate, message: string): string {
+  const separator = message.indexOf(': ');
+  return separator === -1
+    ? t(message)
+    : `${t(message.slice(0, separator))}${message.slice(separator)}`;
+}

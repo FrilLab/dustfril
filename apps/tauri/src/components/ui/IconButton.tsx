@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { QuestionIcon } from '../icons';
 import { Button, type ButtonProps } from './Button';
 
 const DELAY_MS = 350;
@@ -40,6 +41,31 @@ export function IconButton({ label, about, icon, className, ...props }: IconButt
         {icon}
       </Button>
       {tooltip.open ? <Tooltip trigger={ref} label={label} /> : null}
+    </>
+  );
+}
+
+/** An explanation beside a title. Never the only place of a warning. */
+export function Hint({ text }: { text: string }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const tooltip = useTooltip(ref);
+
+  return (
+    <>
+      <button
+        ref={ref}
+        type="button"
+        className="hint"
+        aria-label={text}
+        onPointerEnter={tooltip.show}
+        onPointerLeave={tooltip.hide}
+        onClick={tooltip.show}
+        onFocus={tooltip.show}
+        onBlur={tooltip.hide}
+      >
+        <QuestionIcon />
+      </button>
+      {tooltip.open ? <Tooltip trigger={ref} label={text} /> : null}
     </>
   );
 }

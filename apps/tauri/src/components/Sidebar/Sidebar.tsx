@@ -5,13 +5,11 @@ import {
   DependenciesIcon,
   HistoryIcon,
   OverviewIcon,
-  SearchIcon,
   SecurityIcon,
   SettingsIcon,
+  SizesIcon,
   WorkspaceIcon,
 } from '../icons';
-import { shortcutLabel } from '../../lib/platform';
-import { IconButton } from '../ui/IconButton';
 import type { CategoryConfig, SidebarCategory } from '../../model/categories';
 import { useTranslate } from '../../i18n/language';
 
@@ -23,18 +21,17 @@ type SidebarProps = {
   entries: SidebarEntry[];
   activeCategory: SidebarCategory;
   onCategoryChange: (category: SidebarCategory) => void;
-  onOpenPalette: () => void;
-  onOpenSettings: () => void;
 };
 
 const NAV_ICONS: Record<SidebarCategory, ReactNode> = {
   overview: <OverviewIcon />,
   workspace: <WorkspaceIcon />,
-  explorer: <SearchIcon />,
+  explorer: <SizesIcon />,
   dependencies: <DependenciesIcon />,
   caches: <CachesIcon />,
   security: <SecurityIcon />,
   history: <HistoryIcon />,
+  settings: <SettingsIcon />,
 };
 
 export function Sidebar(props: SidebarProps) {
@@ -74,21 +71,6 @@ export function Sidebar(props: SidebarProps) {
           );
         })}
       </nav>
-
-      <div className="sidebar-footer">
-        <div className="sidebar-tools">
-          <IconButton
-            label={`${t('Go to or run')} (${shortcutLabel('K')})`}
-            icon={<SearchIcon />}
-            onClick={props.onOpenPalette}
-          />
-          <IconButton
-            label={`${t('Settings')} (${shortcutLabel(',')})`}
-            icon={<SettingsIcon />}
-            onClick={props.onOpenSettings}
-          />
-        </div>
-      </div>
     </aside>
   );
 }
