@@ -5,7 +5,7 @@ import { canonicalEcosystemLabel } from './presentation';
 import { isInside } from './selection';
 import { localPreference } from '../lib/localPreference';
 import type { ExplorerEntry } from '../types/explorer';
-import type { FolderEntry, FoundEntry, UnmeasuredReason } from '../types/folder';
+import type { FolderEntry, FolderMatch, FolderSearch, FoundEntry, UnmeasuredReason } from '../types/folder';
 import type { StorageFootprint } from '../types/workflow';
 import type { SortDirection } from './sorting';
 
@@ -210,6 +210,47 @@ export function foundEntry(entry: ExplorerEntry, root: string, folder: string): 
     ecosystem: entry.ecosystem,
   };
 }
+
+/** A match as a row of the folder view. `root` is the folder that was searched. */
+export function matchedEntry({ entry, line }: FolderMatch, root: string): FoundEntry {
+  const inside = namesInside(entry.path, root);
+  return {
+    ...entry,
+    hidden: inside.some((name) => name.startsWith('.')),
+    location: inside.slice(0, -1).join(separatorOf(root)),
+    files: null,
+    line,
+  };
+}
+
+/** What a search did not look at, or null. */
+export function searchGaps(result: FolderSearch, t: Translate = english) {
+  const gaps: Array<[string, number]> = [
+    ['{count} files over 10 MB', result.large],
+    ['{count} items only in the cloud', result.inCloud],
+    ['{count} excluded folders or other volumes', result.leftOut],
+    ['{count} unreadable items', result.unreadable],
+  ];
+  const named = gaps
+    .filter(([, count]) => count > 0)
+    .map(([label, count]) => t(label, { count: formatCount(count) }));
+  return named.length ? t('Not searched: {items}', { items: named.join(', ') }) : null;
+}
+
+/** A text in parts, of which every second one is the match. */
+export function matchParts(text: string, wanted: string) {
+  const at = text.toLowerCase().indexOf(wanted.trim().toLowerCase());
+  const end = at + wanted.trim().length;
+  return at < 0 || !wanted.trim() ? [text] : [text.slice(0, at), text.slice(at, end), text.slice(end)];
+}
+
+export type FolderLayout = 'list' | 'icons';
+
+/** How the folder view shows its items. */
+export const folderLayoutPreference = localPreference<FolderLayout>(
+  'dustfril.folderLayout',
+  (stored) => (stored === 'icons' ? 'icons' : 'list'),
+);
 
 export function visibleEntries<Entry extends FolderEntry>(
   entries: Entry[],

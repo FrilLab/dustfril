@@ -1,43 +1,38 @@
-import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { ColumnResizer } from '../../../components/ColumnResizer';
 import { PutBackButton, PutBackContext } from '../../../components/PutBackButton/PutBackButton';
 import { ReviewCleanupDialog } from '../../../components/ReviewCleanupDialog/ReviewCleanupDialog';
 import { EmptyState } from '../../../components/EmptyState/EmptyState';
 import {
   CloseIcon,
-  FileArt,
-  FolderArt,
   FolderIcon,
   HiddenIcon,
+  IconViewIcon,
+  ListViewIcon,
   RefreshIcon,
   SearchIcon,
   StopIcon,
-  TrashIcon,
   VisibleIcon,
 } from '../../../components/icons';
-import { PathActions } from '../../../components/PathActions';
+import { openInApplication } from '../../../components/openInApplication';
 import { SortableHeader } from '../../../components/SortableHeader/SortableHeader';
 import { Button } from '../../../components/ui/Button';
-import { Hint, IconButton, Tooltip, useTooltip } from '../../../components/ui/IconButton';
+import { Hint, IconButton } from '../../../components/ui/IconButton';
+import { FolderRow, FolderTile } from '../components/FolderItems';
 import { KeptNotice } from '../components/KeptNotice';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { useTranslate } from '../../../i18n/language';
 import { translateMessage } from '../../../i18n/messages';
-import { formatBytes, formatCount, formatDate, formatDateShort } from '../../../lib/format';
-import { revealLabel } from '../../../lib/platform';
-import { fileOpener, openFile } from '../../../lib/tauri';
+import { formatBytes, formatCount } from '../../../lib/format';
 import { gapNotice } from '../../../model/explorer';
 import {
   defaultFolderWidths,
   entryBytes,
-  entryFiles,
-  entryFilesLabel,
-  entryKindLabel,
-  entryKindTitle,
+  folderLayoutPreference,
   folderWidthsPreference,
-  entrySizeLabel,
   minimumFolderWidths,
   parseFolderWidths,
+  searchGaps,
   sortEntries,
   visibleEntries,
   type FolderSizeOf,
@@ -46,18 +41,34 @@ import {
   type FolderSortColumn,
   type ResizableFolderColumn,
 } from '../../../model/folder';
-import { showToast } from '../../../model/toast';
-import type { FileOpener, FolderEntry, FolderTotal, FoundEntry } from '../../../types/folder';
+import type { FolderEntry, FolderSearchTarget, FolderTotal, FoundEntry } from '../../../types/folder';
 import type { StorageFootprint } from '../../../types/workflow';
 import { useMoveToTrash, type OnTrashed } from '../hooks/useMoveToTrash';
 import { useFolderBrowser } from '../hooks/useFolderBrowser';
 import type { FolderSubView } from '../../../model/categories';
 import type { Explorations } from '../hooks/useExplorations';
 import { useExploredSearch, useKnownEntries } from '../hooks/useExplored';
+import { useFolderSearch } from '../hooks/useFolderSearch';
 
 const ROW_LIMIT = 500;
 const MB = 1000 ** 2;
 const COLUMN_GAP = 20;
+
+/** Where a typed text is looked for. */
+type Scope = 'here' | FolderSearchTarget;
+const scopes: Array<{ id: Scope; label: string }> = [
+  { id: 'here', label: 'This folder' },
+  { id: 'names', label: 'Names in subfolders' },
+  { id: 'contents', label: 'Text in files' },
+];
+
+const sortColumns: Array<{ id: FolderSortColumn; label: string }> = [
+  { id: 'name', label: 'Name' },
+  { id: 'files', label: 'File count' },
+  { id: 'size', label: 'Size' },
+  { id: 'modified', label: 'Modified' },
+  { id: 'kind', label: 'Kind' },
+];
 
 type FolderBrowserProps = {
   /** The open folder, or null to list every saved workspace. */
@@ -84,9 +95,6 @@ type FolderBrowserProps = {
   ) => void;
   /** How much is listed, for the status bar. Null once the list is gone. */
   onStatus?: (status: string | null) => void;
-  /** A name another page asked to look for, taken over once. */
-  initialSearch?: string;
-  onSearchTaken?: () => void;
 };
 
 /**
@@ -106,8 +114,6 @@ export function FolderBrowser({
   toolbar = (controls) => controls,
   onMeasured,
   onStatus,
-  initialSearch = '',
-  onSearchTaken,
 }: FolderBrowserProps) {
   const t = useTranslate();
   // The list of saved workspaces has no single folder to look through.
@@ -124,6 +130,7 @@ export function FolderBrowser({
   const trash = useMoveToTrash(path, onTrashRunning, (result, gone) => {
     if (gone) {
       browser.drop(gone);
+      inside.drop(gone.path);
       explorations.drop(gone);
     } else if (!result) {
       explorations.clear();
@@ -134,7 +141,15 @@ export function FolderBrowser({
   const [minimumMb, setMinimumMb] = useState(0);
   const [unchangedForDays, setUnchangedForDays] = useState(0);
   const [showHidden, setShowHidden] = useState(true);
-  const [text, setText] = useState(initialSearch);
+  const [text, setText] = useState('');
+  const [scope, setScope] = useState<Scope>('here');
+  const canSearchInside = path !== null && view === 'folder';
+  const inside = useFolderSearch(path, canSearchInside && scope !== 'here' ? scope : null, text);
+  /** The list holds what was found below the folder. */
+  const searchesInside = canSearchInside && scope !== 'here' && text.trim() !== '';
+  const layout = folderLayoutPreference.use();
+  // A line of a file needs the width of the list.
+  const tiles = layout === 'icons' && !(searchesInside && scope === 'contents');
   const [sort, setSort] = useState<FolderSort>({ column: 'size', direction: 'desc' });
   const [limit, setLimit] = useState(ROW_LIMIT);
   const [openError, setOpenError] = useState<string | null>(null);
@@ -175,31 +190,38 @@ export function FolderBrowser({
     browser.sizes.forEach((size, folder) => merged.set(folder, size));
     return merged;
   }, [known, browser.sizes]);
-  const running = searching ? reading !== null : browser.measuring;
+  const running = searchesInside
+    ? inside.running
+    : searching
+      ? reading !== null
+      : browser.measuring;
 
   // A name typed for one folder would hide the contents of the next one.
   if (shownPath !== path) {
     setShownPath(path);
     if (view === 'folder') {
       setText('');
+      setScope('here');
     }
     setLimit(ROW_LIMIT);
     setOpenError(null);
   }
 
-  const listed: Array<FolderEntry | FoundEntry> | undefined = searching
-    ? (search.entries ?? undefined)
-    : listing?.entries;
+  const listed: Array<FolderEntry | FoundEntry> | undefined = searchesInside
+    ? (inside.entries ?? undefined)
+    : searching
+      ? (search.entries ?? undefined)
+      : listing?.entries;
   const entries = useMemo(
     () =>
       sortEntries(
         // Core has already compared the names of what it found.
-        visibleEntries(listed ?? [], { showHidden, text: searching ? '' : text }),
+        visibleEntries(listed ?? [], { showHidden, text: searching || searchesInside ? '' : text }),
         sizes,
         sort,
         t,
       ),
-    [listed, searching, showHidden, text, sizes, sort, t],
+    [listed, searching, searchesInside, showHidden, text, sizes, sort, t],
   );
   /** What the bar under a row is a share of. */
   const whole = useMemo(() => {
@@ -209,7 +231,7 @@ export function FolderBrowser({
   }, [listed, searching, sizes]);
   const widths = parseFolderWidths(folderWidthsPreference.use());
   // Lists of files alone have nothing to count.
-  const showFiles = !searching || view === 'all' || view === 'artifacts';
+  const showFiles = !searchesInside && (!searching || view === 'all' || view === 'artifacts');
   const columns: ResizableFolderColumn[] = [
     ...(showFiles ? (['files'] as const) : []),
     'size',
@@ -217,15 +239,17 @@ export function FolderBrowser({
     'kind',
   ];
   const fixedWidths = columns.map((column) => widths[column]);
-  const error = openError ?? (searching ? (readError ?? search.error) : browser.error);
+  const error =
+    openError ??
+    (searchesInside ? inside.error : searching ? (readError ?? search.error) : browser.error);
   const trashing = trash.pending;
   const notice = searching && explored ? gapNotice(explored.exploration, t) : null;
+  const searchLabel = t(
+    searching ? 'Search names' : canSearchInside ? 'Find in this folder' : 'Filter by name',
+  );
   const status = statusLabel();
   useEffect(() => onStatus?.(status), [onStatus, status]);
   useEffect(() => () => onStatus?.(null), [onStatus]);
-  // Runs once: the name is part of this page's own state from here on.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => onSearchTaken?.(), []);
 
   /** The item is in this list again, wherever it was put back from. */
   function followPutBack() {
@@ -244,16 +268,10 @@ export function FolderBrowser({
     }
   }
 
-  async function openInApplication(entry: FolderEntry) {
+  async function openListed(entry: FolderEntry) {
     try {
       setOpenError(null);
-      if ((await openFile(entry.path)) === 'revealed') {
-        showToast(
-          t('{name} could run a program when opened. It is shown in its folder instead.', {
-            name: entry.name,
-          }),
-        );
-      }
+      await openInApplication(entry.path, t);
     } catch (invokeError) {
       setOpenError(String(invokeError));
     }
@@ -296,6 +314,29 @@ export function FolderBrowser({
     />
   );
 
+  const itemProps = (entry: FolderEntry | FoundEntry) => ({
+    entry,
+    sizes,
+    measuring: browser.measuring && !searchesInside,
+    busy,
+    location: path === null ? entry.path : 'location' in entry ? entry.location : '',
+    tone: view === 'files' ? ('large' as const) : undefined,
+    onOpen: () => void open(entry.path),
+    onOpenFile: () => void openListed(entry),
+    onReviewRelated,
+    trashBlocked: busy || trashing !== null,
+    // A saved workspace is more than one item in a list.
+    onTrash: path === null ? undefined : () => void trash.move(entry),
+  });
+  const more =
+    entries.length > limit ? (
+      <Button variant="ghost" size="sm" onClick={() => setLimit(limit + ROW_LIMIT)}>
+        {t('Show {count} more', {
+          count: formatCount(Math.min(ROW_LIMIT, entries.length - limit)),
+        })}
+      </Button>
+    ) : null;
+
   return (
     <>
       {toolbar(
@@ -306,11 +347,32 @@ export function FolderBrowser({
               value={text}
               onChange={(event) => setText(event.currentTarget.value)}
               data-view-search
-              placeholder={t(searching ? 'Search names' : 'Filter by name')}
-              aria-label={t(searching ? 'Search names' : 'Filter by name')}
+              placeholder={searchLabel}
+              aria-label={searchLabel}
               spellCheck={false}
             />
           </label>
+          {tiles ? (
+            <select
+              className="folder-sort"
+              aria-label={t('Sort by')}
+              value={sort.column}
+              onChange={(event) => handleSort(event.currentTarget.value as FolderSortColumn)}
+            >
+              {sortColumns
+                .filter(({ id }) => id !== 'files' || showFiles)
+                .map(({ id, label }) => (
+                  <option key={id} value={id}>
+                    {t(label)}
+                  </option>
+                ))}
+            </select>
+          ) : null}
+          <IconButton
+            label={t(layout === 'icons' ? 'View as list' : 'View as icons')}
+            icon={layout === 'icons' ? <ListViewIcon /> : <IconViewIcon />}
+            onClick={() => folderLayoutPreference.set(layout === 'icons' ? 'list' : 'icons')}
+          />
           <IconButton
             label={t('Show hidden items')}
             icon={showHidden ? <VisibleIcon /> : <HiddenIcon />}
@@ -322,13 +384,17 @@ export function FolderBrowser({
               label={t('Stop')}
               icon={<StopIcon />}
               disabled={searching && reading?.stopping}
-              onClick={searching ? explorations.stop : browser.stop}
+              onClick={searchesInside ? inside.stop : searching ? explorations.stop : browser.stop}
             />
           ) : (
             <IconButton
               label={t('Refresh')}
               icon={<RefreshIcon />}
               onClick={() => {
+                if (searchesInside) {
+                  inside.again();
+                  return;
+                }
                 // What is known from before is no longer good enough.
                 explorations.clear();
                 browser.refresh();
@@ -337,6 +403,29 @@ export function FolderBrowser({
           )}
         </>,
       )}
+      {canSearchInside && text.trim() ? (
+        <div className="workspace-toolbar">
+          <div className="workspace-filters" role="group" aria-label={t('Where to look')}>
+            {scopes.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                className={`filter-pill${id === scope ? ' filter-pill-active' : ''}`}
+                aria-pressed={id === scope}
+                onClick={() => setScope(id)}
+              >
+                {t(label)}
+              </button>
+            ))}
+          </div>
+          {searchesInside ? (
+            <span className="muted-copy">
+              {t('Generated folders such as node_modules, and .git, are not searched.')}{' '}
+              {inside.result ? searchGaps(inside.result, t) : null}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
       {searching ? (
         <div className="workspace-toolbar">
           <div className="workspace-toolbar-right">
@@ -411,7 +500,19 @@ export function FolderBrowser({
           </StatusBanner>
         </div>
       ) : null}
-      {!searching && listing?.unreadable ? (
+      {searchesInside && (inside.result?.limited || inside.result?.cancelled) ? (
+        <div className="workspace-banner-wrap">
+          <StatusBanner tone="warning" role="status">
+            {t(
+              inside.result.limited
+                ? 'Only the first {count} matches are listed. A longer text finds fewer.'
+                : 'The search was stopped. There can be more matches.',
+              { count: formatCount(inside.result.matches.length) },
+            )}
+          </StatusBanner>
+        </div>
+      ) : null}
+      {!searching && !searchesInside && listing?.unreadable ? (
         <div className="workspace-banner-wrap">
           <StatusBanner tone="warning">
             {t('{count} items could not be read.', { count: formatCount(listing.unreadable) })}
@@ -419,6 +520,14 @@ export function FolderBrowser({
         </div>
       ) : null}
 
+      {searchesInside && !listed && !error ? (
+        <div className="empty-state" role="status">
+          <div className="empty-state-icon">
+            <SearchIcon />
+          </div>
+          <p>{t('Searching…')}</p>
+        </div>
+      ) : null}
       {searching && !listed && !error ? (
         <div className="empty-state">
           <div className="empty-state-icon">
@@ -432,11 +541,27 @@ export function FolderBrowser({
         <EmptyState
           icon={<FolderIcon />}
           message={
-            searching || listed.length ? 'No items match the filter.' : 'This folder is empty.'
+            searchesInside
+              ? inside.result?.cancelled
+                ? 'Nothing was found before the search was stopped.'
+                : 'Nothing was found.'
+              : searching || listed.length
+                ? 'No items match the filter.'
+                : 'This folder is empty.'
           }
         />
       ) : null}
-      {entries.length ? (
+      {entries.length && tiles ? (
+        <div className="folder-tiles">
+          <div role="list" aria-label={t('Folder contents')}>
+            {entries.slice(0, limit).map((entry) => (
+              <FolderTile key={entry.path} {...itemProps(entry)} />
+            ))}
+          </div>
+          {more}
+        </div>
+      ) : null}
+      {entries.length && !tiles ? (
         <div
           className="workspace-table"
           role="table"
@@ -460,32 +585,14 @@ export function FolderBrowser({
             {entries.slice(0, limit).map((entry) => (
               <FolderRow
                 key={entry.path}
-                entry={entry}
-                sizes={sizes}
-                measuring={browser.measuring}
+                {...itemProps(entry)}
                 showFiles={showFiles}
-                busy={busy}
-                location={
-                  path === null ? entry.path : 'location' in entry ? entry.location : ''
-                }
-                tone={view === 'files' ? 'large' : undefined}
-                share={whole ? (entryBytes(entry, sizes) ?? 0) / whole : 0}
-                onOpen={() => void open(entry.path)}
-                onOpenFile={() => void openInApplication(entry)}
-                onReviewRelated={onReviewRelated}
-                trashBlocked={busy || trashing !== null}
-                // A saved workspace is more than one item in a list.
-                onTrash={path === null ? undefined : () => void trash.move(entry)}
+                share={whole && !searchesInside ? (entryBytes(entry, sizes) ?? 0) / whole : 0}
+                searched={text}
               />
             ))}
           </div>
-          {entries.length > limit ? (
-            <Button variant="ghost" size="sm" onClick={() => setLimit(limit + ROW_LIMIT)}>
-              {t('Show {count} more', {
-                count: formatCount(Math.min(ROW_LIMIT, entries.length - limit)),
-              })}
-            </Button>
-          ) : null}
+          {more}
         </div>
       ) : null}
       {/* Below the list, so that no row moves under the pointer. */}
@@ -532,6 +639,11 @@ export function FolderBrowser({
   );
 
   function statusLabel() {
+    if (searchesInside) {
+      return listed
+        ? t('{count} found', { count: formatCount(entries.length) })
+        : t(error ? 'Unavailable' : 'Searching…');
+    }
     if (searching && reading?.progress) {
       const { files, logicalBytes } = reading.progress;
       return `${t('{count} files', { count: formatCount(files) })} · ${formatBytes(logicalBytes)}`;
@@ -569,195 +681,4 @@ export function FolderBrowser({
       .filter(Boolean)
       .join(' · ');
   }
-}
-
-function FolderRow({
-  entry,
-  sizes,
-  measuring,
-  showFiles,
-  busy,
-  location,
-  tone,
-  share,
-  onOpen,
-  onOpenFile,
-  onReviewRelated,
-  trashBlocked,
-  onTrash,
-}: {
-  entry: FolderEntry | FoundEntry;
-  sizes: FolderSizes;
-  measuring: boolean;
-  showFiles: boolean;
-  busy: boolean;
-  /** Where the entry is, when that is not the open folder itself. */
-  location: string;
-  /** Color of a file that is neither an installer nor an archive. */
-  tone?: 'large';
-  /** Between 0 and 1. */
-  share: number;
-  onOpen: () => void;
-  onOpenFile: () => void;
-  onReviewRelated?: (path: string) => void;
-  trashBlocked: boolean;
-  onTrash?: () => void;
-}) {
-  const t = useTranslate();
-  const canOpen = entry.kind === 'directory' && entry.unmeasured !== 'unavailable';
-  const opensFile = entry.kind === 'file' && entry.unmeasured !== 'unavailable';
-  const { label } = entry;
-  const packed = label === 'installer' || label === 'archive';
-  const name = (
-    <>
-      <strong>{entry.name}</strong>
-      {location ? <small>{location}</small> : null}
-    </>
-  );
-
-  return (
-    <div className={`result-row folder-row${entry.hidden ? ' folder-row-hidden' : ''}`} role="row">
-      <span className="folder-name" role="cell" title={opensFile ? undefined : entry.path}>
-        {entry.kind === 'directory' ? (
-          <FolderArt small tone={label === 'projectArtifact' ? 'artifact' : undefined} />
-        ) : (
-          <FileArt small tone={packed ? 'archive' : tone} />
-        )}
-        {canOpen ? (
-          <button
-            type="button"
-            className="scope-open"
-            disabled={busy}
-            aria-label={t('Open {name}', { name: entry.name })}
-            onClick={onOpen}
-          >
-            {name}
-          </button>
-        ) : opensFile ? (
-          <FileName entry={entry} onOpen={onOpenFile}>
-            {name}
-          </FileName>
-        ) : (
-          <span className="scope-open">{name}</span>
-        )}
-        {entry.hidden ? <span className="visually-hidden">{t('Hidden')}</span> : null}
-      </span>
-      {showFiles ? (
-        <span
-          className={`result-files${entryFiles(entry, sizes) === null ? ' result-size-unknown' : ''}`}
-          role="cell"
-          title={entryFilesLabel(entry, sizes)}
-        >
-          {entryFilesLabel(entry, sizes)}
-        </span>
-      ) : null}
-      <span
-        className={`result-size${entryBytes(entry, sizes) === null ? ' result-size-unknown' : ''}`}
-        role="cell"
-      >
-        {entrySizeLabel(entry, sizes, measuring, t)}
-      </span>
-      <span className="result-modified" role="cell" title={formatDate(entry.modifiedMs, t)}>
-        {formatDateShort(entry.modifiedMs, t)}
-      </span>
-      <span className="result-kind" role="cell" title={entryKindTitle(entry, t)}>
-        {entryKindLabel(entry, t)}
-      </span>
-      <span className="folder-actions" role="cell">
-        <PathActions path={entry.path} onReviewRelated={onReviewRelated} disabled={busy}>
-          {onTrash && (entry.kind === 'directory' || entry.kind === 'file') ? (
-            <IconButton
-              label={t('Move to Trash')}
-              about={entry.path}
-              icon={<TrashIcon />}
-              disabled={trashBlocked}
-              onClick={(event) => {
-                // The second press of a double click could meet the next row.
-                if (event.detail < 2) {
-                  onTrash();
-                }
-              }}
-            />
-          ) : null}
-        </PathActions>
-      </span>
-      <span className="folder-share" aria-hidden="true">
-        <span style={{ width: `${Math.min(100, share * 100)}%` }} />
-      </span>
-    </div>
-  );
-}
-
-/** Opens the file, and says on hover which application does that. */
-function FileName({
-  entry,
-  onOpen,
-  children,
-}: {
-  entry: FolderEntry;
-  onOpen: () => void;
-  children: ReactNode;
-}) {
-  const t = useTranslate();
-  const ref = useRef<HTMLButtonElement>(null);
-  const tooltip = useTooltip(ref);
-  const [opener, setOpener] = useState<FileOpener | null>(null);
-  useEffect(() => {
-    if (!tooltip.open) {
-      return;
-    }
-    let current = true;
-    // Asked each time, since the application can be changed in between.
-    fileOpener(entry.path).then(
-      (answer) => current && setOpener(answer),
-      () => undefined,
-    );
-    return () => {
-      current = false;
-    };
-  }, [tooltip.open, entry.path]);
-
-  const action = !opener
-    ? null
-    : opener.runs
-      ? `${t(revealLabel())} · ${t('Opening it could run a program')}`
-      : opener.application
-        ? t('Open with {application}', { application: opener.application })
-        : t('Open with the default application');
-
-  return (
-    <>
-      <button
-        ref={ref}
-        type="button"
-        className="scope-open"
-        aria-label={t('Open {name}', { name: entry.name })}
-        aria-description={action ?? undefined}
-        onPointerEnter={tooltip.showLater}
-        onPointerLeave={tooltip.hide}
-        onPointerDown={tooltip.hide}
-        onFocus={(event) => event.currentTarget.matches(':focus-visible') && tooltip.show()}
-        onBlur={tooltip.hide}
-        onClick={(event) => {
-          // A double click opens it once.
-          if (event.detail < 2) {
-            onOpen();
-          }
-        }}
-      >
-        {children}
-      </button>
-      {tooltip.open ? (
-        <Tooltip
-          trigger={ref}
-          label={
-            <>
-              {action}
-              <small>{entry.path}</small>
-            </>
-          }
-        />
-      ) : null}
-    </>
-  );
 }

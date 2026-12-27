@@ -297,6 +297,11 @@
   border-radius: 9999px;
 }
 
+/* Korean breaks between words. A path without spaces still breaks where it must. */
+:root:lang(ko) {
+  word-break: keep-all;
+}
+
 /* ── Shared Buttons ─────────────────────────────────────────── */
 
 .ui-btn {
@@ -588,6 +593,20 @@
   transition: background-color 120ms ease, color 120ms ease;
 }
 
+.sidebar-palette {
+  width: auto;
+  flex: 0 0 auto;
+  margin: 8px 8px 0;
+  border: 1px solid var(--border-default);
+}
+
+.sidebar-palette kbd {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 11px;
+}
+
 .sidebar-item:hover {
   background: var(--surface-hover);
   color: var(--text-primary);
@@ -637,16 +656,12 @@
   background: var(--surface-base);
 }
 
-.topbar-left,
-.topbar-right {
+.topbar-left {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 8px;
   min-width: 0;
-}
-
-.topbar-left {
-  flex: 1;
 }
 
 .path-combobox {
@@ -655,7 +670,6 @@
   flex: 1 1 auto;
   align-items: center;
   gap: 4px;
-  max-width: 520px;
   min-width: 160px;
 }
 
@@ -1142,61 +1156,6 @@
   line-height: 1.45;
 }
 
-/* Flat hairline summary strip (replaces decorative stat cards) */
-.summary-strip {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  border: 1px solid var(--border-subtle);
-  border-radius: 6px;
-  background: var(--surface-subtle);
-  overflow: hidden;
-}
-
-.summary-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  padding: 10px 14px;
-  border-right: 1px solid var(--border-subtle);
-}
-
-.summary-cell:last-child {
-  border-right: 0;
-}
-
-.summary-cell-label {
-  color: var(--text-muted);
-  font-size: 11px;
-  font-weight: 500;
-}
-
-.summary-cell-value {
-  overflow: hidden;
-  color: var(--text-primary);
-  font-size: 16px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.015em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.summary-cell-value-muted {
-  color: var(--text-muted);
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.summary-cell-detail {
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* The few numbers of a result, in one line of text. */
 .summary-line {
   padding-left: 4px;
@@ -1225,14 +1184,16 @@
 
 /* Key-value metadata grids */
 .kv-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 8px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
   margin: 0;
 }
 
+/* As wide as its text, so that a sentence breaks only at the edge of the page. */
 .kv-item {
-  min-width: 0;
+  min-width: min(120px, 100%);
+  max-width: 100%;
 }
 
 .kv-item dt {
@@ -1249,93 +1210,6 @@
 }
 
 /* Expandable disclosure list (Security, Dependencies, Integrity) */
-.disclosure-list {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--border-subtle);
-  border-radius: 6px;
-  background: var(--surface-base);
-  overflow: hidden;
-}
-
-.disclosure-item {
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.disclosure-item:last-child {
-  border-bottom: 0;
-}
-
-.disclosure-summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 9px 12px;
-  list-style: none;
-  cursor: pointer;
-  transition: background-color 120ms ease;
-}
-
-.disclosure-summary::-webkit-details-marker {
-  display: none;
-}
-
-.disclosure-summary:hover {
-  background: var(--surface-hover);
-}
-
-.disclosure-summary-main {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-  flex: 1;
-}
-
-.disclosure-summary-main strong {
-  color: var(--text-primary);
-  font-size: 13px;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.disclosure-summary-sub {
-  color: var(--text-muted);
-  font-size: 12px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.disclosure-summary-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 0 auto;
-}
-
-.disclosure-chevron {
-  color: var(--text-muted);
-  font-size: 12px;
-  transition: transform 120ms ease;
-}
-
-.disclosure-item[open] > .disclosure-summary .disclosure-chevron {
-  transform: rotate(90deg);
-}
-
-.disclosure-body {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 10px 12px 12px;
-  border-top: 1px solid var(--border-subtle);
-  background: var(--surface-subtle);
-}
-
 .evidence-code {
   display: block;
   padding: 6px 8px;
@@ -1346,8 +1220,11 @@
   font-family: var(--font-mono);
   font-size: 11px;
   line-height: 1.45;
-  overflow-x: auto;
-  word-break: break-all;
+  max-height: 320px;
+  overflow: auto;
+  /* A script keeps its lines. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* ── Items shown as pictures, as in a file manager ──────────── */
@@ -2173,7 +2050,7 @@ button.disk-part:focus-visible {
 /* Two classes, so the artifact columns in the media queries do not apply. */
 .result-row.folder-row {
   grid-template-columns: minmax(150px, 1fr) var(--fixed-columns);
-  gap: var(--column-gap);
+  gap: 0 var(--column-gap);
   min-width: calc(150px + var(--fixed-width) + 32px);
   cursor: default;
 }
@@ -2286,6 +2163,115 @@ button.disk-part:focus-visible {
 
 .trash-bar > .icon-button {
   margin-left: auto;
+}
+
+/* The line of a file that matches, below its name. */
+.found-line {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 1px 0 5px 26px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.found-line-number,
+.found-line small {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.found-line code {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.found-line mark {
+  border-radius: 2px;
+  background: var(--status-warning-bg);
+  color: var(--status-warning-fg);
+  font-weight: 600;
+}
+
+.folder-tiles {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 16px;
+}
+
+.folder-tiles > [role='list'] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+  gap: 4px;
+}
+
+.folder-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 6px;
+  border-radius: 8px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 124px;
+}
+
+.folder-tile:hover {
+  background: var(--surface-hover);
+}
+
+.folder-tile-name {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  color: var(--text-primary);
+  font-size: 12px;
+  text-align: center;
+}
+
+.folder-tile-name strong {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.folder-tile small {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Below the name, over the size. */
+.folder-tile > .folder-actions {
+  inset: auto 0 1px;
+  justify-content: center;
+  padding: 0;
+  border-radius: 0 0 8px 8px;
+}
+
+.folder-tile:hover > .folder-actions {
+  opacity: 1;
 }
 
 /* Only the row in use shows its actions. The keyboard reaches all of them.
@@ -2631,58 +2617,6 @@ button.disk-part:focus-visible {
 
 /* ── Dependencies View ──────────────────────────────────────── */
 
-.dependency-report-list {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.dependency-report {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 6px;
-  background: var(--surface-base);
-}
-
-.dependency-report-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.dependency-report-header h2 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.dependency-inline-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.dependency-category-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 8px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 4px;
-  background: var(--surface-subtle);
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-
-.dependency-category-chip strong {
-  color: var(--text-primary);
-  font-variant-numeric: tabular-nums;
-}
-
 .dependency-entry-list {
   max-height: 260px;
   overflow: auto;
@@ -2862,6 +2796,10 @@ button.disk-part:focus-visible {
 }
 
 /* The explanation of the target is read in full, unlike paths. */
+.related-target .title-with-hint {
+  margin-bottom: 2px;
+}
+
 .scope-open small.related-target-detail {
   overflow: visible;
   white-space: normal;
@@ -2986,6 +2924,14 @@ button.disk-part:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+/* A path with what can be done with it. */
+.path-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
 }
 
 .explorer-toolbar {
@@ -3164,6 +3110,7 @@ button.disk-part:focus-visible {
 }
 
 .settings-view > * {
+  align-self: center;
   width: 100%;
   max-width: 720px;
 }
@@ -3415,6 +3362,11 @@ button.disk-part:focus-visible {
   font-size: 12px;
 }
 
+/* Without a value at the end, the text reaches the edge of the list. */
+.review-row:not(:has(> .review-row-meta)) > .review-row-main {
+  padding-right: 14px;
+}
+
 .review-row-plain {
   display: grid;
   align-content: center;
@@ -3486,14 +3438,33 @@ button.disk-part:focus-visible {
 
 .review-row-details {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   padding: 4px 0 12px 18px;
   color: var(--text-secondary);
 }
 
 /* A path is long, and is read as a whole. */
-.review-row-details .kv-item:has(> .mono) {
-  grid-column: 1 / -1;
+.review-row-details .kv-item:has(> :is(.mono, .path-line)) {
+  flex-basis: 100%;
+}
+
+/* A titled list inside an open row. */
+.row-part {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.row-part h3 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.review-row-plain ~ .review-row-footer {
+  padding-left: 0;
 }
 
 .review-row-details p,
@@ -3616,7 +3587,7 @@ button.disk-part:focus-visible {
 
 .lockfile-row {
   display: grid;
-  grid-template-columns: minmax(150px, 1.6fr) 100px 108px;
+  grid-template-columns: minmax(150px, 1.6fr) 100px 108px 104px;
   align-items: center;
   gap: 10px;
   padding: 7px 12px;
@@ -3762,7 +3733,7 @@ button.disk-part:focus-visible {
 
 .history-row {
   display: grid;
-  grid-template-columns: 124px 96px minmax(110px, 1fr) minmax(160px, 1.5fr) 112px 20px;
+  grid-template-columns: 146px 74px minmax(110px, 1fr) minmax(160px, 1.5fr) 112px 20px;
   align-items: center;
   gap: 10px;
   min-width: 704px;
@@ -3981,14 +3952,15 @@ button.cleanup-row:hover {
 .artifact-change-table {
   border: 1px solid var(--border-subtle);
   border-radius: 6px;
-  overflow: hidden;
+  overflow-x: auto;
 }
 
 .artifact-change-row {
   display: grid;
-  grid-template-columns: minmax(140px, 1.5fr) 114px 82px 82px 160px;
+  grid-template-columns: minmax(110px, 1fr) 96px 64px 64px 134px;
   align-items: center;
   gap: 10px;
+  min-width: 528px;
   padding: 7px 10px;
   border-bottom: 1px solid var(--border-subtle);
   background: var(--surface-base);
@@ -4382,6 +4354,7 @@ details.lookup-group {
   }
 
   .sidebar-item-label,
+  .sidebar-palette kbd,
   .sidebar-count {
     display: none;
   }

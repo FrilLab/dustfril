@@ -32,6 +32,12 @@ pub struct RelatedTarget {
     pub bundle_identifier: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
+    /// Its own site, when its metadata names one and proves that it is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub website: Option<String>,
+    /// Its page in the App Store, when it came from there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub store_page: Option<String>,
 }
 
 /// One application found directly in an application folder.

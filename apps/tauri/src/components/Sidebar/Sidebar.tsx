@@ -4,12 +4,14 @@ import {
   CachesIcon,
   HistoryIcon,
   OverviewIcon,
+  SearchIcon,
   SecurityIcon,
   SettingsIcon,
   WorkspaceIcon,
 } from '../icons';
 import type { CategoryConfig, SidebarCategory } from '../../model/categories';
 import { useTranslate } from '../../i18n/language';
+import { shortcutLabel } from '../../lib/platform';
 
 export type SidebarEntry = CategoryConfig & {
   count: number | null;
@@ -19,6 +21,8 @@ type SidebarProps = {
   entries: SidebarEntry[];
   activeCategory: SidebarCategory;
   onCategoryChange: (category: SidebarCategory) => void;
+  /** Looks for a page or an action by its name. */
+  onOpenPalette: () => void;
 };
 
 const NAV_ICONS: Record<SidebarCategory, ReactNode> = {
@@ -42,6 +46,17 @@ export function Sidebar(props: SidebarProps) {
           <span className="brand-fril">F</span>
         </span>
       </div>
+
+      <button
+        type="button"
+        className="sidebar-item sidebar-palette"
+        title={`${t('Go to or run')} (${shortcutLabel('K')})`}
+        onClick={props.onOpenPalette}
+      >
+        <SearchIcon />
+        <span className="sidebar-item-label">{t('Go to or run')}</span>
+        <kbd aria-hidden="true">{shortcutLabel('K')}</kbd>
+      </button>
 
       <nav className="sidebar-nav" aria-label={t('Primary navigation')}>
         {props.entries.map((entry) => {

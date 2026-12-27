@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use dustfril_core::{
     api,
-    models::{FolderListing, FolderMeasurement, FolderTotal},
+    models::{FolderListing, FolderMeasurement, FolderSearch, FolderSearchQuery, FolderTotal},
 };
 use tauri::ipc::Channel;
 
@@ -37,6 +37,27 @@ pub(crate) async fn measure_folder(
                 let _ = on_measured.send(measurement);
             },
         ))
+    })
+    .await
+}
+
+/// Looks for a name or a text in everything below a folder.
+#[tauri::command]
+pub(crate) async fn search_folder(
+    path: String,
+    query: FolderSearchQuery,
+    operation_id: String,
+) -> Result<FolderSearch, String> {
+    let operation = Operation::start(operation_id);
+    blocking(move || {
+        let preferences = api::workspaces::load().map_err(|error| error.to_string())?;
+        api::folder::search(
+            &resolve_root(Some(path))?,
+            &query,
+            &preferences.exclusions,
+            &operation.cancellation,
+        )
+        .map_err(|error| error.to_string())
     })
     .await
 }

@@ -1,8 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { CommandLine } from '../../../components/CommandLine';
 import { FolderIcon, PlayIcon } from '../../../components/icons';
-import { IconButton, StopButton } from '../../../components/ui/IconButton';
+import { Hint, IconButton, StopButton } from '../../../components/ui/IconButton';
 import { ExportReport } from '../../../components/ExportReport';
+import { ItemRow } from '../../../components/ItemRow';
+import { PathActions } from '../../../components/PathActions';
+import { FoldSection, SectionHeader } from '../../../components/SectionHeader';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { Dialog } from '../../../components/ui/Dialog';
@@ -16,6 +19,7 @@ import {
   openWebPage,
   runAnalyzer,
 } from '../../../lib/tauri';
+import { pathInProject } from '../../../model/presentation';
 import type {
   AnalyzerOption,
   AnalyzerPlan,
@@ -109,14 +113,15 @@ export function UnusedDependenciesView({
 
   return (
     <section className="view-scroll" aria-labelledby="unused-title">
-      <header className="view-header">
-        <div className="view-header-copy">
+      <header className="view-header scan-header">
+        <div className="title-with-hint">
           <h1 id="unused-title">{t('Possibly unused')}</h1>
-          <p className="view-subtitle">
-            {t(
+          <Hint
+            text={t(
               'Dependencies this project declares but may not use, as reported by an analyzer you installed. DustFril never changes your manifest or lockfile.',
             )}
-          </p>
+          />
+          {root !== workspace ? <span className="view-section-meta mono">{root}</span> : null}
         </div>
         {running ? (
           <StopButton
@@ -135,7 +140,6 @@ export function UnusedDependenciesView({
           />
         )}
       </header>
-      {root !== workspace ? <p className="muted-copy mono">{root}</p> : null}
 
       {error ? (
         <StatusBanner tone="danger" role="alert">
@@ -156,49 +160,62 @@ export function UnusedDependenciesView({
         </p>
       ) : null}
 
-      {options?.map((option) => (
-        <Analyzer
-          key={option.plan?.token ?? option.name}
-          option={option}
-          busy={busy || running !== null}
-          onRun={(plan) => void run(option, plan)}
-        />
-      ))}
+      {options?.length ? (
+        <div className="review-table">
+          {options.map((option) => (
+            <Analyzer
+              key={option.plan?.token ?? option.name}
+              root={root}
+              option={option}
+              busy={busy || running !== null}
+              onRun={(plan) => void run(option, plan)}
+            />
+          ))}
+        </div>
+      ) : null}
 
       {reports.map((report) => (
-        <Findings key={report.analyzer} report={report} />
+        <Findings key={report.analyzer} root={root} report={report} />
       ))}
 
       <section className="view-section" aria-labelledby="unused-meanings">
-        <div className="view-section-header">
-          <h2 id="unused-meanings">{t('Unused can mean three things')}</h2>
+        <SectionHeader id="unused-meanings" title="Unused can mean three things" />
+        <div className="review-table">
+          {meanings.map(({ title, note }) => (
+            <ItemRow
+              key={title}
+              title={<strong>{t(title)}</strong>}
+              footer={<p className="muted-copy">{t(note)}</p>}
+            />
+          ))}
         </div>
-        <ul className="warning-list">
-          <li>
-            <strong>{t('Generated folders of old projects')}</strong>:{' '}
-            {t('They can be created again. Clean them under Artifacts.')}
-          </li>
-          <li>
-            <strong>{t('Shared downloads that no known lockfile records')}</strong>:{' '}
-            {t('They may still be needed elsewhere. See the caches under Cleanup.')}
-          </li>
-          <li>
-            <strong>{t('Declared dependencies your code may not use')}</strong>:{' '}
-            {t(
-              'They are listed here as advice for a code review, not as a way to free space.',
-            )}
-          </li>
-        </ul>
       </section>
     </section>
   );
 }
 
+const meanings = [
+  {
+    title: 'Generated folders of old projects',
+    note: 'They can be created again. Clean them under Artifacts.',
+  },
+  {
+    title: 'Shared downloads that no known lockfile records',
+    note: 'They may still be needed elsewhere. See the caches under Cleanup.',
+  },
+  {
+    title: 'Declared dependencies your code may not use',
+    note: 'They are listed here as advice for a code review, not as a way to free space.',
+  },
+];
+
 function Analyzer({
+  root,
   option,
   busy,
   onRun,
 }: {
+  root: string;
   option: AnalyzerOption;
   busy: boolean;
   onRun: (plan: AnalyzerPlan) => void;
@@ -210,46 +227,49 @@ function Analyzer({
   const { plan } = option;
 
   return (
-    <section className="view-section" aria-label={option.name}>
-      <div className="view-section-header">
-        <h2>{option.name}</h2>
-        <Badge tone="neutral">{t(plan ? 'Installed' : 'Not installed')}</Badge>
-      </div>
-      {plan && !plan.restricted ? (
-        <div className="manual-action">
-          <p className="muted-copy">
-            {t(
-              'DustFril does not run it on this system, because nothing would keep it from the network and your files. If you trust the project, run this yourself:',
-            )}
-          </p>
-          <CommandLine command={option.manualCommand} />
-        </div>
-      ) : plan ? (
-        <IconButton
-          variant="secondary"
-          label={t('Run {name}…', { name: option.name })}
-          icon={<PlayIcon />}
-          disabled={busy}
-          onClick={() => {
-            setTrusted(false);
-            setAsking(true);
-          }}
-        />
-      ) : (
-        <div className="manual-action">
-          <p className="muted-copy">
-            {t('DustFril does not install it. If you have it elsewhere, run this yourself:')}{' '}
-            <Button
-              variant="ghost"
-              size="xs"
-              onClick={() => void openWebPage(option.documentation)}
-            >
-              {t('Official documentation')}
-            </Button>
-          </p>
-          <CommandLine command={option.manualCommand} />
-        </div>
-      )}
+    <>
+      <ItemRow
+        title={<h2>{option.name}</h2>}
+        badges={<Badge tone="neutral">{t(plan ? 'Installed' : 'Not installed')}</Badge>}
+        meta={
+          plan?.restricted ? (
+            <IconButton
+              label={t('Run {name}…', { name: option.name })}
+              icon={<PlayIcon />}
+              disabled={busy}
+              onClick={() => {
+                setTrusted(false);
+                setAsking(true);
+              }}
+            />
+          ) : null
+        }
+        footer={
+          plan?.restricted ? null : (
+            <div className="manual-action">
+              {plan ? (
+                <p className="muted-copy">
+                  {t(
+                    'DustFril does not run it on this system, because nothing would keep it from the network and your files. If you trust the project, run this yourself:',
+                  )}
+                </p>
+              ) : (
+                <p className="muted-copy">
+                  {t('DustFril does not install it. If you have it elsewhere, run this yourself:')}{' '}
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => void openWebPage(option.documentation)}
+                  >
+                    {t('Official documentation')}
+                  </Button>
+                </p>
+              )}
+              <CommandLine command={option.manualCommand} directory={root} />
+            </div>
+          )
+        }
+      />
       {asking && plan?.restricted ? (
         <Dialog labelledBy={titleId} alert onClose={() => setAsking(false)}>
           <h2 id={titleId}>{t('Run {name}?', { name: option.name })}</h2>
@@ -299,44 +319,51 @@ function Analyzer({
           </div>
         </Dialog>
       ) : null}
-    </section>
+    </>
   );
 }
 
-function Findings({ report }: { report: AnalyzerReport }) {
+function Findings({ root, report }: { root: string; report: AnalyzerReport }) {
   const t = useTranslate();
+  const count = report.findings.length;
   return (
-    <section className="view-section" aria-label={t('Possibly unused dependencies')}>
-      <div className="view-section-header">
-        <h2>{t(report.findings.length ? 'Check before you remove' : 'Nothing was reported')}</h2>
-        <span className="view-section-meta">
-          {t('{count} possible', { count: report.findings.length })}
-        </span>
-      </div>
-      <p className="section-caption">
-        {t(
-          'Analyzers miss dynamic imports, plugins named in configuration, programs called from scripts, macros, features, and other platforms. Remove a dependency with your package manager, then build and test.',
-        )}
-      </p>
-      {report.warnings.map((warning) => (
-        <StatusBanner tone="warning" key={warning}>
-          {translateMessage(t, warning)}
-        </StatusBanner>
-      ))}
-      <div className="dependency-change-list">
-        {report.findings.map((finding) => (
-          <div
-            className="dependency-change-row"
-            key={`${finding.manifest}-${finding.table}-${finding.package}`}
-          >
-            <strong className="mono">{finding.package}</strong>
-            <span className="mono">
-              {finding.manifest} · {finding.table}
-            </span>
-          </div>
-        ))}
-      </div>
-      <ExportReport fileName="dustfril-possibly-unused.json" report={report} />
-    </section>
+    <FoldSection
+      id={`unused-${report.analyzer}`}
+      title={count ? 'Check before you remove' : 'Nothing was reported'}
+      rows={count}
+      mark={<ExportReport fileName="dustfril-possibly-unused.json" report={report} />}
+      notice={
+        <>
+          <p className="section-caption">
+            {t(
+              'Analyzers miss dynamic imports, plugins named in configuration, programs called from scripts, macros, features, and other platforms. Remove a dependency with your package manager, then build and test.',
+            )}
+          </p>
+          {report.warnings.map((warning) => (
+            <StatusBanner tone="warning" key={warning}>
+              {translateMessage(t, warning)}
+            </StatusBanner>
+          ))}
+        </>
+      }
+    >
+      {count ? (
+        <div className="review-table">
+          {report.findings.map((finding) => {
+            const manifest = pathInProject(root, finding.manifest);
+            return (
+              <ItemRow
+                key={`${finding.manifest}-${finding.table}-${finding.package}`}
+                title={<strong className="mono">{finding.package}</strong>}
+                facts={[finding.table]}
+                note={<span className="mono">{finding.manifest}</span>}
+                actions={<PathActions path={manifest} openPath={manifest} />}
+                tooltip={manifest}
+              />
+            );
+          })}
+        </div>
+      ) : null}
+    </FoldSection>
   );
 }

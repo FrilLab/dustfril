@@ -3,6 +3,7 @@ import { IconButton } from '../../../components/ui/IconButton';
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
 import { ChevronDownIcon, PlusIcon, UndoIcon } from '../../../components/icons';
 import { ItemRow } from '../../../components/ItemRow';
+import { PathActions } from '../../../components/PathActions';
 import { StoppedNotice } from '../../../components/OperationNotice';
 import { ScanHeader } from '../../../components/ScanHeader';
 import { SummaryLine } from '../../../components/SectionHeader';
@@ -314,6 +315,8 @@ function IntegrityCheckRow({
           ) : null}
         </>
       }
+      // An executable is only shown. Opening it would run it.
+      actions={current ? <PathActions path={current.resolvedPath} /> : null}
     >
       <dl className="kv-grid">
         {/* The path on the row says it already when nothing differs from it. */}
@@ -410,7 +413,7 @@ function SignatureEvidence({ report }: { report?: SignatureReport }) {
           <Evidence label="Team identifier" value={report.teamIdentifier} mono />
         ) : null}
         {report.verificationCode !== undefined ? (
-          <Evidence label="Verification code" value={String(report.verificationCode)} mono />
+          <Evidence label="Verification code" value={String(report.verificationCode)} />
         ) : null}
         {report.verificationMessage ? (
           <Evidence label="Verifier message" value={translateMessage(t, report.verificationMessage)} />

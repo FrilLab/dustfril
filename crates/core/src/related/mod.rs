@@ -11,6 +11,7 @@ mod sidecar;
 mod state;
 #[cfg(test)]
 mod tests;
+pub(crate) mod website;
 
 use std::{
     collections::HashSet,
@@ -118,6 +119,8 @@ fn review_in(
         candidate_id: has_primary.then(|| review.candidates[0].id.clone()),
         bundle_identifier: resolved.bundle_identifier,
         version: resolved.version,
+        website: resolved.website,
+        store_page: resolved.store_page,
     });
     engine.describe(&review);
     Ok(review)
@@ -130,6 +133,8 @@ struct Resolved {
     name: Option<String>,
     bundle_identifier: Option<String>,
     version: Option<String>,
+    website: Option<String>,
+    store_page: Option<String>,
     drafts: Vec<CandidateDraft>,
 }
 
@@ -141,6 +146,8 @@ impl Default for Resolved {
             name: None,
             bundle_identifier: None,
             version: None,
+            website: None,
+            store_page: None,
             drafts: Vec::new(),
         }
     }

@@ -1,12 +1,14 @@
 import { ExportReport } from '../../../components/ExportReport';
+import { ItemRow } from '../../../components/ItemRow';
 import { PathActions } from '../../../components/PathActions';
 import { PackageTable } from '../../../components/PackageTable';
 import { ScanHeader } from '../../../components/ScanHeader';
-import { ScanError } from '../../../components/OperationNotice';
+import { PartialNotice, ScanError } from '../../../components/OperationNotice';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { useTranslate } from '../../../i18n/language';
 import { translateMessage } from '../../../i18n/messages';
 import { formatBytes, formatCount } from '../../../lib/format';
+import { manifestBeside } from '../../../model/presentation';
 import type { DependencyStorage, NodeInstallation } from '../../../types/dependencyStorage';
 import type { CacheScanRequest } from '../../../types/review';
 import type { ReviewScan } from '../hooks/useReviewScan';
@@ -45,6 +47,9 @@ export function DependencyStorageView({
         disabled={busy || !workspaces.length}
         onScan={() => void scan.scan({ workspaces, scope: 'projects' })}
         outdated={outdated}
+        extraAction={
+          storage ? <ExportReport fileName="dustfril-dependencies.json" report={storage} /> : null
+        }
       />
 
       <ScanError error={scan.error} />
@@ -61,15 +66,23 @@ export function DependencyStorageView({
 
       {storage ? (
         <>
-          {storage.warnings.map((warning) => (
-            <StatusBanner tone="warning" role="status" key={warning}>
-              {translateMessage(t, warning)}
-            </StatusBanner>
-          ))}
-          <ExportReport fileName="dustfril-dependencies.json" report={storage} />
-          {storage.installations.map((installation) => (
-            <Installation key={installation.path} installation={installation} />
-          ))}
+          {storage.warnings.length ? (
+            <PartialNotice
+              title={t('Scan completed with a warning')}
+              reasons={storage.warnings.map((warning) => translateMessage(t, warning))}
+            />
+          ) : null}
+          {storage.installations.length ? (
+            <div className="review-table">
+              {storage.installations.map((installation) => (
+                <Installation
+                  key={installation.path}
+                  installation={installation}
+                  open={storage.installations.length === 1}
+                />
+              ))}
+            </div>
+          ) : null}
           {!storage.installations.length ? (
             <p className="muted-copy">{t('No installed Node.js packages were found.')}</p>
           ) : null}
@@ -85,21 +98,22 @@ const lockfileNames: Record<string, string> = {
   BunLock: 'bun.lock',
 };
 
-function Installation({ installation }: { installation: NodeInstallation }) {
+function Installation({ installation, open }: { installation: NodeInstallation; open: boolean }) {
   const t = useTranslate();
   const { footprint, lockfile } = installation;
+  const size = formatBytes(footprint.logicalBytes);
   return (
-    <section className="view-section" aria-label={t('Packages of {project}', { project: installation.project })}>
-      <div className="view-section-header">
-        <h2>{installation.project}</h2>
-        <span className="view-section-meta">
-          {t(installation.partial ? '{size} or more in {count} packages' : '{size} in {count} packages', {
-            size: formatBytes(footprint.logicalBytes),
-            count: formatCount(installation.packageCount),
-          })}
-        </span>
-      </div>
-      <p className="section-caption">
+    <ItemRow
+      open={open}
+      title={<h2>{installation.project}</h2>}
+      facts={[t('{count} packages', { count: formatCount(installation.packageCount) })]}
+      note={<span className="mono">{installation.path}</span>}
+      meta={installation.partial ? t('{size} or more', { size }) : size}
+      actions={
+        <PathActions path={installation.path} openPath={manifestBeside(installation.path)} />
+      }
+    >
+      <p>
         {[
           lockfile.state === 'compared'
             ? t(
@@ -132,7 +146,6 @@ function Installation({ installation }: { installation: NodeInstallation }) {
           .filter(Boolean)
           .join(' ')}
       </p>
-      <PathActions path={installation.path} />
       <PackageTable
         label={t('Largest packages of {project}', { project: installation.project })}
         packages={installation.packages}
@@ -146,14 +159,12 @@ function Installation({ installation }: { installation: NodeInstallation }) {
         </p>
       ) : null}
       {installation.duplicates.length ? (
-        <details className="disclosure-item">
-          <summary className="disclosure-summary">
-            <span className="disclosure-summary-main">
-              <strong>{t('Packages installed more than once')}</strong>
-            </span>
-            <span className="view-section-meta">{formatCount(installation.duplicates.length)}</span>
-          </summary>
-          <div className="disclosure-body dependency-change-list">
+        <div className="row-part">
+          <h3>
+            {t('Packages installed more than once')}{' '}
+            <span className="fold-count">{formatCount(installation.duplicates.length)}</span>
+          </h3>
+          <div className="dependency-change-list">
             {installation.duplicates.map((duplicate) => (
               <div className="dependency-change-row" key={duplicate.name}>
                 <strong className="mono">{duplicate.name}</strong>
@@ -165,8 +176,8 @@ function Installation({ installation }: { installation: NodeInstallation }) {
               </div>
             ))}
           </div>
-        </details>
+        </div>
       ) : null}
-    </section>
+    </ItemRow>
   );
 }

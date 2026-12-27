@@ -220,7 +220,7 @@ lockfile. The scan never runs detected commands,
 invokes a package manager, contacts the network, or modifies project files.
 
 DustFril can also look up known vulnerabilities (CVE, GHSA, RustSec). Only
-**Query Vulnerability DB (OSV)** in the desktop app and
+**Security > Known Vulnerabilities** in the desktop app and
 `security vulnerabilities --online` do this. The app first shows the exact list,
 where scopes can be left out; `--list` prints it without using the network. A
 lookup sends the ecosystem, name, and exact version of the listed packages to
@@ -323,7 +323,7 @@ comparison as unavailable instead of presenting a misleading new baseline.
 | Overview | Volume capacity, everything that can be removed, last results, saved workspaces, kept and excluded folders, low-space warnings |
 | Workspace | Contents and largest items of the open folder, opening files with their application, build output of your projects, reasons, facts about each project, goal selection, and cleanup. Installed size, caches, inventory, and possibly unused dependencies of those projects |
 | Cleanup | For the whole computer: tool caches, crates and global packages, leftovers of removed applications and deleting applications (macOS), related files, Docker, models and browsers, old files |
-| Security | Supply chain, GitHub Actions, developer environment, and executable integrity, one by one or with **Run all checks** |
+| Security | Supply chain, GitHub Actions, developer environment, and executable integrity, one by one or with **Run all checks**. Known vulnerabilities are checked on their own, because that asks OSV.dev |
 | History | Past scans and cleanups, putting items back from the Trash, and artifact sizes over time |
 
 Every page, explanation, and date is available in English, Korean, and Japanese.

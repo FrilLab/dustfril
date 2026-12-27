@@ -20,13 +20,20 @@ import { StatusBanner } from '../ui/StatusBanner';
 
 const cleanupIntents: SearchIntent[] = ['whatIsIt', 'safeToRemove', 'howToClean', 'afterRemoval'];
 
+export type WebPage = {
+  label: string;
+  url: string;
+  /** For a page outside the sites that Core knows. */
+  open?: () => Promise<void>;
+};
+
 export type WebSearchTopic = {
   /** Item the search is about. It is only shown, never sent. */
   name: string;
   subject: SearchSubject | null;
   intents?: SearchIntent[];
   /** Official pages, which come before any search. */
-  pages?: { label: string; url: string }[];
+  pages?: WebPage[];
 };
 
 /** One small button for everything that leads to the web. */
@@ -67,10 +74,10 @@ export function WebSearchDialog({
   const trimmed = query.trim();
   const url = searchUrl(trimmed, engine, t.language);
 
-  async function open(address: string) {
+  async function open(address: string, opener = () => openWebPage(address)) {
     try {
       setFailed(false);
-      await openWebPage(address);
+      await opener();
       return true;
     } catch {
       setFailed(true);
@@ -98,10 +105,11 @@ export function WebSearchDialog({
               variant="secondary"
               size="sm"
               title={page.url}
-              onClick={() => void open(page.url)}
+              onClick={() => void open(page.url, page.open)}
             >
               <BookIcon />
-              {t(page.label)}
+              {t(page.label)}{' '}
+              {page.open ? <span className="mono">{new URL(page.url).host}</span> : null}
             </Button>
           ))}
         </div>

@@ -1,6 +1,6 @@
 import { useState, type ComponentProps } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   cancelOperation,
   exploreFolder,
@@ -14,12 +14,14 @@ import {
   putBackFromTrash,
   reviewRelated,
   searchExplored,
+  searchFolder,
 } from '../../../lib/tauri';
 import type { Exploration, ExplorerEntry } from '../../../types/explorer';
-import type { FolderEntry, FolderMeasurement, FolderTotal } from '../../../types/folder';
+import type { FolderEntry, FolderMeasurement, FolderSearch, FolderTotal } from '../../../types/folder';
 import type { RelatedTarget, Review, ReviewPlan } from '../../../types/review';
 import type { StorageFootprint } from '../../../types/workflow';
 import type { FolderSubView } from '../../../model/categories';
+import { folderLayoutPreference } from '../../../model/folder';
 import { useExplorations } from '../hooks/useExplorations';
 import { reviewCandidate } from '../../../test/review';
 import { ToastMessage } from '../../../components/ToastMessage';
@@ -38,6 +40,7 @@ vi.mock('../../../lib/tauri', () => ({
   putBackFromTrash: vi.fn(),
   reviewRelated: vi.fn(),
   searchExplored: vi.fn(),
+  searchFolder: vi.fn(),
 }));
 
 const entry = (name: string, overrides: Partial<FolderEntry> = {}): FolderEntry => ({
@@ -185,7 +188,7 @@ describe('FolderBrowser', () => {
     expect(screen.queryByText('.cache')).not.toBeInTheDocument();
     expect(screen.getByText('projects')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Filter by name' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Find in this folder' }), {
       target: { value: 'NOTES' },
     });
     expect(rowNames()).toEqual(['notes.txt']);
@@ -443,19 +446,18 @@ describe('FolderBrowser', () => {
     vi.mocked(searchExplored).mockImplementation((_id, { text }) =>
       Promise.resolve([found(`/real/home/${stored}`)].filter(({ name }) => name.includes(text))),
     );
-    const onSearchTaken = vi.fn();
     render(
       <FolderBrowser
         path="/home"
         busy={false}
         onOpen={vi.fn()}
         start="all"
-        initialSearch="사진"
-        onSearchTaken={onSearchTaken}
       />,
     );
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Search names' }), {
+      target: { value: '사진' },
+    });
     await waitFor(() => expect(rowNames()).toEqual([stored]));
-    expect(onSearchTaken).toHaveBeenCalledTimes(1);
   });
 
   it('keeps what was read while another page is open, and until the disk changes', async () => {
@@ -602,6 +604,167 @@ describe('FolderBrowser', () => {
     rerender(<FolderBrowser path="/home/b" busy={false} onOpen={vi.fn()} />);
     expect(cancelOperation).toHaveBeenCalledWith(operation(0));
     expect(vi.mocked(exploreFolder).mock.calls[1][0]).toBe('/home/b');
+  });
+});
+
+const searched = (overrides: Partial<FolderSearch> = {}): FolderSearch => ({
+  path: '/home',
+  matches: [],
+  limited: false,
+  unreadable: 0,
+  large: 0,
+  inCloud: 0,
+  leftOut: 0,
+  cancelled: false,
+  ...overrides,
+});
+
+describe('looking for something below the folder', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(listFolder).mockResolvedValue({
+      path: '/home',
+      parent: '/',
+      entries: [entry('projects')],
+      unreadable: 0,
+    });
+    vi.mocked(measureFolder).mockReturnValue(new Promise(() => undefined));
+    vi.mocked(cancelOperation).mockResolvedValue(true);
+    vi.mocked(listExploredFolder).mockRejectedValue('not kept');
+  });
+
+  const type = (value: string) =>
+    fireEvent.change(screen.getByRole('textbox', { name: 'Find in this folder' }), {
+      target: { value },
+    });
+
+  it('shows the line of a file that matches, and what was not searched', async () => {
+    vi.mocked(searchFolder).mockResolvedValue(
+      searched({
+        matches: [
+          {
+            entry: entry('app.ts', { path: '/home/projects/web/app.ts', kind: 'file', sizeBytes: 9 }),
+            line: { number: 12, text: 'const Token = read();', count: 3 },
+          },
+        ],
+        large: 2,
+      }),
+    );
+    render(<FolderBrowser path="/home" busy={false} onOpen={vi.fn()} />);
+    await screen.findByText('projects');
+    // Nothing is read below the folder until it is asked for.
+    expect(screen.queryByRole('button', { name: 'Text in files' })).not.toBeInTheDocument();
+    type('token');
+    expect(searchFolder).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Text in files' }));
+    expect(screen.getByText('Searching…')).toBeInTheDocument();
+    expect(await screen.findByText('app.ts')).toBeInTheDocument();
+    expect(searchFolder).toHaveBeenCalledExactlyOnceWith(
+      '/home',
+      { target: 'contents', texts: ['token'] },
+      expect.any(String),
+    );
+    expect(within(row('app.ts')).getByText('projects/web')).toBeInTheDocument();
+    expect(within(row('app.ts')).getByText('Token').tagName).toBe('MARK');
+    expect(within(row('app.ts')).getByText('2 more lines')).toBeInTheDocument();
+    expect(screen.getByText(/Not searched: 2 files over 10 MB/)).toBeInTheDocument();
+    expect(screen.getByText(/node_modules.*are not searched/)).toBeInTheDocument();
+
+    // Without a text, the folder itself is listed again.
+    type('');
+    expect(rowNames()).toEqual(['projects']);
+  });
+
+  it('asks for both spellings of a Korean name and says when the list is cut', async () => {
+    vi.mocked(searchFolder).mockResolvedValue(
+      searched({ matches: [{ entry: entry('보고서') }], limited: true }),
+    );
+    render(<FolderBrowser path="/home" busy={false} onOpen={vi.fn()} />);
+    await screen.findByText('projects');
+    type('보고');
+    fireEvent.click(screen.getByRole('button', { name: 'Names in subfolders' }));
+
+    expect(await screen.findByText(/Only the first 1 matches/)).toBeInTheDocument();
+    expect(vi.mocked(searchFolder).mock.calls[0][1]).toEqual({
+      target: 'names',
+      texts: ['보고'.normalize('NFC'), '보고'.normalize('NFD')],
+    });
+  });
+
+  it('can be stopped, and does not call that an empty result', async () => {
+    let finishSearch: (result: FolderSearch) => void = () => undefined;
+    vi.mocked(searchFolder).mockImplementation(
+      () => new Promise((resolve) => (finishSearch = resolve)),
+    );
+    render(<FolderBrowser path="/home" busy={false} onOpen={vi.fn()} />);
+    await screen.findByText('projects');
+    type('x');
+    fireEvent.click(screen.getByRole('button', { name: 'Names in subfolders' }));
+    await waitFor(() => expect(searchFolder).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(cancelOperation).toHaveBeenCalledWith(vi.mocked(searchFolder).mock.calls[0][2]);
+
+    await act(async () => finishSearch(searched({ cancelled: true })));
+    expect(screen.getByText(/There can be more matches/)).toBeInTheDocument();
+    expect(
+      screen.getByText('Nothing was found before the search was stopped.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Nothing was found.')).not.toBeInTheDocument();
+  });
+
+  it('ends the search before it when the text changes', async () => {
+    vi.mocked(searchFolder).mockReturnValue(new Promise(() => undefined));
+    render(<FolderBrowser path="/home" busy={false} onOpen={vi.fn()} />);
+    await screen.findByText('projects');
+    type('one');
+    fireEvent.click(screen.getByRole('button', { name: 'Names in subfolders' }));
+    await waitFor(() => expect(searchFolder).toHaveBeenCalledOnce());
+    type('other');
+    expect(cancelOperation).toHaveBeenCalledWith(vi.mocked(searchFolder).mock.calls[0][2]);
+    await waitFor(() => expect(searchFolder).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('the icon view', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(listFolder).mockResolvedValue({
+      path: '/home',
+      parent: '/',
+      entries: [entry('projects'), entry('a.txt', { kind: 'file', sizeBytes: 2048 })],
+      unreadable: 0,
+    });
+    vi.mocked(measureFolder).mockReturnValue(new Promise(() => undefined));
+    vi.mocked(listExploredFolder).mockRejectedValue('not kept');
+  });
+  afterEach(() => folderLayoutPreference.set('list'));
+
+  it('shows the same items with their sizes and actions, and is remembered', async () => {
+    const onOpen = vi.fn().mockResolvedValue(undefined);
+    render(<FolderBrowser path="/home" busy={false} onOpen={onOpen} />);
+    await screen.findByText('projects');
+    fireEvent.click(screen.getByRole('button', { name: 'View as icons' }));
+
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    const names = () =>
+      screen.getAllByRole('listitem').map((item) => item.querySelector('strong')?.textContent);
+    // Unknown sizes come last, and are not zero.
+    expect(names()).toEqual(['a.txt', 'projects']);
+    const [file, folder] = screen.getAllByRole('listitem');
+    expect(within(file).getByText('2.0 KB')).toBeInTheDocument();
+    expect(within(folder).getByText('Measuring…')).toBeInTheDocument();
+    expect(
+      within(file).getByRole('button', { name: 'Move to Trash /home/a.txt' }),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort by' }), {
+      target: { value: 'kind' },
+    });
+    expect(names()).toEqual(['projects', 'a.txt']);
+    expect(folderLayoutPreference.get()).toBe('icons');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open projects' }));
+    await waitFor(() => expect(onOpen).toHaveBeenCalledWith('/home/projects'));
   });
 });
 

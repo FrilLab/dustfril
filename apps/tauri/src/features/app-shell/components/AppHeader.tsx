@@ -1,7 +1,6 @@
-import { SearchIcon, PlayIcon, PlusIcon } from '../../../components/icons';
+import { PlayIcon, PlusIcon } from '../../../components/icons';
 import { IconButton, StopButton } from '../../../components/ui/IconButton';
 import { useTranslate } from '../../../i18n/language';
-import { shortcutLabel } from '../../../lib/platform';
 import { PathCombobox } from './PathCombobox';
 
 type AppHeaderProps = {
@@ -25,7 +24,6 @@ type AppHeaderProps = {
   onBrowse: () => Promise<void>;
   onSaveWorkspace: () => void | Promise<void>;
   onAnalyzeWorkspace: () => void | Promise<void>;
-  onOpenPalette: () => void;
 };
 
 export function AppHeader(props: AppHeaderProps) {
@@ -67,29 +65,20 @@ export function AppHeader(props: AppHeaderProps) {
         ) : null}
       </div>
 
-      <div className="topbar-right">
-        {props.showAnalyzeAction ? (
-          <IconButton
-            variant="primary"
-            label={t(
-              props.analyzing ? 'Analyzing…' : showAll ? 'Analyze All' : 'Analyze Workspace',
-            )}
-            detail={
-              !showAll && props.root && props.root === props.home
-                ? t('The home folder is large. A project folder is faster to analyze.')
-                : undefined
-            }
-            icon={<PlayIcon />}
-            onClick={() => void props.onAnalyzeWorkspace()}
-            disabled={!props.canAnalyze}
-          />
-        ) : null}
+      {props.showAnalyzeAction ? (
         <IconButton
-          label={`${t('Go to or run')} (${shortcutLabel('K')})`}
-          icon={<SearchIcon />}
-          onClick={props.onOpenPalette}
+          variant="primary"
+          label={t(props.analyzing ? 'Analyzing…' : showAll ? 'Analyze All' : 'Analyze Workspace')}
+          detail={
+            !showAll && props.root && props.root === props.home
+              ? t('The home folder is large. A project folder is faster to analyze.')
+              : undefined
+          }
+          icon={<PlayIcon />}
+          onClick={() => void props.onAnalyzeWorkspace()}
+          disabled={!props.canAnalyze}
         />
-      </div>
+      ) : null}
     </header>
   );
 }

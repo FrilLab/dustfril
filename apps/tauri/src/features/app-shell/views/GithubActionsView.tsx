@@ -1,6 +1,7 @@
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
 import { PartialNotice, StoppedNotice } from '../../../components/OperationNotice';
 import { ItemRow } from '../../../components/ItemRow';
+import { PathActions } from '../../../components/PathActions';
 import { ScanHeader } from '../../../components/ScanHeader';
 import { countRows, FoldSection, SummaryLine } from '../../../components/SectionHeader';
 import { Badge } from '../../../components/ui/Badge';
@@ -235,6 +236,7 @@ function WorkflowResults({
                 note={<span className="mono">{workflow.path}</span>}
                 tooltip={workflow.path}
                 meta={countLabel(t, findingCount, '{count} finding', '{count} findings')}
+                actions={<PathActions path={workflow.path} openPath={workflow.path} />}
               />
             );
           })}
@@ -311,6 +313,7 @@ function FindingRow({ finding }: { finding: WorkflowFinding }) {
       ]}
       note={translateMessage(t, finding.reason)}
       meta={<Badge tone={riskBadgeTone(finding.riskLevel)}>{t(finding.riskLevel)}</Badge>}
+      actions={<PathActions path={finding.workflowPath} openPath={finding.workflowPath} />}
     >
       <dl className="kv-grid">
         <div className="kv-item">

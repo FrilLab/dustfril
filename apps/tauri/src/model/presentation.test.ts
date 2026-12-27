@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { parentPath,
-  pathTrail, selectedCandidateBytes } from './presentation';
+import {
+  manifestBeside,
+  pathInProject,
+  parentPath,
+  pathTrail,
+  selectedCandidateBytes,
+} from './presentation';
 import type { CleanupCandidate } from '../types/workflow';
 
 function candidate(path: string, sizeBytes: number): CleanupCandidate {
@@ -57,5 +62,26 @@ describe('pathTrail', () => {
     expect(pathTrail('/Users/me')).toEqual(['/Users', '/Users/me']);
     expect(pathTrail('/')).toEqual(['/']);
     expect(pathTrail('C:\\Users\\me')).toEqual(['C:\\', 'C:\\Users', 'C:\\Users\\me']);
+  });
+});
+
+describe('manifestBeside', () => {
+  it.each([
+    ['/work/web/pnpm-lock.yaml', '/work/web/package.json'],
+    ['/work/tool/Cargo.lock', '/work/tool/Cargo.toml'],
+    ['C:\\work\\web\\bun.lock', 'C:\\work\\web\\package.json'],
+    ['/work/web/package.json', '/work/web/package.json'],
+  ])('finds what to edit for %s', (lockfile, manifest) => {
+    expect(manifestBeside(lockfile)).toBe(manifest);
+  });
+});
+
+describe('pathInProject', () => {
+  it('joins a reported file to its project, and keeps a full path', () => {
+    expect(pathInProject('/work/web/', 'package.json')).toBe('/work/web/package.json');
+    expect(pathInProject('/work', 'crates/a/Cargo.toml')).toBe('/work/crates/a/Cargo.toml');
+    expect(pathInProject('C:\\work', 'package.json')).toBe('C:\\work\\package.json');
+    expect(pathInProject('/work', '/other/Cargo.toml')).toBe('/other/Cargo.toml');
+    expect(pathInProject('C:\\work', 'D:\\other\\Cargo.toml')).toBe('D:\\other\\Cargo.toml');
   });
 });

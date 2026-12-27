@@ -274,7 +274,35 @@ describe('AppShell navigation and workflows', () => {
     expect(analyzeWorkspace).not.toHaveBeenCalled();
   });
 
-  it('opens the related files of an item in the folder view, and searches for its name', async () => {
+  it('goes to a folder of the path at the bottom from any page', async () => {
+    vi.mocked(resolveWorkspacePath).mockImplementation(async (path) => path);
+    vi.mocked(defaultRoot).mockResolvedValueOnce('/Users/me/code/project');
+    render(<AppShell />);
+    await untilReady();
+    const step = (name: string) =>
+      within(screen.getByRole('contentinfo')).getByRole('button', { name });
+    const root = () => screen.getByRole('combobox', { name: 'Workspace' });
+    const folderTab = { name: 'Folder view', selected: true };
+    fireEvent.click(screen.getByRole('button', { name: /^Security/ }));
+
+    // A folder that is gone changes nothing, and says why.
+    vi.mocked(resolveWorkspacePath).mockRejectedValueOnce('Path is not a directory: /Users/me');
+    fireEvent.click(step('me'));
+    expect(await screen.findByText(/not a directory/)).toBeInTheDocument();
+    expect(screen.queryByRole('tab', folderTab)).toBeNull();
+
+    fireEvent.click(step('code'));
+    expect(await screen.findByRole('tab', folderTab)).toBeInTheDocument();
+    expect(resolveWorkspacePath).toHaveBeenLastCalledWith('/Users/me/code');
+    expect(root()).toHaveValue('/Users/me/code');
+
+    // The open folder itself leads to its folder view.
+    fireEvent.click(screen.getByRole('button', { name: /^Security/ }));
+    fireEvent.click(step('code'));
+    expect(await screen.findByRole('tab', folderTab)).toBeInTheDocument();
+  });
+
+  it('opens the related files of an item in the folder view', async () => {
     const root = {
       name: 'workspace',
       path: '/workspace',
@@ -318,7 +346,9 @@ describe('AppShell navigation and workflows', () => {
       await screen.findByRole('button', { name: 'Review related files /workspace/old' }),
     );
 
-    expect(await screen.findByText('Nothing outside it is listed.')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Nothing outside it is listed.' }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Related Files' })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -328,19 +358,6 @@ describe('AppShell navigation and workflows', () => {
       '/workspace/old',
       expect.any(String),
       expect.any(Function),
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Search by name…' }));
-    expect(screen.getByRole('tab', { name: 'With subfolders' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-    expect(screen.getByRole('textbox', { name: 'Search names' })).toHaveValue('old');
-    await waitFor(() =>
-      expect(searchExplored).toHaveBeenLastCalledWith(
-        'tree',
-        expect.objectContaining({ filter: 'all', text: 'old' }),
-      ),
     );
   });
 
@@ -549,12 +566,13 @@ describe('AppShell navigation and workflows', () => {
       unchecked: [],
       fingerprint: 'list-1',
     });
-    fireEvent.click(screen.getByRole('button', { name: /^Query Vulnerability DB/ }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Known Vulnerabilities' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Check for Vulnerabilities/ }));
     const send = await screen.findByRole('button', { name: 'Agree and send (1)' });
     expect(scanVulnerabilities).not.toHaveBeenCalled();
     fireEvent.click(send);
 
-    expect(await screen.findByText('3 of 3 packages checked')).toBeInTheDocument();
+    expect(await screen.findByText('3 / 3')).toBeInTheDocument();
     expect(scanVulnerabilities).toHaveBeenCalledOnce();
     expect(vi.mocked(scanVulnerabilities).mock.calls[0]?.[0]).toEqual({
       root: '/workspace',
@@ -1278,27 +1296,32 @@ describe('AppShell navigation and workflows', () => {
       fireEvent.click(button);
     };
 
-    it('says which check runs, and stops from the same place', async () => {
+    it('says which check runs, and pauses and continues from the same place', async () => {
       let fail: ((reason: string) => void) | undefined;
       vi.mocked(analyzeWorkspace).mockImplementation(
         () => new Promise((_, reject) => (fail = reject)),
       );
       await start();
 
-      const stop = within(screen.getByRole('list', { name: 'Checks' })).getByRole('button', {
-        name: 'Stop',
+      const pause = within(screen.getByRole('list', { name: 'Checks' })).getByRole('button', {
+        name: 'Pause',
       });
-      expect(stop).toHaveAccessibleDescription('1 of 4');
+      expect(pause).toHaveAccessibleDescription('1 of 4');
       await waitFor(() => expect(fail).toBeDefined());
-      fireEvent.click(stop);
+      fireEvent.click(pause);
       expect(cancelOperation).toHaveBeenCalled();
       await act(async () => fail?.('Operation cancelled'));
 
-      expect(
-        await screen.findByRole('button', { name: 'Check everything again' }),
-      ).toBeEnabled();
+      const resume = await screen.findByRole('button', { name: 'Continue checking' });
+      expect(resume).toBeEnabled();
       expect(screen.queryByText('1 of 4')).not.toBeInTheDocument();
       expect(reviewDeveloperCaches).not.toHaveBeenCalled();
+
+      // The check that was cut short runs again, and then the others.
+      vi.mocked(analyzeWorkspace).mockClear().mockResolvedValue(emptyAnalysis);
+      fireEvent.click(resume);
+      await waitFor(() => expect(analyzeWorkspace).toHaveBeenCalledOnce());
+      await waitFor(() => expect(reviewDeveloperCaches).toHaveBeenCalled());
     });
 
     it('brings the four checks together on request and opens their pages', async () => {
@@ -1451,7 +1474,7 @@ describe('AppShell navigation and workflows', () => {
       expect(resolveWorkspacePath).toHaveBeenCalledWith('/other');
     });
 
-    it('starts nothing more after a stop, and does not look complete', async () => {
+    it('starts nothing more after a pause, and does not look complete', async () => {
       let finish: ((value: Review) => void) | undefined;
       vi.mocked(analyzeWorkspace).mockResolvedValue(emptyAnalysis);
       vi.mocked(reviewDeveloperCaches).mockImplementationOnce(
@@ -1466,20 +1489,28 @@ describe('AppShell navigation and workflows', () => {
       await start();
       await waitFor(() => expect(finish).toBeDefined());
 
-      fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
       const operationId = vi.mocked(reviewDeveloperCaches).mock.calls[0][1];
       expect(cancelOperation).toHaveBeenCalledWith(operationId);
       await act(async () =>
         finish?.({ ...review('caches'), warnings: ['The scan was stopped.'] }),
       );
 
-      expect(await screen.findByText(/You stopped the check/)).toBeInTheDocument();
+      expect(await screen.findByText(/The check is paused/)).toBeInTheDocument();
       expect(reviewLeftovers).not.toHaveBeenCalled();
       const open = screen.getByRole('group', { name: 'Not fully checked' });
       expect(within(open).getAllByText('Not checked yet')).toHaveLength(2);
       expect(screen.getByRole('group', { name: 'Safe to remove' })).toHaveTextContent(
         'Nothing found so far',
       );
+
+      // It goes on with the second check. The first one is not repeated.
+      vi.mocked(analyzeWorkspace).mockClear();
+      vi.mocked(reviewDeveloperCaches).mockClear().mockResolvedValue(review('caches'));
+      fireEvent.click(screen.getByRole('button', { name: 'Continue checking' }));
+      await waitFor(() => expect(reviewLeftovers).toHaveBeenCalled());
+      expect(reviewDeveloperCaches).toHaveBeenCalled();
+      expect(analyzeWorkspace).not.toHaveBeenCalled();
     });
   });
 

@@ -94,7 +94,12 @@ describe('ArtifactHistoryView', () => {
     expect(screen.getAllByText('+2,048 bytes')).not.toHaveLength(0);
     expect(screen.getByText('-4,096 bytes')).toBeInTheDocument();
     expect(screen.getByText('0 bytes')).toBeInTheDocument();
-    expect(screen.getByText(/at most 32 snapshots/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /at most 32 snapshots/ })).toBeInTheDocument();
+    expect(
+      screen.getByText('New 1 · Removed 1 · Size increased 1 · Size decreased 1 · Unchanged 1'),
+    ).toBeInTheDocument();
+    // A failure shows before the row is opened.
+    expect(screen.getByText('Failures 1')).toBeInTheDocument();
   });
 
   it('keeps persistence warnings visible while displaying retained history', () => {

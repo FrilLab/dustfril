@@ -29,6 +29,42 @@ export type FoundEntry = FolderEntry & {
   location: string;
   /** Files inside a folder. Null for a file. */
   files: number | null;
+  /** Where a searched text is in the file. */
+  line?: MatchedLine;
+};
+
+export type FolderSearchTarget = 'names' | 'contents';
+
+export type FolderSearchQuery = {
+  target: FolderSearchTarget;
+  /** Spellings of one text. One of them has to match. */
+  texts: string[];
+};
+
+/** The first line of a file that matches. */
+export type MatchedLine = {
+  number: number;
+  /** The part of the line around the match. */
+  text: string;
+  /** How many lines of the file match. */
+  count: number;
+};
+
+export type FolderMatch = { entry: FolderEntry; line?: MatchedLine };
+
+/** What a search found, and what it did not look at. */
+export type FolderSearch = {
+  path: string;
+  matches: FolderMatch[];
+  /** There are more matches than are listed. */
+  limited: boolean;
+  unreadable: number;
+  /** Files too large to be read as text. */
+  large: number;
+  inCloud: number;
+  /** Folders the user excluded, or on another volume. */
+  leftOut: number;
+  cancelled: boolean;
 };
 
 export type FolderListing = {

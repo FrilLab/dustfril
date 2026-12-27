@@ -10,6 +10,7 @@ mod history;
 mod inventory;
 mod operations;
 mod paths;
+mod terminal;
 mod vulnerabilities;
 mod workspaces;
 
@@ -214,6 +215,18 @@ async fn file_opener(path: PathBuf) -> Result<file_manager::FileOpener, String> 
 #[tauri::command]
 async fn open_file(path: PathBuf) -> Result<file_manager::FileOpened, String> {
     tokio::task::spawn_blocking(move || file_manager::open_file(&path))
+        .await
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())
+}
+
+/// Opens a terminal with a command typed at the prompt. It never runs it.
+#[tauri::command]
+async fn type_in_terminal(
+    command: String,
+    directory: Option<PathBuf>,
+) -> Result<terminal::TerminalOpened, String> {
+    tokio::task::spawn_blocking(move || terminal::type_command(&command, directory.as_deref()))
         .await
         .map_err(|error| error.to_string())?
         .map_err(|error| error.to_string())
@@ -453,6 +466,7 @@ pub fn run() {
             inventory::list_old_files,
             folder::list_folder,
             folder::measure_folder,
+            folder::search_folder,
             explorer::explore_folder,
             explorer::list_explored_folder,
             explorer::search_explored,
@@ -474,6 +488,7 @@ pub fn run() {
             cleanup::review_leftovers,
             applications::list_installed_applications,
             applications::measure_installed_applications,
+            applications::open_application_website,
             operations::cancel_operation,
             refresh_storage_volume,
             load_activity_history,
@@ -486,6 +501,7 @@ pub fn run() {
             reveal_in_file_manager,
             file_opener,
             open_file,
+            type_in_terminal,
             load_artifact_snapshot_history,
             load_dependency_inventory,
             compare_dependency_baseline,

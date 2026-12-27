@@ -20,7 +20,8 @@ export const searchEnginePreference = localPreference<SearchEngine>(
 
 /**
  * Public words only. A name goes in here when DustFril knows it from its own
- * lists, never because it was found on the disk.
+ * lists, never because it was found on the disk. The one exception is the name
+ * of an application that the user picked. The dialog shows it before it is sent.
  */
 export type SearchSubject = { text: string; noun?: 'cache' };
 
@@ -29,7 +30,9 @@ export type SearchIntent =
   | 'safeToRemove'
   | 'howToClean'
   | 'afterRemoval'
-  | 'remediation';
+  | 'remediation'
+  | 'officialSite'
+  | 'removeCompletely';
 
 export const intentLabels: Record<SearchIntent, string> = {
   whatIsIt: 'What is this?',
@@ -37,6 +40,8 @@ export const intentLabels: Record<SearchIntent, string> = {
   howToClean: 'How to clean this?',
   afterRemoval: 'What happens after removing it?',
   remediation: 'How to fix the vulnerability?',
+  officialSite: 'Where is its official website?',
+  removeCompletely: 'How to remove it completely?',
 };
 
 const nouns: Record<Language, Record<NonNullable<SearchSubject['noun']>, string>> = {
@@ -53,6 +58,8 @@ const templates: Record<Language, Record<SearchIntent, string>> = {
     howToClean: '{subject} cleanup',
     afterRemoval: 'what happens after deleting {subject}',
     remediation: '{subject} vulnerability remediation',
+    officialSite: '{subject} official website',
+    removeCompletely: 'how to completely uninstall {subject}',
   },
   ko: {
     whatIsIt: '{subject} 무슨 파일인가요',
@@ -60,6 +67,8 @@ const templates: Record<Language, Record<SearchIntent, string>> = {
     howToClean: '{subject} 정리 방법',
     afterRemoval: '{subject} 삭제 후 영향',
     remediation: '{subject} 보안 취약점 해결 방법',
+    officialSite: '{subject} 공식 사이트',
+    removeCompletely: '{subject} 완전 삭제 방법',
   },
   ja: {
     whatIsIt: '{subject} とは',
@@ -67,6 +76,8 @@ const templates: Record<Language, Record<SearchIntent, string>> = {
     howToClean: '{subject} 削除方法',
     afterRemoval: '{subject} 削除 影響',
     remediation: '{subject} 脆弱性 対処方法',
+    officialSite: '{subject} 公式サイト',
+    removeCompletely: '{subject} 完全 アンインストール',
   },
 };
 

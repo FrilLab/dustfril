@@ -2,21 +2,31 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslate } from '../i18n/language';
 import { revealInFileManager } from '../lib/tauri';
 import { revealLabel } from '../lib/platform';
-import { CopyIcon, FilesIcon, RevealIcon } from './icons';
+import { leafName } from '../model/presentation';
+import { CopyIcon, EditIcon, FilesIcon, RevealIcon } from './icons';
+import { openInApplication } from './openInApplication';
 import { IconButton } from './ui/IconButton';
 
 const STATUS_MS = 2000;
 
 type PathActionsProps = {
   path: string;
+  /** A file to open with its application, such as the one to edit. */
+  openPath?: string;
   /** Opens the review of related files for the item. */
   onReviewRelated?: (path: string) => void;
   disabled?: boolean;
   children?: ReactNode;
 };
 
-/** Reveals an item, copies its path, or opens its review. None changes it. */
-export function PathActions({ path, onReviewRelated, disabled, children }: PathActionsProps) {
+/** Opens a file, reveals an item, copies its path, or opens its review. None changes it. */
+export function PathActions({
+  path,
+  openPath,
+  onReviewRelated,
+  disabled,
+  children,
+}: PathActionsProps) {
   const t = useTranslate();
   const [status, setStatus] = useState<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
@@ -38,6 +48,19 @@ export function PathActions({ path, onReviewRelated, disabled, children }: PathA
       <span className="scope-meta" role="status">
         {status}
       </span>
+      {openPath ? (
+        <IconButton
+          label={t('Open {name}', { name: leafName(openPath) })}
+          about={openPath}
+          icon={<EditIcon />}
+          onClick={(event) => {
+            // A double click opens it once.
+            if (event.detail < 2) {
+              void run(() => openInApplication(openPath, t), null);
+            }
+          }}
+        />
+      ) : null}
       {onReviewRelated ? (
         <IconButton
           label={t('Review related files')}

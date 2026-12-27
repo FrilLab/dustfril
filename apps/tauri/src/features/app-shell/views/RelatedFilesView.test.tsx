@@ -9,6 +9,7 @@ import {
   listInstalledApplications,
   measureInstalledApplications,
   onFileDrag,
+  openApplicationWebsite,
   openWebPage,
   prepareCleanup,
   reviewRelated,
@@ -25,6 +26,7 @@ vi.mock('../../../lib/tauri', () => ({
   listInstalledApplications: vi.fn(),
   measureInstalledApplications: vi.fn(),
   onFileDrag: vi.fn(),
+  openApplicationWebsite: vi.fn(),
   openWebPage: vi.fn(),
   prepareCleanup: vi.fn(),
   revealInFileManager: vi.fn(),
@@ -181,8 +183,6 @@ const stopListening = vi.fn();
 const position = {} as Extract<Drag, { type: 'drop' }>['position'];
 const drop = (...paths: string[]) => act(() => drag({ type: 'drop', paths, position }));
 
-const onSearch = vi.fn();
-
 function View({ busy = false }: { busy?: boolean }) {
   return (
     <RelatedFilesView
@@ -190,7 +190,6 @@ function View({ busy = false }: { busy?: boolean }) {
       busy={busy}
       onRunningChange={() => undefined}
       onCleanupFinished={() => undefined}
-      onSearch={onSearch}
     />
   );
 }
@@ -216,7 +215,10 @@ async function open(review: Review) {
   vi.mocked(chooseWorkspaceFolder).mockResolvedValue('/work/app');
   vi.mocked(reviewRelated).mockResolvedValue(review);
   fireEvent.click(screen.getByRole('button', { name: 'Choose Folder' }));
-  await screen.findByText(review.target!.detail);
+  // What was not looked at is behind the question mark of the target.
+  await screen.findByRole('button', { name: review.target!.detail }).catch(() =>
+    screen.findByText(review.target!.detail),
+  );
 }
 
 describe('RelatedFilesView', () => {
@@ -419,7 +421,7 @@ describe('RelatedFilesView', () => {
     expect(screen.queryByRole('button', { name: /^Code/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Slack/ }));
 
-    expect(await screen.findByText('Only exact names are listed.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Only exact names are listed.' })).toBeInTheDocument();
     expect(reviewRelated).toHaveBeenCalledWith(
       '/Applications/Slack.app',
       expect.any(String),
@@ -522,7 +524,7 @@ describe('RelatedFilesView', () => {
     expect(reviewRelated).not.toHaveBeenCalled();
 
     drop('/Users/me/Documents/old');
-    expect(await screen.findByText('Only exact names are listed.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Only exact names are listed.' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(vi.mocked(reviewRelated).mock.calls[0][0]).toBe('/Users/me/Documents/old');
 
@@ -566,6 +568,83 @@ describe('RelatedFilesView', () => {
     expect(box('Select Slack Application support')).not.toBeChecked();
   });
 
+  it('selects at once what provably belongs to the picked application', async () => {
+    render(<View />);
+    const [app, cache, agent, support, container] = application.candidates;
+    await open({
+      ...application,
+      candidates: [
+        { ...app, individualOnly: true },
+        { ...cache, selectedByDefault: false },
+        { ...agent, individualOnly: true, consequences: ['stopsBackgroundWork'] },
+        { ...support, individualOnly: true, consequences: ['losesContent'] },
+        container,
+      ],
+    });
+    const all = box('Select all');
+    expect(all).toBeEnabled();
+    fireEvent.click(all);
+    expect(all).toBeChecked();
+    for (const name of ['Slack.app Slack.app', 'Slack Cache', 'Slack LaunchAgent']) {
+      expect(box(`Select ${name}`)).toBeChecked();
+    }
+    // Only its name matches, so it may belong to something else.
+    expect(box('Select Slack Application support')).not.toBeChecked();
+    expect(box('Select Slack Sandbox container')).not.toBeChecked();
+
+    const group = box('Select all in LaunchAgent');
+    fireEvent.click(group);
+    expect(box('Select Slack LaunchAgent')).not.toBeChecked();
+    fireEvent.click(group);
+    expect(box('Select Slack LaunchAgent')).toBeChecked();
+    // A checkbox that could never select anything is not there.
+    expect(screen.getAllByRole('checkbox', { name: /^Select all in/ })).toHaveLength(3);
+  });
+
+  it('keeps a project out of a selection of everything', async () => {
+    render(<View />);
+    await open({
+      ...project,
+      candidates: project.candidates.slice(0, 2).map((item, index) => ({
+        ...item,
+        selectedByDefault: false,
+        individualOnly: index === 0,
+      })),
+    });
+    fireEvent.click(box('Select all'));
+    expect(box('Select app node_modules')).toBeChecked();
+    expect(box('Select app app')).not.toBeChecked();
+  });
+
+  it('leads to the pages of the application, and lets Core open its own site', async () => {
+    render(<View />);
+    await open({
+      ...application,
+      target: {
+        ...application.target!,
+        website: 'https://slack.example/',
+        storePage: 'https://apps.apple.com/app/id42',
+      },
+    });
+    const target = within(
+      screen.getByText('/Applications/Slack.app · com.example.slack').closest<HTMLElement>(
+        '.related-target',
+      )!,
+    );
+    expect(target.getByRole('button', { name: /^Copy path/ })).toBeInTheDocument();
+    fireEvent.click(target.getByRole('button', { name: /^Look it up on the web/ }));
+    expect(openWebPage).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Official website slack.example' }));
+    expect(openApplicationWebsite).toHaveBeenCalledExactlyOnceWith('/Applications/Slack.app');
+    expect(openWebPage).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'App Store' }));
+    expect(openWebPage).toHaveBeenLastCalledWith('https://apps.apple.com/app/id42');
+    expect(screen.getByRole('textbox', { name: 'Search words' })).toHaveValue(
+      'Slack official website',
+    );
+  });
+
   it('explains applications in Korean', async () => {
     renderIn('ko');
     expect(await screen.findByRole('heading', { name: /설치된 앱/ })).toBeInTheDocument();
@@ -597,7 +676,5 @@ describe('RelatedFilesView', () => {
       'https://duckduckgo.com/?q=What%20is%20node_modules&kl=us-en',
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    fireEvent.click(screen.getByRole('button', { name: 'Search by name…' }));
-    expect(onSearch).toHaveBeenCalledWith('app');
   });
 });

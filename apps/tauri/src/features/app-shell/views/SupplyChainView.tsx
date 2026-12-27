@@ -1,5 +1,4 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { StopButton } from '../../../components/ui/IconButton';
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
 import { ItemRow } from '../../../components/ItemRow';
 import { PartialNotice, StoppedNotice } from '../../../components/OperationNotice';
@@ -9,7 +8,6 @@ import { WebSearchButton } from '../../../components/WebSearch/WebSearch';
 import { ScanHeader } from '../../../components/ScanHeader';
 import { countRows, FoldSection, SummaryLine } from '../../../components/SectionHeader';
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
-import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { useTranslate } from '../../../i18n/language';
 import { translateMessage } from '../../../i18n/messages';
@@ -18,7 +16,7 @@ import {
   operationData,
   type AsyncOperationState,
 } from '../../../model/async';
-import { relativePath } from '../../../model/presentation';
+import { manifestBeside, relativePath } from '../../../model/presentation';
 import {
   actionLabels,
   conditionLabels,
@@ -34,31 +32,20 @@ import {
 import type {
   LifecycleScript,
   LockfileCheck,
-  RunOptions,
   SecurityFinding,
   SecurityGuidance,
   SecurityScanResponse,
 } from '../../../types/workflow';
-import type { VulnerabilityLookupConsent } from '../../../types/vulnerability';
-import { LookupConsentDialog } from './LookupConsentDialog';
-import { KnownVulnerabilities, type VulnerabilityLookup } from './KnownVulnerabilities';
 
 type SupplyChainViewProps = {
   root: string;
   operation: AsyncOperationState<SecurityScanResponse>;
   canScan: boolean;
   onScan: () => void | Promise<void>;
-  vulnerabilities: VulnerabilityLookup;
-  /** What a lookup covers. */
-  lookupOptions: RunOptions;
-  /** Uses the network, so only an agreed list may call it. */
-  onQueryVulnerabilities: (consent: VulnerabilityLookupConsent) => void | Promise<void>;
 };
 
 export function SupplyChainView(props: SupplyChainViewProps) {
   const t = useTranslate();
-  const [reviewing, setReviewing] = useState(false);
-  const lookup = props.vulnerabilities;
   const report = operationData(props.operation);
   const error = props.operation.status === 'error' ? props.operation.error : null;
 
@@ -67,11 +54,7 @@ export function SupplyChainView(props: SupplyChainViewProps) {
       <ScanHeader
         titleId="supply-chain-title"
         title="Supply Chain"
-        hint={`${t(
-          'The supply-chain scan inspects lifecycle scripts, dependency sources, and lockfiles offline. It never runs scripts or contacts a service.',
-        )} ${t('Query Vulnerability DB (OSV)')}: ${t(
-          'Sends only package names and versions to OSV.dev (no code or paths).',
-        )}`}
+        hint="The supply-chain scan inspects lifecycle scripts, dependency sources, and lockfiles offline. It never runs scripts or contacts a service."
         action="Scan Supply Chain"
         idle="Checks the packages, scripts, and lockfiles of the open folder."
         scan={{
@@ -82,34 +65,7 @@ export function SupplyChainView(props: SupplyChainViewProps) {
         summary={report ? <SupplyChainSummary report={report} /> : null}
         disabled={!props.canScan}
         onScan={() => void props.onScan()}
-        extraAction={
-          lookup.running ? (
-            <StopButton stopping={lookup.stopping} onStop={lookup.stop} />
-          ) : (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setReviewing(true)}
-              disabled={!props.canScan}
-            >
-              {t('Query Vulnerability DB (OSV)')}…
-            </Button>
-          )
-        }
       />
-
-      {reviewing ? (
-        <LookupConsentDialog
-          options={props.lookupOptions}
-          onClose={() => setReviewing(false)}
-          onAgree={(consent) => {
-            setReviewing(false);
-            void props.onQueryVulnerabilities(consent);
-          }}
-        />
-      ) : null}
-
-      <KnownVulnerabilities root={props.root} lookup={lookup} />
 
       {props.operation.status === 'loading' ? (
         <AsyncStatePanel
@@ -279,6 +235,9 @@ function SupplyChainResults({
               <span role="columnheader">{t('Lockfile')}</span>
               <span role="columnheader">{t('Format')}</span>
               <span role="columnheader">{t('Status')}</span>
+              <span role="columnheader">
+                <span className="visually-hidden">{t('Actions')}</span>
+              </span>
             </div>
             {lockfiles.map((lockfile) => (
               <LockfileRow
@@ -432,6 +391,7 @@ function LifecycleScriptRow({
           <small>{t('No finding')}</small>
         )
       }
+      actions={<PathActions path={script.manifestPath} openPath={script.manifestPath} />}
     >
       <p>
         {finding
@@ -471,6 +431,13 @@ function LockfileRow({ root, lockfile }: { root: string; lockfile: LockfileCheck
       <span>
         <Badge tone={lockfileStatusTone(lockfile.status)}>{t(lockfile.status)}</Badge>
       </span>
+      <span role="cell">
+        {/* A missing lockfile has nothing to show, but the file it belongs to. */}
+        <PathActions
+          path={lockfile.status === 'Missing' ? manifestBeside(lockfile.path) : lockfile.path}
+          openPath={manifestBeside(lockfile.path)}
+        />
+      </span>
     </div>
   );
 }
@@ -491,7 +458,7 @@ function FindingRow({ finding }: { finding: SecurityFinding }) {
       note={translateMessage(t, finding.reason)}
       meta={<Badge tone={riskBadgeTone(finding.riskLevel)}>{t(finding.riskLevel)}</Badge>}
       actions={
-        <PathActions path={finding.path}>
+        <PathActions path={finding.path} openPath={finding.path}>
           {finding.guidance?.incident && finding.package ? (
             // The name is on the built-in list, so it is public.
             <WebSearchButton

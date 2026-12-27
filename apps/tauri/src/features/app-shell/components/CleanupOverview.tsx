@@ -4,10 +4,10 @@ import {
   CheckIcon,
   FolderArt,
   LeftoverArt,
+  PauseIcon,
+  PlayIcon,
   QuestionIcon,
   RefreshIcon,
-  SearchIcon,
-  StopIcon,
   WarningIcon,
 } from '../../../components/icons';
 import { Button } from '../../../components/ui/Button';
@@ -64,7 +64,7 @@ export function CleanupOverview({ overview, busy, onOpen }: CleanupOverviewProps
   const started = overview.running || checks.some(({ state }) => state !== 'idle');
   const complete =
     !overview.running &&
-    !overview.stopped &&
+    overview.stoppedAt === null &&
     checks.every(({ state }) => state === 'done' || state === 'unsupported');
 
   return (
@@ -122,7 +122,7 @@ const share = (count: number) => 100 / count;
 /** Room for the round ends of two neighbors, and a gap between them. */
 const ringGap = 9;
 
-/** Starts or stops every check. The ring has a part for each of them. */
+/** Starts, pauses, or continues every check. The ring has a part for each of them. */
 function CheckAll({
   overview,
   started,
@@ -135,7 +135,12 @@ function CheckAll({
   busy: boolean;
 }) {
   const t = useTranslate();
-  const { checks, running, stopping, current } = overview;
+  const { checks, running, stopping, stoppedAt, current } = overview;
+  // An earlier check may have lost its result while the run was paused.
+  const next =
+    stoppedAt === null
+      ? 0
+      : checks.findIndex(({ state }, index) => index === stoppedAt || state === 'idle');
   // A check that waits for its turn may still have its earlier result.
   const states = checks.map(({ state }, index) =>
     current === null || index < current ? state : index === current ? 'running' : 'idle',
@@ -143,17 +148,19 @@ function CheckAll({
   const label = running
     ? stopping
       ? 'Stopping…'
-      : 'Stop'
-    : started
-      ? 'Check everything again'
-      : 'Check everything';
+      : 'Pause'
+    : stoppedAt !== null
+      ? 'Continue checking'
+      : started
+        ? 'Check everything again'
+        : 'Check everything';
   return (
     <li className="item-tile check-all">
       <button
         type="button"
         className="item-open"
         aria-describedby={running ? 'check-all-progress' : undefined}
-        onClick={running ? overview.stop : overview.start}
+        onClick={running ? overview.stop : () => overview.start(next)}
         disabled={
           running ? stopping : busy || checks.some(({ state }) => state === 'running')
         }
@@ -176,7 +183,7 @@ function CheckAll({
               ))}
             </g>
           </svg>
-          {running ? <StopIcon /> : complete ? <RefreshIcon /> : <SearchIcon />}
+          {running ? <PauseIcon /> : complete ? <RefreshIcon /> : <PlayIcon />}
         </span>
         <span className="item-name">{t(label)}</span>
       </button>
@@ -257,8 +264,8 @@ function Unfinished({
         {overview.running || complete ? null : (
           <span className="cleanup-group-note" role="status">
             {t(
-              overview.stopped
-                ? 'You stopped the check, so there may be more than what is shown.'
+              overview.stoppedAt !== null
+                ? 'The check is paused, so there may be more than what is shown.'
                 : 'Not every check is complete, so there may be more than what is shown.',
             )}
           </span>

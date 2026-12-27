@@ -169,6 +169,15 @@ export function BookIcon() {
   );
 }
 
+export function EditIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className="ui-icon" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 4.5H6a2 2 0 0 0-2 2V18a2 2 0 0 0 2 2h11.5a2 2 0 0 0 2-2v-6" />
+      <path d="M17.6 3.6a1.9 1.9 0 0 1 2.8 2.8L12.6 14l-3.6.9.9-3.6 7.7-7.7Z" />
+    </svg>
+  );
+}
+
 export function ExternalIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" className="ui-icon" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -205,6 +214,15 @@ export function UndoIcon() {
     <svg viewBox="0 0 24 24" fill="none" className="ui-icon" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M9 14 4 9l5-5" />
       <path d="M4 9h10.500a5.500 5.500 0 0 1 0 11H11" />
+    </svg>
+  );
+}
+
+export function TerminalIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className="ui-icon" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="4.5" width="18" height="15" rx="2.5" />
+      <path d="m7 9.5 3 2.75L7 15M12.5 15H17" />
     </svg>
   );
 }
@@ -283,6 +301,14 @@ export function PlayIcon() {
   );
 }
 
+export function PauseIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className="ui-icon" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+      <path d="M8.500 6.500v11M15.500 6.500v11" />
+    </svg>
+  );
+}
+
 /** Several checks, one after another. */
 export function CheckListIcon() {
   return (
@@ -298,6 +324,22 @@ export function StopIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" className="ui-icon" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
       <rect x="6" y="6" width="12" height="12" rx="2" />
+    </svg>
+  );
+}
+
+export function IconViewIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className="ui-icon" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z" />
+    </svg>
+  );
+}
+
+export function ListViewIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className="ui-icon" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+      <path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01M9 6h10.5M9 12h10.5M9 18h10.5" />
     </svg>
   );
 }

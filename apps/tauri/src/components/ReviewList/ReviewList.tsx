@@ -17,7 +17,12 @@ import {
   verdicts,
 } from '../../model/review';
 import { leafName, parentPath } from '../../model/presentation';
-import { recommendedPaths, reviewSelectionItem } from '../../model/selection';
+import {
+  bulkItems,
+  needsOwnChoice,
+  recommendedPaths,
+  reviewSelectionItem,
+} from '../../model/selection';
 import type {
   CleanupRequest,
   RelatedTarget,
@@ -89,8 +94,11 @@ export function ReviewList(props: ReviewListProps) {
     () => groupCandidates(sortCandidates(search ? filterCandidates(review.candidates, query, t) : review.candidates, sort), targetId),
     [review.candidates, query, search, sort, targetId, t],
   );
-  const items = useMemo(() => review.candidates.map(reviewSelectionItem), [review.candidates]);
-  const shown = groups.flatMap((group) => group.candidates.map(reviewSelectionItem));
+  const kind = review.target?.kind;
+  const toItems = (candidates: ReviewCandidate[]) =>
+    candidates.map((candidate) => reviewSelectionItem(candidate, kind));
+  const items = useMemo(() => toItems(review.candidates), [review.candidates, kind]);
+  const shown = toItems(groups.flatMap((group) => group.candidates));
   const rows = useRowSelection(shown, selected, setSelected);
   const isFiltered = shown.length < items.length;
   /** In a list where everything is shared, saying it on each row sets nothing apart. */
@@ -115,16 +123,19 @@ export function ReviewList(props: ReviewListProps) {
       {items.length ? (
         <div className="review-list" onKeyDown={busy ? undefined : rows.onKeyDown}>
           <div className="review-list-head">
-            <label className="select-all">
-              <SelectAll
-                items={shown}
-                selected={selected}
-                disabled={busy}
-                label={t(isFiltered ? 'Select all shown' : 'Select all')}
-                onSelect={setSelected}
-              />
-              <span aria-hidden="true">{t(isFiltered ? 'Select all shown' : 'Select all')}</span>
-            </label>
+            {/* Where each item needs its own choice, a checkbox for all would never work. */}
+            {bulkItems(shown).length ? (
+              <label className="select-all">
+                <SelectAll
+                  items={shown}
+                  selected={selected}
+                  disabled={busy}
+                  label={t(isFiltered ? 'Select all shown' : 'Select all')}
+                  onSelect={setSelected}
+                />
+                <span aria-hidden="true">{t(isFiltered ? 'Select all shown' : 'Select all')}</span>
+              </label>
+            ) : null}
             {props.about}
             <span className="review-list-tools">
               {items.length > LONG_LIST || search ? (
@@ -165,9 +176,9 @@ export function ReviewList(props: ReviewListProps) {
                 <div key={group.title ?? label}>
                   {group.title ? (
                     <div className="review-group">
-                      {groups.length > 1 ? (
+                      {groups.length > 1 && bulkItems(toItems(group.candidates)).length ? (
                         <SelectAll
-                          items={group.candidates.map(reviewSelectionItem)}
+                          items={toItems(group.candidates)}
                           selected={selected}
                           disabled={busy}
                           label={t('Select all in {group}', { group: t(group.title) })}
@@ -434,7 +445,7 @@ const CandidateRow = memo(function CandidateRow({
       {judgement?.verdict === 'unknown' && !candidate.explanations?.length ? (
         <p className="muted-copy">{t('DustFril has no explanation for this item.')}</p>
       ) : null}
-      {candidate.individualOnly && selectable ? (
+      {needsOwnChoice(candidate, target) && selectable ? (
         <p className="muted-copy">{t('Choose this one on its own')}</p>
       ) : null}
       {candidate.manualAction ? (

@@ -1,5 +1,7 @@
 //! Lists installed applications to pick from. Nothing is started or changed.
 
+use std::path::PathBuf;
+
 use dustfril_core::{
     api,
     models::{ApplicationSize, InstalledApplications},
@@ -25,6 +27,17 @@ pub(crate) async fn measure_installed_applications(
             let _ = on_size.send(size);
         })
         .map_err(|error| error.to_string())
+    })
+    .await
+}
+
+/// Opens the website that the application names as its own.
+#[tauri::command]
+pub(crate) async fn open_application_website(path: PathBuf) -> Result<(), String> {
+    blocking(move || {
+        let website = api::applications::website(&path)
+            .ok_or("The application names no website of its own.")?;
+        open::that_detached(website).map_err(|error| error.to_string())
     })
     .await
 }
