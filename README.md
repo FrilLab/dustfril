@@ -1,11 +1,8 @@
 # DustFril
 
-> 🚧 **Under construction — do not download the current macOS release yet.**
->
-> The published `v0.1.0` macOS DMG is unsigned/not-notarized and may be rejected
-> by Gatekeeper with **“DustFril is damaged and can’t be opened.”**
-> Please do not use the current release for normal installation.
-> Signed and notarized macOS distribution is tracked in [#161](https://github.com/FrilLab/dustfril/issues/161).
+> **DustFril 1.0.0 is for Macs with Apple Silicon.** Download it from the
+> [releases page](https://github.com/FrilLab/dustfril/releases). It is not signed by
+> Apple yet, so the first start takes [one more step](#install-on-macos).
 
 DustFril is a workspace for scanning, analyzing, auditing, and cleaning development artifacts.
 
@@ -20,8 +17,7 @@ The repository is split into a reusable Rust core crate, a CLI app, and a Tauri 
 
 ## Current Capabilities
 
-These describe the code in this repository. The published `v0.1.0` release does
-not contain most of them; see the [v0.2 notes](docs/releases/v0.2.0.md).
+What is new in this version is in the [1.0.0 release notes](docs/releases/v1.0.0.md).
 
 **Find and free disk space**
 
@@ -33,8 +29,11 @@ not contain most of them; see the [v0.2 notes](docs/releases/v0.2.0.md).
 - Measure and clean caches of Cargo, npm, pnpm, Yarn, Bun, Gradle, pip, Xcode,
   Go, CocoaPods, Swift packages, Dart and Flutter, NuGet, Composer, Deno, and
   build tools inside projects
-- List what provably belongs to one project, file, or macOS application
-- Explore the largest folders and files of a folder you choose
+- Delete a macOS application together with what provably belongs to it, and find
+  what removed applications left behind
+- List what provably belongs to one project, file, or folder
+- Browse a folder like in a file manager, see its largest files, and search names or
+  file contents below it
 - Select only as much as is needed to free a given amount
 - Mark folders as Keep (never cleaned) or excluded (never scanned)
 
@@ -57,17 +56,39 @@ not contain most of them; see the [v0.2 notes](docs/releases/v0.2.0.md).
 
 - Offline supply-chain and GitHub Actions scans, dependency baselines, and
   SHA-256 baselines of development tools
+- An optional lookup of known vulnerabilities at OSV.dev, after you agreed to the exact
+  list of package names and versions that is sent
 - Local activity history and artifact size snapshots
 
 What works on which platform, and the tests behind it, is listed in
-[Storage support](docs/storage-support.md) and [v0.2 validation](docs/v0.2-validation.md).
+[Storage support](docs/storage-support.md). An earlier full run is recorded in
+[v0.2 validation](docs/v0.2-validation.md).
 Development and validation happen on macOS with Apple Silicon. On Linux only
 Cargo caches and project output can be cleaned. Windows is not validated.
 
+## Install on macOS
+
+Version 1.0.0 is for Macs with Apple Silicon (M1 or later). Download the DMG and its
+`.sha256` file from the [releases page](https://github.com/FrilLab/dustfril/releases).
+
+The DMG has no Apple Developer ID signature and is not notarized, so macOS blocks it the
+first time. Only continue with a file from that page whose checksum matches:
+
+1. In the folder with both files, run `shasum -a 256 -c DustFril_1.0.0_aarch64.dmg.sha256`.
+2. Open the DMG, move DustFril to **Applications**, and open it. Close the message that
+   macOS cannot verify it.
+3. In **System Settings > Privacy & Security**, press **Open Anyway** beside DustFril.
+
+The older `v0.1.0` download can fail with “DustFril is damaged and can’t be opened.” Use
+1.0.0 instead. A signed version is tracked in
+[#161](https://github.com/FrilLab/dustfril/issues/161), Homebrew in
+[#162](https://github.com/FrilLab/dustfril/issues/162), and Chocolatey in
+[#163](https://github.com/FrilLab/dustfril/issues/163).
+
 ## Install from source
 
-There is no signed download yet. To use DustFril today, build it on your own Mac.
-You need [Rust](https://rustup.rs), Node.js 24, and the Xcode Command Line Tools.
+This is also the way to get the `dfr` command, which is not part of the DMG. You need
+[Rust](https://rustup.rs), Node.js 24, and the Xcode Command Line Tools.
 
 ```bash
 git clone https://github.com/FrilLab/dustfril.git
@@ -81,27 +102,6 @@ npm run tauri build -- --bundles app     # the desktop app
 The app is created at `target/release/bundle/macos/DustFril.app`. Copy it to
 Applications if you like. It has no Developer ID signature and is meant for the
 Mac that built it. Do not pass it on.
-
-## macOS v0.1.0 release
-
-> 🚧 **Do not download/install `v0.1.0` for normal use yet.**
->
-> The current Apple Silicon DMG is not signed with a Developer ID and is not
-> notarized. A browser-downloaded copy may therefore be quarantined by macOS and
-> rejected by Gatekeeper with **“DustFril is damaged and can’t be opened.”**
->
-> This is a distribution/signing limitation, not an installation flow we want
-> users to work around. Please wait for a signed and notarized macOS release.
-> Progress is tracked in [#161](https://github.com/FrilLab/dustfril/issues/161).
-
-The existing `v0.1.0` release remains available for release-engineering and
-checksum verification, but it should be treated as an early development
-artifact rather than a normal end-user download.
-
-This release targets Apple Silicon (`aarch64`) only. Intel and universal
-artifacts are not provided.
-
-Homebrew and Chocolatey distribution are tracked separately in #162 and #163.
 
 Scans reject missing, symbolic-link, or non-directory roots and report
 filesystem traversal errors. Cleanup only accepts real artifact directories,
@@ -320,11 +320,12 @@ comparison as unavailable instead of presenting a misleading new baseline.
 
 | Page | What it does |
 | --- | --- |
-| Overview | Volume capacity, everything that can be removed, last results, saved workspaces, kept and excluded folders, low-space warnings |
-| Workspace | Contents and largest items of the open folder, opening files with their application, build output of your projects, reasons, facts about each project, goal selection, and cleanup. Installed size, caches, inventory, and possibly unused dependencies of those projects |
+| Overview | The disk by volume, everything that can be removed, last results, saved workspaces, low-space warnings |
+| Workspace | Contents and largest items of the open folder, search in names and file contents, opening files with their application, build output of your projects, reasons, facts about each project, goal selection, and cleanup. Installed size, caches, inventory, and possibly unused dependencies of those projects |
 | Cleanup | For the whole computer: tool caches, crates and global packages, leftovers of removed applications and deleting applications (macOS), related files, Docker, models and browsers, old files |
 | Security | Supply chain, GitHub Actions, developer environment, and executable integrity, one by one or with **Run all checks**. Known vulnerabilities are checked on their own, because that asks OSV.dev |
 | History | Past scans and cleanups, putting items back from the Trash, and artifact sizes over time |
+| Settings | Language, color theme, search engine, cleanup mode, history, kept and excluded folders, low-space limits |
 
 Every page, explanation, and date is available in English, Korean, and Japanese.
 Reports of other tools, such as Docker or an analyzer, and the details of a

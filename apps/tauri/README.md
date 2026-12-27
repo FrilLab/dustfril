@@ -20,36 +20,23 @@ All business rules remain in `dustfril-core`. The desktop layer handles presenta
 
 ## Tauri API Contract
 
-The v0.1.0 frontend/backend boundary is defined by the Rust DTOs in
-`src-tauri/src/contract.rs` and mirrored by TypeScript types in
-`src/types/workflow.ts`. Payload fields use `camelCase`; enum values are
-case-sensitive.
+The commands are registered in `src-tauri/src/lib.rs`, and every call from the frontend
+goes through `src/lib/tauri.ts`. Payloads are the Rust types of `dustfril-core` and
+`src-tauri/src/contract.rs`, mirrored by the TypeScript types in `src/types`. Payload
+fields use `camelCase`; enum values are case-sensitive.
 
-| Command | Request | Response |
-| --- | --- | --- |
-| `default_root` | none | path string |
-| `list_folder` | `{ path }`; `null` lists the saved workspaces | `FolderListing` (direct children, without folder sizes) |
-| `measure_folder` | `{ path, operationId, onMeasured }` | `FolderTotal`; each measured folder is sent over the `onMeasured` channel, and `cancel_operation` stops it |
-| `scan` | `{ options: RunOptions }` | `ScanResponse` (may include additive `historyWarning`, `artifactSnapshot`, or `artifactSnapshotWarning`) |
-| `analyze` | `{ options: RunOptions }` | `AnalysisResponse` |
-| `analyze_workspace` | `{ options: RunOptions }` | `WorkspaceAnalysisResponse` (analysis and cleanup plan from one scan) |
-| `build_cleanup_plan` | `{ options: RunOptions }` | `CleanupPlanResponse` |
-| `audit` | `{ options: RunOptions }` | `LifecycleScript[]` |
-| `security_scan` | `{ options: RunOptions }` | `SecurityScanResponse` (may include additive `historyWarning` and `notices`) |
-| `scan_vulnerabilities` | `{ options: RunOptions, operationId, onProgress }` | `VulnerabilityReport` (sends package names and versions to OSV.dev; cancellable; no history entry) |
-| `integrity_scan` | `{ options: { tools } }` | `IntegrityScanResponse` |
-| `workflow_scan` | `{ options: RunOptions }` | `WorkflowScanResponse` (local, read-only workflow findings; no history entry) |
-| `execute_cleanup` | `{ request: { root, ecosystems, analysisId, selectedArtifacts, mode } }` | `CleanupResultResponse` (may include additive `historyWarning`) |
-| `load_activity_history` | none | `ActivityRecord[]` |
-| `load_cleanup_history` | none | `CleanupHistoryEntry[]` |
-| `load_artifact_snapshot_history` | `{ root }` | retained Core-computed artifact snapshot comparisons and retention metadata; an evicted predecessor is `comparisonUnavailable` |
+- Long work takes an `operationId`. `cancel_operation` stops it, and progress is sent over
+  a channel.
+- A cleanup has two steps. `prepare_cleanup` takes a review and the ids of its candidates
+  and returns the exact plan with a token. `execute_cleanup` runs that token once. The
+  frontend never names a path to delete, and Core checks each item again.
+- `open_web_page` opens only sites from a list in Core. `type_in_terminal` types a command
+  and never runs it.
+- `preview_vulnerability_lookup` returns the list that `scan_vulnerabilities` would send to
+  OSV.dev. The lookup needs the user's consent to that list.
 
 Contract changes must preserve existing command names, nullability, and enum wire
-values for v0.1.0. Cleanup execution intentionally accepts analyzed artifact
-identities rather than client-created deletion candidates; Core reconstructs and
-validates the cleanup plan from the immutable analysis identified by
-`analysisId`. The token preserves the exact preview analysis through execution,
-including visible NotFound failures when a selected target disappears.
+values.
 
 Scan, analysis, and cleanup candidate payloads also include the discovered
 project identity (`root`, `displayName`, `ecosystem`, and the optional
@@ -65,68 +52,33 @@ artifact recommendations and the cleanup plan. Workspace analysis also accepts
 the optional `recordArtifactSnapshot` field, which defaults to `true`; policy-only
 refreshes set it to `false` so they do not change the generated-artifact baseline.
 
-## v0.1.0 Features
-
-- Workspace-first Finder-like shell with native folder selection
-- One explicit Analyze Workspace action that discovers supported multi-language project artifacts together
-- Unified recommendations list with reclaimable storage, selection, review, and cleanup summary
-- Safe cleanup with Trash or permanent delete confirmation
-- Activity history viewer backed by shared, versioned core history storage
-- Artifact History viewer for bounded scan access summaries and generated-artifact snapshot growth
-- Explicit scans return the generated-artifact snapshot comparison produced by Core
-- Explicit offline Supply Chain scans expose lifecycle scripts, lockfile status, and dependency-source findings
-- Opt-in lookup of known vulnerabilities (CVE, GHSA, RustSec) at OSV.dev with patched versions and affected projects
-- Executable Integrity screen exposes non-executing tool path, SHA-256 baseline, and platform signature evidence
-- Explicit local GitHub Actions workflow scans with structured command, permission, and direct secret-exposure findings
+## Activity history
 
 Activity persistence is auxiliary to scan, cleanup, and security results. If a
 history write fails, the operation response remains available and includes an
 additive `historyWarning` for the desktop status surface.
 
-## UI Components
+## Pages
 
-- `Sidebar`
-- `OverviewView`
-- `WorkspaceView`
-- `DependenciesView`
-- `DeveloperCacheView`
-- `CleanupDialog`
-- `HistoryList`
-- `ArtifactHistoryView`
-- `AsyncStatePanel`
-- `SupplyChainView`
-- `ExecutableIntegrityView`
-- `GithubActionsView`
-- Shared primitives in `src/components/ui/` (`Button`, `Badge`, `StatusBanner`, `SubNavTabs`)
-
-## Desktop module navigation
-
-The sidebar keeps the Desktop information architecture in `src/model/categories.ts`
-(see `docs/DESIGN.md` for design guidance):
+The sidebar and its tabs are defined in `src/model/categories.ts`. What each page is for,
+and the rules for its interface, are in [`docs/DESIGN.md`](../../docs/DESIGN.md).
 
 ```text
 Overview
-Workspace       (contextual ecosystem filters, search, age policy, inspector)
-Dependencies
-Caches
-Security        (Supply Chain · GitHub Actions · Executable Integrity)
+Workspace       (Folder view · Artifacts · With subfolders · Largest files ·
+                 Installers and archives · Dependencies & Caches)
+Cleanup         (Caches · Leftovers · Delete Apps · Disk Usage)
+Security        (Supply Chain · Known Vulnerabilities · GitHub Actions ·
+                 Developer Environment · Executable Integrity)
 History         (Activity · Artifact History)
+Settings
 ```
 
-Ecosystem filters in Workspace filter the existing unified analysis
-result; they do not start a new scan when selected. GitHub Actions is an
-explicit local workflow scan: selecting the destination does not run it, and
-the `workflow_scan` command runs only after the user chooses Scan Workflows.
-The scan is read-only and does not write an activity-history entry. Executable
-Integrity runs only when the user explicitly requests it and passes selected
-tool identifiers to Core. Cache discovery is Core-owned and currently supports
-Cargo registry and Git roots resolved from an absolute `CARGO_HOME` or Cargo's
-platform default. It measures each root in one no-follow traversal, reports
-bounded read failures, and requires explicit selection plus confirmation before
-moving a root to Trash or permanently deleting it. Other package-manager cache
-paths are omitted when their effective configuration cannot be resolved safely.
-Extended technologies are visible in the unified Workspace table and do not
-duplicate detector logic in the frontend.
+Pages are in `src/features/app-shell/views`. Shared parts are in `src/components`:
+`ScanHeader`, `SectionHeader`, `ItemRow`, `ReviewList`, `Selection`,
+`ReviewCleanupDialog`, `PathActions`, `CommandLine`, and the primitives in `ui/`.
+
+## Asynchronous state
 
 Advanced operations use the small state model in `src/model/async.ts`. It
 keeps loading, success, partial success, unsupported, empty, and error states

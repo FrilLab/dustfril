@@ -62,27 +62,41 @@ Confirm that the mounted volume contains `DustFril.app`, an
 `Applications` link to `/Applications`, and the expected volume icon. Detach
 the volume with `hdiutil detach <device>` after verification.
 
-## v0.1.0 release policy
+## Signature
 
-The first public release is built and validated for Apple Silicon only
-(`aarch64`). It is distributed through the
-[DustFril GitHub Releases page](https://github.com/FrilLab/dustfril/releases)
-as `DustFril_0.1.0_aarch64.dmg` with a matching `.sha256` file.
+There is no Developer ID certificate yet, so releases are not notarized
+([#161](https://github.com/FrilLab/dustfril/issues/161)). Do not describe them as signed
+by a known developer.
 
-DustFril v0.1.0 is currently an unsigned/not-notarized early release. macOS
-may show a security warning on first launch. Do not describe this build as
-signed or notarized; signed and notarized distribution is tracked separately
-in #161.
+`bundle.macOS.signingIdentity` in `tauri.conf.json` is `-`, an ad hoc signature over the
+whole bundle. It proves nothing about who built it. Without it the bundle has no complete
+signature, and macOS calls a download damaged, with no way to open it. With it, macOS says
+that it cannot verify the application, and the user can allow it in **System Settings >
+Privacy & Security**. `release.yml` checks the signature with `codesign --verify`.
 
-After the release is public, validate the downloaded artifact rather than only
-the local build:
+When a certificate is available, give the Tauri bundler the identity and the notarization
+credentials through secrets of the repository, and update the README files and the release
+notes.
 
-1. Download the DMG and its `.sha256` file from the GitHub Release.
-2. Run `shasum -a 256 -c DustFril_0.1.0_aarch64.dmg.sha256`.
-3. Run `hdiutil verify DustFril_0.1.0_aarch64.dmg` and mount it read-only.
-4. Copy `DustFril.app` to `Applications` or a disposable test location and
-   launch it, acknowledging the unsigned/not-notarized warning if shown.
-5. In a disposable workspace fixture, analyze the workspace, perform one
-   Trash cleanup, verify Activity History, and confirm unrelated files are
+## Making a release
+
+1. Set the version in the three `Cargo.toml` files, `Cargo.lock`, `package.json`,
+   `package-lock.json`, and `tauri.conf.json`, and write `docs/releases/v<version>.md`.
+   `release.yml` stops when they do not match the tag.
+2. Merge that to `main`, wait for its checks, and push the tag `v<version>`.
+3. `release.yml` runs the tests, builds the DMG for Apple Silicon (`aarch64`), and creates
+   a **draft** release with the notes, the DMG, and its `.sha256` file. Nobody else sees
+   the draft.
+4. Download both files from the draft in a browser and test them as below.
+5. Publish the draft, and mark it as the latest release.
+
+Test what was downloaded, not only the local build:
+
+1. Run `shasum -a 256 -c DustFril_<version>_aarch64.dmg.sha256`.
+2. Run `hdiutil verify DustFril_<version>_aarch64.dmg` and mount it read-only.
+3. Copy `DustFril.app` to `Applications` or a disposable test location, and open it the way
+   the release notes describe.
+4. In a disposable workspace fixture, analyze the workspace, perform one
+   Trash cleanup, verify the activity history, and confirm unrelated files are
    unchanged.
-6. Detach the DMG and confirm no release DMG remains mounted.
+5. Detach the DMG and confirm no release DMG remains mounted.
