@@ -34,6 +34,8 @@ import type {
   FileOpener,
   FolderListing,
   FolderMeasurement,
+  FolderSearch,
+  FolderSearchQuery,
   FolderTotal,
 } from '../types/folder';
 import type { DockerReport, OldFiles, ToolStores } from '../types/inventory';
@@ -64,6 +66,7 @@ const commands = {
   revealInFileManager: 'reveal_in_file_manager',
   fileOpener: 'file_opener',
   openFile: 'open_file',
+  typeInTerminal: 'type_in_terminal',
   resolveWorkspacePath: 'resolve_workspace_path',
   suggestDirectories: 'suggest_directories',
   analyzeWorkspace: 'analyze_workspace',
@@ -96,6 +99,7 @@ const commands = {
   reviewRelated: 'review_related',
   listFolder: 'list_folder',
   measureFolder: 'measure_folder',
+  searchFolder: 'search_folder',
   listInstalledApplications: 'list_installed_applications',
   measureInstalledApplications: 'measure_installed_applications',
   exploreFolder: 'explore_folder',
@@ -108,6 +112,7 @@ const commands = {
   putBackFromTrash: 'put_back_from_trash',
   openTrash: 'open_trash',
   openWebPage: 'open_web_page',
+  openApplicationWebsite: 'open_application_website',
   continueReview: 'continue_review',
   continueWorkspace: 'continue_workspace',
   summarizeCleanup: 'summarize_cleanup',
@@ -225,6 +230,11 @@ export function onFileDrag(handler: (event: DragDropEvent) => void) {
 /** Opens a public page in the default browser. */
 export function openWebPage(url: string) {
   return invoke<void>(commands.openWebPage, { url });
+}
+
+/** Opens the site that the application at `path` names as its own. */
+export function openApplicationWebsite(path: string) {
+  return invoke<void>(commands.openApplicationWebsite, { path });
 }
 
 /** Measures dependencies on disk. No package manager is started. */
@@ -479,6 +489,11 @@ export function measureFolder(
   return invoke<FolderTotal>(commands.measureFolder, { path, operationId, onMeasured: channel });
 }
 
+/** Looks for a name or a text in everything below a folder. */
+export function searchFolder(path: string, query: FolderSearchQuery, operationId: string) {
+  return invoke<FolderSearch>(commands.searchFolder, { path, query, operationId });
+}
+
 /** Measures everything inside a folder. The size tree stays in Core. */
 export function exploreFolder(
   path: string,
@@ -506,6 +521,14 @@ export function fileOpener(path: string) {
 /** Opens a file with its application, or only shows it when it could run. */
 export function openFile(path: string) {
   return invoke<'opened' | 'revealed'>(commands.openFile, { path });
+}
+
+/**
+ * Opens a terminal with the command at the prompt, not run. `opened` means that
+ * the command has to be pasted there.
+ */
+export function typeInTerminal(command: string, directory: string | null) {
+  return invoke<'typed' | 'opened'>(commands.typeInTerminal, { command, directory });
 }
 
 /** Selects the item in Finder, or its folder when it is a link to nothing. */

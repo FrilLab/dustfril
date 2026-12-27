@@ -216,13 +216,10 @@ export const ko: Record<string, string> = {
   'Choose Folder…': '폴더 선택…',
   Incomplete: '일부만 측정',
 
-  'Query Vulnerability DB (OSV)': '취약점 DB 조회 (OSV)',
   'Sends only package names and versions to OSV.dev (no code or paths).':
     '패키지 이름·버전만 OSV.dev로 전송합니다(코드·경로 미전송).',
   'The supply-chain scan inspects lifecycle scripts, dependency sources, and lockfiles offline. It never runs scripts or contacts a service.':
     '공급망 스캔은 라이프사이클 스크립트, 의존성 출처, 락파일을 오프라인으로 검사합니다. 스크립트를 실행하거나 외부 서비스에 접속하지 않습니다.',
-  'Known vulnerabilities (CVE / GHSA)': '알려진 취약점 (CVE / GHSA)',
-  '{checked} of {total} packages checked': '패키지 {total}개 중 {checked}개 검사',
   'Reading lockfiles…': '락파일을 읽는 중…',
   'Asking OSV.dev about packages: {completed} of {total}':
     'OSV.dev에 패키지 조회 중: {total}개 중 {completed}개',
@@ -244,10 +241,17 @@ export const ko: Record<string, string> = {
   'The package is affected, but the details could not be loaded.':
     '영향을 받는 패키지이지만 상세 정보를 불러오지 못했습니다.',
   'Recommended patched version': '권장 패치 버전',
-  '{count} vulnerabilities': '취약점 {count}개',
-  'Update that fixes all of them: {version}': '모두 해결되는 업데이트: {version}',
-  'No single update is known to fix all of them. Each one says what is known.':
-    '한 번에 모두 해결되는 버전은 확인되지 않았습니다. 항목별로 확인하세요.',
+  'Known Vulnerabilities': '알려진 취약점',
+  'Vulnerabilities': '취약점',
+  'Check for Vulnerabilities': '취약점 검사',
+  'Compares the exact package versions in the lockfiles of the open folder with OSV.dev, a public list of known security problems (CVE, GHSA).':
+    '연 폴더의 락파일에 적힌 패키지 버전을, 공개된 보안 문제 목록인 OSV.dev(CVE, GHSA)와 비교합니다.',
+  'You see the whole list first and can leave packages out.':
+    '보내기 전에 전체 목록을 보고 뺄 수 있습니다.',
+  'Shows how severe each problem is, the version that fixes it, and the file to edit.':
+    '문제마다 얼마나 심각한지, 어느 버전에서 해결됐는지, 어떤 파일을 고치면 되는지 보여 줍니다.',
+  'Packages checked': '검사한 패키지',
+  'Fixed in {version}': '해결된 버전 {version}',
   'Disk Usage': '용량 확인',
   'No patched version is known': '알려진 패치 버전 없음',
   'Affected projects': '영향받는 프로젝트',
@@ -282,6 +286,28 @@ export const ko: Record<string, string> = {
   'Parent folder': '상위 폴더',
   'Show hidden items': '숨김 항목 표시',
   'Filter by name': '이름으로 필터',
+  'This folder': '이 폴더',
+  'Names in subfolders': '하위 폴더의 이름',
+  'Text in files': '파일 내용',
+  'Find in this folder': '이름이나 내용 찾기',
+  'Where to look': '찾을 곳',
+  'Generated folders such as node_modules, and .git, are not searched.': 'node_modules 같은 산출물 폴더와 .git 안은 찾지 않습니다.',
+  'Searching…': '찾는 중…',
+  '{count} found': '{count}개 찾음',
+  'Nothing was found.': '찾은 것이 없습니다.',
+  'Nothing was found before the search was stopped.': '중지하기 전까지 찾은 것이 없습니다.',
+  'Only the first {count} matches are listed. A longer text finds fewer.': '{count}개까지만 표시했습니다. 더 길게 입력하면 줄어듭니다.',
+  'The search was stopped. There can be more matches.': '찾기를 중지했습니다. 더 있을 수 있습니다.',
+  'Not searched: {items}': '찾지 않은 것: {items}',
+  '{count} files over 10 MB': '10 MB가 넘는 파일 {count}개',
+  '{count} items only in the cloud': '클라우드에만 있는 항목 {count}개',
+  '{count} excluded folders or other volumes': '제외한 폴더나 다른 볼륨 {count}개',
+  '{count} unreadable items': '읽을 수 없는 항목 {count}개',
+  '{count} more lines': '{count}줄 더',
+  Line: '줄',
+  'Sort by': '정렬 기준',
+  'View as icons': '아이콘으로 보기',
+  'View as list': '목록으로 보기',
   '{count} items': '{count}개 항목',
   '{count} item': '{count}개 항목',
   'Reading the folder…': '폴더를 읽는 중…',
@@ -624,7 +650,6 @@ export const ko: Record<string, string> = {
   Manifest: '매니페스트',
   'Not reported': '정보 없음',
   'Unrecognized format': '알 수 없는 형식',
-  '{ecosystem} direct categories': '{ecosystem} 직접 의존성 분류',
   '{ecosystem} resolved packages': '{ecosystem} 확정된 패키지',
   'Unique direct': '직접 의존성',
   'Resolved packages': '확정된 패키지',
@@ -633,7 +658,6 @@ export const ko: Record<string, string> = {
   'Duplicate resolved versions': '중복된 버전',
   '{count} package': '패키지 {count}개',
   '{count} packages': '패키지 {count}개',
-  '{count} entries': '{count}개',
   'No duplicate resolved versions reported.': '중복된 버전이 없습니다.',
   Package: '패키지',
   Version: '버전',
@@ -726,7 +750,6 @@ export const ko: Record<string, string> = {
   'Global {manager} packages': '{manager} 전역 패키지',
   'DustFril cannot tell whether you still use these and never removes them. To remove one yourself:':
     '아직 쓰는지 알 수 없으므로 DustFril은 제거하지 않습니다. 직접 제거하려면 다음 명령을 사용하세요:',
-  'Packages of {project}': '{project}의 패키지',
   'Largest packages of {project}': '{project}에서 가장 큰 패키지',
   '{size} in {count} packages': '패키지 {count}개, {size}',
   '{size} or more in {count} packages': '패키지 {count}개, {size} 이상',
@@ -855,8 +878,6 @@ export const ko: Record<string, string> = {
   'With subfolders': '하위 폴더까지',
   'Looks through everything inside the open folder and lists up to {count} of the largest items. Size and age are hints, not reasons to delete.':
     '열린 폴더 안을 모두 살펴 큰 항목부터 최대 {count}개를 표시합니다. 크기와 기간은 참고 정보이며 삭제해야 할 이유가 아닙니다.',
-  'Searches everything inside the open folder. Results are never selected.':
-    '열린 폴더 안을 모두 검색합니다. 결과를 자동으로 선택하지 않습니다.',
   'Choose Folder': '폴더 선택',
   '{count} files': '파일 {count}개',
   Show: '표시',
@@ -892,7 +913,6 @@ export const ko: Record<string, string> = {
   'DustFril looks only at documented locations. It never searches your disk for similar names.':
     '문서에 나온 위치만 확인합니다. 디스크에서 비슷한 이름을 검색하지 않습니다.',
   'version {version}': '버전 {version}',
-  'Search by name…': '이름으로 검색…',
   'Nothing else provably belongs to this item.': '확실히 관련된 다른 항목이 없습니다.',
   File: '파일',
   'Developer cache': '개발 도구 캐시',
@@ -1094,12 +1114,11 @@ export const ko: Record<string, string> = {
   'Representative failures': '대표 실패 항목',
 
   // Artifact history
-  'Bounded scan access summaries and generated-artifact snapshot comparisons.':
-    '스캔 접근 요약과 산출물 스냅샷 비교입니다.',
   'Scan access summary': '스캔 접근 요약',
+  'What the latest scan of this workspace read. Only counts and a few failed paths are kept.':
+    '이 작업 폴더의 마지막 스캔이 무엇을 읽었는지 보여 줍니다. 개수와 실패한 경로 몇 개만 저장합니다.',
   'Scan summary unavailable.': '스캔 요약이 없습니다.',
   'This scan record does not contain bounded access metrics.': '이 스캔 기록에는 접근 정보가 없습니다.',
-  'Operation reference:': '작업 번호:',
   'Representative failure samples': '대표 실패 사례',
   'Total failures remain authoritative; displayed paths are bounded representative samples.':
     '전체 실패 수가 정확한 값이며, 표시한 경로는 일부 예시입니다.',
@@ -1490,6 +1509,10 @@ export const ko: Record<string, string> = {
   'What can be removed': '지울 수 있는 것',
   'Check everything': '전체 확인',
   'Check everything again': '전체 다시 확인',
+  'Compares package versions with the public list OSV.dev. Only names and versions are sent, after you agree.':
+    '패키지 버전을 공개 취약점 목록 OSV.dev와 비교합니다. 동의한 뒤에 이름과 버전만 보냅니다.',
+  'Pause': '일시 중지',
+  'Continue checking': '이어서 확인',
   '{current} of {total}': '{total}개 중 {current}번째',
   'Holds all images and volumes. Never delete it yourself.':
     '모든 이미지와 볼륨이 들어 있습니다. 직접 지우지 마세요.',
@@ -1499,7 +1522,7 @@ export const ko: Record<string, string> = {
     '삭제할 앱을 고르세요. 설정, 캐시, 데이터도 함께 보여 줍니다.',
   'Drop an item here, or choose one.': '항목을 여기로 끌어다 놓거나 선택하세요.',
   'Nothing is changed or sent anywhere.': '확인만 합니다. 아무것도 바꾸거나 전송하지 않습니다.',
-  'You stopped the check, so there may be more than what is shown.': '확인을 중지했습니다. 표시된 것보다 더 있을 수 있습니다.',
+  'The check is paused, so there may be more than what is shown.': '확인을 일시 중지했으므로 표시된 것보다 더 있을 수 있습니다.',
   'Not every check is complete, so there may be more than what is shown.':
     '일부 확인이 끝나지 않았습니다. 표시된 것보다 더 있을 수 있습니다.',
   'Checks': '확인 항목',
@@ -1571,6 +1594,14 @@ export const ko: Record<string, string> = {
   'Found': '찾음',
   'Not found': '찾지 못함',
   'Copy command': '명령 복사',
+  'Type in a terminal':
+    '터미널에 입력',
+  'Nothing runs until you press Enter there.':
+    '터미널에서 Enter를 누르기 전에는 실행되지 않습니다.',
+  'The terminal is open. The command is copied, so paste it there.':
+    '터미널을 열었습니다. 명령을 복사해 두었으니 붙여 넣으세요.',
+  'The terminal is open. Copy the command and paste it there.':
+    '터미널을 열었습니다. 명령을 복사해서 붙여 넣으세요.',
   'Unknown size': '크기 알 수 없음',
   'Context': '컨텍스트',
   '{name} (not on this computer)': '{name} (이 컴퓨터가 아님)',
@@ -1641,10 +1672,8 @@ export const ko: Record<string, string> = {
   'Run {name}': '{name} 실행',
   'DustFril does not install it. If you have it elsewhere, run this yourself:':
     'DustFril이 설치하지는 않습니다. 다른 곳에 이미 있다면 다음 명령을 직접 실행하세요:',
-  'Possibly unused dependencies': '쓰지 않을 수 있는 의존성',
   'Check before you remove': '제거하기 전에 확인하세요',
   'Nothing was reported': '보고된 항목이 없습니다',
-  '{count} possible': '가능성 {count}개',
   'Analyzers miss dynamic imports, plugins named in configuration, programs called from scripts, macros, features, and other platforms. Remove a dependency with your package manager, then build and test.':
     '분석 도구는 동적 import, 설정에 이름으로 적힌 플러그인, 스크립트에서 호출하는 프로그램, 매크로, feature, 다른 플랫폼의 사용을 놓칠 수 있습니다. 패키지 관리자로 의존성을 제거한 뒤 빌드하고 테스트하세요.',
 
@@ -2053,6 +2082,11 @@ export const ko: Record<string, string> = {
   'How to clean this?': '어떻게 정리하나요?',
   'What happens after removing it?': '삭제하면 어떻게 되나요?',
   'How to fix the vulnerability?': '취약점을 어떻게 해결하나요?',
+  'Official website': '공식 사이트',
+  'App Store': 'App Store',
+  'Where is its official website?': '공식 사이트가 어디인가요?',
+  'How to remove it completely?': '완전히 지우려면?',
+  'The application names no website of its own.': '이 앱은 자기 사이트를 밝히지 않았습니다.',
   'Look up {name}': '{name} 찾아보기',
   'What to search for': '검색할 내용',
   'DustFril cannot tell whether this name is public, so it filled in nothing. Type only what others may see.':
@@ -2398,13 +2432,10 @@ export const ja: Record<string, string> = {
   'Choose Folder…': 'フォルダを選択…',
   Incomplete: '一部のみ',
 
-  'Query Vulnerability DB (OSV)': '脆弱性DBを照会 (OSV)',
   'Sends only package names and versions to OSV.dev (no code or paths).':
     'パッケージ名とバージョンだけをOSV.devに送信します（コードとパスは送信しません）。',
   'The supply-chain scan inspects lifecycle scripts, dependency sources, and lockfiles offline. It never runs scripts or contacts a service.':
     'サプライチェーンのスキャンは、ライフサイクルスクリプト、依存関係の取得元、ロックファイルをオフラインで検査します。スクリプトの実行や外部サービスへの接続は行いません。',
-  'Known vulnerabilities (CVE / GHSA)': '既知の脆弱性 (CVE / GHSA)',
-  '{checked} of {total} packages checked': '{total}件中{checked}件のパッケージを確認',
   'Reading lockfiles…': 'ロックファイルを読み込み中…',
   'Asking OSV.dev about packages: {completed} of {total}':
     'OSV.devにパッケージを照会中: {total}件中{completed}件',
@@ -2426,10 +2457,16 @@ export const ja: Record<string, string> = {
   'General vulnerability': '一般的な脆弱性',
   'The package is affected, but the details could not be loaded.': '影響を受けるパッケージですが、詳細を読み込めませんでした。',
   'Recommended patched version': '推奨される修正バージョン',
-  '{count} vulnerabilities': '脆弱性 {count} 件',
-  'Update that fixes all of them: {version}': 'すべてを修正する更新: {version}',
-  'No single update is known to fix all of them. Each one says what is known.':
-    'すべてを一度に修正するバージョンは確認できていません。項目ごとに確認してください。',
+  'Known Vulnerabilities': '既知の脆弱性',
+  'Vulnerabilities': '脆弱性',
+  'Check for Vulnerabilities': '脆弱性を確認',
+  'Compares the exact package versions in the lockfiles of the open folder with OSV.dev, a public list of known security problems (CVE, GHSA).':
+    '開いているフォルダーのロックファイルにあるパッケージのバージョンを、公開されたセキュリティ問題の一覧であるOSV.dev（CVE、GHSA）と比較します。',
+  'You see the whole list first and can leave packages out.': '送信前に一覧をすべて確認し、除外できます。',
+  'Shows how severe each problem is, the version that fixes it, and the file to edit.':
+    '問題ごとの深刻度、修正されたバージョン、編集するファイルを表示します。',
+  'Packages checked': '確認したパッケージ',
+  'Fixed in {version}': '修正済みバージョン {version}',
   'Disk Usage': '容量の確認',
   'No patched version is known': '修正バージョンは不明です',
   'Affected projects': '影響を受けるプロジェクト',
@@ -2464,6 +2501,28 @@ export const ja: Record<string, string> = {
   'Parent folder': '親フォルダ',
   'Show hidden items': '隠し項目を表示',
   'Filter by name': '名前で絞り込む',
+  'This folder': 'このフォルダ',
+  'Names in subfolders': 'サブフォルダの名前',
+  'Text in files': 'ファイルの内容',
+  'Find in this folder': '名前や内容を検索',
+  'Where to look': '検索する場所',
+  'Generated folders such as node_modules, and .git, are not searched.': 'node_modules などの生成フォルダと .git の中は検索しません。',
+  'Searching…': '検索中…',
+  '{count} found': '{count}件見つかりました',
+  'Nothing was found.': '見つかりませんでした。',
+  'Nothing was found before the search was stopped.': '停止するまでに見つかったものはありません。',
+  'Only the first {count} matches are listed. A longer text finds fewer.': '{count}件までを表示しています。文字を増やすと絞り込めます。',
+  'The search was stopped. There can be more matches.': '検索を停止しました。ほかにも一致する項目があるかもしれません。',
+  'Not searched: {items}': '検索していないもの: {items}',
+  '{count} files over 10 MB': '10 MBを超えるファイル{count}件',
+  '{count} items only in the cloud': 'クラウドにのみある項目{count}件',
+  '{count} excluded folders or other volumes': '除外したフォルダや別のボリューム{count}件',
+  '{count} unreadable items': '読み取れない項目{count}件',
+  '{count} more lines': 'ほか{count}行',
+  Line: '行',
+  'Sort by': '並べ替え',
+  'View as icons': 'アイコンで表示',
+  'View as list': 'リストで表示',
   '{count} items': '{count}項目',
   '{count} item': '{count}項目',
   'Reading the folder…': 'フォルダを読み込んでいます…',
@@ -2807,7 +2866,6 @@ export const ja: Record<string, string> = {
   Manifest: 'マニフェスト',
   'Not reported': '情報なし',
   'Unrecognized format': '不明な形式',
-  '{ecosystem} direct categories': '{ecosystem}の直接依存の分類',
   '{ecosystem} resolved packages': '{ecosystem}の解決済みパッケージ',
   'Unique direct': '直接依存',
   'Resolved packages': '解決済みパッケージ',
@@ -2816,7 +2874,6 @@ export const ja: Record<string, string> = {
   'Duplicate resolved versions': '重複するバージョン',
   '{count} package': 'パッケージ{count}件',
   '{count} packages': 'パッケージ{count}件',
-  '{count} entries': '{count}件',
   'No duplicate resolved versions reported.': '重複するバージョンはありません。',
   Package: 'パッケージ',
   Version: 'バージョン',
@@ -2908,7 +2965,6 @@ export const ja: Record<string, string> = {
   'Global {manager} packages': '{manager}のグローバルパッケージ',
   'DustFril cannot tell whether you still use these and never removes them. To remove one yourself:':
     'まだ使っているか判断できないため、DustFrilは削除しません。自分で削除する場合:',
-  'Packages of {project}': '{project}のパッケージ',
   'Largest packages of {project}': '{project}で最も大きいパッケージ',
   '{size} in {count} packages': 'パッケージ{count}件、{size}',
   '{size} or more in {count} packages': 'パッケージ{count}件、{size}以上',
@@ -3036,8 +3092,6 @@ export const ja: Record<string, string> = {
   'With subfolders': 'サブフォルダも含む',
   'Looks through everything inside the open folder and lists up to {count} of the largest items. Size and age are hints, not reasons to delete.':
     '開いているフォルダの中をすべて調べ、大きいものから最大 {count} 件を表示します。サイズと期間は参考情報であり、削除する理由ではありません。',
-  'Searches everything inside the open folder. Results are never selected.':
-    '開いているフォルダの中をすべて検索します。結果が自動で選択されることはありません。',
   'Choose Folder': 'フォルダを選択',
   '{count} files': 'ファイル{count}件',
   Show: '表示',
@@ -3073,7 +3127,6 @@ export const ja: Record<string, string> = {
   'DustFril looks only at documented locations. It never searches your disk for similar names.':
     '文書化された場所だけを確認します。似た名前をディスクから探すことはありません。',
   'version {version}': 'バージョン{version}',
-  'Search by name…': '名前で検索…',
   'Nothing else provably belongs to this item.': '確実に関連する項目はほかにありません。',
   File: 'ファイル',
   'Developer cache': '開発ツールのキャッシュ',
@@ -3277,12 +3330,11 @@ export const ja: Record<string, string> = {
   'Representative failures': '主な失敗',
 
   // Artifact history
-  'Bounded scan access summaries and generated-artifact snapshot comparisons.':
-    'スキャンのアクセス概要と、生成物のスナップショットの比較です。',
   'Scan access summary': 'スキャンのアクセス概要',
+  'What the latest scan of this workspace read. Only counts and a few failed paths are kept.':
+    'このワークスペースの最新のスキャンが読み取った内容です。件数と、失敗したパスの一部だけを保存します。',
   'Scan summary unavailable.': 'スキャンの概要がありません。',
   'This scan record does not contain bounded access metrics.': 'このスキャンの記録にはアクセス情報がありません。',
-  'Operation reference:': '操作番号:',
   'Representative failure samples': '主な失敗の例',
   'Total failures remain authoritative; displayed paths are bounded representative samples.':
     '失敗の合計数が正確な値です。表示しているパスは一部の例です。',
@@ -3672,6 +3724,10 @@ export const ja: Record<string, string> = {
   'What can be removed': '削除できるもの',
   'Check everything': 'すべて確認',
   'Check everything again': 'すべてもう一度確認',
+  'Compares package versions with the public list OSV.dev. Only names and versions are sent, after you agree.':
+    'パッケージのバージョンを公開リストOSV.devと比較します。同意した後に名前とバージョンだけを送信します。',
+  'Pause': '一時停止',
+  'Continue checking': '続きから確認',
   '{current} of {total}': '{total}件中{current}件目',
   'Holds all images and volumes. Never delete it yourself.':
     'すべてのイメージとボリュームが入っています。自分で削除しないでください。',
@@ -3681,7 +3737,7 @@ export const ja: Record<string, string> = {
     '削除するアプリを選んでください。設定、キャッシュ、データも一緒に表示します。',
   'Drop an item here, or choose one.': '項目をここにドロップするか、選択してください。',
   'Nothing is changed or sent anywhere.': '確認するだけです。何も変更せず、どこにも送信しません。',
-  'You stopped the check, so there may be more than what is shown.': '確認を停止しました。表示されているもの以外にもある可能性があります。',
+  'The check is paused, so there may be more than what is shown.': '確認を一時停止したため、表示されているものより多い可能性があります。',
   'Not every check is complete, so there may be more than what is shown.':
     '完了していない確認があります。表示されているもの以外にもある可能性があります。',
   'Checks': '確認項目',
@@ -3753,6 +3809,14 @@ export const ja: Record<string, string> = {
   'Found': '検出',
   'Not found': '見つかりません',
   'Copy command': 'コマンドをコピー',
+  'Type in a terminal':
+    'ターミナルに入力',
+  'Nothing runs until you press Enter there.':
+    'ターミナルでEnterを押すまで実行されません。',
+  'The terminal is open. The command is copied, so paste it there.':
+    'ターミナルを開きました。コマンドはコピー済みなので貼り付けてください。',
+  'The terminal is open. Copy the command and paste it there.':
+    'ターミナルを開きました。コマンドをコピーして貼り付けてください。',
   'Unknown size': 'サイズ不明',
   'Context': 'コンテキスト',
   '{name} (not on this computer)': '{name} (このコンピュータではありません)',
@@ -3824,10 +3888,8 @@ export const ja: Record<string, string> = {
   'Run {name}': '{name} を実行',
   'DustFril does not install it. If you have it elsewhere, run this yourself:':
     'DustFril はインストールしません。別の場所にある場合は、次のコマンドを自分で実行してください:',
-  'Possibly unused dependencies': '未使用の可能性がある依存関係',
   'Check before you remove': '削除する前に確認してください',
   'Nothing was reported': '報告された項目はありません',
-  '{count} possible': '可能性あり {count} 件',
   'Analyzers miss dynamic imports, plugins named in configuration, programs called from scripts, macros, features, and other platforms. Remove a dependency with your package manager, then build and test.':
     '分析ツールは、動的 import、設定に名前で書かれたプラグイン、スクリプトから呼び出すプログラム、マクロ、feature、ほかのプラットフォームでの使用を見落とすことがあります。パッケージマネージャで依存関係を削除してから、ビルドとテストを行ってください。',
 
@@ -4238,6 +4300,11 @@ export const ja: Record<string, string> = {
   'How to clean this?': 'どう整理しますか？',
   'What happens after removing it?': '削除するとどうなりますか？',
   'How to fix the vulnerability?': '脆弱性をどう修正しますか？',
+  'Official website': '公式サイト',
+  'App Store': 'App Store',
+  'Where is its official website?': '公式サイトはどこですか？',
+  'How to remove it completely?': '完全に削除するには？',
+  'The application names no website of its own.': 'このアプリは自分のサイトを示していません。',
   'Look up {name}': '{name} を調べる',
   'What to search for': '検索する内容',
   'DustFril cannot tell whether this name is public, so it filled in nothing. Type only what others may see.':

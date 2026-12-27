@@ -192,7 +192,9 @@ describe('DependenciesView', () => {
     expect(screen.getByText('1.0.0 · 2.0.0')).toBeInTheDocument();
     expect(screen.getAllByText('Direct').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Transitive').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Unknown').length).toBeGreaterThan(0);
+    expect(
+      screen.getByText('Unique direct 1 · Resolved packages Unknown · Transitive Unknown'),
+    ).toBeInTheDocument();
     expect(screen.getAllByText('Cargo.lock is missing').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Resolved packages').length).toBeGreaterThan(0);
   });
@@ -218,13 +220,20 @@ describe('DependenciesView', () => {
     const onLoad = vi.fn();
     const onCompare = vi.fn();
     const onAccept = vi.fn();
+    const before = renderView({ operation: { status: 'idle', requestId: 0 }, onLoad });
+    expect(onLoad).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Accept Baseline' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Load Inventory' }));
+    expect(onLoad).toHaveBeenCalledOnce();
+    before.unmount();
+    onLoad.mockClear();
     renderView({ onLoad, onCompare, onAccept });
 
     expect(onLoad).not.toHaveBeenCalled();
     expect(onCompare).not.toHaveBeenCalled();
     expect(onAccept).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Load Inventory' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Scan again' }));
     fireEvent.click(screen.getByRole('button', { name: 'Compare Baseline' }));
     fireEvent.click(screen.getByRole('button', { name: 'Accept Baseline' }));
 
@@ -263,6 +272,9 @@ describe('DependenciesView', () => {
     expect(screen.getAllByText('Unsupported').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Cargo workspaces are not supported').length).toBeGreaterThan(0);
     expect(screen.queryByText('Missing lockfile')).not.toBeInTheDocument();
+    // Nothing was counted, which is not the same as no dependencies.
+    expect(screen.getByText(/^Unique direct Unknown · /)).toBeInTheDocument();
+    expect(screen.queryByText(/Unique direct 0/)).not.toBeInTheDocument();
   });
 
   it('keeps first-observation and unavailable baseline states explicit', () => {

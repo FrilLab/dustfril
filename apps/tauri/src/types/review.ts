@@ -130,6 +130,9 @@ export type RelatedTarget = {
   candidateId?: string;
   bundleIdentifier?: string;
   version?: string;
+  /** Its own site. Core opens it, so this address is only shown. */
+  website?: string;
+  storePage?: string;
 };
 
 export type CacheProvider = {

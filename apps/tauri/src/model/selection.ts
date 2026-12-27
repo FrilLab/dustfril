@@ -1,4 +1,4 @@
-import type { ReviewCandidate } from '../types/review';
+import type { RelatedTarget, ReviewCandidate } from '../types/review';
 import type { CleanupCandidate } from '../types/workflow';
 import { isSelectable } from './review';
 
@@ -22,11 +22,24 @@ export type SelectionItem = {
 
 export type SelectionState = 'none' | 'some' | 'all';
 
-export function reviewSelectionItem(candidate: ReviewCandidate): SelectionItem {
+/**
+ * Who picked an application came to remove it. So what provably belongs to it
+ * can be selected at once there. The review still asks about each kind.
+ */
+export function needsOwnChoice(candidate: ReviewCandidate, target?: RelatedTarget['kind']) {
+  return Boolean(
+    candidate.individualOnly && !(target === 'application' && candidate.confidence === 'high'),
+  );
+}
+
+export function reviewSelectionItem(
+  candidate: ReviewCandidate,
+  target?: RelatedTarget['kind'],
+): SelectionItem {
   return {
     path: candidate.path,
     selectable: isSelectable(candidate),
-    individualOnly: candidate.individualOnly ?? false,
+    individualOnly: needsOwnChoice(candidate, target),
     recommended: candidate.selectedByDefault,
     bytes: candidate.footprint.logicalBytes,
     reclaimableBytes: candidate.reclaimableBytes,

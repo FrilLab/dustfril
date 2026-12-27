@@ -173,6 +173,11 @@ describe('DependencyStorageView', () => {
     expect(screen.getByText('Transitive · not in the lockfile')).toBeInTheDocument();
     expect(screen.getByText(/1.0 KB is shared with files outside/)).toBeInTheDocument();
     expect(screen.getByText(/4 smaller packages/)).toBeInTheDocument();
+    expect(screen.getByText('1.0.0 · 2.0.0 · 3 copies · 1.0 KB')).toBeInTheDocument();
+    // The file to edit is the one beside the folder.
+    expect(
+      screen.getByRole('button', { name: 'Open package.json /work/package.json' }),
+    ).toBeInTheDocument();
     expect(vi.mocked(scanDependencyStorage).mock.calls[0][0]).toEqual({
       workspaces: ['/work'],
       scope: 'projects',

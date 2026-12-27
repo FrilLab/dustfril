@@ -22,7 +22,7 @@ DustFril uses identical light and dark hierarchy defined in
 | --- | --- | --- | --- |
 | `--surface-shell` | `#f4f4f5` | `#0c0c0e` | Sidebar and bottom status bar |
 | `--surface-base` | `#ffffff` | `#111113` | Primary content pane, tables, inputs |
-| `--surface-subtle` | `#fafafa` | `#161619` | Toolbars, summary strips, inspector, headers |
+| `--surface-subtle` | `#fafafa` | `#161619` | Toolbars, inspector, headers |
 | `--surface-hover` | `#ededf0` | `#222228` | Row and control hover |
 | `--surface-active` | `#e4e4e7` | `#2a2a32` | Selected rows and active navigation items |
 | `--border-subtle` | `#ececef` | `#1f1f25` | Hairline dividers and table rows |
@@ -65,7 +65,7 @@ DustFril uses a compact two-column desktop shell:
     1. **Overview** — Storage summary, top artifacts, and recent cleanup.
     2. **Workspace** — Primary artifact table, ecosystem filters, search, age policy, cleanup bar, and on-demand inspector. A **Folder view** lists what is directly in the open folder, or the largest items anywhere inside it. **Dependencies & Caches** holds what belongs to the projects in the folder: **Installed Size**, **Project Caches**, **Possibly Unused** with opt-in analyzers, and **Inventory** with the lockfile inventory and its explicit baseline.
     3. **Cleanup** — What the whole computer shares, whichever folder is open. Four views. **Caches**: caches of the tools, then crates and global packages one by one. **Leftovers**: what removed applications left behind, grouped by whether it can go. **Delete Apps** (**Related Files** outside macOS, where applications cannot be listed): installed applications to pick from, drag and drop, and what belongs to one project, file, folder, tool cache, or application. **Disk Usage**: Docker, Models & Browsers, and Old Files, which are reports without selection or removal.
-    4. **Security** — Tabbed sub-navigation for **Supply Chain**, **GitHub Actions**, **Developer Environment**, and **Executable Integrity**.
+    4. **Security** — Tabbed sub-navigation for **Supply Chain**, **Known Vulnerabilities**, **GitHub Actions**, **Developer Environment**, and **Executable Integrity**.
     5. **History** — Tabbed sub-navigation for **Activity** and **Artifact History**.
     6. **Settings** — Every choice in one place: language, color theme, search engine, cleanup mode, history, kept and excluded folders, and low-space limits. Each choice applies at once.
   - Only **Workspace** has a count, once it is analyzed. The sidebar has no footer.
@@ -76,9 +76,9 @@ DustFril uses a compact two-column desktop shell:
   - Without a saved workspace the app opens on the home folder. Opening a folder never starts an analysis. The Workspace folder view measures the folder on screen.
   - Live busy indicator.
   - Contextual primary action (`Analyze Workspace` or `Analyze All`) shown only on `Workspace`. On `Overview`, **Check everything** includes it.
-  - Quick navigation is the last icon on the right, at the same place on every page.
+  - The path fills the bar. Quick navigation is the first item of the sidebar, with its shortcut.
 - **Status bar** (`28px`):
-  - Active workspace path breadcrumb (displayed once rather than repeated in every view header), and the analyzed artifact summary or what the folder view lists.
+  - Active workspace path breadcrumb (displayed once rather than repeated in every view header), whose folders open in the folder view from every page, and the analyzed artifact summary or what the folder view lists.
 
 ## View guidelines
 
@@ -88,8 +88,13 @@ A selected tab is the visible title of its page. The heading stays for screen re
 
 - One main action: **Check everything**, a round button that comes first in the row of
   checks. Its ring has one part per check: blue while it runs, green when it is done, amber
-  when it failed or is incomplete. The same button stops a run and says which check runs.
+  when it failed or is incomplete. The same button pauses a run, says which check runs, and goes
+  on with the check that was cut short. Checks start with the play sign everywhere; the
+  magnifier is only for searching.
   The state is always in words beside each check too.
+- What can be removed is a table with a group per answer. The line of a group has its total and
+  opens and closes it. What can go at once and what was not fully checked start open, and
+  the choice is kept.
 - Show each number once, and a section only when
   it has something to say. Never use a row of `Not analyzed` as a placeholder.
 - Never present unanalyzed or unavailable filesystem metrics as zero. Leave out what is
@@ -164,6 +169,13 @@ A selected tab is the visible title of its page. The heading stays for screen re
   and items with a warning open the confirmation dialog. Protected items stay, with the
   reason. An item that its own tool manages stays too: say why, and give the command to copy
   instead, as a neutral note and not as an error. Only the removed row leaves the list; nothing is read or measured again for it.
+- The list can be shown as icons instead. The choice is remembered. Both show the same items,
+  sizes, and row actions.
+- A typed text filters the open folder at once. A line below then offers **Names in
+  subfolders** and **Text in files**, which read below the folder only after they are chosen.
+  Results use the same list, with the first line that matches. Generated folders and `.git`
+  are not searched, nor is what is only in the cloud, excluded, or over 10 MB: always say so
+  in view. A stopped or cut-off search never looks complete.
 - One row of tabs: **Folder view** first, then **Artifacts**, **With subfolders**, **Largest
   files**, and **Installers and archives**. Each has a picture in its own color, the rows it
   finds use the same color, and the kind is always written out as well.
@@ -175,7 +187,6 @@ A selected tab is the visible title of its page. The heading stays for screen re
 - A found item shows the folders that lead to it. Opening a found folder returns to
   **Folder view**. **All saved workspaces** has only the first two tabs.
 - The line under a row is its share of the folder, or of the largest item that was found.
-- While the folder view is on screen, the folders in the status bar open when pressed.
 - The last column says what an item is: for generated output what its project is
   built with, such as `Node.js` or `Java`, and otherwise folder, file extension, or what
   DustFril recognised. Nothing stands beside the name, because the path matters most.
@@ -191,7 +202,11 @@ A selected tab is the visible title of its page. The heading stays for screen re
 
 ### Dependencies and Caches
 
-- Use flat bordered sections and disclosure rows instead of nested decorative cards.
+- Every report under **Dependencies & Caches**, and **Artifact History**, is a list of the
+  same rows as Cleanup and Security (`ScanHeader`, `ItemRow`, `FoldSection`): one row per
+  project, ecosystem, analyzer, or snapshot. One press shows everything about it, with no
+  second fold inside. A row that is the only one, or the newest snapshot, starts open.
+- A row about a project opens its `package.json` or `Cargo.toml`.
 - Preserve Core distinctions between `Complete`, `Missing lockfile`, `Unsupported`,
   `Unknown`, and parse errors; never coerce unknown counts to zero.
 - Keep what all projects share under **Cleanup**, and what lies inside the open folder
@@ -226,6 +241,13 @@ A selected tab is the visible title of its page. The heading stays for screen re
 - Start with the installed applications. Their names show at once and
   their sizes follow on their own. The largest is first, but rows move only when every
   size is known. The list can also be sorted by the last change or by name.
+- The picked item has two lines: name, version, and kind, then path and identifier. What was
+  not looked at is behind the question mark; why an item is unsupported stays in view.
+  Beside it are showing it in its folder, copying the path, and the web.
+- The web dialog of an application offers its App Store page, and its own site when the
+  bundle identifier and the update address name the same domain. Core reads and opens that
+  site; the host is on the button. The search words start with the name of the application,
+  which the user sees before anything is sent.
 - Accept one dropped item. Ignore drops while a cleanup is reviewed or runs.
 - Label every item with its kind, its confidence and what that rests on, and
   whether it is protected. Never rely on color alone.
@@ -269,19 +291,24 @@ A selected tab is the visible title of its page. The heading stays for screen re
 - List only categories with findings, and name the others in one line.
 - Require explicit user triggers for every security scan; navigating between views
   never starts a scan.
-- Vulnerabilities of one installed version of a package share a row, which names the update
-  that fixes all of them. Without one that is certain, it says so. The heading keeps
-  counting vulnerabilities.
+- The files behind a finding open from its row: the workflow, the settings file, or the
+  `package.json` or `Cargo.toml` beside a lockfile, which is what the user edits. An
+  executable is only shown in its folder.
+- Evidence keeps the lines of the script it comes from.
+- **Known Vulnerabilities** is a page of its own, since it is the only check that asks a
+  service. It has the same header as the others. One line says what it compares and sends;
+  the rest is behind the question mark. Every vulnerability has one row, with the version that fixes it.
 - Keep the OSV lookup on its own button. It opens the exact list of what is sent and what
   is kept back, starts on **Cancel**, and sends only what the user agreed to. No other
   control or scan may use the network, and a failed lookup is never a clean result.
 - A package name alone is never a critical finding. Say whether the version is affected,
   not affected, or unknown, and call it the version of the lockfile, not the installed one.
 - A command to run yourself stands on its own line that looks like a terminal, with a button
-  that copies exactly the command (`CommandLine`). A place in another application stays
+  that copies exactly the command and one that types it in a terminal (`CommandLine`). It is
+  never run: the user presses Enter there. A place in another application stays
   text. A command found in a scanned project is evidence, and gets no such button.
 - Links open through Core's list of known sites (`api::links`). An address from an answer
-  of a service is never opened.
+  of a service is never opened. The one site outside the list is that of an application.
 - Show the file, the line, and the kind of a secret. Never show the secret or the value
   of a setting, also not in an export or in the history.
 - Order findings, lockfiles, workflows, and hooks from the highest risk to the lowest,
@@ -318,7 +345,10 @@ A selected tab is the visible title of its page. The heading stays for screen re
   the list and above each group, Shift-click, `Cmd/Ctrl+A`, and the arrow keys.
 - Selecting many items never adds what is protected, for review only, or marked
   `individualOnly` by Core: data that can be lost, items with consequences, and items
-  whose owner is a guess. Those are chosen one by one.
+  whose owner is a guess. Those are chosen one by one. In **Delete Apps** the user came to
+  remove the picked application, so there selecting all takes everything with its exact
+  bundle identifier, and the confirmation still asks about each kind. What matches only by
+  name stays one by one. A checkbox that could never select anything is not shown.
 - Selecting all means the rows on screen. While a filter hides rows, a separate button
   selects the whole list, and the bar says how many selected items are hidden. Hidden
   items are never cleaned.

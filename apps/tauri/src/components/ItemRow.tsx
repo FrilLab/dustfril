@@ -18,6 +18,8 @@ type ItemRowProps = {
   tooltip?: string;
   /** Always shown below the row. */
   footer?: ReactNode;
+  /** Starts open, for a row that is the whole result. */
+  open?: boolean;
   /** The rest, behind a press on the row. */
   children?: ReactNode;
 };
@@ -39,7 +41,7 @@ export function ItemRow(props: ItemRowProps) {
     <article className={`review-row${props.leading ? ' review-row-selectable' : ''}`}>
       {props.leading}
       {props.children ? (
-        <details className="review-row-main">
+        <details className="review-row-main" open={props.open}>
           <summary title={props.tooltip}>{text}</summary>
           <div className="review-row-details">{props.children}</div>
         </details>

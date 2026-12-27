@@ -47,6 +47,7 @@ describe('desktop module navigation', () => {
   it('preserves Security and History sub-workflows in structured sub-views', () => {
     expect(securitySubViews.map((tab) => tab.label)).toEqual([
       'Supply Chain',
+      'Known Vulnerabilities',
       'GitHub Actions',
       'Developer Environment',
       'Executable Integrity',

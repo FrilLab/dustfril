@@ -16,6 +16,8 @@ const HOSTS: &[&str] = &[
     "nvd.nist.gov",
     "osv.dev",
     "rustsec.org",
+    // Applications
+    "apps.apple.com",
     // Packages
     "crates.io",
     "www.npmjs.com",

@@ -38,6 +38,7 @@ describe('Sidebar information hierarchy', () => {
           entries={entries}
           activeCategory="workspace"
           onCategoryChange={vi.fn()}
+          onOpenPalette={vi.fn()}
         />
       </ThemeProvider>,
     );
@@ -57,6 +58,7 @@ describe('Sidebar information hierarchy', () => {
           entries={entries}
           activeCategory="caches"
           onCategoryChange={vi.fn()}
+          onOpenPalette={vi.fn()}
         />
       </ThemeProvider>,
     );

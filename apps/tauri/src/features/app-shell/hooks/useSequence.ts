@@ -7,9 +7,10 @@ export type Sequence = {
   /** The step that runs now. */
   current: number | null;
   stopping: boolean;
-  /** The last run was stopped, so not every step is up to date. */
-  stopped: boolean;
-  start: () => void;
+  /** The step at which the last run was stopped. It and those after it are not up to date. */
+  stoppedAt: number | null;
+  /** Runs from the first step, or from a later one to go on after a stop. */
+  start: (from?: number) => void;
   stop: () => void;
 };
 
@@ -17,7 +18,7 @@ export type Sequence = {
 export function useSequence(steps: SequenceStep[]): Sequence {
   const [current, setCurrent] = useState<number | null>(null);
   const [stopping, setStopping] = useState(false);
-  const [stopped, setStopped] = useState(false);
+  const [stoppedAt, setStoppedAt] = useState<number | null>(null);
   const stopRef = useRef(false);
   // The functions of the latest render know what is running now.
   const stepsRef = useRef(steps);
@@ -35,7 +36,7 @@ export function useSequence(steps: SequenceStep[]): Sequence {
       .catch(() => undefined)
       .then(() => {
         const isLast = current + 1 >= stepsRef.current.length;
-        setStopped(stopRef.current);
+        setStoppedAt(stopRef.current ? current : null);
         setCurrent(isLast || stopRef.current ? null : current + 1);
       });
   }, [current]);
@@ -44,12 +45,12 @@ export function useSequence(steps: SequenceStep[]): Sequence {
     running: current !== null,
     current,
     stopping,
-    stopped,
-    start: () => {
+    stoppedAt,
+    start: (from = 0) => {
       stopRef.current = false;
       setStopping(false);
-      setStopped(false);
-      setCurrent((step) => step ?? 0);
+      setStoppedAt(null);
+      setCurrent((step) => step ?? from);
     },
     stop: () => {
       stopRef.current = true;

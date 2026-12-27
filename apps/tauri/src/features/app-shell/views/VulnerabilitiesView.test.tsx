@@ -1,11 +1,26 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LanguageContext, translatorFor, type Language } from '../../../i18n/language';
-import { openWebPage } from '../../../lib/tauri';
+import { openFile, openWebPage } from '../../../lib/tauri';
 import type { Vulnerability, VulnerabilityReport } from '../../../types/vulnerability';
-import { KnownVulnerabilities, type VulnerabilityLookup } from './KnownVulnerabilities';
+import { VulnerabilitiesView, type VulnerabilityLookup } from './VulnerabilitiesView';
 
-vi.mock('../../../lib/tauri', () => ({ openWebPage: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('../../../lib/tauri', () => ({
+  openWebPage: vi.fn().mockResolvedValue(undefined),
+  openFile: vi.fn().mockResolvedValue('opened'),
+  revealInFileManager: vi.fn(),
+  cancelOperation: vi.fn(async () => true),
+  previewVulnerabilityLookup: vi.fn(async () => ({
+    packages: [
+      { ecosystem: 'npm', name: 'lodash', version: '4.17.15', lockfiles: [] },
+      { ecosystem: 'npm', name: '@types/node', version: '22.0.0', lockfiles: [] },
+    ],
+    withheld: [{ ecosystem: 'npm', name: '@acme/ui', version: '2.0.0', reason: 'ownScope' }],
+    lockfiles: [],
+    unchecked: [],
+    fingerprint: 'list-1',
+  })),
+}));
 
 const lodash: Vulnerability = {
   id: 'GHSA-35jh-r3h4-6jhm',
@@ -38,7 +53,11 @@ const report: VulnerabilityReport = {
 
 function show(
   state: Partial<VulnerabilityLookup>,
-  { language = 'en', root = '/workspace' }: { language?: Language; root?: string } = {},
+  {
+    language = 'en',
+    root = '/workspace',
+    onLookup = vi.fn(),
+  }: { language?: Language; root?: string; onLookup?: () => void } = {},
 ) {
   const lookup: VulnerabilityLookup = {
     review: null,
@@ -68,12 +87,18 @@ function show(
         t: translatorFor(language),
       }}
     >
-      <KnownVulnerabilities root={root} lookup={lookup} />
+      <VulnerabilitiesView
+        root={root}
+        lookup={lookup}
+        options={{ root, ecosystems: [] }}
+        canScan
+        onLookup={onLookup}
+      />
     </LanguageContext.Provider>,
   );
 }
 
-describe('KnownVulnerabilities', () => {
+describe('VulnerabilitiesView', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('shows versions, threat, projects, and the official advisory', () => {
@@ -117,15 +142,9 @@ describe('KnownVulnerabilities', () => {
       },
     });
 
-    // Closed, the line still says how many there are and how severe they are.
-    const heading = screen.getByRole('button', { name: /^Known vulnerabilities/ });
-    expect(heading).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByText(/@4\.17\.15$/)).toBeNull();
-    expect(heading.closest('.view-section-header')).toHaveTextContent(
-      /6Critical 1High 1Medium 1Low 1Unknown 2/,
+    expect(screen.getByRole('banner')).toHaveTextContent(
+      /Vulnerabilities6.*Critical 1High 1Medium 1Low 1Unknown 2/,
     );
-    fireEvent.click(heading);
-
     expect(screen.getAllByText(/@4\.17\.15$/).map((item) => item.textContent)).toEqual(
       ['malware', 'critical', 'high', 'medium', 'low', 'unknown'].map((id) => `${id}@4.17.15`),
     );
@@ -133,40 +152,71 @@ describe('KnownVulnerabilities', () => {
     expect(screen.getAllByText('No patched version is known')).toHaveLength(6);
   });
 
-  it('joins the vulnerabilities of one installed version and names the update', () => {
-    const spawn = (id: string, severity: Vulnerability['severity'], version: string) => ({
-      ...lodash,
-      id,
-      severity,
-      package: 'cross-spawn',
-      installedVersion: '7.0.6',
-      summary: `Problem ${id}`,
-      recommendedUpgrade: version,
+  it('explains itself first, and sends only the list that was agreed to', async () => {
+    const onLookup = vi.fn();
+    show({}, { onLookup });
+    expect(screen.getByText(/Only names and versions are sent, after you agree/)).toBeVisible();
+    const check = screen.getByRole('button', { name: 'Check for Vulnerabilities' });
+
+    fireEvent.click(check);
+    // The list comes first, and closing it sends nothing.
+    expect(await screen.findByRole('checkbox', { name: 'npm' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onLookup).not.toHaveBeenCalled();
+
+    fireEvent.click(check);
+    fireEvent.click(await screen.findByRole('checkbox', { name: '@types/…' }));
+    fireEvent.click(screen.getByText('Never sent: 1'));
+    expect(screen.getByText('@acme/ui@2.0.0')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Agree and send (1)' }));
+    expect(onLookup).toHaveBeenCalledExactlyOnceWith({
+      fingerprint: 'list-1',
+      leaveOut: [{ ecosystem: 'npm', name: '@types/node' }],
     });
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('lets the user stop, and asks for the list again before another lookup', async () => {
+    const stop = vi.fn();
+    const { unmount } = show({ running: true, stop });
+    expect(screen.queryByText(/after you agree/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(stop).toHaveBeenCalledOnce();
+    unmount();
+
+    const onLookup = vi.fn();
+    show({ review: report }, { onLookup });
+    fireEvent.click(screen.getByRole('button', { name: 'Scan again' }));
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(onLookup).not.toHaveBeenCalled();
+  });
+
+  it('opens the file to edit, for each project that has the package', () => {
+    const { unmount } = show({ review: report });
+    fireEvent.click(screen.getByRole('button', { name: /^Open package\.json/ }), { detail: 1 });
+    expect(openFile).toHaveBeenCalledExactlyOnceWith('/workspace/web/package.json');
+    unmount();
+
     show({
       review: {
         ...report,
         vulnerabilities: [
-          spawn('one', 'High', '>= 7.0.7'),
-          lodash,
-          spawn('two', 'Critical', '>= 7.0.10'),
+          {
+            ...lodash,
+            manifestOrLockfilePaths: ['/workspace/a/pnpm-lock.yaml', '/workspace/b/yarn.lock'],
+          },
         ],
       },
     });
-
-    // The heading counts vulnerabilities, not rows.
     expect(
       screen
-        .getByRole('button', { name: /^Known vulnerabilities/ })
-        .closest('.view-section-header'),
-    ).toHaveTextContent(/3Critical 1High 2/);
-    const row = within(screen.getByText('cross-spawn@7.0.6').closest('article')!);
-    expect(row.getByText('2 vulnerabilities')).toBeInTheDocument();
-    expect(row.getByText('Update that fixes all of them: >= 7.0.10')).toBeInTheDocument();
-    expect(row.getByText('Critical 1')).toBeInTheDocument();
-    expect(row.getByText('Problem one')).toBeInTheDocument();
-    expect(row.getAllByRole('button', { name: /Official advisory/ })).toHaveLength(2);
-    expect(screen.getByText('lodash@4.17.15')).toBeInTheDocument();
+        .getAllByRole('button', { name: /^Open package\.json/ })
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual([
+      'Open package.json /workspace/a/package.json',
+      'Open package.json /workspace/b/package.json',
+    ]);
   });
 
   it('never presents a partial or empty lookup as clean', () => {
@@ -203,19 +253,6 @@ describe('KnownVulnerabilities', () => {
     expect(screen.getByText(clean)).toBeInTheDocument();
   });
 
-  it('says that it is partial while the list is closed', () => {
-    show({
-      review: {
-        ...report,
-        status: 'partial',
-        unsentPackages: 1,
-        vulnerabilities: ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ ...lodash, id })),
-      },
-    });
-    expect(screen.queryByText('lodash@4.17.15')).toBeNull();
-    expect(screen.getByText('Not checked (partial result): 1')).toBeVisible();
-  });
-
   it('tells a failure from a stopped lookup', () => {
     const { unmount } = show({ error: 'Vulnerability lookup failed: no connection' });
     expect(screen.getByRole('alert')).toHaveTextContent('This is not a clean result.');
@@ -241,17 +278,17 @@ describe('KnownVulnerabilities', () => {
     expect(screen.getByText(/details could not be loaded/)).toBeInTheDocument();
   });
 
-  it('shows nothing before a lookup and hides the result of another folder', () => {
-    const { container, unmount } = show({});
-    expect(container).toBeEmptyDOMElement();
-    unmount();
-    expect(show({ review: report }, { root: '/other' }).container).toBeEmptyDOMElement();
+  it('hides the result of another folder', () => {
+    show({ review: report }, { root: '/other' });
+    expect(screen.queryByText('lodash@4.17.15')).toBeNull();
+    expect(screen.getByText(/after you agree/)).toBeInTheDocument();
   });
 
   it('is translated', () => {
     show({ review: { ...report, status: 'partial', unsentPackages: 1 } }, { language: 'ko' });
     for (const text of [
-      '알려진 취약점 (CVE / GHSA)',
+      '알려진 취약점',
+      '해결된 버전 >= 4.17.21',
       '높음',
       '원격 코드 실행(RCE)',
       'lockfile에 기록된 버전',

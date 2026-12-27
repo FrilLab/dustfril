@@ -8,7 +8,7 @@ use std::{
     sync::Arc,
 };
 
-use super::{Resolved, changed, exists, primary, same_owner};
+use super::{Resolved, changed, exists, primary, same_owner, website};
 use crate::{
     caches::{Environment, System},
     dictionary,
@@ -308,8 +308,10 @@ const NAMED_LOCATIONS: &[Location] = &[
 pub(crate) struct Bundle {
     pub(crate) identifier: String,
     /// The display name, then the short name when it differs.
-    names: Vec<String>,
+    pub(super) names: Vec<String>,
     pub(super) version: Option<String>,
+    /// Where Sparkle, a common updater, looks for new versions.
+    pub(super) update_feed: Option<String>,
 }
 
 impl Bundle {
@@ -450,6 +452,8 @@ pub(super) fn resolve(
         detail: "Only items named after the exact bundle identifier or the exact application name are listed. Shared group containers, login items, and Keychain entries are not looked at."
             .to_owned(),
         name: bundle.name().map(str::to_owned),
+        website: website::own_site(&bundle),
+        store_page: website::store_page(path),
         bundle_identifier: Some(bundle.identifier),
         version: bundle.version,
         drafts,
@@ -607,6 +611,7 @@ pub(crate) fn read(path: &Path) -> Result<Bundle, String> {
         identifier,
         names,
         version: text("CFBundleShortVersionString"),
+        update_feed: text("SUFeedURL"),
     })
 }
 

@@ -10,6 +10,7 @@ export type SidebarCategory =
 
 export type SecuritySubView =
   | 'supply-chain'
+  | 'vulnerabilities'
   | 'github-actions'
   | 'developer-environment'
   | 'executable-integrity';
@@ -56,6 +57,7 @@ export const categoryConfigs: CategoryConfig[] = [
 
 export const securitySubViews: ReadonlyArray<{ id: SecuritySubView; label: string }> = [
   { id: 'supply-chain', label: 'Supply Chain' },
+  { id: 'vulnerabilities', label: 'Known Vulnerabilities' },
   { id: 'github-actions', label: 'GitHub Actions' },
   { id: 'developer-environment', label: 'Developer Environment' },
   { id: 'executable-integrity', label: 'Executable Integrity' },

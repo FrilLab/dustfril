@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use crate::{
     error::DustResult,
     folder,
-    models::{FolderListing, FolderMeasurement, FolderTotal},
+    models::{FolderListing, FolderMeasurement, FolderSearch, FolderSearchQuery, FolderTotal},
     operation::CancellationToken,
 };
 
@@ -28,4 +28,14 @@ pub fn measure(
     on_measured: &(dyn Fn(FolderMeasurement) + Sync),
 ) -> FolderTotal {
     folder::measure(listing, exclusions, cancellation, on_measured)
+}
+
+/// Looks for a name or a text in everything below a folder.
+pub fn search(
+    path: &Path,
+    query: &FolderSearchQuery,
+    exclusions: &[PathBuf],
+    cancellation: &CancellationToken,
+) -> DustResult<FolderSearch> {
+    folder::search(path, query, exclusions, cancellation)
 }

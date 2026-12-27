@@ -2,12 +2,13 @@ import type { ReactNode } from 'react';
 import {
   CacheArt,
   CheckIcon,
+  ChevronDownIcon,
   FolderArt,
   LeftoverArt,
+  PauseIcon,
+  PlayIcon,
   QuestionIcon,
   RefreshIcon,
-  SearchIcon,
-  StopIcon,
   WarningIcon,
 } from '../../../components/icons';
 import { Button } from '../../../components/ui/Button';
@@ -16,6 +17,7 @@ import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { countLabel, useTranslate } from '../../../i18n/language';
 import { translateMessage } from '../../../i18n/messages';
 import { formatBytes, formatCount } from '../../../lib/format';
+import { localPreference } from '../../../lib/localPreference';
 import {
   checkLabels,
   checkStateLabels,
@@ -64,7 +66,7 @@ export function CleanupOverview({ overview, busy, onOpen }: CleanupOverviewProps
   const started = overview.running || checks.some(({ state }) => state !== 'idle');
   const complete =
     !overview.running &&
-    !overview.stopped &&
+    overview.stoppedAt === null &&
     checks.every(({ state }) => state === 'done' || state === 'unsupported');
 
   return (
@@ -122,7 +124,7 @@ const share = (count: number) => 100 / count;
 /** Room for the round ends of two neighbors, and a gap between them. */
 const ringGap = 9;
 
-/** Starts or stops every check. The ring has a part for each of them. */
+/** Starts, pauses, or continues every check. The ring has a part for each of them. */
 function CheckAll({
   overview,
   started,
@@ -135,7 +137,12 @@ function CheckAll({
   busy: boolean;
 }) {
   const t = useTranslate();
-  const { checks, running, stopping, current } = overview;
+  const { checks, running, stopping, stoppedAt, current } = overview;
+  // An earlier check may have lost its result while the run was paused.
+  const next =
+    stoppedAt === null
+      ? 0
+      : checks.findIndex(({ state }, index) => index === stoppedAt || state === 'idle');
   // A check that waits for its turn may still have its earlier result.
   const states = checks.map(({ state }, index) =>
     current === null || index < current ? state : index === current ? 'running' : 'idle',
@@ -143,17 +150,19 @@ function CheckAll({
   const label = running
     ? stopping
       ? 'Stopping…'
-      : 'Stop'
-    : started
-      ? 'Check everything again'
-      : 'Check everything';
+      : 'Pause'
+    : stoppedAt !== null
+      ? 'Continue checking'
+      : started
+        ? 'Check everything again'
+        : 'Check everything';
   return (
     <li className="item-tile check-all">
       <button
         type="button"
         className="item-open"
         aria-describedby={running ? 'check-all-progress' : undefined}
-        onClick={running ? overview.stop : overview.start}
+        onClick={running ? overview.stop : () => overview.start(next)}
         disabled={
           running ? stopping : busy || checks.some(({ state }) => state === 'running')
         }
@@ -176,7 +185,7 @@ function CheckAll({
               ))}
             </g>
           </svg>
-          {running ? <StopIcon /> : complete ? <RefreshIcon /> : <SearchIcon />}
+          {running ? <PauseIcon /> : complete ? <RefreshIcon /> : <PlayIcon />}
         </span>
         <span className="item-name">{t(label)}</span>
       </button>
@@ -231,6 +240,66 @@ function CheckTile({
   );
 }
 
+type GroupId = Verdict | 'unfinished';
+
+/** The groups that are open. What can go at once and what is missing start open. */
+const openGroupsPreference = localPreference<string>(
+  'dustfril.overviewGroups',
+  (stored) => stored ?? 'safe unfinished',
+);
+
+/** The line of a group, which opens and closes what is below it. */
+function GroupHead({
+  id,
+  title,
+  icon,
+  hint,
+  empty = false,
+  children,
+}: {
+  id: GroupId;
+  title: string;
+  icon: ReactNode;
+  hint?: string;
+  /** There is nothing below it. */
+  empty?: boolean;
+  /** What stays in view while the group is closed. */
+  children: ReactNode;
+}) {
+  const [open, toggle] = useOpenGroup(id);
+  const className = `cleanup-verdict cleanup-verdict-${id === 'unfinished' ? 'checkFirst' : id}`;
+  return (
+    <div className={`cleanup-group-head${empty ? '' : ' fold-header'}`}>
+      <span className="title-with-hint">
+        {empty ? (
+          <span className={className}>
+            {icon}
+            {title}
+          </span>
+        ) : (
+          <button type="button" className={className} aria-expanded={open} onClick={toggle}>
+            <ChevronDownIcon />
+            {icon}
+            {title}
+          </button>
+        )}
+        {hint ? <Hint text={hint} /> : null}
+      </span>
+      {children}
+    </div>
+  );
+}
+
+function useOpenGroup(id: GroupId) {
+  const stored = openGroupsPreference.use().split(' ').filter(Boolean);
+  const open = stored.includes(id);
+  const toggle = () =>
+    openGroupsPreference.set(
+      (open ? stored.filter((group) => group !== id) : [...stored, id]).join(' '),
+    );
+  return [open, toggle] as const;
+}
+
 /** The checks that say nothing, or not everything, about this computer yet. */
 function Unfinished({
   overview,
@@ -242,30 +311,31 @@ function Unfinished({
   onOpen: OpenCheck;
 }) {
   const t = useTranslate();
-  const open = overview.checks.filter(({ state }) => state !== 'done');
-  if (!open.length) {
+  const [open] = useOpenGroup('unfinished');
+  const unfinished = overview.checks.filter(({ state }) => state !== 'done');
+  if (!unfinished.length) {
     return null;
   }
   const title = t(overview.running ? 'Still checking' : 'Not fully checked');
   return (
     <div role="group" aria-label={title}>
-      <div className="cleanup-group-head">
-        <strong className="cleanup-verdict cleanup-verdict-checkFirst">
-          {overview.running ? <RefreshIcon /> : <WarningIcon />}
-          {title}
-        </strong>
+      <GroupHead
+        id="unfinished"
+        title={title}
+        icon={overview.running ? <RefreshIcon /> : <WarningIcon />}
+      >
         {overview.running || complete ? null : (
           <span className="cleanup-group-note" role="status">
             {t(
-              overview.stopped
-                ? 'You stopped the check, so there may be more than what is shown.'
+              overview.stoppedAt !== null
+                ? 'The check is paused, so there may be more than what is shown.'
                 : 'Not every check is complete, so there may be more than what is shown.',
             )}
           </span>
         )}
-      </div>
-      <ul className="cleanup-rows">
-        {open.map((check) => (
+      </GroupHead>
+      <ul className="cleanup-rows" hidden={!open}>
+        {unfinished.map((check) => (
           <li key={check.id}>
             <button type="button" className="cleanup-row" onClick={() => onOpen(check.id)}>
               <span className="cleanup-row-item">
@@ -297,24 +367,24 @@ function Group({
   onOpen: OpenCheck;
 }) {
   const t = useTranslate();
+  const [open] = useOpenGroup(group.verdict);
   const size = formatBytes(group.bytes);
   return (
     <div role="group" aria-label={t(title)}>
-      <div className="cleanup-group-head">
-        <span className="title-with-hint">
-          <strong className={`cleanup-verdict cleanup-verdict-${group.verdict}`}>
-            {verdictIcons[group.verdict]}
-            {t(title)}
-          </strong>
-          <Hint text={t(groupDetails[group.verdict] ?? '')} />
-        </span>
+      <GroupHead
+        id={group.verdict}
+        title={t(title)}
+        icon={verdictIcons[group.verdict]}
+        hint={t(groupDetails[group.verdict] ?? '')}
+        empty={group.items === 0}
+      >
         <strong className="cleanup-row-size">
           {group.items
             ? `${group.incomplete || !complete ? t('{size} or more', { size }) : size} · ${countLabel(t, group.items, '{count} item', '{count} items')}`
             : t(complete ? 'Nothing found' : 'Nothing found so far')}
         </strong>
-      </div>
-      <ul className="cleanup-rows">
+      </GroupHead>
+      <ul className="cleanup-rows" hidden={!open}>
         {group.largest.map((item) => {
           const source = sourceOf(item.reviewId);
           const bytes = formatBytes(item.bytes);
@@ -340,7 +410,7 @@ function Group({
         })}
       </ul>
       {/* Once every item is listed, the sums say nothing new. */}
-      {group.items > group.largest.length ? (
+      {open && group.items > group.largest.length ? (
         <div className="cleanup-group-parts">
           <span>
             {t(group.largest.length ? 'Everything, by where it was found:' : 'Found in:')}

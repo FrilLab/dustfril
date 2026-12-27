@@ -84,6 +84,10 @@ describe('UnusedDependenciesView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Run Knip' }));
 
     expect(await screen.findByText('lodash')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Open package.json /work/package.json' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Analyzers miss dynamic imports/)).toBeInTheDocument();
     expect(runAnalyzer).toHaveBeenCalledWith('first', true, expect.any(String));
     // The next run has a new command and asks for trust again.
     await waitFor(() => expect(screen.getByRole('button', { name: 'Run Knip…' })).toBeEnabled());
@@ -92,7 +96,13 @@ describe('UnusedDependenciesView', () => {
     expect(screen.getByRole('button', { name: 'Run Knip' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(runAnalyzer).toHaveBeenCalledOnce();
-    expect(screen.queryByRole('button', { name: /remove|fix|delete/i })).not.toBeInTheDocument();
+    // The title of the list opens and closes it.
+    expect(screen.getByRole('button', { name: 'Check before you remove' })).toHaveAttribute(
+      'aria-expanded',
+    );
+    expect(
+      screen.queryByRole('button', { name: /^(?!Check before you remove$).*(remove|fix|delete)/i }),
+    ).not.toBeInTheDocument();
   });
 
   it('does not turn a failure into an empty result', async () => {

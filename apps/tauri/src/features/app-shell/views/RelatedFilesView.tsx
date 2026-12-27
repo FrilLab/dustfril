@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
 import { ReviewList } from '../../../components/ReviewList/ReviewList';
 import type { ListState } from '../../../components/ReviewList/useListState';
-import { BackIcon, DocumentIcon, FolderIcon, SearchIcon } from '../../../components/icons';
+import { PathActions } from '../../../components/PathActions';
+import { WebSearchButton, type WebPage } from '../../../components/WebSearch/WebSearch';
+import { BackIcon, DocumentIcon, FolderIcon } from '../../../components/icons';
 import { Badge } from '../../../components/ui/Badge';
 import { ScanError, UpdateNotice } from '../../../components/OperationNotice';
 import { Button } from '../../../components/ui/Button';
@@ -9,9 +11,10 @@ import { Hint, IconButton, StopButton } from '../../../components/ui/IconButton'
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { useTranslate } from '../../../i18n/language';
 import { translateMessage } from '../../../i18n/messages';
-import { chooseFile, chooseWorkspaceFolder } from '../../../lib/tauri';
+import { chooseFile, chooseWorkspaceFolder, openApplicationWebsite } from '../../../lib/tauri';
 import { relatedFilesLabel } from '../../../lib/platform';
 import { targetKindLabels } from '../../../model/review';
+import type { RelatedTarget } from '../../../types/review';
 import type { CleanupResultResponse } from '../../../types/workflow';
 import { InstalledApplications } from '../components/InstalledApplications';
 import { useFileDrag, type FileDragEvent } from '../hooks/useFileDrag';
@@ -25,8 +28,6 @@ type RelatedFilesViewProps = {
   /** Follows what the cleanup changed, on every page. */
   onCleanupFinished: (result: CleanupResultResponse | null) => unknown;
   list?: ListState;
-  /** Searches the open folder for a name, on the Workspace page. */
-  onSearch: (name: string) => void;
 };
 
 export function RelatedFilesView(props: RelatedFilesViewProps) {
@@ -170,28 +171,7 @@ export function RelatedFilesView(props: RelatedFilesViewProps) {
 
       {review && target ? (
         <>
-          <div className="related-target">
-            <div className="scope-open">
-              <strong>
-                {target.name} <Badge tone="neutral">{t(targetKindLabels[target.kind])}</Badge>
-              </strong>
-              <small title={target.path}>{target.path}</small>
-              {target.bundleIdentifier ? (
-                <small>
-                  {target.bundleIdentifier}
-                  {target.version ? ` · ${t('version {version}', { version: target.version })}` : ''}
-                </small>
-              ) : null}
-              <small className="related-target-detail">{translateMessage(t, target.detail)}</small>
-            </div>
-            <IconButton
-              label={t('Search by name…')}
-              detail={t('Searches everything inside the open folder. Results are never selected.')}
-              icon={<SearchIcon />}
-              disabled={props.busy}
-              onClick={() => props.onSearch(target.name)}
-            />
-          </div>
+          <Target target={target} />
           {review.candidates.length === 1 && target.candidateId ? (
             <p className="muted-copy">{t('Nothing else provably belongs to this item.')}</p>
           ) : null}
@@ -217,5 +197,56 @@ export function RelatedFilesView(props: RelatedFilesViewProps) {
         </>
       ) : null}
     </section>
+  );
+}
+
+/** What was picked, where it is, and where to read about it. */
+function Target({ target }: { target: RelatedTarget }) {
+  const t = useTranslate();
+  const detail = translateMessage(t, target.detail);
+  const unsupported = target.kind === 'unsupported';
+  const { website, storePage } = target;
+  const pages: WebPage[] = [];
+  if (website) {
+    pages.push({
+      label: 'Official website',
+      url: website,
+      open: () => openApplicationWebsite(target.path),
+    });
+  }
+  if (storePage) {
+    pages.push({ label: 'App Store', url: storePage });
+  }
+
+  return (
+    <div className="related-target">
+      <div className="scope-open">
+        <div className="title-with-hint">
+          <strong>{target.name}</strong>
+          {target.version ? (
+            <span className="muted-copy">{t('version {version}', { version: target.version })}</span>
+          ) : null}
+          <Badge tone="neutral">{t(targetKindLabels[target.kind])}</Badge>
+          {unsupported ? null : <Hint text={detail} />}
+        </div>
+        <small title={target.path}>
+          {[target.path, target.bundleIdentifier].filter(Boolean).join(' · ')}
+        </small>
+        {/* Why nothing can be done here must not need a pointer. */}
+        {unsupported ? <small className="related-target-detail">{detail}</small> : null}
+      </div>
+      <PathActions path={target.path}>
+        {target.kind === 'application' ? (
+          <WebSearchButton
+            topic={{
+              name: target.name,
+              subject: { text: target.name },
+              intents: ['officialSite', 'whatIsIt', 'removeCompletely'],
+              pages,
+            }}
+          />
+        ) : null}
+      </PathActions>
+    </div>
   );
 }

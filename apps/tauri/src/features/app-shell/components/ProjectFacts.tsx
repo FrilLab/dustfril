@@ -11,7 +11,7 @@ import type { VulnerabilityReport } from '../../../types/vulnerability';
 import type { ArtifactAnalysis, ArtifactSnapshotResult } from '../../../types/workflow';
 import type { ReviewScan } from '../hooks/useReviewScan';
 
-export type ProjectPage = 'supply-chain' | 'unused' | 'artifact-history';
+export type ProjectPage = 'supply-chain' | 'vulnerabilities' | 'unused' | 'artifact-history';
 
 type ProjectFactsProps = {
   /** Folder of the project. */
@@ -78,7 +78,7 @@ export function ProjectFacts(props: ProjectFactsProps) {
           </>
         ) : null}
         <Fact label="Known vulnerabilities">
-          <Button variant="link" onClick={() => props.onOpen('supply-chain')}>
+          <Button variant="link" onClick={() => props.onOpen('vulnerabilities')}>
             {vulnerabilityLabel(props.vulnerabilities, root, t)}
           </Button>
         </Fact>

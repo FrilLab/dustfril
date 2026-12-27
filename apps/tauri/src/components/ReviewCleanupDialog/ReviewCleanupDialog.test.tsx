@@ -32,6 +32,13 @@ function open(overrides: Partial<Parameters<typeof ReviewCleanupDialog>[0]> = {}
   return props;
 }
 
+/** The button is there while the plan is made, but a press does nothing yet. */
+async function confirmCleanup() {
+  const button = await screen.findByRole('button', { name: 'Move to Trash' });
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
+}
+
 describe('ReviewCleanupDialog', () => {
   afterEach(() => vi.clearAllMocks());
 
@@ -63,7 +70,7 @@ describe('ReviewCleanupDialog', () => {
       ],
     });
     open();
-    fireEvent.click(await screen.findByRole('button', { name: 'Move to Trash' }));
+    await confirmCleanup();
 
     fireEvent.click(await screen.findByRole('button', { name: /^Put back/ }));
 
@@ -144,7 +151,7 @@ describe('ReviewCleanupDialog', () => {
       () => new Promise((resolve) => (finish = resolve)),
     );
     const { onClose } = open();
-    fireEvent.click(await screen.findByRole('button', { name: 'Move to Trash' }));
+    await confirmCleanup();
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onClose).not.toHaveBeenCalled();

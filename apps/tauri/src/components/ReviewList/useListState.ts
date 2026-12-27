@@ -69,5 +69,5 @@ function follow(previous: Selection, review: Review | null): Selection {
 }
 
 function itemsOf(review: Review | null): SelectionItem[] {
-  return review?.candidates.map(reviewSelectionItem) ?? [];
+  return review?.candidates.map((candidate) => reviewSelectionItem(candidate)) ?? [];
 }

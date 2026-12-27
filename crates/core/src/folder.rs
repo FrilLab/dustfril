@@ -3,6 +3,10 @@
 //! Unlike the explorer, which measures a whole tree before showing it, this
 //! shows the direct children at once and fills in their sizes one by one.
 
+mod search;
+
+pub(crate) use search::search;
+
 use std::{
     collections::HashSet,
     fs::{self, Metadata},

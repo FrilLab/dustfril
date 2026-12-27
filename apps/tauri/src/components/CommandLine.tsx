@@ -1,14 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslate } from '../i18n/language';
 import { translateMessage } from '../i18n/messages';
+import { typeInTerminal } from '../lib/tauri';
 import { isCommand } from '../model/command';
-import { CheckIcon, CopyIcon } from './icons';
+import { showToast } from '../model/toast';
+import { CheckIcon, CopyIcon, TerminalIcon } from './icons';
 import { IconButton } from './ui/IconButton';
 
 const STATUS_MS = 2000;
 
-/** A command to run in a terminal, with a button that copies it. DustFril does not run it. */
-export function CommandLine({ command }: { command: string }) {
+/**
+ * A command to run in a terminal. DustFril copies it, or opens a terminal and
+ * types it there. It does not run it.
+ */
+export function CommandLine({
+  command,
+  directory = null,
+}: {
+  command: string;
+  /** Where the command has to run. Left out when that does not matter. */
+  directory?: string | null;
+}) {
   const t = useTranslate();
   const [status, setStatus] = useState<'Copied' | 'Failed' | null>(null);
   const timer = useRef<number | undefined>(undefined);
@@ -18,6 +30,26 @@ export function CommandLine({ command }: { command: string }) {
     window.clearTimeout(timer.current);
     setStatus(next);
     timer.current = window.setTimeout(() => setStatus(null), STATUS_MS);
+  }
+
+  async function openTerminal() {
+    try {
+      if ((await typeInTerminal(command, directory)) === 'opened') {
+        const copied = await navigator.clipboard.writeText(command).then(
+          () => true,
+          () => false,
+        );
+        showToast(
+          t(
+            copied
+              ? 'The terminal is open. The command is copied, so paste it there.'
+              : 'The terminal is open. Copy the command and paste it there.',
+          ),
+        );
+      }
+    } catch {
+      show('Failed');
+    }
   }
 
   return (
@@ -36,6 +68,18 @@ export function CommandLine({ command }: { command: string }) {
             () => show('Failed'),
           )
         }
+      />
+      <IconButton
+        label={t('Type in a terminal')}
+        detail={t('Nothing runs until you press Enter there.')}
+        about={command}
+        icon={<TerminalIcon />}
+        onClick={(event) => {
+          // A double click opens one terminal.
+          if (event.detail < 2) {
+            void openTerminal();
+          }
+        }}
       />
     </div>
   );

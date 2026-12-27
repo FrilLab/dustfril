@@ -78,3 +78,63 @@ pub struct FolderTotal {
     pub footprint: StorageFootprint,
     pub cancelled: bool,
 }
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum FolderSearchTarget {
+    /// Names of files and folders.
+    Names,
+    /// What is written in text files.
+    Contents,
+}
+
+/// Looks for a text in everything below a folder, ignoring case.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FolderSearchQuery {
+    pub target: FolderSearchTarget,
+    /// Spellings of one text, such as composed and decomposed Hangul. One of
+    /// them has to match.
+    pub texts: Vec<String>,
+}
+
+/// The first line of a file that matches.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct MatchedLine {
+    /// Counted from one.
+    pub number: u64,
+    /// The part of the line around the match.
+    pub text: String,
+    /// How many lines of the file match.
+    pub count: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderMatch {
+    pub entry: FolderEntry,
+    /// Only for a search in contents.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line: Option<MatchedLine>,
+}
+
+/// What a search found, and what it did not look at.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderSearch {
+    /// The resolved folder that was searched.
+    pub path: PathBuf,
+    pub matches: Vec<FolderMatch>,
+    /// There are more matches than are listed.
+    pub limited: bool,
+    /// Files and folders that could not be read.
+    pub unreadable: u64,
+    /// Files too large to be read as text.
+    pub large: u64,
+    /// Files and folders whose content is only in the cloud.
+    pub in_cloud: u64,
+    /// Folders the user excluded, or on another volume.
+    pub left_out: u64,
+    pub cancelled: bool,
+}

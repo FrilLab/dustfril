@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { LanguageContext, translatorFor } from '../../../i18n/language';
+import { openFile } from '../../../lib/tauri';
 import { SupplyChainView } from './SupplyChainView';
 import type { SecurityScanResponse } from '../../../types/workflow';
 
@@ -59,84 +60,35 @@ const report: SecurityScanResponse = {
   manifests: ['/workspace/package.json'],
 };
 
-const noLookup = {
-  vulnerabilities: {
-    review: null,
-    reviewed: null,
-    scannedAt: null,
-    progress: null,
-    running: false,
-    stopping: false,
-    error: null,
-    scan: vi.fn(),
-    stop: vi.fn(),
-    clear: vi.fn(),
-  },
-  lookupOptions: { root: '/workspace', ecosystems: [] },
-  onQueryVulnerabilities: vi.fn(),
-};
-
 vi.mock('../../../lib/tauri', async (original) => ({
   ...(await original<typeof import('../../../lib/tauri')>()),
-  cancelOperation: vi.fn(async () => true),
-  previewVulnerabilityLookup: vi.fn(async () => ({
-    packages: [
-      { ecosystem: 'npm', name: 'lodash', version: '4.17.15', lockfiles: [] },
-      { ecosystem: 'npm', name: '@types/node', version: '22.0.0', lockfiles: [] },
-    ],
-    withheld: [{ ecosystem: 'npm', name: '@acme/ui', version: '2.0.0', reason: 'ownScope' }],
-    lockfiles: [],
-    unchecked: [],
-    fingerprint: 'list-1',
-  })),
+  openFile: vi.fn(async () => 'opened'),
 }));
 
 describe('SupplyChainView', () => {
-  it('queries OSV only from its own button and lets the user stop', async () => {
-    const onScan = vi.fn();
-    const onQueryVulnerabilities = vi.fn();
-    const stop = vi.fn();
-    const view = (running: boolean) => (
+  it('opens the file to edit from a finding and from a lockfile', () => {
+    render(
       <SupplyChainView
         root="/workspace"
         operation={{ status: 'success', requestId: 1, data: report }}
         canScan
-        onScan={onScan}
-        vulnerabilities={{ ...noLookup.vulnerabilities, running, stop }}
-        lookupOptions={noLookup.lookupOptions}
-        onQueryVulnerabilities={onQueryVulnerabilities}
-      />
+        onScan={vi.fn()}
+      />,
     );
-    const { rerender } = render(view(false));
+
+    // The lockfile is written by its tool. What the user edits lies beside it.
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Open Cargo.toml /workspace/Cargo.toml' }),
+      { detail: 1 },
+    );
+    expect(openFile).toHaveBeenLastCalledWith('/workspace/Cargo.toml');
+    // A missing lockfile cannot be shown, so its folder is shown by the manifest.
     expect(
-      screen.getByRole('button', { name: /Sends only package names and versions/ }),
+      screen.getByRole('button', { name: 'Copy path /workspace/Cargo.toml' }),
     ).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Scan again' }));
-    expect(onScan).toHaveBeenCalledOnce();
-    expect(onQueryVulnerabilities).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole('button', { name: /^Query Vulnerability DB/ }));
-    // The list comes first, and closing it sends nothing.
-    expect(await screen.findByRole('checkbox', { name: 'npm' })).toBeChecked();
-    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(onQueryVulnerabilities).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole('button', { name: /^Query Vulnerability DB/ }));
-    fireEvent.click(await screen.findByRole('checkbox', { name: '@types/…' }));
-    fireEvent.click(screen.getByText('Never sent: 1'));
-    expect(screen.getByText('@acme/ui@2.0.0')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Agree and send (1)' }));
-    expect(onQueryVulnerabilities).toHaveBeenCalledExactlyOnceWith({
-      fingerprint: 'list-1',
-      leaveOut: [{ ecosystem: 'npm', name: '@types/node' }],
-    });
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-
-    rerender(view(true));
-    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
-    expect(stop).toHaveBeenCalledOnce();
+    expect(
+      screen.getByRole('button', { name: 'Copy path /workspace/bun.lock' }),
+    ).toBeInTheDocument();
   });
 
   it('reports projects that were not inspected as a partial result', () => {
@@ -156,7 +108,6 @@ describe('SupplyChainView', () => {
         }}
         canScan
         onScan={vi.fn()}
-        {...noLookup}
       />,
     );
     expect(screen.getByText('Not inspected: bad/package.json — malformed')).toBeInTheDocument();
@@ -174,7 +125,6 @@ describe('SupplyChainView', () => {
         operation={{ status: 'idle', requestId: 0 }}
         canScan
         onScan={onScan}
-        {...noLookup}
       />,
     );
 
@@ -192,7 +142,6 @@ describe('SupplyChainView', () => {
         operation={{ status: 'success', requestId: 1, data: report }}
         canScan
         onScan={vi.fn()}
-        {...noLookup}
       />,
     );
 
@@ -241,7 +190,6 @@ describe('SupplyChainView', () => {
         }}
         canScan
         onScan={vi.fn()}
-        {...noLookup}
       />,
     );
 
@@ -261,7 +209,6 @@ describe('SupplyChainView', () => {
         }}
         canScan
         onScan={vi.fn()}
-        {...noLookup}
       />,
     );
 
@@ -274,7 +221,6 @@ describe('SupplyChainView', () => {
         operation={{ status: 'error', requestId: 2, error: 'package.json: malformed JSON' }}
         canScan
         onScan={vi.fn()}
-        {...noLookup}
       />,
     );
 
@@ -299,7 +245,6 @@ describe('SupplyChainView', () => {
         }}
         canScan
         onScan={vi.fn()}
-        {...noLookup}
       />,
     );
 
@@ -364,7 +309,6 @@ describe('SupplyChainView', () => {
           operation={{ status: 'success', requestId: 1, data: guided }}
           canScan
           onScan={vi.fn()}
-          {...noLookup}
         />
       </LanguageContext.Provider>,
     );

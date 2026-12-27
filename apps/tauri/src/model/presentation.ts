@@ -233,3 +233,18 @@ function pathContains(parent: string, child: string) {
 function pathSegments(path: string): string[] {
   return path.replace(/\\/g, '/').split('/').filter(Boolean);
 }
+
+/** The file next to a lockfile that says which packages a project asks for. */
+export function manifestBeside(lockfile: string) {
+  const manifest = leafName(lockfile).toLowerCase() === 'cargo.lock' ? 'Cargo.toml' : 'package.json';
+  return lockfile.replace(/[^\\/]*$/, manifest);
+}
+
+/** Where a file is that a report names from its project folder. */
+export function pathInProject(project: string, file: string) {
+  if (/^([\\/]|[a-z]:)/i.test(file)) {
+    return file;
+  }
+  const separator = project.includes('\\') ? '\\' : '/';
+  return `${project.replace(/[\\/]+$/, '')}${separator}${file}`;
+}

@@ -1,6 +1,8 @@
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
 import { EmptyState } from '../../../components/EmptyState/EmptyState';
 import { FolderIcon } from '../../../components/icons';
+import { ItemRow } from '../../../components/ItemRow';
+import { SectionHeader } from '../../../components/SectionHeader';
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { countLabel, useTranslate } from '../../../i18n/language';
@@ -32,15 +34,9 @@ type ArtifactHistoryViewProps = {
 export function ArtifactHistoryView(props: ArtifactHistoryViewProps) {
   const t = useTranslate();
   return (
-    <div className="view-scroll artifact-history-view">
-      <header className="view-header">
-        <div className="view-header-copy">
-          <h1>{t('Artifact History')}</h1>
-          <p className="view-subtitle">
-            {t('Bounded scan access summaries and generated-artifact snapshot comparisons.')}
-          </p>
-        </div>
-      </header>
+    <div className="view-scroll">
+      {/* The selected tab shows the name of the page. */}
+      <h1 className="visually-hidden">{t('Artifact History')}</h1>
 
       {props.persistenceWarning ? (
         <StatusBanner tone="warning" role="status">
@@ -94,17 +90,14 @@ function ScanSummary({
   hasSnapshotHistory: boolean;
 }) {
   const t = useTranslate();
+  const summary = entry?.result.details.accessSummary;
   return (
-    <section className="view-section view-section-first" aria-labelledby="scan-summary-heading">
-      <div className="view-section-header">
-        <h2 id="scan-summary-heading">{t('Scan access summary')}</h2>
-        {entry ? (
-          <Badge tone={entry.result.success ? 'success' : 'danger'}>
-            {t(scanExecutionLabel(entry))}
-          </Badge>
-        ) : null}
-      </div>
-
+    <section className="view-section" aria-labelledby="scan-summary-heading">
+      <SectionHeader
+        id="scan-summary-heading"
+        title="Scan access summary"
+        hint="What the latest scan of this workspace read. Only counts and a few failed paths are kept."
+      />
       {!entry ? (
         <EmptyState
           compact
@@ -115,14 +108,41 @@ function ScanSummary({
               : 'No scan has been run for this workspace identity yet. If this directory was moved, Core treats it as a new identity rather than matching history from its previous location.'
           }
         />
-      ) : entry.result.details.accessSummary ? (
-        <AccessSummaryDetails entry={entry} summary={entry.result.details.accessSummary} />
       ) : (
-        <StatusBanner tone="neutral" role="status">
-          <strong>{t('Scan summary unavailable.')}</strong>{' '}
-          {t('This scan record does not contain bounded access metrics.')}{' '}
-          {t('Operation reference:')} <code>{entry.id}</code>
-        </StatusBanner>
+        <div className="review-table">
+          <ItemRow
+            title={<strong>{formatDate(entry.timestampMs, t)}</strong>}
+            badges={
+              <>
+                <Badge tone={entry.result.success ? 'success' : 'danger'}>
+                  {t(scanExecutionLabel(entry))}
+                </Badge>
+                {summary?.failures ? (
+                  <Badge tone="warning">
+                    {t('Failures')} {formatCount(summary.failures)}
+                  </Badge>
+                ) : null}
+              </>
+            }
+            note={
+              summary
+                ? [
+                    `${t('Directories visited')} ${formatCount(summary.directoriesVisited)}`,
+                    `${t('Files inspected')} ${formatCount(summary.filesInspected)}`,
+                    `${t('Artifact candidates')} ${formatCount(summary.artifactCandidates)}`,
+                  ].join(' · ')
+                : `${t('Scan summary unavailable.')} ${t('This scan record does not contain bounded access metrics.')}`
+            }
+          >
+            {summary ? (
+              <AccessSummaryDetails entry={entry} summary={summary} />
+            ) : (
+              <dl className="kv-grid">
+                <Metric label="Operation" value={entry.id} mono />
+              </dl>
+            )}
+          </ItemRow>
+        </div>
       )}
     </section>
   );
@@ -149,16 +169,16 @@ function AccessSummaryDetails({
         <Metric label="Failures" value={formatCount(summary.failures)} />
       </dl>
       {summary.failureSamples.length ? (
-        <div>
-          <span className="control-label">{t('Representative failure samples')}</span>
-          <ul className="warning-list" style={{ marginTop: '6px' }}>
+        <div className="row-part">
+          <h3>{t('Representative failure samples')}</h3>
+          <ul className="warning-list">
             {summary.failureSamples.map((failure, index) => (
               <li key={`${failure.path}-${index}`}>
                 <code>{failure.path}</code>: {translateMessage(t, failure.reason)}
               </li>
             ))}
           </ul>
-          <p className="muted-copy" style={{ marginTop: '4px' }}>
+          <p className="muted-copy">
             {t(
               'Total failures remain authoritative; displayed paths are bounded representative samples.',
             )}
@@ -181,22 +201,18 @@ function SnapshotHistory({
 
   return (
     <section className="view-section" aria-labelledby="snapshot-history-heading">
-      <div className="view-section-header">
-        <h2 id="snapshot-history-heading">{t('Generated artifact snapshots')}</h2>
-        <span className="view-section-meta">
-          {t('{count} of {limit} retained', {
-            count: formatCount(history.retainedSnapshotCount),
-            limit: formatCount(history.retentionLimit),
-          })}
-        </span>
-      </div>
-
-      <p className="section-caption">
-        {t(
+      <SectionHeader
+        id="snapshot-history-heading"
+        title="Generated artifact snapshots"
+        hint={t(
           'DustFril retains at most {limit} snapshots per workspace. Opening this view is read-only and does not create a snapshot.',
           { limit: formatCount(history.retentionLimit) },
         )}
-      </p>
+        meta={t('{count} of {limit} retained', {
+          count: formatCount(history.retainedSnapshotCount),
+          limit: formatCount(history.retentionLimit),
+        })}
+      />
 
       {!history.entries.length ? (
         <EmptyState
@@ -209,13 +225,9 @@ function SnapshotHistory({
           }
         />
       ) : (
-        <div className="disclosure-list">
+        <div className="review-table">
           {entries.map((entry, index) => (
-            <SnapshotRow
-              key={entry.snapshot.timestamp}
-              entry={entry}
-              defaultOpen={index === 0 || entry.changes.length > 0}
-            />
+            <SnapshotRow key={entry.snapshot.timestamp} entry={entry} open={index === 0} />
           ))}
         </div>
       )}
@@ -223,57 +235,57 @@ function SnapshotHistory({
   );
 }
 
-function SnapshotRow({
-  entry,
-  defaultOpen,
-}: {
-  entry: ArtifactSnapshotResult;
-  defaultOpen: boolean;
-}) {
+const changeKinds: ArtifactChangeKind[] = [
+  'new',
+  'removed',
+  'sizeIncreased',
+  'sizeDecreased',
+  'unchanged',
+];
+
+function SnapshotRow({ entry, open }: { entry: ArtifactSnapshotResult; open: boolean }) {
   const t = useTranslate();
-  const isBaseline = entry.status === 'baselineCreated';
-  const isComparisonUnavailable = entry.status === 'comparisonUnavailable';
+  const { status, changes, snapshot } = entry;
 
   return (
-    <details className="disclosure-item" open={defaultOpen}>
-      <summary className="disclosure-summary">
-        <span className="disclosure-summary-main">
-          <strong>{t(snapshotStatusLabel(entry.status))}</strong>
-          <span className="disclosure-summary-sub">
-            {formatDate(new Date(entry.snapshot.timestamp).getTime(), t)}
-          </span>
-        </span>
-        <span className="disclosure-summary-meta">
-          <span className="view-section-meta">
-            {countLabel(t, entry.snapshot.artifacts.length, '{count} artifact', '{count} artifacts')}
-          </span>
-          <span className="disclosure-chevron" aria-hidden="true">
-            ›
-          </span>
-        </span>
-      </summary>
-      <div className="disclosure-body">
-        {isBaseline ? (
+    <ItemRow
+      open={open}
+      title={<strong>{formatDate(new Date(snapshot.timestamp).getTime(), t)}</strong>}
+      badges={<Badge tone="neutral">{t(snapshotStatusLabel(status))}</Badge>}
+      note={
+        changes.length
+          ? changeKinds
+              .map((kind) => ({ kind, count: changes.filter((row) => row.kind === kind).length }))
+              .filter(({ count }) => count > 0)
+              .map(({ kind, count }) => `${t(changeKindLabel(kind))} ${formatCount(count)}`)
+              .join(' · ')
+          : status === 'compared'
+            ? t('No generated-artifact changes were reported for this snapshot.')
+            : null
+      }
+      footer={
+        status === 'baselineCreated' ? (
           <p className="muted-copy">
             {t(
               'First retained baseline for this workspace identity. There is no earlier snapshot for a size comparison. If this directory was moved, Core treats it as a new identity and does not match the previous location.',
             )}
           </p>
-        ) : isComparisonUnavailable ? (
+        ) : status === 'comparisonUnavailable' ? (
           <p className="muted-copy">
             {t(
               'The earlier snapshot for this retained entry is no longer available because the history retention limit was reached. No comparison is inferred.',
             )}
           </p>
-        ) : entry.changes.length ? (
-          <ChangeTable entry={entry} />
-        ) : (
-          <p className="muted-copy">
-            {t('No generated-artifact changes were reported for this snapshot.')}
-          </p>
-        )}
-      </div>
-    </details>
+        ) : null
+      }
+      meta={
+        <small>
+          {countLabel(t, snapshot.artifacts.length, '{count} artifact', '{count} artifacts')}
+        </small>
+      }
+    >
+      {changes.length ? <ChangeTable entry={entry} /> : null}
+    </ItemRow>
   );
 }
 

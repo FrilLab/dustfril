@@ -52,6 +52,7 @@ import {
 import { coverageNotice } from '../../model/workspaces';
 import { operationData } from '../../model/async';
 import { isBelow } from '../../model/folder';
+import { showToast } from '../../model/toast';
 import { leafName, pathTrail } from '../../model/presentation';
 import { isInside, mentionsPath } from '../../model/selection';
 import type { DependencyStorage } from '../../types/dependencyStorage';
@@ -91,6 +92,7 @@ import { LeftoversView } from './views/LeftoversView';
 import { RelatedFilesView } from './views/RelatedFilesView';
 import { SettingsView } from './views/SettingsView';
 import { SupplyChainView } from './views/SupplyChainView';
+import { VulnerabilitiesView } from './views/VulnerabilitiesView';
 import { UnusedDependenciesView } from './views/UnusedDependenciesView';
 import { WorkspaceView } from './views/WorkspaceView';
 
@@ -180,6 +182,7 @@ export function AppShell() {
   /** Findings per page. Null until its check has a result. */
   const securityCounts: Record<SecuritySubView, number | null> = {
     'supply-chain': operationData(app.securityOperation)?.findings.length ?? null,
+    vulnerabilities: vulnerabilities.review?.vulnerabilities.length ?? null,
     'github-actions': operationData(app.workflowOperation)?.findings.length ?? null,
     'developer-environment': environment.review?.findings.length ?? null,
     'executable-integrity':
@@ -225,6 +228,23 @@ export function AppShell() {
     app.setActiveCategory('workspace');
   }
 
+  /** Goes to a folder of the path in the status bar, from any page. */
+  async function showFolder(path: string) {
+    try {
+      if (path !== app.root) {
+        await app.handleOpenPath(path);
+      }
+    } catch (error) {
+      showToast(translatePathError(t, String(error)));
+      return;
+    }
+    // A list of the folder view is kept, and shows the other folder.
+    if (folderStatus === null) {
+      setWorkspaceSubView('folder');
+      app.setActiveCategory('workspace');
+    }
+  }
+
   /** Opens the page where the items of a check can be reviewed and removed. */
   function openCheck(check: CleanupCheckId, path?: string) {
     if (check === 'workspace') {
@@ -250,7 +270,7 @@ export function AppShell() {
       app.setHistorySubView('artifact-history');
       app.setActiveCategory('history');
     } else {
-      app.setSecuritySubView('supply-chain');
+      app.setSecuritySubView(page);
       app.setActiveCategory('security');
     }
   }
@@ -262,17 +282,6 @@ export function AppShell() {
     void related.scan(path);
     setCleanupSubView('related-files');
     app.setActiveCategory('caches');
-  }
-
-  /** Looks for a name in the open folder, or in the first one if all are open. */
-  function searchFolder(name: string) {
-    setFolderSearch(name);
-    setWorkspaceSubView('all');
-    app.setActiveCategory('workspace');
-    const folder = app.root || app.home;
-    if (app.allWorkspaces && folder) {
-      void app.handleOpenPath(folder).catch(() => undefined);
-    }
   }
 
   const cleanable = [caches, projectCaches, related, leftovers];
@@ -314,8 +323,6 @@ export function AppShell() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   /** What the folder view lists. The status bar shows it instead of the analysis. */
   const [folderStatus, setFolderStatus] = useState<string | null>(null);
-  /** A name for the folder view to look for when it opens. */
-  const [folderSearch, setFolderSearch] = useState('');
   useShortcuts({
     onPalette: () => setPaletteOpen(true),
     onSettings: () => app.setActiveCategory('settings'),
@@ -484,6 +491,7 @@ export function AppShell() {
           entries={app.sidebarEntries}
           activeCategory={app.activeCategory}
           onCategoryChange={app.setActiveCategory}
+          onOpenPalette={() => setPaletteOpen(true)}
         />
 
         <div className="app-main-column">
@@ -512,7 +520,6 @@ export function AppShell() {
             onBrowse={app.handleBrowse}
             onSaveWorkspace={app.handleSaveWorkspace}
             onAnalyzeWorkspace={app.handleAnalyzeWorkspace}
-            onOpenPalette={() => setPaletteOpen(true)}
           />
 
           <section className="main-pane">
@@ -640,8 +647,6 @@ export function AppShell() {
                         toolbar={toolbar}
                         onMeasured={folderSize.keep}
                         onStatus={setFolderStatus}
-                        initialSearch={folderSearch}
-                        onSearchTaken={() => setFolderSearch('')}
                       />
                     ) : undefined
                   }
@@ -751,7 +756,6 @@ export function AppShell() {
                       list={relatedList}
                       onRunningChange={app.setCleaning}
                       onCleanupFinished={handleCleanupFinished}
-                      onSearch={searchFolder}
                     />
                   ) : null}
                   {cleanupSubView === 'leftovers' ? (
@@ -815,7 +819,7 @@ export function AppShell() {
                           detail={t('Runs the four local checks one after another. Nothing is sent.')}
                           icon={<CheckListIcon />}
                           disabled={!app.canScanSecurity || environment.running || executableIntegrity.busy}
-                          onClick={securityChecks.start}
+                          onClick={() => securityChecks.start()}
                         />
                       )
                     }
@@ -826,9 +830,15 @@ export function AppShell() {
                       operation={app.securityOperation}
                       canScan={app.canScanSecurity}
                       onScan={app.handleSecurityScan}
-                      vulnerabilities={vulnerabilities}
-                      lookupOptions={{ root: app.root, ecosystems: ['Node', 'Rust'] }}
-                      onQueryVulnerabilities={(consent) =>
+                    />
+                  ) : null}
+                  {app.securitySubView === 'vulnerabilities' ? (
+                    <VulnerabilitiesView
+                      root={app.root}
+                      lookup={vulnerabilities}
+                      options={{ root: app.root, ecosystems: ['Node', 'Rust'] }}
+                      canScan={app.canScanSecurity}
+                      onLookup={(consent) =>
                         vulnerabilities.scan({
                           root: app.root,
                           ecosystems: ['Node', 'Rust'],
@@ -916,18 +926,17 @@ export function AppShell() {
                 pathTrail(app.root).map((folder, index) => (
                   <span key={folder}>
                     {index ? <span className="breadcrumb-separator">/</span> : null}
-                    {/* Elsewhere a press by accident would drop the results of the folder. */}
-                    {folderStatus !== null && folder !== app.root ? (
+                    {folderStatus !== null && folder === app.root ? (
+                      leafName(folder)
+                    ) : (
                       <button
                         type="button"
                         title={folder}
                         disabled={folderInUse}
-                        onClick={() => void app.handleOpenPath(folder).catch(() => undefined)}
+                        onClick={() => void showFolder(folder)}
                       >
                         {leafName(folder)}
                       </button>
-                    ) : (
-                      leafName(folder)
                     )}
                   </span>
                 ))

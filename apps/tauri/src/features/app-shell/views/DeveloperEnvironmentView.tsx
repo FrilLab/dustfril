@@ -143,7 +143,13 @@ function Finding({ finding, home }: { finding: EnvironmentFinding; home: string 
       ]}
       note={translateMessage(t, finding.reason)}
       meta={<Badge tone={riskBadgeTone(finding.riskLevel)}>{t(finding.riskLevel)}</Badge>}
-      actions={<PathActions path={finding.path} />}
+      actions={
+        <PathActions
+          path={finding.path}
+          // Only a finding with a line is surely about a text file.
+          openPath={finding.line ? finding.path : undefined}
+        />
+      }
     >
       <p>{translateMessage(t, finding.advice)}</p>
       {finding.others?.length ? (
