@@ -15,6 +15,7 @@ use url::Url;
 use crate::{
     caches::{Environment, System},
     models::WithheldReason,
+    yaml,
 };
 
 const MAX_SETTINGS_BYTES: u64 = 1024 * 1024;
@@ -175,7 +176,7 @@ impl Level {
         };
         let document = match path.extension().and_then(|extension| extension.to_str()) {
             Some("toml") => toml::from_str::<Value>(&content).ok(),
-            Some("yml" | "yaml") => serde_yaml::from_str::<Value>(&content).ok(),
+            Some("yml" | "yaml") => yaml::from_str_without_custom_tags::<Value>(&content).ok(),
             _ => {
                 self.read_npmrc(&content, environment);
                 return;
@@ -485,6 +486,11 @@ mod tests {
         for fixture in [
             Fixture::new().project(".npmrc", "registry=${COMPANY_REGISTRY}"),
             Fixture::new().project("bunfig.toml", "[install"),
+            Fixture::new().project(".yarnrc.yml", "npmRegistryServer: ["),
+            Fixture::new().project(
+                ".yarnrc.yml",
+                "npmRegistryServer: !other https://registry.npmjs.org\n",
+            ),
         ] {
             assert_eq!(fixture.withhold("lodash", false), UNKNOWN);
         }

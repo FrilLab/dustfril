@@ -17,7 +17,6 @@ use std::{
 };
 
 use serde_json::Value;
-use serde_yaml::Value as YamlValue;
 use url::Url;
 
 use crate::{
@@ -32,6 +31,7 @@ use crate::{
         RiskLevel, SecurityFinding, SecurityFindingKind, SecurityGuidance, SecurityNotice,
         SecurityNoticeKind, SecurityReport, ThreatImpact, WithheldPackage, WithheldReason,
     },
+    yaml::{self, Value as YamlValue},
 };
 
 use projects::ParentLockfiles;
@@ -905,7 +905,7 @@ fn inspect_node_lock_dependency(
 fn scan_pnpm_lock(path: &Path, report: &mut SecurityReport) -> DustResult<()> {
     let content = fs::read_to_string(path)?;
     let lockfile: YamlValue =
-        serde_yaml::from_str(&content).map_err(|error| manifest_error(path, error.to_string()))?;
+        yaml::from_str(&content).map_err(|error| manifest_error(path, error.to_string()))?;
     let lockfile_object = lockfile.as_mapping().ok_or_else(|| {
         manifest_error(
             path,
@@ -939,7 +939,7 @@ fn scan_pnpm_lock(path: &Path, report: &mut SecurityReport) -> DustResult<()> {
             manifest_error(path, format!("pnpm-lock.yaml {section} must be a mapping"))
         })?;
 
-        for (selector, package) in entries {
+        for (selector, package) in entries.iter() {
             let selector = selector.as_str().ok_or_else(|| {
                 manifest_error(
                     path,
@@ -1553,15 +1553,11 @@ fn string_field<'a>(
         .ok_or_else(|| manifest_error(path, format!("{key} field in JSON object must be a string")))
 }
 
-fn yaml_value_field<'a>(object: &'a serde_yaml::Mapping, key: &str) -> Option<&'a YamlValue> {
-    object.get(YamlValue::String(key.to_owned()))
+fn yaml_value_field<'a>(object: &'a yaml::Mapping, key: &str) -> Option<&'a YamlValue> {
+    object.get(key)
 }
 
-fn yaml_scalar_field(
-    object: &serde_yaml::Mapping,
-    key: &str,
-    path: &Path,
-) -> DustResult<Option<String>> {
+fn yaml_scalar_field(object: &yaml::Mapping, key: &str, path: &Path) -> DustResult<Option<String>> {
     let Some(value) = yaml_value_field(object, key) else {
         return Ok(None);
     };
@@ -1577,7 +1573,7 @@ fn yaml_scalar_field(
 }
 
 fn yaml_string_field<'a>(
-    object: &'a serde_yaml::Mapping,
+    object: &'a yaml::Mapping,
     key: &str,
     path: &Path,
 ) -> DustResult<Option<&'a str>> {

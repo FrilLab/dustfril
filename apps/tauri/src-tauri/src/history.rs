@@ -77,7 +77,7 @@ pub fn clear() -> Result<(), String> {
 fn activity_record_to_dto(entry: ActivityRecord) -> Result<ActivityRecordDto, String> {
     let timestamp_ms = entry
         .timestamp
-        .timestamp_millis()
+        .unix_millis()
         .try_into()
         .map_err(|error| format!("Invalid timestamp: {error}"))?;
 

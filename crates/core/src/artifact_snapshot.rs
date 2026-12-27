@@ -4,7 +4,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -13,7 +12,7 @@ use crate::{
     models::{
         ARTIFACT_SNAPSHOT_STATE_VERSION, AnalysisResult, ArtifactSnapshot,
         ArtifactSnapshotArtifact, ArtifactSnapshotResult, ArtifactSnapshotStatus, Ecosystem,
-        MAX_ARTIFACT_SNAPSHOTS_PER_WORKSPACE, compare_artifact_snapshots,
+        MAX_ARTIFACT_SNAPSHOTS_PER_WORKSPACE, Timestamp, compare_artifact_snapshots,
         is_scanner_owned_artifact,
     },
     persist,
@@ -145,8 +144,12 @@ impl ArtifactSnapshotStore {
         selected_ecosystems: &[Ecosystem],
     ) -> DustResult<ArtifactSnapshotResult> {
         let workspace_id = workspace_id(workspace_path)?;
-        let snapshot =
-            ArtifactSnapshot::from_analysis_at(workspace_id, workspace_path, analysis, Utc::now());
+        let snapshot = ArtifactSnapshot::from_analysis_at(
+            workspace_id,
+            workspace_path,
+            analysis,
+            Timestamp::now(),
+        );
         self.record_snapshot_with_ecosystems(snapshot, selected_ecosystems)
     }
 
@@ -403,7 +406,6 @@ fn state_serialize_error(error: serde_json::Error) -> DustError {
 mod tests {
     use std::{fs, path::Path};
 
-    use chrono::TimeZone;
     use tempfile::TempDir;
 
     use super::*;
@@ -448,8 +450,24 @@ mod tests {
                 total_size_bytes: size_bytes,
                 ..AnalysisResult::default()
             },
-            Utc.timestamp_opt(timestamp, 0).single().unwrap(),
+            Timestamp::from_unix_millis(timestamp * 1000).unwrap(),
         )
+    }
+
+    /// Version 0.1.0 wrote these texts.
+    #[test]
+    fn saved_timestamps_are_read_and_written_without_a_change() {
+        for text in [
+            "2026-09-01T00:00:00Z",
+            "2026-09-01T00:00:00.120Z",
+            "2026-09-01T00:00:00.123456Z",
+            "2026-09-01T00:00:00.123456789Z",
+        ] {
+            let saved =
+                format!(r#"{{"workspaceId":"/workspace","timestamp":"{text}","artifacts":[]}}"#);
+            let snapshot: ArtifactSnapshot = serde_json::from_str(&saved).unwrap();
+            assert_eq!(serde_json::to_string(&snapshot).unwrap(), saved);
+        }
     }
 
     #[test]
@@ -509,7 +527,7 @@ mod tests {
                 workspace_id,
                 workspace.path(),
                 &complete_analysis,
-                Utc.timestamp_opt(1, 0).single().unwrap(),
+                Timestamp::from_unix_millis(1000).unwrap(),
             ))
             .unwrap();
 

@@ -1,7 +1,6 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { getCurrentWebview, type DragDropEvent } from '@tauri-apps/api/webview';
 import { open } from '@tauri-apps/plugin-dialog';
-import { revealItemInDir } from '@tauri-apps/plugin-opener';
 import type {
   ArtifactSnapshotHistory,
   ActivityRecord,
@@ -56,6 +55,7 @@ import type {
 
 const commands = {
   defaultRoot: 'default_root',
+  revealInFileManager: 'reveal_in_file_manager',
   resolveWorkspacePath: 'resolve_workspace_path',
   suggestDirectories: 'suggest_directories',
   analyzeWorkspace: 'analyze_workspace',
@@ -486,12 +486,12 @@ export function searchExplored(id: string, query: ExplorerQuery) {
 /** Selects the item in Finder, or its folder when it is a link to nothing. */
 export async function revealInFileManager(path: string) {
   try {
-    await revealItemInDir(path);
+    await invoke<void>(commands.revealInFileManager, { path });
   } catch (error) {
     const parent = path.replace(/[\\/][^\\/]+[\\/]?$/, '');
     if (!parent || parent === path) {
       throw error;
     }
-    await revealItemInDir(parent);
+    await invoke<void>(commands.revealInFileManager, { path: parent });
   }
 }

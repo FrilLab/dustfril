@@ -111,7 +111,7 @@ mod tests {
             }
             assert!(explanation.source.starts_with("https://"));
             assert!(
-                chrono::NaiveDate::parse_from_str(&explanation.checked, "%Y-%m-%d").is_ok(),
+                explanation.checked.parse::<jiff::civil::Date>().is_ok(),
                 "{}",
                 explanation.name
             );

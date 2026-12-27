@@ -72,7 +72,7 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
-    use crate::models::{Artifact, ArtifactAnalysis, CleanupRecommendation, Ecosystem};
+    use crate::models::{Artifact, ArtifactAnalysis, CleanupRecommendation, Ecosystem, Timestamp};
 
     #[test]
     fn snapshot_api_builds_from_analysis_without_requiring_artifact_paths() {
@@ -104,10 +104,10 @@ mod tests {
             workspace.path().display().to_string(),
             workspace.path(),
             &AnalysisResult::default(),
-            chrono::DateTime::UNIX_EPOCH,
+            Timestamp::UNIX_EPOCH,
         );
         let second = ArtifactSnapshot {
-            timestamp: chrono::DateTime::UNIX_EPOCH + chrono::Duration::seconds(1),
+            timestamp: Timestamp::from_unix_millis(1000).unwrap(),
             ..first.clone()
         };
 

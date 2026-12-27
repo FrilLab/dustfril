@@ -5,7 +5,7 @@ use dustfril_core::{
     error::DustResult,
     models::{
         CacheScanRequest, DockerKind, DockerReport, ExplorerLabel, NativeCommand, OldFiles,
-        ToolStores,
+        Timestamp, ToolStores,
     },
     operation::CancellationToken,
 };
@@ -97,11 +97,8 @@ fn size(bytes: Option<u64>) -> String {
 fn date(milliseconds: Option<u64>) -> String {
     milliseconds
         .and_then(|value| i64::try_from(value).ok())
-        .and_then(chrono::DateTime::from_timestamp_millis)
-        .map_or_else(
-            || "unknown".to_owned(),
-            |date| date.format("%Y-%m-%d").to_string(),
-        )
+        .and_then(Timestamp::from_unix_millis)
+        .map_or_else(|| "unknown".to_owned(), |date| date.format_utc("%Y-%m-%d"))
 }
 
 fn print_command(command: &NativeCommand) {

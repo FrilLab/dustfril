@@ -68,10 +68,9 @@ fn format_delta(delta: i128) -> String {
 mod tests {
     use std::path::PathBuf;
 
-    use chrono::Utc;
     use dustfril_core::models::{
         ArtifactChangeKind, ArtifactSizeChange, ArtifactSnapshot, ArtifactSnapshotResult,
-        ArtifactSnapshotStatus,
+        ArtifactSnapshotStatus, Timestamp,
     };
 
     use super::*;
@@ -90,7 +89,7 @@ mod tests {
             status: ArtifactSnapshotStatus::Compared,
             snapshot: ArtifactSnapshot {
                 workspace_id: "/workspace".to_owned(),
-                timestamp: Utc::now(),
+                timestamp: Timestamp::now(),
                 artifacts: Vec::new(),
             },
             previous_snapshot: None,

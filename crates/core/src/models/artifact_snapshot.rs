@@ -4,10 +4,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use super::{AnalysisResult, Ecosystem};
+use super::{AnalysisResult, Ecosystem, Timestamp};
 
 /// Version of the on-disk generated-artifact snapshot format.
 pub const ARTIFACT_SNAPSHOT_STATE_VERSION: u32 = 1;
@@ -66,7 +65,7 @@ pub struct ArtifactSnapshot {
     /// Stable local identity of the workspace, normally its canonical path.
     pub workspace_id: String,
     /// Time at which the existing analysis result was captured.
-    pub timestamp: DateTime<Utc>,
+    pub timestamp: Timestamp,
     /// Generated artifacts represented by the analysis result.
     pub artifacts: Vec<ArtifactSnapshotArtifact>,
 }
@@ -81,7 +80,7 @@ impl ArtifactSnapshot {
             workspace_id.display().to_string(),
             workspace_path,
             analysis,
-            Utc::now(),
+            Timestamp::now(),
         )
     }
 
@@ -90,7 +89,7 @@ impl ArtifactSnapshot {
         workspace_id: impl Into<String>,
         workspace_path: &Path,
         analysis: &AnalysisResult,
-        timestamp: DateTime<Utc>,
+        timestamp: Timestamp,
     ) -> Self {
         let mut artifacts = analysis
             .artifacts
@@ -340,14 +339,13 @@ fn lexical_normalize(path: &Path) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use chrono::TimeZone;
     use tempfile::TempDir;
 
     use super::*;
     use crate::models::{Artifact, ArtifactAnalysis, CleanupRecommendation};
 
-    fn timestamp(seconds: i64) -> DateTime<Utc> {
-        Utc.timestamp_opt(seconds, 0).single().unwrap()
+    fn timestamp(seconds: i64) -> Timestamp {
+        Timestamp::from_unix_millis(seconds * 1000).unwrap()
     }
 
     fn artifact(path: &str, ecosystem: Ecosystem, size_bytes: u64) -> ArtifactAnalysis {

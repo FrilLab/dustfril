@@ -11,7 +11,6 @@ use std::{
 };
 
 use serde_json::Value;
-use serde_yaml::Value as YamlValue;
 
 use crate::{
     error::{DustError, DustResult},
@@ -22,6 +21,7 @@ use crate::{
     },
     operation::CancellationToken,
     security::{is_trusted_cargo_registry, is_trusted_node_registry},
+    yaml::{self, Value as YamlValue},
 };
 
 const NODE_DEPENDENCY_CATEGORIES: &[&str] = &[
@@ -744,7 +744,7 @@ pub(crate) fn lockfile_members(path: &Path, kind: LockfileKind) -> DustResult<BT
         LockfileKind::BunLock => json_keys(&parse_jsonc(&content).map_err(invalid)?, "workspaces"),
         LockfileKind::PnpmLockYaml => {
             let value: YamlValue =
-                serde_yaml::from_str(&content).map_err(|error| invalid(error.to_string()))?;
+                yaml::from_str(&content).map_err(|error| invalid(error.to_string()))?;
             value
                 .get("importers")
                 .and_then(YamlValue::as_mapping)
@@ -945,10 +945,10 @@ fn package_lock_path_is_workspace(path: &str) -> bool {
     !path.is_empty() && !path.starts_with("node_modules/") && !path.contains("/node_modules/")
 }
 
-fn read_pnpm_lock(path: &Path) -> DustResult<serde_yaml::Mapping> {
+fn read_pnpm_lock(path: &Path) -> DustResult<yaml::Mapping> {
     let content = read_input(path)?;
     let lockfile: YamlValue =
-        serde_yaml::from_str(&content).map_err(|error| manifest_error(path, error.to_string()))?;
+        yaml::from_str(&content).map_err(|error| manifest_error(path, error.to_string()))?;
     let YamlValue::Mapping(object) = lockfile else {
         return Err(manifest_error(
             path,
@@ -995,7 +995,7 @@ fn parse_pnpm_lock(path: &Path, manifest: &ParsedManifest) -> DustResult<Vec<Res
 }
 
 fn parse_pnpm_section(
-    object: &serde_yaml::Mapping,
+    object: &yaml::Mapping,
     section: &str,
     path: &Path,
     manifest: &ParsedManifest,
@@ -1009,7 +1009,7 @@ fn parse_pnpm_section(
     })?;
     let mut resolved = Vec::new();
 
-    for (selector, package) in entries {
+    for (selector, package) in entries.iter() {
         let selector = selector.as_str().ok_or_else(|| {
             manifest_error(
                 path,
@@ -1056,7 +1056,7 @@ fn parse_pnpm_section(
 }
 
 fn validate_pnpm_resolution(
-    package: &serde_yaml::Mapping,
+    package: &yaml::Mapping,
     selector: &str,
     path: &Path,
 ) -> DustResult<()> {
@@ -1747,15 +1747,11 @@ fn required_json_string<'a>(
         .ok_or_else(|| manifest_error(path, format!("JSON object is missing required {key} field")))
 }
 
-fn yaml_value_field<'a>(object: &'a serde_yaml::Mapping, key: &str) -> Option<&'a YamlValue> {
-    object.get(YamlValue::String(key.to_owned()))
+fn yaml_value_field<'a>(object: &'a yaml::Mapping, key: &str) -> Option<&'a YamlValue> {
+    object.get(key)
 }
 
-fn yaml_scalar_field(
-    object: &serde_yaml::Mapping,
-    key: &str,
-    path: &Path,
-) -> DustResult<Option<String>> {
+fn yaml_scalar_field(object: &yaml::Mapping, key: &str, path: &Path) -> DustResult<Option<String>> {
     let Some(value) = yaml_value_field(object, key) else {
         return Ok(None);
     };

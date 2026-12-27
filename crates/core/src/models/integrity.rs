@@ -2,10 +2,9 @@
 
 use std::{collections::BTreeMap, fmt, path::PathBuf};
 
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use super::SignatureReport;
+use super::{SignatureReport, Timestamp};
 
 /// Version of the on-disk executable-integrity baseline format.
 pub const INTEGRITY_STATE_VERSION: u32 = 1;
@@ -138,7 +137,7 @@ pub struct ExecutableObservation {
     pub size_bytes: u64,
     /// Lowercase hexadecimal SHA-256 of the canonical target's bytes.
     pub sha256: String,
-    pub observed_at: DateTime<Utc>,
+    pub observed_at: Timestamp,
     /// Reserved for safe metadata sources; inspection never invokes the tool.
     pub version_metadata: Option<String>,
 }

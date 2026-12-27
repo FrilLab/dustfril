@@ -19,14 +19,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde_yaml::Value;
-
 use crate::{
     audit_tool::command::{self, TokenPart, TokenQuote},
     models::{
         RiskLevel, Workflow, WorkflowExposureSink, WorkflowFinding, WorkflowFindingCategory,
         WorkflowJob, WorkflowScanNotice, WorkflowStep,
     },
+    yaml::Value,
 };
 
 const DIRECT_SECRET_EXPOSURE_RULE: &str = "workflow-direct-secret-exposure";

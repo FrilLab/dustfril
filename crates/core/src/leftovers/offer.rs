@@ -2,8 +2,6 @@
 
 use std::{fs, path::Path, sync::Arc};
 
-use chrono::{DateTime, Local};
-
 use super::{
     InstallRecord, Leftover, OwnerState, is_empty,
     launch::{self, Broken},
@@ -13,7 +11,7 @@ use crate::{
     dictionary,
     models::{
         ActionPolicy, CandidateCategory, CleanupFailureReason, Confidence, Consequence, Evidence,
-        EvidenceKind, Explanation, LeftoverKind, Verdict,
+        EvidenceKind, Explanation, LeftoverKind, Timestamp, Verdict,
     },
     related::application::holds_cookies,
     review::{APPLICATION_COOKIES, CandidateDraft},
@@ -201,8 +199,8 @@ fn installation(record: &InstallRecord) -> String {
     } = record;
     let date = record
         .installed_ms
-        .and_then(|time| DateTime::from_timestamp_millis(i64::try_from(time).ok()?))
-        .map(|time| time.with_timezone(&Local).format("%Y-%m-%d"));
+        .and_then(|time| Timestamp::from_unix_millis(i64::try_from(time).ok()?))
+        .map(|time| time.format_local("%Y-%m-%d"));
     match date {
         Some(date) => {
             format!("Installed by {package} on {date}, {present} of {files} files left")
