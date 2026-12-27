@@ -13,7 +13,7 @@ use std::{
 use directories::ProjectDirs;
 use fs2::FileExt;
 
-use crate::error::DustResult;
+use crate::{error::DustResult, models::Timestamp};
 
 static PROCESS_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
 static NEXT_TEMP_FILE_ID: AtomicU64 = AtomicU64::new(0);
@@ -90,7 +90,7 @@ pub(crate) fn write_atomic(path: &Path, content: &[u8]) -> io::Result<()> {
 /// and an earlier file that was set aside is never replaced.
 pub(crate) fn set_aside(path: &Path) -> io::Result<PathBuf> {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
-    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+    let stamp = Timestamp::now().format_local("%Y%m%d-%H%M%S");
     let aside = (1..)
         .map(|attempt| match attempt {
             1 => path.with_file_name(format!("{name}.damaged-{stamp}")),

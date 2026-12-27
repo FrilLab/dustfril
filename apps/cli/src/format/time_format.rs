@@ -1,15 +1,13 @@
-use chrono::{DateTime, Local};
 use std::time::SystemTime;
+
+use dustfril_core::models::Timestamp;
 
 /// Formats a filesystem timestamp for display in the local timezone.
 pub fn format_modified(modified: Option<SystemTime>) -> String {
-    let Some(modified) = modified else {
-        return "Unknown".to_string();
-    };
-
-    let datetime: DateTime<Local> = modified.into();
-
-    datetime.format("%Y-%m-%d %H:%M:%S").to_string()
+    modified.and_then(Timestamp::from_system_time).map_or_else(
+        || "Unknown".to_owned(),
+        |modified| modified.format_local("%Y-%m-%d %H:%M:%S"),
+    )
 }
 
 #[cfg(test)]

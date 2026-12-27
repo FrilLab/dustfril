@@ -5,11 +5,11 @@ use std::{
 };
 
 use serde::Deserialize;
-use serde_yaml::Value;
 
 use crate::{
     error::{DustError, DustResult},
     models::{Workflow, WorkflowJob, WorkflowPermissionLevel, WorkflowPermissions, WorkflowStep},
+    yaml::{self, Value},
 };
 
 const SUPPORTED_PERMISSION_SCOPES: &[&str] = &[
@@ -157,7 +157,7 @@ fn is_workflow_file(path: &Path) -> bool {
 
 fn parse_workflow(path: &Path, content: &str) -> DustResult<Workflow> {
     let raw: RawWorkflow =
-        serde_yaml::from_str(content).map_err(|error| parse_error(path, error.to_string()))?;
+        yaml::from_str(content).map_err(|error| parse_error(path, error.to_string()))?;
     let jobs = raw.jobs.ok_or_else(|| {
         parse_error(
             path,
@@ -224,7 +224,7 @@ fn parse_permissions(value: &Value) -> DustResult<WorkflowPermissions> {
         Value::Mapping(mapping) if mapping.is_empty() => Ok(WorkflowPermissions::Empty),
         Value::Mapping(mapping) => {
             let mut permissions = BTreeMap::new();
-            for (scope, level) in mapping {
+            for (scope, level) in mapping.iter() {
                 let scope = scope.as_str().ok_or_else(|| {
                     DustError::Workflow(
                         "permissions mapping contains a non-string scope".to_owned(),
@@ -255,9 +255,20 @@ fn parse_permission_level(value: &Value) -> WorkflowPermissionLevel {
 }
 
 fn value_summary(value: &Value) -> String {
-    serde_yaml::to_string(value)
-        .map(|value| value.trim().to_owned())
-        .unwrap_or_else(|_| "<unrepresentable YAML value>".to_owned())
+    let Ok(text) = yaml::to_string(value) else {
+        return "<unrepresentable YAML value>".to_owned();
+    };
+    let text = text.trim();
+    // Notices show quoted text in single quotes when nothing in it is escaped.
+    match text
+        .strip_prefix('"')
+        .and_then(|text| text.strip_suffix('"'))
+    {
+        Some(inner) if value.as_str() == Some(inner) && !inner.contains('\'') => {
+            format!("'{inner}'")
+        }
+        _ => text.to_owned(),
+    }
 }
 
 fn validate_root(root: &Path) -> DustResult<()> {
@@ -372,7 +383,7 @@ jobs:
         assert_eq!(job.steps[1].uses.as_deref(), Some("actions/checkout@v7"));
         assert_eq!(
             job.steps[1].with["fetch-depth"],
-            serde_yaml::from_str::<Value>("0").unwrap()
+            yaml::from_str::<Value>("0").unwrap()
         );
         assert_eq!(job.steps[0].id.as_deref(), Some("build"));
     }
@@ -410,7 +421,7 @@ jobs:
             WorkflowPermissions::Empty
         );
 
-        let value: Value = serde_yaml::from_str("contents: read\npull-requests: write\n").unwrap();
+        let value: Value = yaml::from_str("contents: read\npull-requests: write\n").unwrap();
         assert!(matches!(
             parse_permissions(&value).unwrap(),
             WorkflowPermissions::Map(_)
@@ -420,7 +431,7 @@ jobs:
             WorkflowPermissions::Unknown(_)
         ));
 
-        let value: Value = serde_yaml::from_str("custom-scope: write\n").unwrap();
+        let value: Value = yaml::from_str("custom-scope: write\n").unwrap();
         let WorkflowPermissions::Map(permissions) = parse_permissions(&value).unwrap() else {
             panic!("expected a permission map");
         };
@@ -429,6 +440,24 @@ jobs:
             Some(WorkflowPermissionLevel::Unknown(value))
                 if value.contains("unsupported permission scope")
         ));
+    }
+
+    #[test]
+    fn unknown_permission_values_are_shown_as_they_are_written() {
+        for (written, shown) in [
+            ("5", "5"),
+            ("6.0", "6.0"),
+            ("true", "true"),
+            ("'true'", "'true'"),
+            ("''", "''"),
+            ("~", "null"),
+            ("admin", "admin"),
+            ("[read, write]", "- read\n- write"),
+            ("{a: b}", "a: b"),
+        ] {
+            let value: Value = yaml::from_str(written).unwrap();
+            assert_eq!(value_summary(&value), shown, "{written}");
+        }
     }
 
     #[test]

@@ -4,6 +4,7 @@ mod cleanup;
 mod contract;
 mod dependency_storage;
 mod explorer;
+mod file_manager;
 mod folder;
 mod history;
 mod inventory;
@@ -176,7 +177,7 @@ async fn put_back_from_trash(
 fn open_web_page(url: String) -> Result<(), String> {
     let url = api::links::known_page(&url)
         .ok_or("DustFril does not open this address, because it is not on its list of sites.")?;
-    tauri_plugin_opener::open_url(url, None::<&str>).map_err(|error| error.to_string())
+    open::that_detached(url).map_err(|error| error.to_string())
 }
 
 /// Shows the Trash in Finder. DustFril never empties it.
@@ -186,7 +187,17 @@ async fn open_trash() -> Result<(), String> {
         return Err("Open the Trash from your desktop.".to_owned());
     }
     let home = std::env::var_os("HOME").ok_or("The home folder is unknown.")?;
-    tauri_plugin_opener::open_path(PathBuf::from(home).join(".Trash"), None::<&str>)
+    let trash = PathBuf::from(home).join(".Trash");
+    trash.metadata().map_err(|error| error.to_string())?;
+    open::that_detached(trash).map_err(|error| error.to_string())
+}
+
+/// Selects an item in Finder or the file manager of the desktop.
+#[tauri::command]
+async fn reveal_in_file_manager(path: PathBuf) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || file_manager::reveal(&path))
+        .await
+        .map_err(|error| error.to_string())?
         .map_err(|error| error.to_string())
 }
 
@@ -411,7 +422,6 @@ async fn workflow_scan(
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             paths::default_root,
             paths::resolve_workspace_path,
@@ -454,6 +464,7 @@ pub fn run() {
             put_back_from_trash,
             open_web_page,
             open_trash,
+            reveal_in_file_manager,
             load_artifact_snapshot_history,
             load_dependency_inventory,
             compare_dependency_baseline,

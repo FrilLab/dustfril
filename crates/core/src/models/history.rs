@@ -1,13 +1,12 @@
 use std::path::{Path, PathBuf};
 
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::{
     models::{
         CleanupResult, DeleteMode, Ecosystem, ReviewPlan, RiskLevel, ScanAccessSummary, ScanResult,
-        SecurityReport, effective_security_ecosystems,
+        SecurityReport, Timestamp, effective_security_ecosystems,
     },
     review::restore::Origin,
 };
@@ -272,7 +271,7 @@ impl ActivityResult {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ActivityRecord {
     pub id: String,
-    pub timestamp: DateTime<Utc>,
+    pub timestamp: Timestamp,
     pub kind: ActivityKind,
     pub result: ActivityResult,
 }
@@ -281,7 +280,7 @@ impl ActivityRecord {
     pub fn new(kind: ActivityKind, result: ActivityResult) -> Self {
         Self {
             id: next_activity_id(),
-            timestamp: Utc::now(),
+            timestamp: Timestamp::now(),
             kind,
             result,
         }
@@ -441,7 +440,7 @@ impl ActivityRecord {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct CleanupHistoryEntry {
-    pub executed_at: DateTime<Utc>,
+    pub executed_at: Timestamp,
     pub mode: DeleteMode,
     pub freed_size_bytes: u64,
     pub deleted_paths: Vec<PathBuf>,
@@ -687,10 +686,7 @@ fn next_activity_id() -> String {
     static NEXT_ID: AtomicU64 = AtomicU64::new(0);
     let sequence = NEXT_ID.fetch_add(1, Ordering::Relaxed);
 
-    format!(
-        "activity-{}-{sequence}",
-        Utc::now().timestamp_nanos_opt().unwrap_or_default()
-    )
+    format!("activity-{}-{sequence}", Timestamp::now().unix_nanos())
 }
 
 #[cfg(test)]

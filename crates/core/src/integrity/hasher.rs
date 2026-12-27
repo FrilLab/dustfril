@@ -1,9 +1,8 @@
 use std::{fs::File, io::Read};
 
-use chrono::Utc;
 use sha2::{Digest, Sha256};
 
-use crate::models::{ExecutableObservation, IntegrityFailure, IntegrityFailureKind};
+use crate::models::{ExecutableObservation, IntegrityFailure, IntegrityFailureKind, Timestamp};
 
 use super::resolver::ResolvedExecutable;
 
@@ -25,7 +24,7 @@ pub fn observe(resolved: ResolvedExecutable) -> Result<ExecutableObservation, In
     })?;
 
     let sha256 = hash_reader(&mut file, &resolved.canonical_path)?;
-    let observed_at = Utc::now();
+    let observed_at = Timestamp::now();
 
     Ok(ExecutableObservation {
         requested_tool: resolved.requested_tool,

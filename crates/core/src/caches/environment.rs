@@ -12,7 +12,10 @@ use std::{
 
 use directories::BaseDirs;
 
-use crate::models::{Evidence, EvidenceKind};
+use crate::{
+    models::{Evidence, EvidenceKind},
+    yaml,
+};
 
 /// The PATH macOS gives to an application that is opened from Finder.
 const SYSTEM_PATH: [&str; 4] = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"];
@@ -203,7 +206,7 @@ pub(super) fn yarnrc_setting(path: PathBuf, key: &str) -> Setting {
 
 pub(super) fn yaml_setting(path: PathBuf, key: &str) -> Setting {
     let value = settings(&path)
-        .and_then(|content| serde_yaml::from_str::<serde_yaml::Value>(&content).ok())
+        .and_then(|content| yaml::from_str::<yaml::Value>(&content).ok())
         .and_then(|document| Some(document.get(key)?.as_str()?.to_owned()));
     (path, value)
 }
@@ -211,8 +214,8 @@ pub(super) fn yaml_setting(path: PathBuf, key: &str) -> Setting {
 /// Reads a list of locations. An entry is a path or a map with a `path`.
 pub(super) fn yaml_paths(path: &Path, key: &str) -> Vec<String> {
     settings(path)
-        .and_then(|content| serde_yaml::from_str::<serde_yaml::Value>(&content).ok())
-        .and_then(|document| Some(document.get(key)?.as_sequence()?.clone()))
+        .and_then(|content| yaml::from_str::<yaml::Value>(&content).ok())
+        .and_then(|document| Some(document.get(key)?.as_sequence()?.to_vec()))
         .unwrap_or_default()
         .iter()
         .filter_map(|entry| {

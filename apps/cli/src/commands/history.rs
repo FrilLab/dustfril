@@ -1,6 +1,5 @@
 use std::io::IsTerminal;
 
-use chrono::Local;
 use dustfril_core::{
     api,
     error::DustError,
@@ -68,10 +67,7 @@ fn print_table(records: &[ActivityRecord]) {
     for record in records {
         println!(
             "{}  {:<8}  {}",
-            record
-                .timestamp
-                .with_timezone(&Local)
-                .format("%Y-%m-%d %H:%M"),
+            record.timestamp.format_local("%Y-%m-%d %H:%M"),
             record.kind.as_str(),
             describe(record)
         );

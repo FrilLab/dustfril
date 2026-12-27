@@ -170,7 +170,7 @@ jobs:
         let workflow = &report.workflows[0];
         assert_eq!(
             workflow.jobs["safe"].steps[0].with["token"],
-            serde_yaml::Value::String("${{ secrets.GITHUB_TOKEN }}".to_owned())
+            crate::yaml::Value::String("${{ secrets.GITHUB_TOKEN }}".to_owned())
         );
 
         let permission_findings: Vec<_> = report

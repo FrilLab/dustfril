@@ -4,8 +4,8 @@ use std::{
     path::PathBuf,
 };
 
+use crate::yaml::Value;
 use serde::{Deserialize, Serialize};
-use serde_yaml::Value;
 
 use super::RiskLevel;
 

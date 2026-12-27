@@ -33,3 +33,4 @@ mod vulnerability;
 mod workflow;
 mod workspace_scan;
 mod workspaces;
+mod yaml;

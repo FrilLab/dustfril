@@ -3,7 +3,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -11,7 +10,7 @@ use crate::{
     error::{DustError, DustResult},
     models::{
         ActivityRecord, CleanupHistoryEntry, DeleteMode, Ecosystem, PutBackChoice, PutBackOutcome,
-        ScanAccessSummary, ScanResult, SecurityReport,
+        ScanAccessSummary, ScanResult, SecurityReport, Timestamp,
     },
     persist,
     review::restore,
@@ -132,12 +131,12 @@ pub fn history_path() -> io::Result<PathBuf> {
 
 /// Read before the history is locked, because one lock covers both files.
 /// Nothing is forgotten when the preferences cannot be read.
-fn oldest_kept() -> Option<DateTime<Utc>> {
+fn oldest_kept() -> Option<Timestamp> {
     let days = workspaces::load().ok()?.history_days?;
-    Utc::now().checked_sub_signed(TimeDelta::days(days.into()))
+    Timestamp::now().days_before(days)
 }
 
-fn load_kept(path: &Path, oldest: Option<DateTime<Utc>>) -> DustResult<Vec<ActivityRecord>> {
+fn load_kept(path: &Path, oldest: Option<Timestamp>) -> DustResult<Vec<ActivityRecord>> {
     let mut records = load_unlocked(path)?;
     let known = records.len();
     forget_before(&mut records, oldest);
@@ -169,7 +168,7 @@ fn load_unlocked(path: &Path) -> DustResult<Vec<ActivityRecord>> {
 fn append_record(
     path: &Path,
     activity: ActivityRecord,
-    oldest: Option<DateTime<Utc>>,
+    oldest: Option<Timestamp>,
 ) -> DustResult<()> {
     let mut records = load_unlocked(path)?;
     forget_before(&mut records, oldest);
@@ -178,7 +177,7 @@ fn append_record(
     save(path, &records)
 }
 
-fn forget_before(records: &mut Vec<ActivityRecord>, oldest: Option<DateTime<Utc>>) {
+fn forget_before(records: &mut Vec<ActivityRecord>, oldest: Option<Timestamp>) {
     if let Some(oldest) = oldest {
         records.retain(|record| record.timestamp >= oldest);
     }
@@ -302,7 +301,7 @@ mod tests {
     fn activity(id: &str) -> ActivityRecord {
         ActivityRecord {
             id: id.to_owned(),
-            timestamp: Utc::now(),
+            timestamp: Timestamp::now(),
             kind: ActivityKind::Scan,
             result: ActivityResult::new(true, json!({"id": id})),
         }
@@ -341,10 +340,10 @@ mod tests {
         let temp = TempDir::new().unwrap();
         let path = temp.path().join("history.json");
         let aged = |id: &str, days| ActivityRecord {
-            timestamp: Utc::now() - TimeDelta::days(days),
+            timestamp: Timestamp::now().days_before(days).unwrap(),
             ..activity(id)
         };
-        let oldest = |days| Some(Utc::now() - TimeDelta::days(days));
+        let oldest = |days| Some(Timestamp::now().days_before(days).unwrap());
         let ids = |records: Vec<ActivityRecord>| {
             records
                 .into_iter()
@@ -561,7 +560,7 @@ mod tests {
     fn legacy_cleanup_history_is_loaded_and_migrated() {
         let temp = TempDir::new().unwrap();
         let path = temp.path().join("history.json");
-        let executed_at: DateTime<Utc> = "2026-01-02T03:04:05Z".parse().unwrap();
+        let executed_at: Timestamp = "2026-01-02T03:04:05Z".parse().unwrap();
         let legacy = vec![CleanupHistoryEntry {
             executed_at,
             mode: DeleteMode::Permanent,
@@ -594,7 +593,7 @@ mod tests {
         let temp = TempDir::new().unwrap();
         let path = temp.path().join("history.json");
         let legacy = vec![CleanupHistoryEntry {
-            executed_at: Utc::now(),
+            executed_at: Timestamp::now(),
             mode: DeleteMode::Trash,
             freed_size_bytes: 1,
             deleted_paths: vec![],
