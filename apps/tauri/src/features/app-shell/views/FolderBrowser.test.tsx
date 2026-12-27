@@ -507,6 +507,27 @@ describe('FolderBrowser', () => {
     expect(rowNames()).toEqual(['.env', 'src', 'build', 'node_modules', 'report.final.pdf']);
   });
 
+  it('reads a folder once, for the tab that is open', async () => {
+    render(<FolderBrowser path="/home" busy={false} onOpen={vi.fn()} start="all" />);
+    await screen.findByText('tool.dmg');
+    expect(listFolder).not.toHaveBeenCalled();
+    expect(measureFolder).not.toHaveBeenCalled();
+
+    show('folder');
+    await screen.findByText('projects');
+    const operation = vi.mocked(measureFolder).mock.calls[0][1];
+    show('files');
+    await waitFor(() => expect(cancelOperation).toHaveBeenCalledWith(operation));
+    show('folder');
+    await waitFor(() => expect(measureFolder).toHaveBeenCalledTimes(2));
+
+    await act(async () => finish({ cancelled: false, footprint: footprint(9000) }));
+    show('files');
+    show('folder');
+    expect(measureFolder).toHaveBeenCalledTimes(2);
+    expect(rowNames()).toContain('projects');
+  });
+
   it('shows how much of the folder each row takes', async () => {
     render(<FolderBrowser path="/home" busy={false} onOpen={vi.fn()} />);
     await screen.findByText('projects');
@@ -552,7 +573,7 @@ describe('moving one item to the Trash', () => {
       name: path.split('/').pop()!,
       path,
       category: 'primary',
-      footprint: { ...footprint(2048), files: 1 },
+      footprint: { ...footprint(2048), allocatedBytes: 4096, files: 1 },
     });
     vi.mocked(reviewRelated).mockResolvedValue({
       id: 'review-1',
@@ -645,6 +666,43 @@ describe('moving one item to the Trash', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Put back /home/notes.txt' }));
     await waitFor(() => expect(listFolder).toHaveBeenCalledTimes(2));
     expect(putBackFromTrash).toHaveBeenCalledWith('record-1', 0, undefined);
+  });
+
+  it('lists an item again that was put back from the confirmation', async () => {
+    offer('/home/projects', { plan: { warnings: ['Uncommitted work'] } });
+    vi.mocked(putBackFromTrash).mockResolvedValue({ status: 'restored', path: '/home/projects' });
+    render(<FolderBrowser path="/home" busy={false} onOpen={vi.fn()} />);
+    await screen.findByText('projects');
+    fireEvent.click(trash('/home/projects'));
+    const dialog = await screen.findByRole('alertdialog');
+    fireEvent.click(await within(dialog).findByRole('checkbox'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Move to Trash' }));
+    await waitFor(() => expect(rowNames()).not.toContain('projects'));
+
+    fireEvent.click(
+      await within(dialog).findByRole('button', { name: 'Put back /home/projects' }),
+    );
+
+    await waitFor(() => expect(rowNames()).toContain('projects'));
+    expect(listFolder).toHaveBeenCalledTimes(2);
+  });
+
+  it('takes what was removed off the space on the disk as well', async () => {
+    offer('/home/notes.txt');
+    const onMeasured = vi.fn();
+    vi.mocked(measureFolder).mockResolvedValue({
+      cancelled: false,
+      footprint: { ...footprint(10240), allocatedBytes: 20480 },
+    });
+    render(<FolderBrowser path="/home" busy={false} onOpen={vi.fn()} onMeasured={onMeasured} />);
+    await waitFor(() => expect(onMeasured).toHaveBeenCalledOnce());
+    fireEvent.click(trash('/home/notes.txt'));
+
+    await waitFor(() => expect(onMeasured).toHaveBeenCalledTimes(2));
+    expect(onMeasured.mock.lastCall![1].footprint).toMatchObject({
+      logicalBytes: 8192,
+      allocatedBytes: 16384,
+    });
   });
 
   it('keeps what was read, with smaller folders around a found item', async () => {

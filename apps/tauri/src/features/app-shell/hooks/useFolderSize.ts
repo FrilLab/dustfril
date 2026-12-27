@@ -72,7 +72,7 @@ export function useFolderSize(folder: string | null, { active, automatic, explor
     size = { state: 'known', bytes: bytesOf(total.footprint), atLeast: total.footprint.partial };
   } else if (read) {
     const { root, gaps } = read.exploration;
-    const gone = read.gone.reduce((sum, item) => sum + item.bytes, 0);
+    const gone = read.gone.reduce((sum, item) => sum + (item.allocatedBytes ?? item.bytes), 0);
     size = {
       state: 'known',
       bytes: Math.max(0, (root.allocatedBytes ?? root.logicalBytes) - gone),

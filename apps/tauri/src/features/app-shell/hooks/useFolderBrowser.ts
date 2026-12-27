@@ -12,8 +12,9 @@ const noSizes: FolderSizes = new Map();
 /**
  * Lists a folder, or the saved workspaces for `null`, and then measures its
  * folders. The measurement ends when the folder changes or the page closes.
+ * Nothing is read while the list is not `shown`, and a finished one is kept.
  */
-export function useFolderBrowser(path: string | null) {
+export function useFolderBrowser(path: string | null, shown = true) {
   const [listing, setListing] = useState<FolderListing | null>(null);
   const [sizes, setSizes] = useState<FolderSizes>(noSizes);
   const [total, setTotal] = useState<(FolderTotal & { folder: string | null }) | null>(null);
@@ -22,10 +23,19 @@ export function useFolderBrowser(path: string | null) {
   const [revision, setRevision] = useState(0);
   const measuredRef = useRef(new Map<string, StorageFootprint>());
   const stopRef = useRef<() => void>(() => undefined);
+  /** The reading that these results belong to. */
+  const readingRef = useRef<{ path: string | null; revision: number; finished: boolean }>(null);
 
   useEffect(() => {
+    const last = readingRef.current;
+    const continues = last !== null && last.path === path && last.revision === revision;
+    if (!shown || (continues && last.finished)) {
+      return;
+    }
+    const reading = { path, revision, finished: false };
+    readingRef.current = reading;
     const operationId = crypto.randomUUID();
-    const measured = new Map<string, StorageFootprint>();
+    const measured = continues ? measuredRef.current : new Map<string, StorageFootprint>();
     measuredRef.current = measured;
     let current = true;
     let running = false;
@@ -58,6 +68,7 @@ export function useFolderBrowser(path: string | null) {
         });
         if (current) {
           setTotal({ ...result, folder: path });
+          reading.finished = true;
         }
       } catch (invokeError) {
         if (current) {
@@ -72,9 +83,12 @@ export function useFolderBrowser(path: string | null) {
       }
     }
 
-    setListing(null);
-    setSizes(noSizes);
-    setTotal(null);
+    // What was interrupted stays on screen while it is read again.
+    if (!continues) {
+      setListing(null);
+      setSizes(noSizes);
+      setTotal(null);
+    }
     setMeasuring(false);
     setError(null);
     stopRef.current = cancel;
@@ -85,13 +99,17 @@ export function useFolderBrowser(path: string | null) {
       window.clearTimeout(timer);
       cancel();
     };
-  }, [path, revision]);
+  }, [path, revision, shown]);
 
   /** Takes a removed item out of the list, without measuring the rest again. */
-  function drop({ path: gone, bytes, files }: Gone) {
+  function drop({ path: gone, bytes, allocatedBytes, files }: Gone) {
     const smaller = (footprint: StorageFootprint) => ({
       ...footprint,
       logicalBytes: Math.max(0, footprint.logicalBytes - bytes),
+      allocatedBytes:
+        footprint.allocatedBytes === null || allocatedBytes === null
+          ? null
+          : Math.max(0, footprint.allocatedBytes - allocatedBytes),
       files: Math.max(0, footprint.files - files),
     });
     const measured = measuredRef.current;

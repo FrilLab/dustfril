@@ -102,7 +102,10 @@ export function FolderBrowser({
   onSearchTaken,
 }: FolderBrowserProps) {
   const t = useTranslate();
-  const browser = useFolderBrowser(path);
+  // The list of saved workspaces has no single folder to look through.
+  const searching = path !== null && view !== 'folder';
+  // A search reads the same folder on its own.
+  const browser = useFolderBrowser(path, !searching);
   const { listing, total } = browser;
   useEffect(() => {
     if (total && !total.cancelled) {
@@ -129,8 +132,6 @@ export function FolderBrowser({
   const [openError, setOpenError] = useState<string | null>(null);
   const [shownPath, setShownPath] = useState(path);
 
-  // The list of saved workspaces has no single folder to look through.
-  const searching = path !== null && view !== 'folder';
   const explored = explorations.of(path);
   const reading = explorations.reading?.folder === path ? explorations.reading : null;
   const readError =
@@ -217,6 +218,12 @@ export function FolderBrowser({
   // Runs once: the name is part of this page's own state from here on.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => onSearchTaken?.(), []);
+
+  /** The item is in this list again, wherever it was put back from. */
+  function followPutBack() {
+    browser.refresh();
+    onPutBack();
+  }
 
   async function open(folder: string) {
     try {
@@ -480,12 +487,7 @@ export function FolderBrowser({
             })}
           </span>
           {trash.moved.putBack ? (
-            <PutBackContext.Provider
-              value={() => {
-                browser.refresh();
-                onPutBack();
-              }}
-            >
+            <PutBackContext.Provider value={followPutBack}>
               <PutBackButton key={trash.moved.path} {...trash.moved.putBack} path={trash.moved.path} />
             </PutBackContext.Provider>
           ) : null}
@@ -493,12 +495,14 @@ export function FolderBrowser({
         </div>
       ) : null}
       {trash.request ? (
-        <ReviewCleanupDialog
-          request={trash.request}
-          onClose={trash.closeDialog}
-          onRunningChange={onTrashRunning}
-          onFinished={trash.finish}
-        />
+        <PutBackContext.Provider value={followPutBack}>
+          <ReviewCleanupDialog
+            request={trash.request}
+            onClose={trash.closeDialog}
+            onRunningChange={onTrashRunning}
+            onFinished={trash.finish}
+          />
+        </PutBackContext.Provider>
       ) : null}
     </>
   );

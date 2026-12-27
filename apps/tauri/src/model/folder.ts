@@ -159,7 +159,13 @@ export function rebase(path: string, from: string, to: string) {
 }
 
 /** An item that was removed after its surroundings were read. */
-export type Gone = { path: string; bytes: number; files: number };
+export type Gone = {
+  path: string;
+  bytes: number;
+  /** Null where the system does not say what it took on the disk. */
+  allocatedBytes: number | null;
+  files: number;
+};
 
 /** Whether `path` is somewhere below `folder`, which can be the top of a disk. */
 export const isBelow = (path: string, folder: string) =>

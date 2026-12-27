@@ -136,8 +136,8 @@ export function useMoveToTrash(
     const { item, candidate } = subject.current;
     const index = result?.items?.findIndex(({ path }) => path === candidate.path) ?? -1;
     const outcome = result?.items?.[index];
-    const { logicalBytes: bytes, files } = candidate.footprint;
-    const gone = outcome?.status === 'movedToTrash' ? { path: item.path, bytes, files } : null;
+    const { logicalBytes: bytes, allocatedBytes, files } = candidate.footprint;
+    const gone = outcome?.status === 'movedToTrash' ? { path: item.path, bytes, allocatedBytes, files } : null;
     if (gone) {
       setMoved({
         ...item,
