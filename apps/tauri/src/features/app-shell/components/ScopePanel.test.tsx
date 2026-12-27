@@ -1,0 +1,44 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import type { Preferences } from '../../../types/workspaces';
+import { SavedWorkspaces } from './ScopePanel';
+
+const lastScan = { finishedMs: Date.UTC(2026, 8, 1), artifacts: 2, logicalBytes: 1000 ** 3 };
+
+function renderPanel(workspaces: Preferences['workspaces']) {
+  const props = {
+    preferences: { workspaces, exclusions: [], kept: ['/work/kept'], thresholds: [] },
+    busy: false,
+    onOpenWorkspace: vi.fn(),
+    onAddFolder: vi.fn(),
+    onChange: vi.fn(),
+  };
+  render(<SavedWorkspaces {...props} />);
+  return props;
+}
+
+describe('SavedWorkspaces', () => {
+  it('opens and removes a saved workspace', () => {
+    const props = renderPanel([{ path: '/work/api' }]);
+
+    expect(screen.getByText('Never scanned')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'api' }));
+    expect(props.onOpenWorkspace).toHaveBeenCalledWith('/work/api');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove /work/api from saved workspaces' }));
+    expect(props.onChange).toHaveBeenCalledWith({ type: 'removeWorkspace', path: '/work/api' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add folder' }));
+    expect(props.onAddFolder).toHaveBeenCalledWith('addWorkspace');
+  });
+
+  it('tells folders with the same name apart and says when a size is partial', () => {
+    renderPanel([
+      { path: '/work/one/app', lastScan: { ...lastScan, partial: false } },
+      { path: 'C:\\two\\app', lastScan: { ...lastScan, partial: true } },
+    ]);
+
+    expect(screen.getByRole('button', { name: 'one/app' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'two/app' })).toBeInTheDocument();
+    expect(screen.getByText('1.0 GB')).toBeInTheDocument();
+    expect(screen.getByText('1.0 GB or more')).toBeInTheDocument();
+  });
+});

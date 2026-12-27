@@ -1,7 +1,8 @@
 import { useMemo, type ReactNode } from 'react';
 import { EmptyState } from '../../../components/EmptyState/EmptyState';
+import { DiskArt, FolderArt, HistoryIcon, TrashIcon } from '../../../components/icons';
 import { Badge, type BadgeTone } from '../../../components/ui/Badge';
-import { Button } from '../../../components/ui/Button';
+import { IconButton } from '../../../components/ui/IconButton';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { DiskSize } from '../../../components/DiskSize';
 import { useTranslate, type Translate } from '../../../i18n/language';
@@ -139,7 +140,10 @@ export function OverviewView(props: OverviewViewProps) {
                   artifact: leafName(artifact.path),
                 })}
               >
-                <span>{artifact.project.displayName}</span>
+                <span className="overview-artifact-project">
+                  <FolderArt small />
+                  <span>{artifact.project.displayName}</span>
+                </span>
                 <span className="mono">{leafName(artifact.path)}</span>
                 <span className="overview-artifact-size">
                   {formatBytes(artifact.sizeBytes)}
@@ -164,9 +168,11 @@ export function OverviewView(props: OverviewViewProps) {
       <section className="view-section" aria-labelledby="last-cleanup-heading">
         <div className="view-section-header">
           <h2 id="last-cleanup-heading">{t('Recent cleanup')}</h2>
-          <Button variant="ghost" size="xs" onClick={props.onOpenHistory}>
-            {t('View history')}
-          </Button>
+          <IconButton
+            label={t('View history')}
+            icon={<HistoryIcon />}
+            onClick={props.onOpenHistory}
+          />
         </div>
         {lastCleanup ? (
           <LastCleanupSummary entry={lastCleanup} />
@@ -201,7 +207,8 @@ function StorageSection({
   const t = useTranslate();
   if (!analysisReady) {
     return (
-      <section aria-label={t('Volume storage')}>
+      <section className="storage-section" aria-label={t('Volume storage')}>
+        <DiskArt />
         {volume ? (
           <VolumeOnlyStorage volume={volume} />
         ) : (
@@ -214,7 +221,8 @@ function StorageSection({
   }
 
   return (
-    <section aria-label={t('Volume storage')}>
+    <section className="storage-section" aria-label={t('Volume storage')}>
+      <DiskArt />
       {summary?.status === 'unavailable' ? (
         <StatusBanner tone="neutral" role="status">
           <strong>{t('Storage unavailable:')}</strong> {translateMessage(t, summary.reason)}
@@ -331,13 +339,14 @@ function LastCleanupSummary({ entry }: { entry: ActivityRecord }) {
 
   return (
     <div className="last-cleanup-row">
-      <strong>{formatDate(entry.timestampMs, t)}</strong>
-      <span>
+      <TrashIcon />
+      <strong>
         {artifactCount(itemCount, t)} · {formatBytes(cleanupBytes(details))}
-      </span>
+      </strong>
       <span>
         {t(cleanupModeLabel(details.mode))} · {t(status)}
       </span>
+      <time>{formatDate(entry.timestampMs, t)}</time>
     </div>
   );
 }

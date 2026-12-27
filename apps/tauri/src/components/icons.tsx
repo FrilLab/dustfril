@@ -86,6 +86,17 @@ export function SearchIcon() {
   );
 }
 
+/** Sizes from large to small. */
+export function SizesIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className="ui-icon" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+      <rect x="3.75" y="4" width="16.5" height="4" rx="1.25" />
+      <rect x="3.75" y="10" width="11" height="4" rx="1.25" />
+      <rect x="3.75" y="16" width="6" height="4" rx="1.25" />
+    </svg>
+  );
+}
+
 export function OverviewIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" className="ui-icon" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
@@ -246,6 +257,110 @@ export function CloseIcon() {
     <svg viewBox="0 0 24 24" fill="none" className="ui-icon" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M18 6 6 18" />
       <path d="m6 6 12 12" />
+    </svg>
+  );
+}
+
+export function PlusIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className="ui-icon" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
+export function QuestionIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className="ui-icon" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="8.25" />
+      <path d="M9.75 9.75a2.25 2.25 0 1 1 3.4 1.94c-.7.42-1.15.86-1.15 1.56" />
+      <path d="M12 16.25h.01" />
+    </svg>
+  );
+}
+
+export function LockIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className="ui-icon" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="5" y="10.5" width="14" height="9.5" rx="2" />
+      <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
+    </svg>
+  );
+}
+
+export function HiddenIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className="ui-icon" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 12s3.25-6 9-6 9 6 9 6-3.25 6-9 6-9-6-9-6Z" />
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M4.5 19.5 19.5 4.5" />
+    </svg>
+  );
+}
+
+export function BellIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className="ui-icon" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6.5 10a5.5 5.5 0 0 1 11 0c0 5 2 6 2 6.5h-15c0-.5 2-1.5 2-6.5Z" />
+      <path d="M10 19.5a2.2 2.2 0 0 0 4 0" />
+    </svg>
+  );
+}
+
+type ArtProps = {
+  /** Beside one line of text instead of above a name. */
+  small?: boolean;
+};
+
+const artClass = ({ small }: ArtProps) => (small ? 'item-art item-art-sm' : 'item-art');
+
+/** Filled pictures of things on the disk, as a file manager shows them. */
+export function FolderArt(props: ArtProps) {
+  return (
+    <svg viewBox="0 0 48 48" className={artClass(props)} aria-hidden="true">
+      <path className="art-folder-back" d="M4 13a4 4 0 0 1 4-4h9.5a4 4 0 0 1 2.8 1.2l2.3 2.3a4 4 0 0 0 2.8 1.2H40a4 4 0 0 1 4 4V34H4V13Z" />
+      <path className="art-folder-front" d="M4 19h40v17a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V19Z" />
+    </svg>
+  );
+}
+
+/** A place for a folder that is not there yet. */
+export function AddFolderArt() {
+  return (
+    <svg viewBox="0 0 48 48" className="item-art art-outline" aria-hidden="true">
+      <path strokeDasharray="4 3" d="M5 13a3.5 3.5 0 0 1 3.5-3.5h9a4 4 0 0 1 2.8 1.2l2.3 2.3a4 4 0 0 0 2.8 1.2h14.1A3.5 3.5 0 0 1 43 17.7V35.5a3.5 3.5 0 0 1-3.5 3.5h-31A3.5 3.5 0 0 1 5 35.5V13Z" />
+      <path d="M24 20.5v12M18 26.5h12" />
+    </svg>
+  );
+}
+
+export function DiskArt(props: ArtProps) {
+  return (
+    <svg viewBox="0 0 48 48" className={artClass(props)} aria-hidden="true">
+      <path className="art-disk-top" d="M11.2 10h25.6a4 4 0 0 1 3.9 3L44 28H4l3.3-15a4 4 0 0 1 3.9-3Z" />
+      <path className="art-disk-front" d="M4 27h40v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-8Z" />
+      <circle className="art-disk-light" cx="37.5" cy="33" r="1.8" />
+    </svg>
+  );
+}
+
+export function CacheArt() {
+  return (
+    <svg viewBox="0 0 48 48" className="item-art" aria-hidden="true">
+      <path className="art-cache-side" d="M8 13v22c0 3.3 7.2 6 16 6s16-2.7 16-6V13H8Z" />
+      <path className="art-cache-line" d="M8.75 21.7c1.4 2.7 7.6 4.8 15.25 4.8s13.85-2.1 15.25-4.8M8.75 29.2c1.4 2.7 7.6 4.8 15.25 4.8s13.85-2.1 15.25-4.8" />
+      <ellipse className="art-cache-top" cx="24" cy="13" rx="16" ry="6" />
+    </svg>
+  );
+}
+
+/** The outline of an application that is gone, and a file it left. */
+export function LeftoverArt() {
+  return (
+    <svg viewBox="0 0 48 48" className="item-art" aria-hidden="true">
+      <rect className="art-outline" strokeDasharray="4 3" x="6" y="7" width="32" height="32" rx="8" />
+      <path className="art-file" d="M22 18h12l8 8v13a3 3 0 0 1-3 3H22a3 3 0 0 1-3-3V21a3 3 0 0 1 3-3Z" />
+      <path className="art-file-fold" d="M34 18l8 8h-6a2 2 0 0 1-2-2v-6Z" />
     </svg>
   );
 }

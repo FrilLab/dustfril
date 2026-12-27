@@ -19,6 +19,7 @@ import {
   listExploredFolder,
   reviewDeveloperCaches,
   reviewLeftovers,
+  onFileDrag,
   reviewRelated,
   loadArtifactSnapshotHistory,
   loadActivityHistory,
@@ -242,6 +243,7 @@ describe('AppShell navigation and workflows', () => {
     'Cleanup',
     'Security',
     'History',
+    'Settings',
   ])('navigates to %s without starting workspace analysis', async (title) => {
     render(<AppShell />);
     await waitFor(() =>
@@ -552,6 +554,47 @@ describe('AppShell navigation and workflows', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('opens a folder that is dropped on any page, except on Related Files', async () => {
+    type Handler = Parameters<typeof onFileDrag>[0];
+    const handlers = new Set<Handler>();
+    vi.mocked(onFileDrag).mockImplementation(async (handler) => {
+      handlers.add(handler);
+      return () => handlers.delete(handler);
+    });
+    const position = {} as Extract<Parameters<Handler>[0], { type: 'drop' }>['position'];
+    const drag = (type: 'enter' | 'drop', ...paths: string[]) =>
+      act(async () => handlers.forEach((handler) => handler({ type, paths, position })));
+
+    vi.mocked(resolveWorkspacePath).mockImplementation(async (path) => path);
+    render(<AppShell />);
+    await screen.findByRole('button', { name: 'Add Workspace' });
+    fireEvent.click(screen.getByRole('button', { name: 'Security' }));
+
+    await drag('enter', '/dropped');
+    expect(screen.getByText('Drop to open this folder')).toBeInTheDocument();
+    await drag('drop', '/dropped');
+    expect(screen.queryByText('Drop to open this folder')).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Workspace' })).toHaveValue('/dropped');
+    expect(screen.getByRole('button', { name: 'Security' })).toHaveAttribute('aria-current');
+    expect(analyzeWorkspace).not.toHaveBeenCalled();
+
+    vi.mocked(resolveWorkspacePath).mockRejectedValueOnce('Path is not a directory: /a.txt');
+    await drag('drop', '/a.txt');
+    expect(screen.getByRole('alert')).toHaveTextContent('/a.txt');
+    expect(screen.getByRole('combobox', { name: 'Workspace' })).toHaveValue('/dropped');
+    await drag('drop', '/one', '/two');
+    expect(screen.getByRole('alert')).toHaveTextContent('Drop one item at a time.');
+
+    vi.mocked(resolveWorkspacePath).mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Cleanup' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Related Files' }));
+    await waitFor(() => expect(handlers.size).toBe(2));
+    await drag('drop', '/Applications/Slack.app');
+    expect(vi.mocked(reviewRelated).mock.calls[0]?.[0]).toBe('/Applications/Slack.app');
+    expect(resolveWorkspacePath).not.toHaveBeenCalled();
+  });
+
   it('keeps settings that other pages follow', async () => {
     vi.mocked(changePreferences).mockResolvedValue({
       workspaces: [],
@@ -573,8 +616,35 @@ describe('AppShell navigation and workflows', () => {
       target: { value: 'bing' },
     });
     expect(localStorage.getItem('dustfril.searchEngine')).toBe('bing');
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Settings' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  it('protects a folder from the settings page and opens quick navigation from the top', async () => {
+    vi.mocked(changePreferences).mockResolvedValue({
+      workspaces: [],
+      exclusions: [],
+      kept: [],
+      thresholds: [],
+    });
+    vi.mocked(loadPreferences).mockResolvedValueOnce({
+      workspaces: [],
+      exclusions: [],
+      kept: ['/work/kept'],
+      thresholds: [],
+    });
+    render(<AppShell />);
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Remove /work/kept from kept folders' }),
+    );
+    expect(changePreferences).toHaveBeenCalledWith({ type: 'stopKeeping', path: '/work/kept' });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Go to or run/ }));
+    expect(screen.getByRole('combobox', { name: 'Go to or run' })).toHaveFocus();
   });
 
   it('clears activity history only after confirmation', async () => {
@@ -1167,6 +1237,11 @@ describe('AppShell navigation and workflows', () => {
     const start = async () => {
       render(<AppShell />);
       const button = screen.getByRole('button', { name: 'Check everything' });
+      const hint = screen.getByRole('button', { name: 'Nothing is changed or sent anywhere.' });
+      fireEvent.pointerEnter(hint);
+      expect(screen.getByText('Nothing is changed or sent anywhere.')).toBeInTheDocument();
+      fireEvent.pointerLeave(hint);
+      expect(screen.queryByText('Nothing is changed or sent anywhere.')).toBeNull();
       await waitFor(() => expect(button).toBeEnabled());
       expect(analyzeWorkspace).not.toHaveBeenCalled();
       expect(summarizeCleanup).not.toHaveBeenCalled();
@@ -1206,6 +1281,9 @@ describe('AppShell navigation and workflows', () => {
       expect(safe).not.toHaveTextContent('or more');
       expect(screen.getByRole('group', { name: 'Check first' })).toHaveTextContent('Nothing found');
       expect(screen.queryByText(/may be more than what is shown/)).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Open Developer caches' }),
+      ).toHaveAccessibleDescription('Checked');
 
       fireEvent.click(
         screen.getByRole('button', { name: /^Leftovers of removed applications: 1.0 MB in 1/ }),

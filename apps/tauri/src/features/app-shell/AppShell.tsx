@@ -8,7 +8,7 @@ import { ScanProgressBar } from '../../components/ScanProgressBar/ScanProgressBa
 import { Sidebar } from '../../components/Sidebar/Sidebar';
 import { SubNavTabs } from '../../components/ui/SubNavTabs';
 import { useTranslate } from '../../i18n/language';
-import { translateMessage } from '../../i18n/messages';
+import { translateMessage, translatePathError } from '../../i18n/messages';
 import { formatBytes, formatCount } from '../../lib/format';
 import {
   checkEnvironment,
@@ -52,12 +52,13 @@ import type { CleanupResultResponse } from '../../types/workflow';
 import { AppHeader } from './components/AppHeader';
 import { CleanupOverview } from './components/CleanupOverview';
 import { ProjectFacts, type ProjectPage } from './components/ProjectFacts';
-import { LowSpaceWarnings, ScopePanel } from './components/ScopePanel';
+import { LowSpaceWarnings, SavedWorkspaces, ScopeSettings } from './components/ScopePanel';
 import { useCleanupOverview } from './hooks/useCleanupOverview';
 import { defaultIntegrityTools, useExecutableIntegrity } from './hooks/useExecutableIntegrity';
 import { useSequence } from './hooks/useSequence';
 import { useAppState } from './hooks/useAppState';
 import { useExplorer } from './hooks/useExplorer';
+import { useFolderDrop } from './hooks/useFileDrag';
 import { useCleanableScan, useReviewScan } from './hooks/useReviewScan';
 import { ArtifactHistoryView } from './views/ArtifactHistoryView';
 import { DependenciesView } from './views/DependenciesView';
@@ -71,12 +72,13 @@ import { GithubActionsView } from './views/GithubActionsView';
 import { HistoryView } from './views/HistoryView';
 import { useShortcuts } from './hooks/useShortcuts';
 import { CommandPalette, type Command } from '../../components/CommandPalette';
+import { FolderArt } from '../../components/icons';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
-import { SettingsDialog } from '../../components/SettingsDialog';
 import { OverviewView } from './views/OverviewView';
 import { DockerView, OldFilesView, ToolStoresView } from './views/InventoryViews';
 import { LeftoversView } from './views/LeftoversView';
 import { RelatedFilesView } from './views/RelatedFilesView';
+import { SettingsView } from './views/SettingsView';
 import { SupplyChainView } from './views/SupplyChainView';
 import { UnusedDependenciesView } from './views/UnusedDependenciesView';
 import { WorkspaceView } from './views/WorkspaceView';
@@ -204,11 +206,20 @@ export function AppShell() {
     followChanges();
   }
 
-  const [overlay, setOverlay] = useState<'palette' | 'settings' | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   useShortcuts({
-    onPalette: () => setOverlay('palette'),
-    onSettings: () => setOverlay('settings'),
+    onPalette: () => setPaletteOpen(true),
+    onSettings: () => app.setActiveCategory('settings'),
   });
+
+  // Related Files looks up what belongs to a dropped item instead.
+  const folderDrop = useFolderDrop({
+    enabled: !(app.activeCategory === 'caches' && cleanupSubView === 'related-files'),
+    busy: app.busyAction !== null,
+    onOpen: app.handleOpenPath,
+  });
+  // The message is about one attempt, not about the next page or folder.
+  useEffect(() => folderDrop.clearError(), [app.root, app.activeCategory]);
 
   /** Every page and every check that can be started. Removing is not one of them. */
   function commands(): Command[] {
@@ -272,7 +283,6 @@ export function AppShell() {
         group: actions,
         run: () => void openTrash().catch(() => undefined),
       },
-      { id: 'settings', label: t('Settings'), group: actions, run: () => setOverlay('settings') },
     ];
   }
 
@@ -307,8 +317,6 @@ export function AppShell() {
           entries={app.sidebarEntries}
           activeCategory={app.activeCategory}
           onCategoryChange={app.setActiveCategory}
-          onOpenPalette={() => setOverlay('palette')}
-          onOpenSettings={() => setOverlay('settings')}
         />
 
         <div className="app-main-column">
@@ -330,6 +338,7 @@ export function AppShell() {
             onBrowse={app.handleBrowse}
             onSaveWorkspace={app.handleSaveWorkspace}
             onAnalyzeWorkspace={app.handleAnalyzeWorkspace}
+            onOpenPalette={() => setPaletteOpen(true)}
           />
 
           <section className="main-pane">
@@ -339,6 +348,13 @@ export function AppShell() {
                 stopping={app.scanStopping}
                 onStop={cleanupOverview.running ? cleanupOverview.stop : app.stopScan}
               />
+            ) : null}
+            {folderDrop.error ? (
+              <div className="workspace-banner-wrap">
+                <StatusBanner tone="danger" role="alert">
+                  {translatePathError(t, folderDrop.error)}
+                </StatusBanner>
+              </div>
             ) : null}
             {app.settingsError ? (
               <div className="workspace-banner-wrap">
@@ -376,14 +392,12 @@ export function AppShell() {
                     />
                   }
                 >
-                  <ScopePanel
+                  <SavedWorkspaces
                     preferences={app.preferences}
-                    volumes={app.volumes}
                     busy={app.busyAction !== null}
                     onOpenWorkspace={app.handleSelectScope}
                     onAddFolder={(kind) => void app.handleAddFolder(kind)}
                     onChange={(change) => void app.handlePreferenceChange(change)}
-                    onRefreshVolumes={app.refreshVolumes}
                   />
                 </OverviewView>
               ) : null}
@@ -667,6 +681,21 @@ export function AppShell() {
                   ) : null}
                 </div>
               ) : null}
+              {app.activeCategory === 'settings' ? (
+                <SettingsView
+                  preferences={app.preferences}
+                  onChange={(change) => void app.handlePreferenceChange(change)}
+                >
+                  <ScopeSettings
+                    preferences={app.preferences}
+                    volumes={app.volumes}
+                    busy={app.busyAction !== null}
+                    onAddFolder={(kind) => void app.handleAddFolder(kind)}
+                    onChange={(change) => void app.handlePreferenceChange(change)}
+                    onRefreshVolumes={app.refreshVolumes}
+                  />
+                </SettingsView>
+              ) : null}
             </ErrorBoundary>
           </section>
 
@@ -689,16 +718,14 @@ export function AppShell() {
           </footer>
         </div>
 
-        {overlay === 'palette' ? (
-          <CommandPalette commands={commands()} onClose={() => setOverlay(null)} />
+        {folderDrop.dragging ? (
+          <div className="folder-drop" role="status">
+            <FolderArt />
+            <strong>{t('Drop to open this folder')}</strong>
+          </div>
         ) : null}
-        {overlay === 'settings' ? (
-          <SettingsDialog
-            preferences={app.preferences}
-            error={app.settingsError}
-            onChange={(change) => void app.handlePreferenceChange(change)}
-            onClose={() => setOverlay(null)}
-          />
+        {paletteOpen ? (
+          <CommandPalette commands={commands()} onClose={() => setPaletteOpen(false)} />
         ) : null}
         {app.cleanupRequest ? (
           <ReviewCleanupDialog

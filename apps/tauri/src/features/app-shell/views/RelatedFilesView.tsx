@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { AsyncStatePanel } from '../../../components/AsyncStatePanel/AsyncStatePanel';
 import { ReviewList } from '../../../components/ReviewList/ReviewList';
 import type { ListState } from '../../../components/ReviewList/useListState';
@@ -8,14 +8,13 @@ import { Button } from '../../../components/ui/Button';
 import { StatusBanner } from '../../../components/ui/StatusBanner';
 import { useTranslate } from '../../../i18n/language';
 import { translateMessage } from '../../../i18n/messages';
-import { chooseFile, chooseWorkspaceFolder, onFileDrag } from '../../../lib/tauri';
+import { chooseFile, chooseWorkspaceFolder } from '../../../lib/tauri';
 import { targetKindLabels } from '../../../model/review';
 import type { CleanupResultResponse } from '../../../types/workflow';
 import { InstalledApplications } from '../components/InstalledApplications';
+import { useFileDrag, type FileDragEvent } from '../hooks/useFileDrag';
 import { useInstalledApplications } from '../hooks/useInstalledApplications';
 import type { CleanableScan } from '../hooks/useReviewScan';
-
-type DragEvent = Parameters<Parameters<typeof onFileDrag>[0]>[0];
 
 type RelatedFilesViewProps = {
   scan: CleanableScan<string>;
@@ -59,7 +58,7 @@ export function RelatedFilesView(props: RelatedFilesViewProps) {
     }
   }
 
-  function handleDrag(event: DragEvent) {
+  function handleDrag(event: FileDragEvent) {
     // A review that is being confirmed or executed must not be replaced.
     if (event.type === 'leave' || props.busy || cleanupOpen.current) {
       setDragging(false);
@@ -74,29 +73,7 @@ export function RelatedFilesView(props: RelatedFilesViewProps) {
       }
     }
   }
-  const latestDrag = useRef(handleDrag);
-  latestDrag.current = handleDrag;
-
-  useEffect(() => {
-    let stop: (() => void) | null = null;
-    let mounted = true;
-    // Outside the desktop window there is nothing to listen to. The buttons
-    // still work.
-    void Promise.resolve()
-      .then(() => onFileDrag((event) => mounted && latestDrag.current(event)))
-      .then((unlisten) => {
-        if (mounted) {
-          stop = unlisten;
-        } else {
-          unlisten();
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      mounted = false;
-      stop?.();
-    };
-  }, []);
+  useFileDrag(handleDrag);
 
   function finish(result: CleanupResultResponse | null) {
     const outcome = result?.items?.find((item) => item.path === target?.path);

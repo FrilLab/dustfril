@@ -1,5 +1,8 @@
+import { SearchIcon } from '../../../components/icons';
 import { Button } from '../../../components/ui/Button';
+import { IconButton } from '../../../components/ui/IconButton';
 import { useTranslate } from '../../../i18n/language';
+import { shortcutLabel } from '../../../lib/platform';
 import { PathCombobox } from './PathCombobox';
 
 type AppHeaderProps = {
@@ -25,6 +28,7 @@ type AppHeaderProps = {
   onBrowse: () => Promise<void>;
   onSaveWorkspace: () => void | Promise<void>;
   onAnalyzeWorkspace: () => void | Promise<void>;
+  onOpenPalette: () => void;
 };
 
 export function AppHeader(props: AppHeaderProps) {
@@ -91,6 +95,11 @@ export function AppHeader(props: AppHeaderProps) {
             {t(props.analyzing ? 'Analyzing…' : showAll ? 'Analyze All' : 'Analyze Workspace')}
           </Button>
         ) : null}
+        <IconButton
+          label={`${t('Go to or run')} (${shortcutLabel('K')})`}
+          icon={<SearchIcon />}
+          onClick={props.onOpenPalette}
+        />
       </div>
     </header>
   );

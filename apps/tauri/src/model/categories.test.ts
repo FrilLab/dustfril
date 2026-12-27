@@ -7,7 +7,7 @@ import {
 } from './categories';
 
 describe('desktop module navigation', () => {
-  it('declares the seven primary desktop destinations without duplicates', () => {
+  it('declares the eight primary desktop destinations without duplicates', () => {
     expect(categoryConfigs.map((config) => config.title)).toEqual([
       'Overview',
       'Workspace',
@@ -16,6 +16,7 @@ describe('desktop module navigation', () => {
       'Cleanup',
       'Security',
       'History',
+      'Settings',
     ]);
     expect(new Set(categoryConfigs.map((config) => config.key)).size).toBe(
       categoryConfigs.length,
