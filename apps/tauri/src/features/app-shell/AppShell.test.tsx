@@ -1324,6 +1324,44 @@ describe('AppShell navigation and workflows', () => {
       );
     });
 
+    it('keeps the open folder, and with it the results, until every check is done', async () => {
+      let drag: Parameters<typeof onFileDrag>[0] = () => undefined;
+      vi.mocked(onFileDrag).mockImplementation(async (handler) => {
+        drag = handler;
+        return () => undefined;
+      });
+      let finish: ((value: Review) => void) | undefined;
+      vi.mocked(analyzeWorkspace).mockResolvedValue(emptyAnalysis);
+      vi.mocked(reviewDeveloperCaches).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      );
+      vi.mocked(reviewLeftovers).mockResolvedValue({
+        supported: true,
+        review: review('leftovers'),
+        unreadable: [],
+      });
+      vi.mocked(summarizeCleanup).mockResolvedValue({ groups: [] });
+      await start();
+      await waitFor(() => expect(finish).toBeDefined());
+      vi.mocked(resolveWorkspacePath).mockClear();
+      const drop = { type: 'drop', paths: ['/other'], position: {} } as Parameters<typeof drag>[0];
+
+      await act(async () => drag(drop));
+      expect(screen.getByRole('alert')).toHaveTextContent(/when the running work is finished/);
+      expect(resolveWorkspacePath).not.toHaveBeenCalled();
+      expect(screen.getByRole('combobox', { name: 'Workspace' })).toBeDisabled();
+
+      await act(async () => finish?.(review('caches')));
+      await waitFor(() =>
+        expect(screen.getByRole('combobox', { name: 'Workspace' })).toBeEnabled(),
+      );
+      await act(async () => drag(drop));
+      expect(resolveWorkspacePath).toHaveBeenCalledWith('/other');
+    });
+
     it('starts nothing more after a stop, and does not look complete', async () => {
       let finish: ((value: Review) => void) | undefined;
       vi.mocked(analyzeWorkspace).mockResolvedValue(emptyAnalysis);

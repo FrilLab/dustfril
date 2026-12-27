@@ -212,10 +212,15 @@ export function AppShell() {
     onSettings: () => app.setActiveCategory('settings'),
   });
 
+  // Another folder drops the results of this one. Between and after the steps
+  // that use the folder, a sequence still counts on those results.
+  const folderInUse =
+    app.busyAction !== null || cleanupOverview.running || securityChecks.running;
+
   // Related Files looks up what belongs to a dropped item instead.
   const folderDrop = useFolderDrop({
     enabled: !(app.activeCategory === 'caches' && cleanupSubView === 'related-files'),
-    busy: app.busyAction !== null,
+    busy: folderInUse,
     onOpen: app.handleOpenPath,
   });
   // The message is about one attempt, not about the next page or folder.
@@ -274,7 +279,7 @@ export function AppShell() {
         id: 'open-folder',
         label: t('Open Folder…'),
         group: actions,
-        disabled: busy,
+        disabled: folderInUse,
         run: () => void app.handleBrowse(),
       },
       {
@@ -323,7 +328,7 @@ export function AppShell() {
           <AppHeader
             root={app.root}
             home={app.home}
-            busy={app.busyAction !== null}
+            busy={folderInUse}
             analyzing={app.scanning}
             busyLabel={busyLabel && t(busyLabel)}
             check={executableIntegrity.running ? executableIntegrity : app.runningCheck}
@@ -394,7 +399,7 @@ export function AppShell() {
                 >
                   <SavedWorkspaces
                     preferences={app.preferences}
-                    busy={app.busyAction !== null}
+                    busy={folderInUse}
                     onOpenWorkspace={app.handleSelectScope}
                     onAddFolder={(kind) => void app.handleAddFolder(kind)}
                     onChange={(change) => void app.handlePreferenceChange(change)}
